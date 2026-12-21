@@ -1,0 +1,138 @@
+// Entire soundtrack synthesized locally. Nothing starts before a user gesture.
+export class Sound {
+  constructor(muted) {
+    this.muted = muted
+    this.ctx = null
+    this.paused = false
+    this.pending = []
+  }
+
+  unlock() {
+    if (this.muted || this.paused) return
+    try {
+      if (!this.ctx) {
+        const Audio = window.AudioContext || window.webkitAudioContext
+        if (!Audio) return
+        const ctx = this.ctx = new Audio()
+        this.main = ctx.createGain()
+        this.main.gain.value = 0.52
+        this.main.connect(ctx.destination)
+        const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
+        const samples = noise.getChannelData(0)
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+        this.noise = noise
+        // A quiet band of continuous rain under the counter sounds.
+        const source = ctx.createBufferSource()
+        source.buffer = noise
+        source.loop = true
+        const filter = ctx.createBiquadFilter()
+        filter.type = 'lowpass'
+        filter.frequency.value = 1560
+        const rain = ctx.createGain()
+        rain.gain.value = 0.047
+        source.connect(filter).connect(rain).connect(this.main)
+        source.start()
+        this.pending.forEach(sound => this.play(sound))
+        this.pending = []
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {})
+    } catch {
+      this.muted = true
+    }
+  }
+
+  setMuted(muted) {
+    this.muted = muted
+    if (!muted) this.unlock()
+    if (this.ctx) this.main.gain.setTargetAtTime(muted ? 0 : 0.52, this.ctx.currentTime, 0.018)
+  }
+
+  pause(hidden) {
+    this.paused = hidden
+    if (!this.ctx) return
+    if (hidden) this.ctx.suspend().catch(() => {})
+    else this.unlock()
+  }
+
+  tone(from, to, start, length, volume, type = 'sine') {
+    const ctx = this.ctx
+    const t = start + ctx.currentTime
+    const node = ctx.createOscillator()
+    const env = ctx.createGain()
+    node.type = type
+    node.frequency.setValueAtTime(from, t)
+    node.frequency.exponentialRampToValueAtTime(to, t + length)
+    env.gain.setValueAtTime(0.0001, t)
+    env.gain.exponentialRampToValueAtTime(volume, t + 0.005)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    node.connect(env).connect(this.main)
+    node.start(t)
+    node.stop(t + length + 0.02)
+  }
+
+  hit(hz, start, duration, volume) {
+    const ctx = this.ctx
+    const source = ctx.createBufferSource()
+    source.buffer = this.noise
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = hz
+    const env = ctx.createGain()
+    const t = start + ctx.currentTime
+    env.gain.setValueAtTime(volume, t)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    source.connect(filter).connect(env).connect(this.main)
+    source.start(t)
+    source.stop(t + duration)
+  }
+
+  play(sound) {
+    if (this.muted || this.paused) return
+    if (!this.ctx) {
+      if (sound === 'wood' && !this.pending.length) this.pending.push(sound)
+      return
+    }
+    switch (sound) {
+      case 'light':
+        this.hit(3400, 0, 0.057, 0.54)
+        this.tone(810, 350, 0, 0.054, 0.21, 'triangle')
+        this.hit(1750, 0.062, 0.081, 0.34)
+        break
+      case 'wood':
+        this.hit(670, 0, 0.165, 0.49)
+        this.tone(167, 82, 0, 0.26, 0.59)
+        this.tone(267, 139, 0.017, 0.096, 0.19)
+        this.hit(340, 0.103, 0.061, 0.29)
+        break
+      case 'coins':
+        for (const [i, pitch] of [1138, 1354, 1016, 1660].entries()) {
+          const time = i * 0.079
+          this.hit(4800, time, 0.076, 0.134)
+          this.tone(pitch, pitch * 0.985, time, 0.347, 0.124)
+          this.tone(2.31 * pitch, 2.29 * pitch, time, 0.168, 0.046)
+        }
+        break
+      case 'clue':
+        this.tone(523, 523, 0, 0.27, 0.12)
+        this.tone(784, 784, 0.091, 0.44, 0.104)
+        break
+      case 'bell':
+        this.tone(988, 987, 0, 1.39, 0.22)
+        this.tone(1978, 1976, 0, 0.87, 0.088)
+        break
+      case 'weight':
+        this.tone(388, 312, 0, 0.11, 0.18)
+        this.tone(1520, 1510, 0.012, 0.19, 0.047)
+        this.hit(1690, 0, 0.08, 0.22)
+        break
+      case 'ending':
+        for (const [i, pitch] of [110, 165, 220, 262, 392].entries()) {
+          this.tone(pitch, pitch * 0.993, i * 0.157, 2.7, 0.16, 'triangle')
+        }
+        break
+      default:
+        this.hit(1130, 0, 0.065, 0.131)
+        this.tone(311, 209, 0, 0.1, 0.09)
+    }
+  }
+}
