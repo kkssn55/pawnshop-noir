@@ -1,0 +1,56 @@
+// Start with a fresh browser context on each pass. Time the title, then an
+// immediate entrance or one after reading the opening for four seconds.
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { harness, diagnostics } from './setup.mjs'
+
+const { engine, browser, base, close } = await harness()
+const capture = process.env.CAPTURE || 'test-results/loading'
+await mkdir(capture, { recursive: true })
+const stats = []
+try {
+  for (const warmupMs of [0, 4000]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'en-US' })
+    const page = await context.newPage()
+    const { errors, warnings } = diagnostics(page)
+    const requests = []
+    context.on('request', r => {
+      if (/^https?:|^file:/.test(r.url())) requests.push(r.url())
+    })
+    await page.addInitScript(() => {
+      document.addEventListener('click', event => {
+        if (event.target.closest('[data-action=start]')) window.began = performance.now()
+      }, true)
+    })
+    const presented = async () => page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))))
+    await page.goto(base + '?lots=watch,jewel_box,chalice', { waitUntil: 'domcontentloaded' })
+    const button = page.locator('[data-action=start]')
+    await button.waitFor({ state: 'visible' })
+    const titleMs = Math.round(await presented())
+    if (warmupMs) await page.waitForTimeout(warmupMs)
+    await button.click()
+    await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
+    await page.waitForSelector('#scene[data-models~="watch"][data-models~="luca"]')
+    const counterMs = Math.round((await presented()) - await page.evaluate(() => window.began))
+    await page.locator('[data-action=approach]').first().click()
+    await page.locator('[data-action=present]').click()
+    await page.waitForSelector('#game[data-phase=inspect] #patience')
+    const first = new URL(base)
+    assert.ok(requests.every(url => new URL(url).origin === first.origin))
+    const offline = first.protocol === 'file:'
+    const models = requests.map(url => new URL(url).pathname)
+      .filter(path => /\/assets\/(?:models\/.+\.glb|offline\/.+\.js)$/.test(path))
+      .map(path => path.split('/').pop().split('.')[0])
+    assert.deepEqual([...new Set(models)].sort(), ['luca', 'watch'])
+    if (!offline) assert.ok(requests.every(url => !url.includes('assets/offline')))
+    assert.deepEqual(errors, [])
+    const stat = { engine, offline, titleMs, warmupMs, counterMs, models, errors, warnings: [...warnings] }
+    stats.push(stat)
+    console.log({ titleMs, warmupMs, counterMs, models })
+    await context.close()
+  }
+} finally {
+  await writeFile(capture + '/results.json', JSON.stringify(stats, null, 2))
+  await close()
+}

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {
-  group, surface, metal, ring, oval, lathe, rod, cylinder, disc, plaque, thread, batch,
-  disposeObject, TAU
+  group, surface, metal, ring, oval, lathe, rod, disc, plaque, thread, batch,
+  TAU
 } from './craft.js'
 
 function pan(parent, side, gold, bronze) {
@@ -54,42 +54,7 @@ function bag(dish, gold) {
   batch(bag)
 }
 
-function weightSet(parent, weights) {
-  const set = group(parent)
-  const brass = metal(0xdba052, 0.35)
-  const finish = metal(0xffdb87, 0.23)
-  const dark = metal(0x61391a, 0.49)
-  // Stack counts in four columns. Tall stacks flatten slightly to fit the pan.
-  for (const [index, grams] of [10, 5, 2, 1].entries()) {
-    const count = weights.filter(w => w === grams).length
-    if (count === 0) continue
-    const x = [-0.175, 0.16, -0.127, 0.122][index], z = [-0.161, -0.127, 0.188, 0.171][index]
-    const r = [0.183, 0.14, 0.115, 0.094][index]
-    const h = Math.min(0.24 + grams * 0.014, 0.72 / count)
-    for (let j = 0; j < count; j++) {
-      const y = j * h
-      cylinder(set, brass, x, y + h * 0.49, z, r * 0.91, r, h * 0.96, 28)
-      cylinder(set, dark, x, y + h * 0.08, z, r * 1.014, r * 1.035, h * 0.13, 28)
-      cylinder(set, finish, x, y + h * 0.91, z, r * 0.917, r * 0.926, h * 0.12, 28)
-    }
-    cylinder(set, dark, x, count * h + 0.031, z, r * 0.27, r * 0.34, 0.086)
-    oval(set, finish, x, count * h + 0.09, z, r * 0.54, 0.048, r * 0.54)
-  }
-  return batch(set)
-}
-
-function mountWeights(dish) {
-  let weights = null, key = ''
-  return values => {
-    const nextKey = values.join()
-    if (key === nextKey) return
-    if (weights) disposeObject(weights)
-    weights = values.length ? weightSet(dish, values) : null
-    key = nextKey
-  }
-}
-
-export function makeScale() {
+export function makeScale(empty = false) {
   const root = new T.Group()
   const base = group(root, 0, -0.1, 0)
   base.rotation.x = 0.171
@@ -140,16 +105,14 @@ export function makeScale() {
   oval(beam, ruby, 0, 0, 0.192, 0.121, 0.121, 0.072)
   const left = pan(beam, -1, gold, bronze)
   const right = pan(beam, 1, gold, bronze)
-  bag(left.dish, gold)
+  if (!empty) bag(left.dish, gold)
   batch(base)
-  const updateWeights = mountWeights(right.dish)
   return {
-    root,
+    root, dish: right.dish,
     update(state) {
       beam.rotation.z = state.angle
       left.pivot.rotation.z = right.pivot.rotation.z = -state.angle - state.speed * 0.043
       ruby.emissive.set(state.difference ? 0x70100b : 0x27c593)
-      updateWeights(state.weights)
     }
   }
 }
@@ -172,26 +135,24 @@ export function externalScale(root) {
       const origin = center.clone()
       origin.x += side * size.x * 0.34
       const hit = new T.Raycaster(origin, new T.Vector3(0, -1, 0)).intersectObject(pan || root, true)[0]
-      if (!hit) return null
-      point = parent.worldToLocal(hit.point)
+      const below = new T.Vector3(origin.x, center.y - size.y * 0.26, center.z)
+      point = parent.worldToLocal(hit ? hit.point : below)
     }
     const mount = group(parent)
     if (point) mount.position.copy(point)
     // Undo the imported file's units, including non-uniform parent scales.
     const units = parent.getWorldScale(new T.Vector3())
-    mount.scale.setScalar(Math.min(1, size.x / 4.1)).divide(units)
+    mount.scale.setScalar(root.userData.calibrated ? 1 : Math.min(1, size.x / 4.1)).divide(units)
     return mount
   }
   const cargo = anchor(-1)
-  const weights = anchor(1)
+  const dish = anchor(1)
   if (cargo) bag(cargo, metal(0xfad079, 0.256))
-  const updateWeights = weights && mountWeights(weights)
   return {
-    root,
+    root, dish,
     update(state) {
       beam.rotation.z = rest[0] + state.angle
       dishes.forEach((dish, i) => { dish.rotation.z = rest[i + 1] - state.angle })
-      updateWeights?.(state.weights)
     }
   }
 }

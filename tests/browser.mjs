@@ -1,336 +1,373 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { once } from 'node:events'
-import { chromium, webkit, firefox } from 'playwright'
-import { serve } from '../tools/serve.mjs'
+import { harness, diagnostics } from './setup.mjs'
+import { pools } from '../src/game/catalog.js'
 import { fixture } from './fixture.mjs'
 
-const engine = process.env.BROWSER || 'chromium'
-const driver = { chromium, firefox, webkit }[engine]
-const server = serve().listen(0, '127.0.0.1')
-await once(server, 'listening')
-const base = process.env.GAME_URL || 'http://127.0.0.1:' + server.address().port + '/'
+const { engine, browser, base, close } = await harness()
 const capture = process.env.CAPTURE || 'test-results/' + engine
 await mkdir(capture, { recursive: true })
-const browser = await driver.launch({
-  executablePath: process.env.BROWSER_BIN ||
-    (engine === 'chromium' && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : driver.executablePath()),
-  headless: process.env.HEADLESS !== 'false',
-  args: engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : []
-})
-const results = []
-const failures = []
+const results = [], failures = []
+const trust = ['cut', 'refuse', 'confront']
+const lots = [
+  [
+    ['seconds', 'powder', 'crack', 'serial'],
+    ['lock', 'crest', 'port', 'wax', 'stolen'],
+    ['blood', 'time', 'fiber', 'sign', 'brine', 'vault']
+  ], [
+    ['glass', 'wick', 'lamp_oil', 'rota'],
+    ['plate', 'cord', 'blade_dye', 'blade_crown', 'manifest'],
+    ['monogram', 'ring_blood', 'ring_dye', 'pass', 'jade', 'glove']
+  ], [
+    ['lens', 'flash', 'film', 'bulb'],
+    ['label', 'lot', 'violet', 'bottle_dye', 'stopper'],
+    ['ruby_seal', 'cord_end', 'silk_cut', 'ball_time', 'rouge', 'pass_dye']
+  ]
+]
+const runs = {
+  desktop: { choices: trust, ending: 'trust' },
+  mobile: { mobile: true, locale: 'ko-KR', choices: ['buy', 'cut', 'blind'], ending: 'bankrupt' },
+  second: { variant: 1, choices: ['refuse', 'buy', 'confront'], ending: 'traitor' },
+  third: { variant: 2, choices: trust, ending: 'trust', locale: 'ko-KR' },
+  touch2: { mobile: true, locale: 'en-US', variant: 1, choices: trust, ending: 'trust' },
+  touch3: { mobile: true, locale: 'ko-KR', variant: 2, choices: trust, ending: 'trust' },
+  early: { early: true, choices: ['buy', 'refuse', 'confront'], ending: 'traitor', locale: 'fr-FR' },
+  expiry: { expire: true, choices: ['refuse', 'refuse', 'blind'], ending: 'bankrupt' },
+  fallback: { models: 'absent', choices: trust, ending: 'trust' },
+  glb: { models: 'custom', choices: trust, ending: 'trust' },
+  legacy: { models: 'legacy', choices: trust, ending: 'trust' }
+}
 
-async function run(name, { mobile, models, broken, choices, ending, slow = false }) {
-  const viewport = mobile ? { width: 390, height: 844 } : { width: 1366, height: 820 }
-  const context = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile && engine !== 'firefox' })
-  const errors = []
-  const warnings = []
-  const loaded = new Set()
+async function run(name, { mobile = false, variant = 0, choices, ending, locale = 'en-US', models = 'drive', early, expire }) {
+  const [width, height] = (process.env.VIEWPORT || (mobile ? '390x844' : '1280x760')).split('x').map(Number)
+  const viewport = { width, height }
+  const ko = locale.startsWith('ko')
+  const paced = !!process.env.PACED
+  const shots = process.env.SHOTS !== '0'
+  const context = await browser.newContext({ viewport, locale, hasTouch: mobile, isMobile: mobile && engine !== 'firefox' })
   const page = await context.newPage()
-  page.setDefaultTimeout(21000)
-  page.on('pageerror', error => errors.push(error.message))
-  page.on('console', message => {
-    if (message.type() === 'error') errors.push(message.text())
-    if (message.type() === 'warning') warnings.push(message.text())
-  })
-  // Count real node starts. Leave the native graph and sound output intact.
-  await page.addInitScript(() => {
-    window.audioStarts = { notes: 0, buffers: 0 }
-    for (const [Node, key] of [[OscillatorNode, 'notes'], [AudioBufferSourceNode, 'buffers']]) {
-      const start = Node.prototype.start
-      Node.prototype.start = function (...args) {
-        window.audioStarts[key]++
-        return start.apply(this, args)
-      }
-    }
-  })
-  const audio = () => page.evaluate(() => window.audioStarts)
-  if (broken) {
-    const invalid = fixture()
-    invalid.writeUInt32LE(42, 8)
-    await context.route('**/models/*.glb', route => {
-      const slot = route.request().url().split('/').at(-1)
-      if (slot === 'item_1.glb') return route.fulfill({ status: 404, body: 'Not found' })
-      if (slot === 'cat_2.glb') return route.fulfill({ contentType: 'text/html', body: '<html></html>' })
-      return route.fulfill({ contentType: 'model/gltf-binary', body: invalid })
-    })
-  }
-  if (models && !base.startsWith("file:")) {
-    const glb = fixture()
-    await context.route('**/models/*.glb', route => route.fulfill({
-      contentType: 'model/gltf-binary', body: route.request().url().endsWith('/scale.glb') ? fixture(true) : glb
-    }))
-  }
-
+  const { errors, warnings } = diagnostics(page)
+  const loaded = new Set(), timing = []
+  const lineup = pools.map(list => list[variant])
+  const url = base + '?lots=' + lineup.map(c => c.model).join(',')
+  page.setDefaultTimeout(18000)
+  const start = performance.now()
+  let measured, mainTime, duration, readMs = 0
+  const elapsed = () => Number(((performance.now() - (measured ?? start)) / 1000).toFixed(2))
+  const log = (...txt) => console.log(engine, name, elapsed() + 's', ...txt)
   const one = selector => page.locator(selector).first()
-  const action = value => `[data-action="${value}"]:visible`
   const press = async selector => {
     const el = one(selector)
-    await el.waitFor({ state: 'visible' })
     if (mobile) await el.tap()
     else await el.click()
   }
-  const click = key => press(action(key))
+  const click = action => press(`[data-action="${action}"]:visible`)
   const phase = value => page.waitForSelector(`#game[data-phase="${value}"]`)
-  const checkViewport = async () => {
-    const { viewport, buffer } = await page.evaluate(() => {
-      const gl = document.getElementById('scene').getContext('webgl2')
-      return {
-        viewport: Array.from(gl.getParameter(gl.VIEWPORT)),
-        buffer: [0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight]
-      }
-    })
-    assert.deepEqual(viewport, buffer, 'WebGL viewport must match the drawing buffer')
+  const key = name => page.keyboard.press(name)
+  const time = ms => page.waitForTimeout(ms)
+  const read = async (...selectors) => {
+    if (!paced) return
+    const copy = (await Promise.all(selectors.map(s => page.locator(s).allInnerTexts()))).flat().join(' ').trim()
+    const units = ko ? Array.from(copy).length : copy.split(/\s+/).length
+    const ms = Math.round(60000 * units / (ko ? 560 : 230))
+    readMs += ms
+    await time(ms)
   }
-  const snap = async title => {
-    await page.waitForTimeout(335)
-    await checkViewport()
-    const overflow = await page.evaluate(() => [...document.querySelectorAll('button')].filter(el => {
-      if (el.closest('[hidden]') || el.offsetWidth === 0) return false
-      const r = el.getBoundingClientRect()
-      return r.left < -1 || r.right > innerWidth + 1
-    }).map(el => el.textContent.trim()))
-    assert.deepEqual(overflow, [], 'Offscreen buttons: ' + overflow.join(', '))
+  const shot = async (title, force = false) => {
+    if (!shots && !force) return
+    await page.evaluate(() => document.fonts.ready)
+    await time(title === 'title' ? 950 : 295)
     await page.screenshot({ path: `${capture}/${name}-${title}.png` })
+    const doc = { title: 'opening', 'counter-watch': 'counter', away: 'after-hours', crest: 'uv' }[title]
+    if (process.env.DOCS && doc && name === 'desktop') {
+      await page.screenshot({ path: `docs/${doc}.jpg`, type: 'jpeg', quality: 90 })
+    }
   }
-  const note = i => press(`[data-action="note"][data-index="${i}"]`)
-  const marker = id => `[data-clue="${id}"]`
-  const loadSlots = async slots => {
-    if (broken) assert.equal(await one('#scene').getAttribute('data-models'), '')
-    if (!models) return
-    for (const slot of slots) {
+  const checkView = async () => {
+    const { viewport, buffer, offscreen } = await page.evaluate(() => {
+      const gl = document.getElementById('scene').getContext('webgl2')
+      const offscreen = [...document.querySelectorAll('#board button')].filter(el => {
+        if (el.offsetWidth === 0 || el.closest('[hidden]') || el.closest('[inert]')) return false
+        const r = el.getBoundingClientRect()
+        return r.left < -2 || r.right > innerWidth + 2 || r.top < -2 || r.bottom > innerHeight + 2
+      }).map(el => el.textContent.trim() || el.id)
+      return { viewport: Array.from(gl.getParameter(gl.VIEWPORT)), buffer: [0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight], offscreen }
+    })
+    assert.deepEqual(viewport, buffer)
+    assert.deepEqual(offscreen, [], 'controls outside the screen')
+  }
+  const slots = async (...names) => {
+    if (models === 'absent') return
+    for (const slot of names) {
       await page.waitForSelector(`#scene[data-models~="${slot}"]`)
       loaded.add(slot)
     }
   }
-  const collect = async id => {
-    await press(marker(id))
-    await one(marker(id)).waitFor({ state: 'hidden' })
-    if (slow) {
-      // Leave time for both the note and the customer’s reply, then ask
-      // the optional follow-up. This measures a reading-paced run only.
-      await page.waitForTimeout(7700)
-      await click('ask')
-      await page.waitForTimeout(5800)
+  const title = async () => {
+    await page.goto(url, { waitUntil: 'load' })
+    await phase('opening')
+    assert.equal(await one('html').getAttribute('lang'), ko ? 'ko' : 'en')
+    if (mobile && width < height) {
+      await page.waitForSelector('#orientation', { state: 'visible' })
+      assert.match(await one('#orientation').innerText(), /가로로 전환해서 플레이할 시 더 재밌습니다|Rotate to landscape for the best experience/)
+      await shot('rotate')
+      await page.waitForSelector('#orientation', { state: 'hidden', timeout: 3600 })
     }
-  }
-  const rotateTo = async index => {
-    await note(index)
-    await click('focus')
-  }
-  const startTime = Date.now()
-  const log = text => console.log(`[${name}] ${text} (${Math.round((Date.now() - startTime) / 100) / 10}s)`)
-  try {
-    await page.goto(base, { waitUntil: 'load' })
-    assert.equal(await one('#unsupported').isVisible(), false, 'WebGL 2 is required')
-    await phase('inspect')
-    await page.evaluate(() => document.fonts.ready)
-    await loadSlots(['cat_1', 'item_1'])
-    await snap('01-arrival')
-    await click('offer')
-    assert.ok(await one('#tip').isVisible(), 'early offers should instead give a hint')
-    const wood = await audio()
-    assert.ok(wood.notes >= 2 && wood.buffers >= 3, 'counter impact and rain after first input')
-    await click('sound')
-    assert.deepEqual(await audio(), wood, 'muting emits no sound')
-    assert.equal(await one('#sound').getAttribute('aria-pressed'), 'false')
-    await click('sound')
-    assert.ok((await audio()).buffers >= wood.buffers + 2, 'switch click on unmute')
+    await shot('title')
     await click('menu')
-    await click('en')
-    assert.equal(await one('html').getAttribute('lang'), 'en')
-    await snap('controls')
-    if (!models) await click('ko')
+    await click(ko ? 'en' : 'ko')
+    assert.equal(await one('html').getAttribute('lang'), ko ? 'en' : 'ko')
+    await click(ko ? 'ko' : 'en')
     await click('close')
-    await click('ask')
-    log('arrival and settings')
-    if (slow) await page.waitForTimeout(8300)
-
-    if (mobile && engine === 'chromium') {
-      // Physical touch events exercise pointer capture, drag and two-finger zoom.
-      const cdp = await context.newCDPSession(page)
-      const dispatch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
-      const touch = (x, id) => ({ x, y: 454, id, force: 0.8 })
-      await dispatch('touchStart', [touch(122, 1), touch(253, 2)])
-      await dispatch('touchMove', [touch(86, 1), touch(301, 2)])
-      await dispatch('touchEnd', [])
-      await snap('pinch')
-      await click('reset-view')
-      await dispatch('touchStart', [touch(108, 1)])
-      for (const x of [120, 159, 208, 268]) await dispatch('touchMove', [touch(x, 1)])
-      await dispatch('touchEnd', [])
-    } else if (!mobile) {
-      await page.mouse.move(580, 465)
-      await page.mouse.wheel(0, -269)
-      await page.waitForTimeout(200)
-      await snap('zoom')
-      await click('reset-view')
-      await page.mouse.move(548, 465)
-      await page.mouse.down()
-      await page.mouse.move(893, 467, { steps: 5 })
-      await checkViewport()
-      await page.mouse.up()
-    } else await click('flip')
-
-    await one(marker('crack')).waitFor()
-    assert.ok(!(await one(marker('serial')).isVisible()))
-    await collect('crack')
-    await click('uv')
-    await one(marker('serial')).waitFor()
-    await snap('01-uv')
-    await collect('serial')
-    await note(1)
+    await click('sound')
+    await click('sound')
+  }
+  const face = async c => {
+    // Reset to the actual front with the same two flips a player can make.
+    const [x, y, z] = c.n
+    await key('r')
+    await key('f')
+    if (z < -0.75) return
+    await key('f')
+    const step = y > 0.72 ? 'ArrowDown' : y < -0.72 ? 'ArrowUp' :
+      x > 0.72 ? 'ArrowLeft' : x < -0.72 ? 'ArrowRight' : null
+    if (step) for (let i = 0; i < 4; i++) await key(step)
+  }
+  const collect = async (c, i, count) => {
+    if (c.uv && !(await one('#game').getAttribute('class'))?.includes('ultraviolet')) await click('uv')
+    if (c.id === 'crest' && models === 'drive') await face({ n: [0, 0, 1] })
+    else await face(c)
+    if (c.micro) await click('zoom')
+    const selector = `[data-clue="${c.id}"]`
+    await one(selector).waitFor({ state: 'visible', timeout: 6000 })
+    if (paced) await time(1280)
+    if (process.env.ALL_SHOTS || ['serial', 'crest', 'vault', 'blood'].includes(c.id)) await shot(c.id)
+    await press(selector)
+    await page.waitForSelector('dialog.note[open]', { timeout: 4500 })
+    assert.equal(await one('#modal-title').innerText(), c.title[ko ? 'ko' : 'en'])
+    await read('.exhibit p', 'blockquote', '[data-action=probe]')
+    if (i === 0 && !paced) await shot('exhibit-' + c.id)
+    await click('probe')
+    await read('blockquote')
     await click('close')
-    await click('offer')
-    await click('close')
-    assert.equal(await page.locator('#ledger .known').count(), 2)
-
-    async function settle(index) {
-      await click('offer')
-      await phase('offer')
-      const cash = await one('#funds strong').innerText()
-      assert.equal((await one('.offer .totals').innerText()).trim(), cash)
-      if (index === 2) assert.equal(await one('.offer-btn small').isVisible(), Number(cash.replace(/[$,]/g, '')) <= 1100)
-      await snap('0' + (index + 1) + '-offer')
-      if (slow) await page.waitForTimeout(6650)
-      const notes = (await audio()).notes
-      await press(`[data-choice="${choices[index]}"]`)
-      await phase('receipt')
-      if (!['refuse', 'confront'].includes(choices[index])) {
-        assert.ok((await audio()).notes >= notes + 8, 'coins for a purchase')
-      }
-      assert.equal(await page.locator('#ledger .known').count(), 0)
-      await snap('0' + (index + 1) + '-settled')
-      if (slow) await page.waitForTimeout(5650)
-      await click('next')
-      log('settled ' + choices[index])
+    if (i === count - 3 && !await page.locator('[data-action=witness]').count()) {
+      await page.waitForSelector('#incident', { timeout: 3200 })
     }
-    await settle(0)
+    if (await one('#incident').isVisible()) {
+      await click('intercept')
+      await one('[data-action=witness]').waitFor({ state: 'visible' })
+      if (paced) await read('#tip')
+    }
+    log(c.id, 'clock', await one('#patience').innerText())
+  }
+  const playCase = async (item, i) => {
+    const mark = elapsed()
+    await phase('intro')
+    await slots(item.character, item.model)
+    await shot('visitor-' + item.character)
+    await read('#dialogue p', '.approach')
+    await press(`[data-action="approach"][data-index="${i % 2}"]`)
+    await read('#dialogue p', '.present')
+    await click('present')
     await phase('inspect')
-    await loadSlots(['cat_2', 'item_2'])
-    await snap('02-arrival')
-    await click('ask')
-    if (slow) await page.waitForTimeout(8100)
-    await collect('lock')
-    await rotateTo(1)
-    await one(marker('crest')).waitFor()
-    await snap('02-crest')
-    await collect('crest')
-    if (mobile) await page.setViewportSize({ width: 844, height: 390 })
-    await rotateTo(2)
-    await one(marker('stolen')).waitFor()
-    await snap('02-stolen')
-    await collect('stolen')
-    await settle(1)
-    if (mobile) await page.setViewportSize(viewport)
+    await checkView()
+    if (models === 'absent') assert.equal(await one('#scene').getAttribute('data-models'), '')
+    log('open', item.model)
+    assert.equal(await page.locator('#ledger .clue').count(), 0)
+    assert.doesNotMatch(await one('#ledger').innerText(), /0\s*\/\s*\d/)
+    await shot('counter-' + item.model)
+    await read('#dialogue p', '#dialogue .text-btn')
+    if (expire) {
+      await phaseAfterTimeout()
+      await shot('expired-' + i)
+      await click('ultimatum')
+      if (i === 0) return
+    } else {
+      if (!early) {
+        await click('ask')
+        await read('.story p')
+        await click('close')
+        const order = lots[variant][i]
+        assert.equal(order.length, item.clues.length)
+        for (const [index, id] of order.entries()) await collect(item.clues.find(c => c.id === id), index, order.length)
+        assert.equal(await page.locator('#ledger .known').count(), order.length)
+        await checkView()
+        await shot('solved-' + item.model)
+      }
+      await click('offer')
+      for (const [n, q] of item.challenges.entries()) {
+        await page.waitForSelector('dialog.bargain[open]')
+        if (n === 0) await shot('bargain-' + i)
+        await read('dialog h2', 'blockquote', '.options')
+        await press(`[data-action=argue][data-index="${early ? (q.best + 1) % 3 : q.best}"]`)
+        await read('dialog p', 'blockquote')
+        await click('proceed')
+      }
+    }
+    await page.waitForSelector('dialog.offer[open]')
+    await read('dialog p', '.options')
+    await shot('offer-' + i)
+    await press(`[data-choice="${choices[i]}"]`)
+    await phase('receipt')
+    await read('#dialogue p', '#ledger h2', '#ledger .primary')
+    await shot('receipt-' + i)
+    await click('farewell')
+    await read('#dialogue p')
+    await click('next')
+    timing.push({ slot: item.model, seconds: +(elapsed() - mark).toFixed(2) })
+    log('settled', item.model)
+  }
+  const phaseAfterTimeout = () => page.waitForSelector('dialog.expired[open]', { timeout: 71000 })
 
-    await phase('inspect')
-    await loadSlots(['cat_3', 'item_3'])
-    await snap('03-arrival')
-    await click('ask')
-    if (slow) await page.waitForTimeout(7900)
-    if (!mobile && !models) {
-      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
-    } else await rotateTo(0)
-    await collect('vault')
-    await click('reset-view')
-    await click('uv')
-    await one(marker('blood')).waitFor()
-    await snap('03-blood')
-    await collect('blood')
-    await click('flip')
-    await collect('time')
-    await settle(2)
-    await phase('ending')
-    await page.waitForSelector('#ending[data-ending="' + ending + '"]')
-    assert.match(await one('#ending').innerText(), /To be continued in Chapter 1\.\.\./i)
-    if (slow) await page.waitForTimeout(6800)
-    const duration = Math.round((Date.now() - startTime) / 1000)
-    await page.waitForTimeout(350)
-    await snap('ending')
+  const solve = async () => {
+    const fields = () => page.evaluate(() => {
+      const b = document.querySelector('#balance')
+      return { ...b.dataset, round: Number(document.querySelector('#round')?.textContent), left: parseFloat(document.querySelector('#turn-clock')?.textContent) }
+    })
+    let last = 0, guess = 2
+    for (let i = 0; i < 180; i++) {
+      const ui = await fields()
+      if (ui.status === 'won') return
+      assert.equal(ui.status, 'playing', 'Secret deal ' + ui.status)
+      if (ui.round !== last) {
+        log('deal', ui.round)
+        last = ui.round
+        guess = 2
+      }
+      if (ui.gaze !== 'away' || ui.left < 0.75 || ui.tilt === 'level') {
+        await time(115)
+        continue
+      }
+      if (ui.tilt === 'heavy') {
+        await click('undo')
+        guess = Math.max(0, guess - 1)
+      } else {
+        const target = one('#drop-zone')
+        const button = page.locator('[data-good]').nth(guess)
+        const center = ({ x, y, width, height }) => [x + width / 2, y + height / 2]
+        const start = center(await button.boundingBox())
+        const end = center(await target.boundingBox())
+        if (!mobile) {
+          await page.mouse.move(...start)
+          await page.mouse.down()
+          await page.mouse.move(...end, { steps: 4 })
+          await page.mouse.up()
+        } else if (engine === 'chromium') {
+          const cdp = await context.newCDPSession(page)
+          const touch = (type, [x, y]) => cdp.send('Input.dispatchTouchEvent', {
+            type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }]
+          })
+          await touch('touchStart', start)
+          await touch('touchMove', end)
+          await touch('touchEnd', end)
+          await cdp.detach()
+        } else {
+          await button.tap()
+          await target.tap()
+        }
+      }
+      await time(155)
+    }
+    throw Error('Scale never settled')
+  }
+  const bonus = async () => {
     await click('secret')
     await phase('secret')
-    await loadSlots(['scale'])
-    await snap('scale-ready')
-    assert.equal(await page.locator('.teaser').count(), 0)
+    await slots('boss', 'scale', 'fake_gem', 'broken_watch', 'scrap_iron')
+    await read('.brief p', '[data-action=talk]')
+    await click('talk')
+    await read('.brief p')
+    await shot('boss')
     await click('start-balance')
-    assert.equal(await one(action('undo')).isDisabled(), true)
-    assert.equal(await one(action('clear')).isDisabled(), true)
-    await click('menu')
-    const clock = await one('#remaining').innerText()
-    await page.waitForTimeout(1320)
-    assert.equal(await one('#remaining').innerText(), clock)
-    await click('close')
-    if (mobile && process.env.REAL_TIMEOUT) {
-      await page.waitForSelector('.result[open]', { timeout: 68000 })
+    if (process.env.CAUGHT) {
+      await press('[data-good=fake_gem]')
+      await page.waitForSelector('#balance[data-status=caught]')
       assert.equal(await page.locator('.teaser').count(), 0)
-      await snap('timeout')
       await click('retry')
-      log('timeout and retry')
     }
-    await press('[data-weight="2"]')
-    assert.equal(await one(action('undo')).isDisabled(), false)
-    await click('undo')
-    assert.equal(await one('#grams').innerText(), '0 g')
-    await press('[data-weight="5"]')
-    await click('clear')
-    assert.equal(await one('#grams').innerText(), '0 g')
-    // Use only the scale feedback available to the player to find each weight.
-    for (let round = 1; round <= 3; round++) {
-      assert.equal(await one('#round').innerText(), String(round))
-      let steps = 0
-      for (const weight of [10, 5, 2, 1]) {
-        while (/왼쪽|Left side/.test(await one('#balance-message').innerText())) {
-          await press('[data-weight="' + weight + '"]')
-          assert.ok(++steps <= 18)
-        }
-        if (!/오른쪽|Right side/.test(await one('#balance-message').innerText())) break
-        await click('undo')
-      }
-      if (round === 1) await snap('balance')
-      if (round < 3) await page.waitForFunction(n => document.getElementById('round').textContent === String(n + 1), round)
+    if (process.env.REAL_TIMEOUT) {
+      await page.waitForSelector('#balance[data-status=timeout]', { timeout: 71000 })
+      await click('retry')
     }
-    await page.getByText('Scales of the Swindler — Coming to Steam', { exact: true }).waitFor()
-    await page.waitForTimeout(310)
-    await snap('teaser')
+    await page.waitForSelector('#balance[data-gaze=away]')
+    await checkView()
+    await shot('away')
+    await solve()
+    const line = ko ? '주인이 한눈판 사이 물건을 바꿔치기하고, 가짜를 올려 눈속임을 하라. — 《사기꾼의 저울》, 곧 스팀으로 찾아옵니다!'
+      : 'Swap the goods while the boss turns away, stack fake gems on the scale, and get away with the deal. — Scales of the Swindler, coming soon to Steam!'
+    assert.equal(await one('.teaser span').textContent(), line)
+    duration = elapsed()
+    await time(1450)
+    await shot('teaser')
     await click('leave')
     await phase('ending')
-    await click('restart')
-    await phase('inspect')
-    assert.equal(await one('#funds strong').innerText(), '$1,200')
-    assert.equal(await page.locator('#ledger .known').count(), 0)
-    await click('menu')
-    await click('confirm-restart')
-    await click('restart')
-    await phase('inspect')
-    if (models) assert.equal(loaded.size, 7)
+  }
+  try {
+    await page.addInitScript(() => {
+      window.audioStarts = { notes: 0, buffers: 0 }
+      for (const [Node, key] of [[OscillatorNode, 'notes'], [AudioBufferSourceNode, 'buffers']]) {
+        const start = Node.prototype.start
+        Node.prototype.start = function (...args) {
+          window.audioStarts[key]++
+          return start.apply(this, args)
+        }
+      }
+    })
+    if (models !== 'drive') {
+      await context.route('**/models/*.glb', route => {
+        const slot = route.request().url().split('/').at(-1)
+        const legacy = /^(cat|item)_[123]/.test(slot)
+        if (models === 'legacy' && !legacy && /^(watch|jewel_box|chalice|luca|mara|vito)\./.test(slot)) {
+          return route.fulfill({ status: 204 })
+        }
+        if (models === 'absent') {
+          return route.fulfill(slot === 'watch.glb' ? { status: 200, body: 'bad scan' } : { status: 204 })
+        }
+        return route.fulfill({ contentType: 'model/gltf-binary', body: fixture(slot === 'scale.glb') })
+      })
+    }
+    await title()
+    measured = performance.now()
+    await read('#opening p')
+    await click('start')
+    if (mobile) {
+      await page.waitForSelector('#game:not([data-screen=window])')
+      assert.ok(await page.evaluate(() => document.querySelector('#game').clientWidth > document.querySelector('#game').clientHeight))
+    }
+    for (const [i, item] of lineup.entries()) await playCase(item, i)
+    await phase('ending')
+    await page.waitForSelector(`#ending[data-ending="${ending}"]`)
+    assert.equal(await one('#ending h3').textContent(), 'To be continued in Chapter 1...')
+    await read('#ending p')
+    mainTime = duration = elapsed()
+    log('ending', ending)
+    await shot(ending)
+    if (!process.env.NO_BONUS) await bonus()
+    await press('#ending [data-action=restart]')
+    await phase('opening')
+    const audio = await page.evaluate(() => window.audioStarts)
+    assert.ok(audio.notes > 0 && audio.buffers > 0)
     assert.deepEqual(errors, [])
-    log(ending + ', secret completed, restart OK')
-    results.push({ engine, name, ending, duration, paced: slow, choices, models: [...loaded],
-      secret: 'won', timedOutAndRetried: !!(mobile && process.env.REAL_TIMEOUT), audio: await audio(), errors, warnings })
+    results.push({ engine, name, locale, viewport, paced, readingSeconds: readMs / 1000, timing, mainTime, duration,
+      choices, ending, secret: process.env.NO_BONUS ? 'skipped' : 'won', models: [...loaded], audio, errors, warnings: [...warnings] })
+    log('PASS', mainTime, duration)
   } catch (error) {
     console.error(name, error, errors)
+    console.error(await page.evaluate(() => ['html', 'body', '#game', '#board', '#overlay'].map(sel => {
+      const el = document.querySelector(sel)
+      return el && [sel, el.scrollLeft, el.scrollTop, el.getBoundingClientRect().x, el.getBoundingClientRect().y]
+    })).catch(() => {}))
     failures.push(name)
-    await snap('failure').catch(() => {})
+    await shot('failure', true).catch(() => {})
   } finally {
     await context.close()
   }
 }
 
-const runs = {
-  desktop: { mobile: false, choices: ['cut', 'refuse', 'confront'], ending: 'trust', slow: !!process.env.PACED },
-  fallback: { mobile: false, broken: true, choices: ['refuse', 'cut', 'blind'], ending: 'traitor' },
-  mobile: { mobile: true, choices: ['buy', 'cut', 'blind'], ending: 'bankrupt' },
-  glb: { mobile: false, models: true, choices: ['refuse', 'buy', 'confront'], ending: 'traitor' }
-}
-
 try {
-  for (const name of (process.env.RUNS || 'desktop,mobile,glb').split(',')) await run(name, runs[name])
+  for (const name of (process.env.RUNS || 'desktop,mobile,second,third,early').split(',')) await run(name, runs[name])
 } finally {
-  await browser.close()
-  server.close()
+  await close()
   await writeFile(capture + '/results.json', JSON.stringify({ results, failures }, null, 2))
 }
 assert.deepEqual(failures, [])

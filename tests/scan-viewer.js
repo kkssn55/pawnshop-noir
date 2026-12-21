@@ -1,0 +1,140 @@
+// Browser-only test entry point, never included in the playable bundle.
+import * as T from 'three'
+import { Counter } from '../src/scene/room.js'
+import { Balance, GOODS } from '../src/game/balance.js'
+import { pools } from '../src/game/catalog.js'
+
+// Make the WebGL surface participate in compositing, just as it does while
+// inspecting. Otherwise Chromium can skip presenting an occluded canvas.
+document.getElementById('game').dataset.phase = 'inspect'
+for (const el of document.querySelectorAll('#board > :not(#play, #district, .vignette, .shade)')) el.hidden = true
+const scene = document.getElementById('scene')
+if (getComputedStyle(scene).visibility !== 'visible' || !scene.clientWidth) throw Error('Hidden WebGL canvas')
+const counter = new Counter(scene, document.getElementById('room'))
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
+const ms = () => performance.now()
+const describe = root => {
+  if (!root.userData.calibrated) throw Error('Loaded a fallback for ' + root.name)
+  const mesh = root.children[0].children[0]
+  const { map, metalnessMap, roughnessMap, normalMap } = mesh.material
+  const detail = mesh.geometry.userData.pan
+  const indices = mesh.geometry.index.count
+  if (detail && detail.count + detail.full !== indices) throw Error('Bad detail ranges on ' + root.name)
+  const size = new T.Box3().setFromArray(root.userData.bounds).getSize(new T.Vector3())
+  if (mesh.geometry.attributes.tangent || !map || !metalnessMap || !normalMap || !roughnessMap) {
+    throw Error('Invalid tangent or missing PBR maps on ' + root.name)
+  }
+  return {
+    name: root.name, triangles: (detail?.full || indices) / 3,
+    panTriangles: detail ? detail.count / 3 : undefined,
+    mapWidths: [map.image.width, normalMap.image.width, metalnessMap.image.width],
+    size: size.toArray().map(n => +n.toFixed(3))
+  }
+}
+
+async function present(balance, drag = false) {
+  const points = counter.render(0, balance, drag)
+  await nextFrame()
+  await nextFrame()
+  return points
+}
+
+window.inspectScan = async slot => {
+  const item = pools.flat().find(c => c.model === slot)
+  const start = ms()
+  const clues = []
+  let balance = null
+  if (item) {
+    const stage = pools.findIndex(pool => pool.includes(item))
+    await counter.showCase(stage, item)
+  } else {
+    balance = new Balance()
+    balance.goods = [...GOODS]
+    await counter.showScale()
+  }
+  const decoded = ms()
+  await present(balance)
+  const loaded = ms()
+  const slots = scene.dataset.models.split(' ')
+  const models = slots.map(name => describe(counter.room.getObjectByName(name) || counter.evidence.getObjectByName(name)))
+  if (item) {
+    counter.pivot.rotation.set(0, 0, 0)
+    const pivot = counter.pivot
+    // Face every contact point exactly as the physical drag controls do.
+    for (const [i, mark] of counter.marks.entries()) {
+      const c = item.clues[i]
+      const [x, y, z] = mark.normal
+      pivot.rotation.set(Math.asin(y), Math.atan2(-x, z), 0)
+      pivot.updateMatrixWorld(true)
+      const dark = mark.update(counter.camera, 0, 0)
+      const lit = mark.update(counter.camera, 1, 0)
+      if (!!dark === !!c.uv || !lit || lit.facing < 0.999 || lit.x < 0.29 || lit.x > 0.74 ||
+          lit.y < 0.18 || lit.y > 0.84 || mark.ink.geometry.type === 'PlaneGeometry') {
+        throw Error('Invalid clue projection ' + c.id + ' ' + JSON.stringify({ dark, lit }))
+      }
+      const original = mark.ink.getWorldPosition(new T.Vector3())
+      pivot.rotation.y += 2 * Math.PI
+      const gap = original.distanceTo(mark.ink.getWorldPosition(new T.Vector3()))
+      if (gap > 1e-5) throw Error('Pivot drift ' + c.id)
+      clues.push({ id: c.id, uv: !!c.uv, contactTriangles: mark.ink.geometry.attributes.position.count / 3,
+        center: [lit.x, lit.y].map(n => +n.toFixed(4)) })
+    }
+    counter.uv = 1
+    await present(null)
+    counter.pivot.rotation.y += Math.PI / 3
+    await present(null, true)
+  } else {
+    const root = counter.scale.root
+    const top = root.getObjectByName('Pedestal')
+    const anchor = root.getObjectByName('WeightAnchor')
+    const boss = counter.bossHead
+    if (!top || !anchor || boss.name !== 'Head') throw Error('Missing scan rig')
+    const origin = top.getWorldPosition(new T.Vector3())
+    const y = anchor.getWorldPosition(new T.Vector3()).y
+    const face = boss.rotation.y
+    counter.turn = 1
+    balance.angle = -0.22
+    balance.speed = 0.1
+    await present(balance)
+    root.traverse(o => {
+      const detail = o.geometry?.userData.pan
+      if (detail && (o.geometry.drawRange.start !== detail.full ||
+          o.geometry.drawRange.count !== detail.count)) throw Error('Inactive moving detail range on ' + o.name)
+    })
+    if (boss.rotation.y === face || anchor.getWorldPosition(new T.Vector3()).y >= y ||
+        top.getWorldPosition(new T.Vector3()).distanceTo(origin) > 1e-5 ||
+        counter.scale.dish.children[0].children.length !== 3) throw Error('Scale or gaze failed to move')
+  }
+  return { slot, models, clues, decodeMs: Math.round(decoded - start), shownMs: Math.round(loaded - start) }
+}
+
+// Benchmark the same physical scene with and without its secondary index
+// buffers. The app entry point never imports this test-only camera.
+window.profileScale = async () => {
+  const balance = new Balance()
+  balance.goods = [...GOODS]
+  balance.speed = 0.1
+  counter.economy = true
+  const panDetail = counter.panDetail
+  const runs = []
+  for (const reduced of [false, true]) {
+    counter.panDetail = () => panDetail(reduced)
+    const draw = async angle => {
+      balance.angle = angle
+      counter.render(0, balance, false)
+      await nextFrame()
+    }
+    for (let i = 0; i < 4; i++) await draw(i * 0.011)
+    const intervals = []
+    for (let i = 0; i < 20; i++) {
+      const start = ms()
+      await draw(Math.sin(i * 0.63) * 0.16)
+      intervals.push(Math.round((ms() - start) * 10) / 10)
+    }
+    const sorted = intervals.toSorted((a, b) => a - b)
+    const medianMs = Math.round((sorted[9] + sorted[10]) * 5) / 10
+    runs.push({ reduced, triangles: counter.renderer.info.render.triangles, medianMs, intervals })
+  }
+  counter.panDetail = panDetail
+  return runs
+}

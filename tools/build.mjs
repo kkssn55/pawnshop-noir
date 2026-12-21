@@ -1,10 +1,9 @@
 import { resolve } from "node:path"
 import { readFile } from "node:fs/promises"
 import { build } from 'esbuild'
+import { fileURLToPath } from 'node:url'
 
-await build({
-  entryPoints: ['src/main.js'],
-  outfile: 'assets/game.min.js',
+export const bundle = options => build({
   bundle: true,
   plugins: [{
     name: "embedded-draco",
@@ -25,5 +24,10 @@ await build({
   minify: true,
   legalComments: 'inline',
   banner: { js: '/* Pawnshop Noir | Source: src/ | Includes Three.js, MIT (Three-LICENSE.txt) */' },
-  logLevel: 'info'
+  logLevel: 'info',
+  ...options
 })
+
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
+  await bundle({ entryPoints: ['src/main.js'], outfile: 'assets/game.min.js' })
+}

@@ -86,6 +86,14 @@ export class Sound {
     source.stop(t + duration)
   }
 
+  heartbeat(pressure) {
+    if (!this.ctx || this.muted || this.paused) return
+    const gain = 0.08 + pressure ** 2 * 0.38
+    this.tone(113, 47, 0, 0.223, gain)
+    this.tone(134, 53, 0.15, 0.166, gain * 0.7)
+    this.hit(144, 0.008, 0.117, gain * 0.38)
+  }
+
   play(sound) {
     if (this.muted || this.paused) return
     if (!this.ctx) {
@@ -120,7 +128,50 @@ export class Sound {
         this.tone(988, 987, 0, 1.39, 0.22)
         this.tone(1978, 1976, 0, 0.87, 0.088)
         break
-      case 'weight':
+      case 'combo':
+      case 'jackpot':
+        for (const [i, pitch] of [494, 624, 740, 988, 1248].entries()) {
+          this.tone(pitch, pitch * 0.998, i * 0.061, 0.49, 0.146)
+        }
+        if (sound === 'jackpot') {
+          this.play('impact')
+          this.play('ending')
+        }
+        break
+      case 'impact':
+        this.hit(925, 0, 0.26, 0.87)
+        this.hit(1960, 0.063, 0.132, 0.48)
+        this.tone(196, 32, 0.009, 0.42, 0.76, 'triangle')
+        this.tone(963, 455, 0.007, 0.104, 0.29)
+        this.play('coins')
+        break
+      case 'warning':
+        for (const t of [0, 0.21, 0.42]) {
+          this.tone(504, 801, t, 0.144, 0.176, 'triangle')
+          this.hit(1278, t, 0.083, 0.14)
+        }
+        break
+      case 'caught':
+        this.hit(730, 0, 0.39, 0.85)
+        this.tone(289, 49, 0, 0.78, 0.36, 'triangle')
+        this.tone(288, 52, 0.115, 0.9, 0.32, 'triangle')
+        break
+      case 'phone':
+        for (let i = 0; i < 6; i++) this.tone(914, 900, 0.086 * i, 0.15, 0.132, 'triangle')
+        break
+      case 'knock':
+        for (const t of [0, 0.198]) {
+          this.hit(463, t, 0.14, 0.39)
+          this.tone(151, 94, t, 0.12, 0.36)
+        }
+        break
+      case 'horn':
+        for (const t of [0, 0.47]) {
+          this.tone(126, 115, t, 0.471, 0.32, 'triangle')
+          this.tone(190, 184, t, 0.413, 0.274)
+        }
+        break
+      case 'clank':
         this.tone(388, 312, 0, 0.11, 0.18)
         this.tone(1520, 1510, 0.012, 0.19, 0.047)
         this.hit(1690, 0, 0.08, 0.22)

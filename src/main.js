@@ -1,38 +1,52 @@
 import { Counter } from './scene/room.js'
+import { prepareModels } from './scene/models.js'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
-import { Session } from './game/session.js'
+import { BalanceView } from './ui/balance.js'
+import { Display, preference } from './ui/display.js'
+import { $, money } from './ui/markup.js'
+import { Session, initialLanguage } from './game/session.js'
+import { drawCases, incidents } from './game/catalog.js'
 import { Inspection } from './game/inspection.js'
-import { Balance, WEIGHTS } from './game/balance.js'
+import { Balance, GOODS } from './game/balance.js'
 import { Sound } from './sound.js'
 
-const $ = id => document.getElementById(id)
 const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3)
-function preference(key, value) {
-  try {
-    if (value !== undefined) localStorage.setItem('pawnshop.' + key, value)
-    return localStorage.getItem('pawnshop.' + key)
-  } catch {
-    // Sandboxed jam iframes and file URLs can disallow storage.
-    return null
-  }
-}
+const now = () => performance.now()
 
 class Game {
   constructor() {
-    this.hud = new HUD(preference('language') === 'en' ? 'en' : 'ko')
+    this.hud = new HUD(initialLanguage(navigator.language))
+    this.scaleUI = new BalanceView(this.hud)
     this.sound = new Sound(preference('muted') === 'true')
+    this.display = new Display(() => this.resize())
+    this.motion = matchMedia('(prefers-reduced-motion: reduce)')
+    this.lastClock = this.lastFrame = now()
+    this.elapsed = this.slowFrames = this.lastBeat = 0
+    this.bind()
+    this.restart()
+    this.display.sync()
+    this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
+    requestAnimationFrame(() => this.frame())
+  }
+
+  layoutCounter() {
+    if (this.counter) return
     this.counter = new Counter($('scene'), $('room'))
     this.rain = new Rain($('rain'))
     this.inspection = new Inspection($('play'), this.counter,
-      () => this.session.phase === 'inspect' && !this.hud.active, index => this.discover(index))
-    this.motion = matchMedia('(prefers-reduced-motion: reduce)')
-    this.lastFrame = performance.now()
-    this.elapsed = 0
-    this.slowFrames = 0
-    this.bind()
-    this.restart()
-    requestAnimationFrame(() => this.frame())
+      () => this.session.phase === 'inspect' && !this.hud.active, index => this.discover(index), this.display.point)
+  }
+
+  resize() {
+    this.hud.fullscreen(this.display.active)
+    const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + this.display.turned
+    if (size === this.size) return
+    this.size = size
+    this.cancelDrag()
+    this.inspection?.pointers.clear()
+    this.counter?.resize()
+    this.rain?.resize()
   }
 
   bind() {
@@ -42,49 +56,87 @@ class Game {
     document.addEventListener('click', event => {
       const button = event.target.closest('[data-action]')
       if (!button || button.disabled) return
-      // Pointer markers are resolved on pointerup, after differentiating a drag.
+      if (this.hud.active && !this.hud.modal.contains(button)) return
       if (button.dataset.action === 'discover' && event.detail !== 0) return
       this.action(button.dataset.action, button.dataset)
     })
     document.addEventListener('keydown', e => this.key(e))
-    this.hud.modal.addEventListener('cancel', e => {
-      e.preventDefault()
-      this.action(this.hud.active === 'result' ? 'leave' : 'close')
+    $('scrim').addEventListener('click', e => {
+      if (e.target === $('scrim')) this.dismiss()
     })
-    this.hud.modal.addEventListener('click', e => {
-      if (e.target !== this.hud.modal || this.hud.active === 'result') return
-      const r = e.target.getBoundingClientRect()
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) this.action('close')
+    const area = this.hud.balance
+    area.addEventListener('touchstart', e => {
+      if (e.target.closest('[data-good]')) e.preventDefault()
+    }, { passive: false })
+    area.addEventListener('pointerdown', e => this.beginDrag(e))
+    area.addEventListener('pointermove', e => this.drag(e))
+    area.addEventListener('pointerup', e => this.endDrag(e))
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      area.addEventListener(type, e => {
+        if (e.pointerId === this.pointer?.id) this.cancelDrag()
+      })
+    }
+    area.addEventListener('click', e => {
+      const id = e.target.closest('[data-good]')?.dataset.good
+      if (id && !e.detail && !this.hud.active) this.selectGood(id)
     })
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.updateBalance()
+      this.cancelDrag()
       this.sound.pause(document.hidden)
-      this.lastFrame = this.lastBalance = performance.now()
+      this.lastClock = this.lastFrame = now()
     })
-    window.addEventListener('resize', () => {
-      this.counter.resize()
-      this.rain.resize()
-    })
+    window.addEventListener('blur', () => this.cancelDrag())
+  }
+
+  dismiss() {
+    if (['result', 'expired', 'argument'].includes(this.hud.active) ||
+        (this.hud.active === 'offer' && this.session.rushed)) return
+    this.action('close')
   }
 
   restart() {
-    this.session = new Session()
-    this.begin()
+    this.cancelDrag()
+    this.counter?.clear()
+    this.hud.loading(false)
+    const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
+    const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
+    this.session = new Session(drawCases(previous, preset))
+    this.prepareVisit(0)
+    this.hud.close()
+    this.hud.setLight(false)
+    this.hud.tip.hidden = true
+    this.balance = null
+    this.uv = false
+    this.draw()
+  }
+
+  prepareVisit(index) {
+    const c = this.session.lineup[index]
+    if (c) prepareModels([c.character, c.model])
+  }
+
+  async loadScene(pending) {
+    const version = this.counter.version
+    this.hud.loading(true)
+    await pending
+    if (this.counter.version !== version) return
+    this.hud.loading(false)
+    this.lastClock = this.lastFrame = now()
   }
 
   begin() {
-    const { session, hud, counter } = this
-    this.balance = null
-    this.uv = false
+    const { session, hud } = this
     hud.close()
     hud.tip.hidden = true
+    this.uv = false
     hud.setLight(false)
-    counter.showCase(session.index)
+    this.draw()
+    this.layoutCounter()
+    this.loadScene(this.counter.showCase(session.index, session.current))
     this.inspection.reset(session.current.pose)
     this.arrival = 0
-    counter.enter = counter.lift = 0
-    this.draw()
-    this.lastFrame = performance.now()
+    this.counter.enter = this.counter.lift = 0
+    this.lastClock = this.lastFrame = now()
   }
 
   draw() {
@@ -98,6 +150,7 @@ class Game {
     this.sound.play('wood')
     this.hud.game.dataset.phase = 'inspect'
     this.hud.markers.hidden = false
+    this.lastClock = now()
   }
 
   setUV(uv) {
@@ -107,16 +160,36 @@ class Game {
   }
 
   discover(index) {
-    const { session, hud } = this
-    const clue = session.current.clues[index]
-    if (!clue || hud.markButtons[index]?.hidden || hud.active) return
-    if (!session.discover(clue.id, this.uv)) return
-    this.sound.play('clue')
+    this.tick()
+    const { session: s, hud } = this
+    const l = hud.pick
+    const clue = s.current.clues[index]
+    const marker = hud.markButtons[index]
+    if (!clue || !marker || marker.hidden || hud.active || s.phase !== 'inspect') return
+    if (clue.micro && this.inspection.magnification < 1.12) {
+      hud.notify(l('미세한 흔적', 'A tiny trace'), l('확대한 뒤 다시 눌러 보세요.', 'Zoom in, then tap again.'), 'zoom')
+      this.sound.play('click')
+      return
+    }
+    if (!s.discover(clue.id, this.uv, marker.facing, this.inspection.magnification)) return
+    const { fee, precise, multiplier } = s.lastFind
+    const labels = {
+      crest: l('위조 적발', 'Forgery'), stolen: l('장물 적발', 'Stolen'),
+      blood: l('혈흔 확인', 'Blood trace'), wax: l('밀수 적발', 'Contraband'),
+      spill: l('밀수 적발', 'Contraband'), bubbles: l('가짜 보석', 'Fake stone'),
+      sign: l('인장 확인', 'Seal traced'), '09': l('밀수 적발', 'Contraband'),
+      makeup: l('대역 단서', 'Disguise')
+    }
+    const label = labels[clue.art || clue.id]
+    this.sound.play(label ? 'impact' : multiplier > 1 ? 'combo' : 'clue')
     this.counter.mood = 1
-    hud.markButtons[index].hidden = true
-    hud.speak(session)
-    hud.log(session)
-    hud.notify(hud.translate(clue.title), hud.translate(clue.description), 'tick')
+    marker.hidden = true
+    hud.speak(s)
+    hud.log(s)
+    hud.note(s, index, this.counter.marks[index])
+    hud.stamp(label || (precise ? l('정밀 감정', 'Precise') : l('단서 발견', 'Found')),
+      (multiplier > 1 ? '×' + multiplier.toFixed(1) + '  ' : '') + '+' + money(fee),
+      label ? 'red' : 'gold', !!label || multiplier === 2)
   }
 
   openSecret() {
@@ -124,49 +197,166 @@ class Game {
     this.hud.close()
     this.hud.tip.hidden = true
     this.balance = new Balance()
-    this.counter.showScale()
+    this.loadScene(this.counter.showScale())
     this.draw()
-    this.hud.buildBalance(this.balance)
+    this.scaleUI.build(this.balance)
   }
 
   leaveSecret() {
+    this.cancelDrag()
     this.session.leaveSecret()
     this.hud.close()
     this.balance = null
-    this.counter.showCase(this.session.index)
+    this.loadScene(this.counter.showCase(this.session.index, this.session.current))
     this.inspection.reset(this.session.current.pose)
     this.draw()
   }
 
-  updateBalance() {
-    const state = this.balance
-    if (state?.status !== 'playing' || this.hud.active) return
-    const now = performance.now()
-    const round = state.round
-    state.advance((now - this.lastBalance) / 1000)
-    this.lastBalance = now
-    this.hud.readBalance(state)
-    if (state.status === 'won' || state.status === 'lost') {
-      this.sound.play(state.status === 'won' ? 'ending' : 'wood')
-      this.hud.balanceResult(state)
-    } else if (round !== state.round) {
-      this.sound.play('bell')
+  startBalance() {
+    if (this.balance.status !== 'ready') return
+    this.balance.start()
+    this.lastClock = now()
+    this.scaleUI.build(this.balance)
+    this.scaleUI.position(this.counter.dishPoint)
+    this.sound.play('bell')
+  }
+
+  // One clock for frames and pointer events. Never allow a late drop or
+  // discovery just because the next 3D frame has not been rendered yet.
+  tick() {
+    const clock = now()
+    const dt = (clock - this.lastClock) / 1000
+    this.lastClock = clock
+    if (this.hud.active || document.hidden) return
+    const { session: s, hud, balance: b, sound } = this
+    if (s.phase === 'inspect') {
+      const before = s.eventSeen
+      s.advance(dt)
+      hud.inspect(s)
+      if (!before && s.eventSeen) sound.play(incidents[s.current.model].sound)
+      if (s.rushed) {
+        sound.play('caught')
+        this.inspection.pointers.clear()
+        this.counter.lift = s.index === 1 ? 1 : 0
+        hud.game.dataset.phase = 'expired'
+        hud.markers.hidden = true
+        hud.expired(s)
+      } else if (!s.complete) this.beat(1 - s.patience / s.limit)
+    } else if (b?.status === 'playing') {
+      const { gaze, round } = b
+      b.advance(dt)
+      if (round !== b.round) {
+        sound.play('combo')
+        hud.stamp(hud.pick('거래 성사', 'Deal sealed'), b.round + ' / 3', 'gold', true)
+      }
+      if (b.gaze !== gaze && b.status === 'playing') sound.play(b.gaze === 'warning' ? 'warning' : b.gaze === 'away' ? 'light' : 'knock')
+      if (b.gaze === 'warning' || b.remaining < 12) this.beat(1)
+      this.refreshBalance()
     }
   }
 
-  adjust(action) {
-    this.updateBalance()
-    if (!this.balance?.adjust(action)) return
-    this.hud.readBalance(this.balance)
-    this.sound.play('weight')
+  beat(tension) {
+    if (now() - this.lastBeat > 1150 - tension * 676) {
+      this.lastBeat = now()
+      this.sound.heartbeat(tension)
+    }
+  }
+
+  refreshBalance() {
+    const b = this.balance
+    this.scaleUI.read(b)
+    if (b.status === 'playing' || this.hud.active) return
+    this.pointer = null
+    const won = b.status === 'won'
+    this.sound.play(won ? 'jackpot' : 'caught')
+    this.scaleUI.finish(b)
+    this.hud.stamp(won ? this.hud.pick('완전 범죄', 'Clean getaway') :
+      b.status === 'caught' ? this.hud.pick('들켰다', 'Busted') : this.hud.pick('마감', 'Closed'), '', won ? 'gold' : 'red', true)
+  }
+
+  selectGood(id) {
+    this.tick()
+    const b = this.balance
+    if (b?.status !== 'playing' || this.hud.active || this.pointer) return false
+    if (b.carry) {
+      const previous = b.carry
+      this.cancelDrag()
+      if (previous === id) return false
+    }
+    const taken = b.pick(id)
+    this.refreshBalance()
+    if (taken) this.sound.play('click')
+    return taken
+  }
+
+  beginDrag(e) {
+    const button = e.target.closest('[data-good]')
+    if (!button || e.button !== 0 || !e.isPrimary || this.pointer) return
+    if (!this.selectGood(button.dataset.good)) return
+    button.setPointerCapture(e.pointerId)
+    this.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+  }
+
+  drag(e) {
+    const p = this.pointer
+    if (!p || e.pointerId !== p.id) return
+    p.moved ||= Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5
+    if (p.moved) this.scaleUI.drag(this.display.point(e), e)
+  }
+
+  endDrag(e) {
+    const p = this.pointer
+    if (!p || e.pointerId !== p.id) return
+    this.pointer = null
+    // A stationary tap selects. Tap the pan to place, or tap again to cancel.
+    if (p.moved || this.scaleUI.contains(e)) this.drop(this.scaleUI.contains(e))
+  }
+
+  cancelDrag() {
+    this.pointer = null
+    if (!this.balance?.carry) return
+    this.balance.cancel()
+    this.scaleUI.read(this.balance)
+  }
+
+  drop(onDish) {
+    this.tick()
+    if (this.balance?.status !== 'playing' || this.hud.active) return
+    if (this.balance.drop(onDish)) this.sound.play('clank')
+    this.refreshBalance()
   }
 
   action(action, data = {}) {
     const { session: s, hud, sound, inspection } = this
-    const t = hud.translate
-    const l = hud.pick
-    if (s.phase === 'arrival' && !['sound', 'menu'].includes(action)) this.finishArrival()
+    const t = hud.translate, l = hud.pick
+    const modal = hud.active
+    this.tick()
+    if (hud.active && !modal) return
     switch (action) {
+      case 'start':
+        if (s.phase !== 'opening') return
+        if (this.display.mobile) this.display.enter()
+        s.start()
+        preference('last-lots', s.lineup.map(c => c.model).join(','))
+        sound.play('bell')
+        this.begin()
+        return
+      case 'fullscreen':
+        if (this.display.active) this.display.exit()
+        else this.display.enter()
+        return
+      case 'approach':
+        s.approach(Number(data.index))
+        hud.speak(s)
+        this.counter.mood = 1
+        sound.play('click')
+        return
+      case 'present':
+        if (hud.busy) return
+        s.present()
+        this.arrival = 0
+        this.draw()
+        return
       case 'sound':
         sound.setMuted(!sound.muted)
         preference('muted', String(sound.muted))
@@ -174,30 +364,36 @@ class Game {
         sound.play('light')
         return
       case 'menu':
-        this.updateBalance()
-        if (hud.active === 'result') return
+        this.cancelDrag()
+        this.inspection?.pointers.clear()
         sound.play('click')
         hud.menu(!!this.balance)
         return
       case 'ko':
       case 'en':
         hud.lang = action
-        preference('language', action)
-        this.counter.lastFrame = null
+        if (this.counter) this.counter.lastFrame = null
         this.draw()
-        if (this.balance) hud.buildBalance(this.balance)
+        if (this.balance) {
+          this.scaleUI.build(this.balance)
+          this.scaleUI.position(this.counter.dishPoint)
+        }
         hud.menu(!!this.balance)
         return
       case 'close':
-        if (s.phase === 'offer') {
-          s.takeBack()
-          hud.game.dataset.phase = 'inspect'
-        }
+        s.takeBack()
         hud.close()
-        this.lastBalance = this.lastFrame = performance.now()
+        hud.game.dataset.phase = s.phase
+        this.lastClock = this.lastFrame = now()
         return
       case 'confirm-restart': hud.confirmRestart(); return
       case 'restart': this.restart(); return
+      case 'farewell':
+        s.farewell()
+        hud.speak(s)
+        hud.log(s)
+        sound.play('click')
+        return
       case 'next':
         if (s.phase !== 'receipt') return
         s.next()
@@ -213,82 +409,140 @@ class Game {
       case 'retry':
         this.balance = new Balance()
         hud.close()
+        this.balance.talk()
         this.startBalance()
         return
-      case 'start-balance': this.startBalance(); return
-      case 'weight': this.adjust(Number(data.weight)); return
+      case 'talk':
+        this.balance.talk()
+        this.scaleUI.build(this.balance)
+        sound.play('click')
+        return
+      case 'start-balance': if (!hud.busy) this.startBalance(); return
+      case 'drop': this.drop(true); return
       case 'undo':
-      case 'clear': this.adjust(action); return
-      case 'settle':
+        if (this.balance?.status !== 'playing') return
+        if (this.balance.undo()) sound.play('clank')
+        this.refreshBalance()
+        return
+      case 'ultimatum':
+        s.ultimatum()
+        hud.close()
+        hud.urgent(false)
+        hud.game.dataset.phase = s.phase
+        if (s.phase === 'offer') hud.offer(s)
+        else this.begin()
+        return
+      case 'argue':
+        s.argue(Number(data.index))
+        sound.play(s.answer === s.challenge.best ? 'coins' : 'knock')
+        hud.bargain(s)
+        return
+      case 'proceed':
+        s.proceed()
+        if (s.phase === 'offer') hud.offer(s)
+        else hud.bargain(s)
+        return
+      case 'settle': {
         if (!s.settle(data.choice)) return
+        this.prepareVisit(s.index + 1)
         hud.close()
         this.setUV(false)
         inspection.reset(s.current.pose)
         this.counter.mood = 1
-        sound.play(s.history.at(-1).choice.cost ? 'coins' : 'wood')
+        const won = data.choice === 'cut' || (s.index === 1 && data.choice === 'refuse' && s.proof)
+        sound.play(won ? 'impact' : s.history.at(-1).choice.cost ? 'coins' : 'wood')
+        if (won) hud.stamp(data.choice === 'cut' ? l('감가 성공', 'Price cut') : l('위조 적발', 'Forgery'),
+          '+' + money(s.history.at(-1).net), 'red', true)
         this.draw()
         return
+      }
     }
+    if (s.phase === 'arrival') this.finishArrival()
     if (s.phase !== 'inspect') return
     switch (action) {
       case 'ask':
+      case 'probe': {
+        const topic = action === 'probe' ? hud.lastNote : s.topic
+        if (!s.ask(topic)) return
         hud.tip.hidden = true
-        s.ask()
         hud.speak(s)
+        if (action === 'probe') {
+          const i = s.current.clues.indexOf(topic)
+          hud.note(s, i, this.counter.marks[i])
+        } else {
+          hud.open('story', hud.title(t(s.current.name), t(topic.question)) +
+            `<p>${t(topic.story)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
+        }
         this.counter.mood = 1
         sound.play('click')
         break
+      }
+      case 'intercept':
+        if (!s.seizeChance()) return
+        sound.play('combo')
+        hud.log(s)
+        hud.notify(t(incidents[s.current.model].title) + '  +$20', t(incidents[s.current.model].result))
+        break
+      case 'witness': {
+        if (!s.witness) return
+        const record = incidents[s.current.model]
+        hud.open('story', hud.title(l('사건 기록', 'Incident note'), t(record.title)) +
+          `<p>${t(record.result)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
+        break
+      }
       case 'lamp': this.setUV(false); break
       case 'uv': this.setUV(true); break
       case 'flip': inspection.flip(); sound.play('click'); break
       case 'zoom':
-        if (inspection.magnification > 1.1) inspection.magnification = 1
-        else inspection.zoomBy(1.48)
+        if (inspection.magnification > 1.11) inspection.magnification = 1
+        else inspection.magnification = this.counter.compact ? 1.29 : 1.4
         break
       case 'reset-view': inspection.reset(s.current.pose); break
       case 'note': {
-        const c = s.current.clues[Number(data.index)]
-        hud.note(c, s.found.has(c.id))
+        const i = Number(data.index)
+        hud.note(s, i, this.counter.marks[i])
         break
       }
-      case 'focus':
-        hud.close()
-        inspection.face(this.counter.marks.find(mark => mark.id === hud.lastNote.id)?.normal || hud.lastNote.n)
-        this.setUV(!!hud.lastNote.uv)
+      case 'hint': {
+        const next = s.current.clues.find(c => !s.found.has(c.id))
+        if (next) hud.notify(l('감정사의 직감', 'Appraiser’s instinct'), t(next.hint), 'tip')
         break
+      }
       case 'discover': this.discover(Number(data.index)); break
       case 'offer':
-        if (!s.complete) {
-          const next = s.current.clues.find(c => !s.found.has(c.id))
-          hud.notify(l('단서를 모두 찾아야 합니다', 'Find all the evidence'), t(next.hint), 'tip')
-          return
-        }
         s.offer()
         sound.play('click')
-        hud.game.dataset.phase = 'offer'
-        hud.offer(s)
+        hud.game.dataset.phase = s.phase
+        if (s.phase === 'bargain') hud.bargain(s)
+        else hud.offer(s)
         break
     }
-  }
-
-  startBalance() {
-    this.balance.start()
-    this.lastBalance = performance.now()
-    this.hud.buildBalance(this.balance)
-    this.sound.play('bell')
   }
 
   key(e) {
-    if (e.ctrlKey || e.altKey || e.metaKey || this.hud.active) return
+    if (e.ctrlKey || e.altKey || e.metaKey) return
     const key = e.key.toLowerCase()
     if (key === 'escape') {
       e.preventDefault()
-      this.action('menu')
+      if (this.hud.active) this.dismiss()
+      else if (this.balance?.carry) this.cancelDrag()
+      else if (this.display.active) this.display.exit()
+      else this.action('menu')
+      return
+    }
+    if (this.hud.active) {
+      if (key === 'tab') {
+        const list = [...this.hud.modal.querySelectorAll('button:not([disabled])')]
+        const at = list.indexOf(document.activeElement)
+        e.preventDefault()
+        list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
+      }
       return
     }
     if (this.balance?.status === 'playing') {
-      if (key === 'backspace') this.adjust('undo')
-      else if (/^[1-4]$/.test(key)) this.adjust(WEIGHTS[Number(key) - 1])
+      if (key === 'backspace') this.action('undo')
+      else if (/^[1-3]$/.test(key) && !e.repeat) this.selectGood(GOODS[Number(key) - 1])
+      else if ((key === ' ' || key === 'enter') && this.balance.carry) this.drop(true)
       else return
       e.preventDefault()
       return
@@ -315,36 +569,43 @@ class Game {
 
   frame() {
     requestAnimationFrame(() => this.frame())
-    const now = performance.now()
-    const dt = (now - this.lastFrame) / 1000
-    if (document.hidden || this.hud.active) {
-      this.lastFrame = now
+    const clock = now()
+    const dt = (clock - this.lastFrame) / 1000
+    const { counter, session: s, hud } = this
+    if (document.hidden || hud.active || hud.busy || s.phase === 'opening') {
+      this.lastClock = this.lastFrame = clock
       return
     }
-    // The ending has a blurred backdrop and no active input on the counter.
-    const ending = this.session.phase === 'ending'
+    const ending = s.phase === 'ending'
     if (dt < (ending ? 1 / 10 : 1 / 62)) return
-    this.lastFrame = now
-    const { counter, session, hud } = this
+    this.lastFrame = clock
     this.slowFrames = !ending && dt > 0.09 ? this.slowFrames + 1 : 0
     if (this.slowFrames >= 6) counter.economy = true
     const reduced = this.motion.matches || counter.economy
     const speed = reduced ? 1 : 1 - Math.exp(-dt * 13)
     this.elapsed += Math.min(0.12, dt)
-    if (session.phase === 'arrival') {
+    this.tick()
+    if (s.phase === 'intro') {
       this.arrival += dt
-      counter.enter = ease(this.arrival / 0.61)
-      counter.lift = ease((this.arrival - 0.41) / 0.45)
-      if (this.arrival >= 0.86 || reduced) this.finishArrival()
+      counter.enter = reduced ? 1 : ease(this.arrival / 0.63)
+    } else if (s.phase === 'arrival') {
+      this.arrival += dt
+      counter.enter = 1
+      counter.lift = ease(this.arrival / 0.45)
+      if (this.arrival >= 0.45 || reduced) this.finishArrival()
     }
     counter.mood *= 1 - Math.min(1, dt * 1.03)
     counter.uv += (Number(this.uv) - counter.uv) * speed
-    if (this.balance) this.updateBalance()
-    else this.inspection.update(dt, reduced)
-    const time = reduced ? 0 : this.elapsed
+    if (this.balance) {
+      const b = this.balance
+      const target = b.gaze === 'watching' ? 0 : b.gaze === 'warning' && !reduced
+        ? 0.39 + 0.6 * b.lookLeft / b.lookDuration : 1
+      counter.turn += (target - counter.turn) * speed
+    } else this.inspection.update(dt, reduced)
     this.rain.draw(this.motion.matches ? 0 : this.elapsed)
-    const points = counter.render(time, this.balance, this.inspection.pointers.size > 0)
-    if (session.phase === 'inspect' && points) hud.positionMarkers(session, points)
+    const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.inspection.pointers.size > 0)
+    if (s.phase === 'inspect' && points) hud.positionMarkers(s, points)
+    if (this.balance && points) this.scaleUI.position(counter.dishPoint)
   }
 }
 

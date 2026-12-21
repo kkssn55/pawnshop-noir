@@ -49,7 +49,7 @@ function catEyes(head, index) {
 
 function ears(head, index, brass) {
   const fur = surface(coats[index].fur, 0.91)
-  const inside = surface([0x70463d, 0xbb6c4e, 0xb77a6a][index])
+  const inside = surface([0x70463d, 0xbb6c4e, 0xb77a6a, 0x935951][index])
   const tips = surface(coats[index].light)
   const rng = seeded(45)
   for (const s of [-1, 1]) {
@@ -67,7 +67,7 @@ function ears(head, index, brass) {
       const y = rng() * 0.37
       rod(ear, tips, [0.288, y, 0.237], [rng() * 0.21 - 0.01, y + rng() * 0.16, 0.27], 0.012, 0.0005, 4)
     }
-    if (s === 1 && index !== 2) {
+    if (s === 1 && index < 2) {
       ring(ear, brass, 0.309, 0.06, 0.29, 0.111, 0.026).rotation.y = 0.62
       if (index === 1) ring(ear, brass, 0.346, 0.22, 0.23, 0.08, 0.019).rotation.y = 0.41
     }
@@ -223,12 +223,12 @@ function sleeve(arm, wool) {
 // The jacket is built from shaped panels over the shoulders. The sleeves
 // run forward from the elbows so the paws sit on the customer's side.
 function coat(body, index, accent, brass) {
-  const suiting = fabric([0x394654, 0x50372c, 0x302d38][index], index !== 1)
-  const lapel = surface([0x243441, 0x694532, 0x281e28][index], 0.49, 0.08)
-  const welt = surface([0x485663, 0xa98362, 0x4e4b4e][index])
+  const suiting = fabric([0x394654, 0x50372c, 0x302d38, 0x1b382f][index], index !== 1)
+  const lapel = surface([0x243441, 0x694532, 0x281e28, 0x163c32][index], 0.49, 0.08)
+  const welt = surface([0x485663, 0xa98362, 0x4e4b4e, 0x668370][index])
   const shirt = fabric(0xfff1d5)
   const paw = surface(coats[index].fur, 0.87)
-  const pawTip = surface([0x55565a, 0xe8b77d, 0xd5c6ad][index])
+  const pawTip = surface([0x55565a, 0xe8b77d, 0xd5c6ad, 0xa7a494][index])
   const jacket = lathe(body, suiting, [[0, -0.8], [1.46, -0.8], [1.58, 0.55], [1.794, 1.1],
     [1.72, 1.47], [1.59, 1.72], [1.42, 1.849], [0.675, 2.05], [0.31, 2.16], [0, 2.16]])
   jacket.scale.z = 0.414
@@ -307,17 +307,41 @@ function coat(body, index, accent, brass) {
   halo(body, 0, 0.034, 2.358, 5.68, 0.724, 0x060404, 0.36)
 }
 
+function spectacles(head, brass) {
+  const band = fabric(0x211716)
+  const green = surface(0x106552, 0.18, 0.12, { transparent: true, opacity: 0.86 })
+  const visor = group(head, 0, 0.463, 0.4)
+  visor.rotation.x = 0.154
+  const strap = ring(visor, band, 0, 0.04, -0.378, 0.882, 0.113)
+  strap.rotation.x = Math.PI / 2
+  strap.scale.x = 1.15
+  oval(visor, green, 0, 0, 0.35, 1.164, 0.037, 0.851)
+  ring(visor, brass, 0, 0, 0.35, 0.851, 0.017).rotateX(Math.PI / 2).scale.x = 1.365
+  const lens = unlit(0x95d3ce, { transparent: true, opacity: 0.13, depthWrite: false })
+  for (const side of [-1, 1]) {
+    const frame = group(head, 0.468 * side, -0.029, 0.977)
+    frame.rotation.y = side * 0.355
+    ring(frame, brass, 0, 0, 0, 0.35, 0.029)
+    oval(frame, lens, 0, 0, 0, 0.341, 0.341, 0.032)
+    thread(frame, brass, [[0.34 * side, 0.035, 0], [0.5 * side, 0.12, -0.25],
+      [0.779 * side, 0.14, -0.619]], 0.024)
+  }
+  thread(head, brass, [[-0.142, 0.002, 1.083], [0, 0.076, 1.111], [0.142, 0.002, 1.083]], 0.026)
+}
+
 export function makeCustomer(index) {
   const root = new T.Group()
   const figure = group(root)
   const head = group(figure, 0, 2.841, 0.495)
   const brass = metal(0xecbb64)
-  const accent = surface([0x891a24, 0x10615b, 0x861323][index], 0.48, 0.09)
+  const accent = surface([0x891a24, 0x10615b, 0x861323, 0xc89949][index], 0.48, 0.09)
   makeFur(head, index)
   ears(head, index, brass)
   const eyes = catEyes(head, index)
   muzzle(head, index)
-  fedora(head, index, accent, brass)
+  head.name = 'Head'
+  if (index === 3) spectacles(head, brass)
+  else fedora(head, index, accent, brass)
   coat(figure, index, accent, brass)
   if (index === 1) {
     const leather = surface(0x2f1a12)
@@ -350,11 +374,11 @@ export function makeCustomer(index) {
   // The silhouette moves independently of the item, which is in the player's hands.
   return {
     root,
-    update(time, mood) {
+    update(time, mood, turn = 0) {
       const breath = Math.sin(time * 1.73 + index)
       head.position.y = 2.84 + breath * 0.018 + mood * 0.037
       head.rotation.set(-0.006 + Math.sin(time * 0.91) * 0.016 - mood * 0.046,
-        0.135 + Math.sin(time * 0.65) * 0.037, -0.025 + breath * 0.009 + mood * 0.063)
+        0.135 + Math.sin(time * 0.65) * 0.037 - turn * 1.56, -0.025 + breath * 0.009 + mood * 0.063)
       const phase = ((time + index * 1.11) % 5.13) - 4.41
       const blink = 1 - Math.exp(-phase * phase * 226) * 0.965
       for (const eye of eyes) eye.scale.y = blink

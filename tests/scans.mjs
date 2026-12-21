@@ -1,0 +1,57 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { harness, diagnostics } from './setup.mjs'
+import { bundle } from '../tools/build.mjs'
+import { pools } from '../src/game/catalog.js'
+
+const manifest = JSON.parse(await readFile('docs/model-manifest.json', 'utf8'))
+const original = process.env.ORIGINAL_MODELS
+const capture = process.env.CAPTURE || 'test-results/scans'
+await mkdir(capture, { recursive: true })
+const data = await bundle({ entryPoints: ['tests/scan-viewer.js'], write: false })
+// Stream both sets through the same local HTTP server. In particular,
+// do not pass the 4K source files through Playwright's base64 routing.
+const { engine, browser, base, close } = await harness(undefined, original)
+const stats = []
+const assets = new Set()
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } })
+  const { errors, warnings } = diagnostics(page)
+  await page.route('**/assets/game.min.js', route => route.fulfill({
+    contentType: 'text/javascript', body: Buffer.from(data.outputFiles[0].contents)
+  }))
+  await page.goto(base)
+  for (const slot of [...pools.flat().map(c => c.model), 'scale']) {
+    const report = await page.evaluate(name => window.inspectScan(name), slot)
+    for (const model of report.models) {
+      const file = model.name + '.glb'
+      const expected = manifest[file]
+      assert.equal(model.triangles, expected.triangles)
+      assert.equal(model.panTriangles, original ? undefined : expected.panTriangles)
+      assert.deepEqual(model.mapWidths, original ? [4096, 4096, 4096] : expected.mapWidths)
+      const packed = await readFile(join(original || 'assets/models', file))
+      assert.equal(createHash('sha256').update(packed).digest('hex'), expected[original ? 'original' : 'web'].sha256)
+      assets.add(file)
+    }
+    assert.equal(report.models.length, slot === 'scale' ? 5 : 2)
+    stats.push(report)
+    if (process.env.SCENE_SHOTS) await page.screenshot({ path: join(capture, slot + '.png') })
+    console.log(slot, report.decodeMs, report.shownMs, report.clues.length, 'clues')
+  }
+  assert.equal(assets.size, 17)
+  assert.equal(stats.flatMap(s => s.clues).length, 45)
+  let motion
+  if (!original && process.env.MOTION) {
+    motion = await page.evaluate(() => window.profileScale())
+    assert.ok(motion[1].triangles < motion[0].triangles / 5)
+    console.log('Scale frames', motion.map(s => [s.triangles, s.medianMs]))
+  }
+  assert.deepEqual(errors, [])
+  await writeFile(join(capture, 'results.json'), JSON.stringify({
+    engine, original: !!original, stats, motion, errors, warnings: [...warnings]
+  }, null, 2))
+} finally {
+  await close()
+}

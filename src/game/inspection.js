@@ -7,13 +7,17 @@ const distance = points => {
 }
 
 export class Inspection {
-  constructor(surface, counter, active, discover) {
+  constructor(surface, counter, active, discover, point) {
     this.surface = surface
     this.counter = counter
     this.active = active
     this.discover = discover
+    this.point = point
     this.pointers = new Map()
     this.reset([0, 0, 0])
+    // Discovery runs on pointerup. A synthetic click at the same touch
+    // coordinate would otherwise activate the newly opened evidence sheet.
+    surface.addEventListener('touchstart', e => e.preventDefault(), { passive: false })
     surface.addEventListener('pointerdown', e => this.down(e))
     surface.addEventListener('pointermove', e => this.move(e))
     surface.addEventListener('pointerup', e => this.up(e))
@@ -60,7 +64,8 @@ export class Inspection {
   down(e) {
     if (!this.active() || e.button !== 0) return
     if (this.pointers.size === 0) this.hasMoved = false
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY })
+    const { x, y } = this.point(e)
+    this.pointers.set(e.pointerId, { x, y, startX: x, startY: y })
     this.surface.setPointerCapture(e.pointerId)
     if (this.pointers.size === 2) {
       this.hasMoved = true
@@ -71,10 +76,11 @@ export class Inspection {
   move(e) {
     const point = this.pointers.get(e.pointerId)
     if (!point || !this.active()) return
-    const dx = e.clientX - point.x
-    const dy = e.clientY - point.y
-    point.x = e.clientX
-    point.y = e.clientY
+    const { x, y } = this.point(e)
+    const dx = x - point.x
+    const dy = y - point.y
+    point.x = x
+    point.y = y
     if (this.pointers.size === 2) {
       const next = distance(this.pointers)
       if (this.pinch > 1 && next > 1) this.zoomBy(next / this.pinch)
@@ -90,7 +96,17 @@ export class Inspection {
 
   up(e) {
     if (!this.pointers.delete(e.pointerId) || !this.active() || this.hasMoved || e.type !== 'pointerup') return
-    const clicked = document.elementFromPoint(e.clientX, e.clientY)?.closest('.marker')
+    // Pick the nearest glint when two padded touch targets overlap.
+    let clicked, distance = Infinity
+    for (const node of document.elementsFromPoint(e.clientX, e.clientY)) {
+      if (!node.matches('.marker')) continue
+      const rect = node.getBoundingClientRect()
+      const gap = Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2)
+      if (gap < distance) {
+        distance = gap
+        clicked = node
+      }
+    }
     if (clicked) {
       this.discover(Number(clicked.dataset.index))
       this.lastTap = null

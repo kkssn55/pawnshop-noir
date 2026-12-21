@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { vec, mesh, painted, unlit, halo, seeded, TAU } from './craft.js'
 import { locateClue } from './models.js'
+import { projectInk } from './decal.js'
 
 function artwork(clue) {
   return painted(512, 512, ctx => {
@@ -20,7 +21,60 @@ function artwork(clue) {
       ctx.shadowColor = '#37ffdf'
       ctx.shadowBlur = 24
     }
-    switch (clue.id) {
+    const art = clue.art || clue.id
+    switch (art) {
+      case 'seconds':
+        stroke('M112 172L160 129L277 258L383 96 M267 212L301 417', 13, '#924726')
+        break
+      case 'powder':
+      case 'brine':
+      case 'spill':
+        if (art === 'spill') ctx.fill(new Path2D('M100 367Q53 209 187 172T351 89Q498 221 342 309T100 367'))
+        for (let i = 0; i < 95; i++) {
+          const x = 60 + rng() * 370
+          const y = 284 - x * 0.44 + rng() * 137
+          if (art === 'brine') ctx.fillRect(x, y, 25 * rng(), 21 * rng())
+          else {
+            ctx.beginPath()
+            ctx.arc(x, y, 2 + 17 * rng() ** 2, 0, TAU)
+            ctx.fill()
+          }
+        }
+        break
+      case 'bubbles':
+        ctx.fillStyle = '#991315'
+        ctx.fill(new Path2D('M25 233 L158 44 L361 44 L482 233 L257 466Z'))
+        stroke('M25 233 L158 44 L361 44 L482 233 L257 466Z',19,'#f4c56e')
+        stroke('M27 232 H479 M153 45 L257 465 363 44', 11, '#ec6270')
+        for (const [x, y, r] of [[71, 260, 34], [193, 224, 58], [286, 158, 28], [372, 119, 42]]) {
+          ctx.beginPath()
+          ctx.arc(x, y, r, 0, TAU)
+          ctx.lineWidth = 9
+          ctx.strokeStyle = '#ffefaa'
+          ctx.stroke()
+        }
+        break
+      case 'fiber':
+        stroke('M128 22C470 99 26 158 258 241S106 377 311 488M149 86Q0 177 211 214', 10, '#ffefd1')
+        break
+      case 'sign':
+        stroke('M59 68L248 422 427 72M127 84L244 305 363 91', 26, clue.uv ? '#ff4272' : '#eac473')
+        break
+      case 'port':
+      case 'wax': {
+        const wax = art === 'wax'
+        ctx.beginPath()
+        ctx.arc(256, 256, 213, 0, TAU)
+        ctx.fillStyle = wax ? '#8e2415' : '#092e60'
+        ctx.fill()
+        ctx.lineWidth = 12
+        ctx.strokeStyle = ctx.fillStyle = '#ffd898'
+        ctx.stroke()
+        ctx.font = 'bold 255px serif'
+        ctx.fillText(wax ? '9' : '4', 256, 249)
+        stroke('M122 321Q243 480 391 321M256 356V420', 12, '#ffd898')
+        break
+      }
       case 'crack': {
         const paths = [
           'M54 21 L89 119 L187 176 L201 262 L317 320 L370 439 L399 456',
@@ -45,6 +99,7 @@ function artwork(clue) {
         ctx.fillText('Nº 17', 256, 258, 479)
         stroke('M18 41 H490 V473 H18 Z', 9)
         break
+      case 'scratch':
       case 'lock':
         for (let i = 0; i < 11; i++) {
           const a = rng() * 328 + 52, b = rng() * 155 + 70
@@ -69,11 +124,22 @@ function artwork(clue) {
         ctx.fillText('STOLEN', 0, -165)
         ctx.restore()
         break
-      case 'vault':
-        stroke('M44 181 L25 58 L146 138 L148 38 L215 118 L256 18 L298 118 L366 38 L366 138 L488 58 L468 181 Z', 15)
-        stroke('M67 219 H446 M142 469 H370', 13)
+      case 'vault': {
+        const seal = clue.uv ? ink : '#f7cf7c'
+        ctx.fillStyle = seal
+        ctx.shadowColor = '#381502'
+        ctx.shadowBlur = 15
+        stroke('M44 181 L25 58 L146 138 L148 38 L215 118 L256 18 L298 118 L366 38 L366 138 L488 58 L468 181 Z', 17, seal)
+        stroke('M67 219 H446 M142 469 H370', 14, seal)
         ctx.font = 'bold 221px serif'
         ctx.fillText('17', 256, 346)
+        break
+      }
+      case 'makeup':
+        ctx.fillStyle = ctx.shadowColor = '#ff628b'
+        for (let i = 0; i < 35; i++) {
+          stroke('M60 ' + (80 + i * 6) + ' Q245 486 461 ' + (96 + rng() * 188), 5, '#ff6684')
+        }
         break
       case 'blood':
         ctx.fillStyle = ctx.shadowColor = '#ff3871'
@@ -88,36 +154,47 @@ function artwork(clue) {
         ctx.font = 'bold 133px monospace'
         ctx.fillText('22:10', 256, 261, 425)
         stroke('M124 141 H390 M124 383 H390', 15)
+        break
+      default:
+        ctx.font = 'bold 258px monospace'
+        ctx.fillText(art, 256, 267, 450)
+        stroke('M66 83H446 M66 429H446', 12)
     }
+    ctx.clearRect(0, 0, 512, 7)
+    ctx.clearRect(0, 505, 512, 7)
+    ctx.clearRect(0, 0, 7, 512)
+    ctx.clearRect(505, 0, 7, 512)
   })
 }
 
 export function makeMark(parent, model, clue, external) {
-  const { point, normal } = external ? locateClue(model, clue) :
+  const { point, normal, size = clue.size, surface } = external ? locateClue(model, clue) :
     { point: vec(...clue.p), normal: vec(...clue.n).normalize() }
   const texture = artwork(clue)
   const mat = unlit(0xffffff, {
     map: texture, transparent: true, depthWrite: false, polygonOffset: true,
     polygonOffsetFactor: -2, polygonOffsetUnits: -1
   })
-  const object = mesh(parent, new T.PlaneGeometry(...clue.size), mat, ...point.toArray())
-  object.quaternion.setFromUnitVectors(vec(0, 0, 1), normal)
-  const glow = clue.uv ? halo(object, 0, 0, -0.002, clue.size[0] * 1.85, clue.size[1] * 1.85,
-    clue.id === 'blood' ? 0xff286c : 0x31ffdf, 0.39, true) : null
+  const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
+  const projected = surface && projectInk(surface, point, rotation, size)
+  const object = mesh(parent, projected || new T.PlaneGeometry(...size), mat, ...point.toArray())
+  object.quaternion.copy(rotation)
+  const glow = clue.uv ? halo(object, 0, 0, -0.002, size[0] * 1.85, size[1] * 1.85,
+    ['blood', 'sign'].includes(clue.art || clue.id) ? 0xff286c : 0x31ffdf, 0.39, true) : null
   if (glow) glow.renderOrder = 1
 
   const outward = new T.Vector3(), position = new T.Vector3()
   return {
-    id: clue.id, normal: normal.toArray(),
+    id: clue.id, normal: normal.toArray(), image: texture.image, ink: object,
     update(camera, uv, time) {
       outward.copy(normal).transformDirection(parent.matrixWorld)
       const facing = outward.z
       mat.opacity = clue.uv ? uv : 1
       object.visible = facing > 0.035 && mat.opacity > 0.01
       if (glow) glow.material.opacity = uv * (0.29 + 0.082 * Math.sin(time * 3))
-      if (facing < 0.36 || mat.opacity < 0.78) return null
+      if (facing < 0.67 || mat.opacity < 0.78) return null
       object.getWorldPosition(position).project(camera)
-      return { x: (position.x + 1) / 2, y: (1 - position.y) / 2 }
+      return { x: (position.x + 1) / 2, y: (1 - position.y) / 2, facing }
     }
   }
 }

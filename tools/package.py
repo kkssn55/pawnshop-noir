@@ -8,10 +8,11 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-SLOTS = ["cat_1", "cat_2", "cat_3", "item_1", "item_2", "item_3", "scale"]
+SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
 FILES = [
     "index.html", "style.css", "assets/game.min.js", "assets/model-worker.js",
-    "assets/rainy-district.png", "assets/emblem.svg",
+    "assets/rainy-district.png", "assets/night-shift.png", "assets/emblem.svg",
+    "assets/props/fake_gem.png", "assets/props/broken_watch.png", "assets/props/scrap_iron.png",
     "assets/Three-LICENSE.txt", "assets/Draco-LICENSE.txt", "assets/Meshoptimizer-LICENSE.txt",
     *[f"assets/fonts/{face}{suffix}" for face in ("Cinzel", "NotoSansKR", "NotoSerifKR")
       for suffix in (".woff2", "-OFL.txt")],
@@ -27,23 +28,29 @@ def write(archive, name, data):
 
 def package(http_only=False):
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-Chapter-Zero.zip"
-    embedded = {}
+    suffix = "-web" if http_only else ""
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v2{suffix}.zip"
+    embedded = []
     with ZipFile(destination, "w") as archive:
         for name in FILES:
             write(archive, name, (ROOT / name).read_bytes())
         write(archive, "assets/models/", b"")
-        for slot in SLOTS:
-            name = f"assets/models/{slot}.glb"
-            path = ROOT / name
-            if not path.is_file():
+        for slot, aliases in SLOTS.items():
+            name = next((f"assets/models/{s}.glb" for s in [slot, *aliases]
+                         if (ROOT / f"assets/models/{s}.glb").is_file()), None)
+            if name is None:
                 continue
+            path = ROOT / name
             if path.is_symlink():
                 raise ValueError("Model slots must be regular files: " + name)
             data = path.read_bytes()
             write(archive, name, data)
             if not http_only:
-                embedded[slot] = base64.b64encode(data).decode("ascii")
+                # file:// cannot fetch local GLBs on many browsers. Split the
+                # offline payload so unused lots need never be parsed or held.
+                embedded.append(slot)
+                js = b'document.currentScript.modelBytes="' + base64.b64encode(data) + b'"\n'
+                write(archive, f"assets/offline/{slot}.js", js)
         js = "globalThis.PawnshopModels = " + json.dumps(embedded, separators=(",", ":")) + "\n"
         write(archive, "assets/offline-models.js", js)
     with ZipFile(destination) as archive:

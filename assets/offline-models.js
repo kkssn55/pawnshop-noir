@@ -1,2 +1,2 @@
-// tools/package.py embeds GLBs here in the portable ZIP for file:// browsers.
-globalThis.PawnshopModels = {}
+// tools/package.py indexes the portable ZIP's individual file:// model scripts.
+globalThis.PawnshopModels = []

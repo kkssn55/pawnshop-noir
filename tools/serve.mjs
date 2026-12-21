@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
   '.woff2': 'font/woff2', '.png': 'image/png', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' }
 
-export function serve() {
+export function serve(modelDirectory) {
   return createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
@@ -19,12 +19,13 @@ export function serve() {
         res.writeHead(404).end()
         return
       }
-      const file = resolve(root, relative)
-      if (!file.startsWith(root) || file.includes(sep + '.')) throw Error()
+      const scan = modelDirectory && /^assets\/models\/([a-z0-9_]+\.glb)$/.exec(relative)
+      const file = scan ? resolve(modelDirectory, scan[1]) : resolve(root, relative)
+      if ((!scan && !file.startsWith(root)) || file.includes(sep + '.')) throw Error()
       const entry = await stat(file).catch(() => null)
       if (!entry?.isFile()) {
-        // Optional Tripo models are intentionally absent in the base game.
-        res.writeHead(/^assets\/models\/(?:cat_[123]|item_[123]|scale)\.glb$/.test(relative) ? 204 : 404).end()
+        // Missing replacement slots are normal when running procedural models.
+        res.writeHead(/^assets\/models\/[a-z0-9_]+\.glb$/.test(relative) ? 204 : 404).end()
         return
       }
       res.writeHead(200, {

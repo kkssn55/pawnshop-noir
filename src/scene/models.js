@@ -5,6 +5,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import dracoWrapper from 'decoder:draco_wasm_wrapper.js'
 import dracoWasm from 'decoder:draco_decoder.wasm'
 import { disposeObject, vec } from './craft.js'
+import slots from '../slots.json'
+import { GOODS } from '../game/balance.js'
+import { calibrate, calibratedProbe, repairTangents } from './tripo.js'
 
 let draco
 function decoder() {
@@ -28,16 +31,27 @@ function decoder() {
 
 let offlineSlots
 async function requestSlot(slot) {
+  const names = [slot, ...slots[slot]]
   if (location.protocol === 'file:') {
     // Skip the potentially large embedded data on ordinary HTTP hosts.
     offlineSlots ??= new Promise(resolve => {
       const script = document.createElement('script')
       script.src = './assets/offline-models.js'
       script.onload = () => resolve(globalThis.PawnshopModels)
-      script.onerror = () => resolve({})
+      script.onerror = () => resolve([])
       document.head.append(script)
     })
-    const encoded = (await offlineSlots)?.[slot]
+    const embedded = await offlineSlots
+    if (!embedded.includes(slot)) return null
+    const encoded = await new Promise(resolve => {
+      const script = document.createElement('script')
+      script.src = `./assets/offline/${slot}.js`
+      script.onload = script.onerror = () => {
+        resolve(script.modelBytes)
+        script.remove()
+      }
+      document.head.append(script)
+    })
     if (!encoded) return null
     const decoded = atob(encoded)
     const data = new Uint8Array(decoded.length)
@@ -47,7 +61,7 @@ async function requestSlot(slot) {
   if (!/^https?:$/.test(location.protocol) || !window.Worker) return null
   return new Promise(resolve => {
     const worker = new Worker('./assets/model-worker.js')
-    const deadline = setTimeout(() => finish(null), 30000)
+    const deadline = setTimeout(() => finish(null), 15000)
     function finish(data) {
       clearTimeout(deadline)
       worker.terminate()
@@ -55,27 +69,42 @@ async function requestSlot(slot) {
     }
     worker.onmessage = event => finish(event.data)
     worker.onerror = () => finish(null)
-    worker.postMessage(slot)
+    worker.postMessage(names)
   })
 }
 
 function fit(scene, slot) {
   // Keep the original transforms and node names intact for meshes with rigs.
+  const scan = calibrate(scene, slot)
   const bounds = new T.Box3().setFromObject(scene, true)
   const size = bounds.getSize(new T.Vector3())
   const center = bounds.getCenter(new T.Vector3())
   let scale
-  if (slot.startsWith('cat_')) {
+  if (scan?.height) {
+    scale = scan.height
+    center.y = scan.crop
+  } else if (['luca', 'mara', 'vito', 'boss'].includes(slot)) {
     scale = Math.min(4.56 / size.y, 5.18 / size.x, 3.4 / size.z)
     center.y = bounds.min.y + 0.25 / scale
   } else if (slot === 'scale') {
     scale = Math.min(4.1 / size.x, 2.93 / size.y)
+  } else if (GOODS.includes(slot)) {
+    scale = Math.min(0.46 / size.x, 0.34 / size.y, 0.46 / size.z)
+    center.y = bounds.min.y
   } else {
-    scale = 2.21 / Math.max(size.x, size.y, size.z)
+    scale = (scan?.size || 2.21) / Math.max(size.x, size.y, size.z)
+    if (scan?.pivot) center.fromArray(scan.pivot)
   }
   if (!Number.isFinite(scale) || scale <= 0 || bounds.isEmpty() || !size.lengthSq()) return null
   const root = new T.Group()
   root.name = slot
+  root.userData.calibrated = !!scan
+  if (scan) {
+    bounds.translate(center.clone().negate()).applyMatrix4(
+      new T.Matrix4().makeScale(scale, scale, scale))
+    // Object3D clones userData as JSON when the same good is stacked twice.
+    root.userData.bounds = [...bounds.min.toArray(), ...bounds.max.toArray()]
+  }
   root.add(scene)
   scene.position.sub(center)
   root.scale.setScalar(scale)
@@ -83,7 +112,63 @@ function fit(scene, slot) {
   return root
 }
 
-export async function loadModel(slot) {
+// Decode at most one upcoming visitor and lot during the preceding story.
+// Transferring ownership on take prevents disposed meshes leaking into replays.
+const upcoming = new Map()
+export function prepareModels(slots) {
+  for (const [id, promise] of upcoming) {
+    if (slots.includes(id)) continue
+    upcoming.delete(id)
+    promise.then(model => { if (model) disposeObject(model) })
+  }
+  for (const id of slots) if (!upcoming.has(id)) upcoming.set(id, readModel(id))
+}
+
+export function loadModel(slot) {
+  const pending = upcoming.get(slot)
+  upcoming.delete(slot)
+  return pending || readModel(slot)
+}
+
+// The optional second index stream addresses the same vertices and materials.
+// Keeping both ranges in one GPU buffer makes a detail change allocation-free,
+// including when multiple copies of the same prop share a single geometry.
+async function attachPanDetail(root, data) {
+  if (!data || !root?.userData.calibrated || !MeshoptDecoder.supported) return
+  const geometry = root.children[0].children[0].geometry
+  const full = geometry.index.count
+  const { count, vertices, indices } = data
+  if (vertices !== geometry.attributes.position.count || !Number.isInteger(count) ||
+      count < 3 || count % 3 || count >= full || typeof indices !== 'string') return
+  try {
+    await MeshoptDecoder.ready
+    const source = Uint8Array.from(atob(indices), ch => ch.charCodeAt(0))
+    const merged = new Uint32Array(full + count)
+    merged.set(geometry.index.array)
+    const reduced = merged.subarray(full)
+    MeshoptDecoder.decodeIndexBuffer(new Uint8Array(merged.buffer, reduced.byteOffset), count, 4, source)
+    if (reduced.some(i => i >= vertices)) return
+    geometry.setIndex(new T.BufferAttribute(merged, 1))
+    geometry.setDrawRange(0, full)
+    geometry.userData.pan = { full, count }
+  } catch { /* A replacement without a valid second stream keeps full detail. */ }
+}
+
+export function panDetail(roots) {
+  const views = []
+  for (const root of roots) root?.traverse(node => {
+    const pan = node.geometry?.userData.pan
+    if (pan) views.push({ geo: node.geometry, ...pan })
+  })
+  return reduced => {
+    for (const { geo, full, count } of views) {
+      if (reduced) geo.setDrawRange(full, count)
+      else geo.setDrawRange(0, full)
+    }
+  }
+}
+
+async function readModel(slot) {
   try {
     const data = await requestSlot(slot)
     if (!data) return null
@@ -99,10 +184,15 @@ export async function loadModel(slot) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(decoder())
     const { scene } = await loader.parseAsync(data, '')
+    repairTangents(scene)
     const lights = []
     scene.traverse(child => { if (child.isLight) lights.push(child) })
     lights.forEach(l => l.removeFromParent())
+    const extra = scene.children[0]?.userData
+    const pan = extra?.noirPan
+    if (pan) delete extra.noirPan
     const root = fit(scene, slot)
+    if (slot === 'scale' || GOODS.includes(slot)) await attachPanDetail(root, pan)
     if (!root) disposeObject(scene)
     return root
   } catch {
@@ -120,18 +210,24 @@ export function locateClue(model, clue) {
       normal: socket.getWorldDirection(new T.Vector3()).normalize()
     }
   }
-  const box = new T.Box3().setFromObject(model)
+  const box = new T.Box3()
+  if (model.userData.bounds) box.setFromArray(model.userData.bounds)
+  else box.setFromObject(model)
   const size = box.getSize(new T.Vector3())
-  const normal = vec(...clue.n)
+  const probe = calibratedProbe(model, clue.id, box)
+  const normal = vec(...(probe?.n || clue.n)).normalize()
   const center = box.getCenter(new T.Vector3())
-  const sample = vec(...clue.p).multiply(size).multiplyScalar(0.42)
+  const sample = probe ? probe.point.sub(center) : vec(...clue.p).multiply(size).multiplyScalar(0.42)
   sample.addScaledVector(normal, -sample.dot(normal))
   const ray = new T.Raycaster()
   for (const coefficient of [1, 0.65, 0.25, 0]) {
     const origin = center.clone().addScaledVector(sample, coefficient).addScaledVector(normal, 3)
     ray.set(origin, normal.clone().negate())
     const hit = ray.intersectObject(model, true)[0]
-    if (hit) return { point: hit.point.addScaledVector(normal, 0.025), normal }
+    if (hit) return {
+      point: hit.point.addScaledVector(normal, 0.019), normal, size: probe?.size,
+      surface: probe && hit.object.geometry.index ? hit.object : null
+    }
   }
   return { point: center.add(sample).addScaledVector(normal, size.length() * 0.4), normal }
 }

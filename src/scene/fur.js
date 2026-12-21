@@ -17,7 +17,8 @@ export function skull(x, y, z) {
 export const coats = [
   { fur: 0x383d45, dark: 0x10151d, light: 0x706961, muzzle: 0x8a8580, brow: 0x443e3b },
   { fur: 0xbb6b34, dark: 0x39231d, light: 0xfcbd75, muzzle: 0xffdfb0, brow: 0x884622 },
-  { fur: 0xd9cbbb, dark: 0x877967, light: 0xfff0d8, muzzle: 0xffefcf, brow: 0xb8a998 }
+  { fur: 0xd9cbbb, dark: 0x877967, light: 0xfff0d8, muzzle: 0xffefcf, brow: 0xb8a998 },
+  { fur: 0x858786, dark: 0x272c32, light: 0xe8e0c5, muzzle: 0xf0edde, brow: 0xe7ddc6 }
 ]
 
 function furMaterial() {
@@ -107,7 +108,8 @@ export function irisTexture(index) {
     const c = [
       ['#663205', '#ffbb37', '#ffdc7c', '#a3490a'],
       ['#144333', '#79d8a1', '#c8ffb6', '#1c6450'],
-      ['#4b2f10', '#b8a15b', '#fde699', '#79591d']
+      ['#4b2f10', '#b8a15b', '#fde699', '#79591d'],
+      ['#164637', '#83f2ae', '#bdf58e', '#226649']
     ][index]
     ctx.translate(w / 2, h / 2)
     const g = ctx.createRadialGradient(0, 0, 24, 0, 0, 260)

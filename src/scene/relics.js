@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cutStone } from './goods.js'
 import {
   TAU, group, mesh, surface, metal, painted, box, ring, lathe, cylinder, oval, rod, thread, batch, plaque
 } from './craft.js'
@@ -144,7 +145,13 @@ export function makeChalice() {
     jewel(root, ruby, s * 0.865, 0.756, 0, 0.086, 0.124, 0.069)
     const bezel = ring(root, gold, 0, 0.488, s * 0.702, 0.167, 0.024)
     bezel.scale.y = 1.35
-    if (s === 1) jewel(root, ruby, 0, 0.491, 0.717, 0.162, 0.215, 0.093)
+    if (s === 1) {
+      const ruby = cutStone()
+      ruby.position.set(0, 0.49, 0.727)
+      ruby.rotation.x = Math.PI / 2
+      ruby.scale.set(0.15, 0.17, 0.204)
+      root.add(ruby)
+    }
     else oval(root, brass, 0, 0.49, -0.707, 0.165, 0.218, 0.017)
   }
   cylinder(root, brass, 0, -1.147, 0, 0.5, 0.496, 0.018)
