@@ -151,8 +151,7 @@ export class Counter {
     const center = compact ? 0 : 0.018 * w
     this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(2200000 / (width * height)))
     this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
-    this.renderer.setPixelRatio(this.fullRatio)
-    this.renderer.setSize(width, height, false)
+    this.setResolution(this.fullRatio)
     this.camera.left = -w / 2
     this.camera.right = w / 2
     this.camera.updateProjectionMatrix()
@@ -165,6 +164,14 @@ export class Counter {
     this.baseSize = compact ? Math.min(w * 0.276, clamp(1.038 + (height - 540) * 0.0015, 1.03, 1.32)) : Math.min(1.685, w * 0.105)
   }
 
+  setResolution(ratio) {
+    const canvas = this.renderer.domElement
+    this.renderer.setDrawingBufferSize(canvas.clientWidth, canvas.clientHeight, ratio)
+    // The buffer rounds down but Three's viewport rounds to nearest. Use
+    // the actual buffer so fractional DPI and reduced drag sizes agree.
+    this.renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio)
+  }
+
   // On software WebGL, keep a real render of each light setting behind
   // the canvas. Only the manipulated object needs to be drawn while dragging.
   drawRoom() {
@@ -172,7 +179,7 @@ export class Counter {
     const canvas = this.renderer.domElement
     let layer = this.cache.get(this.uv)
     if (!layer) {
-      if (this.renderer.getPixelRatio() !== this.fullRatio) this.renderer.setPixelRatio(this.fullRatio)
+      if (this.renderer.getPixelRatio() !== this.fullRatio) this.setResolution(this.fullRatio)
       this.renderer.clear()
       this.renderer.render(this.room, this.camera)
       layer = document.createElement('canvas')
@@ -227,7 +234,7 @@ export class Counter {
     const marks = this.marks.map(mark => mark.update(this.camera, this.uv, t))
     if (this.economy) {
       this.drawRoom()
-      if (resolution !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(resolution)
+      if (resolution !== this.renderer.getPixelRatio()) this.setResolution(resolution)
       this.renderer.clear()
     } else {
       this.renderer.clear()

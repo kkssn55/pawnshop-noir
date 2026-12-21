@@ -74,8 +74,19 @@ async function run(name, { mobile, models, broken, choices, ending, slow = false
   }
   const click = key => press(action(key))
   const phase = value => page.waitForSelector(`#game[data-phase="${value}"]`)
+  const checkViewport = async () => {
+    const { viewport, buffer } = await page.evaluate(() => {
+      const gl = document.getElementById('scene').getContext('webgl2')
+      return {
+        viewport: Array.from(gl.getParameter(gl.VIEWPORT)),
+        buffer: [0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight]
+      }
+    })
+    assert.deepEqual(viewport, buffer, 'WebGL viewport must match the drawing buffer')
+  }
   const snap = async title => {
     await page.waitForTimeout(335)
+    await checkViewport()
     const overflow = await page.evaluate(() => [...document.querySelectorAll('button')].filter(el => {
       if (el.closest('[hidden]') || el.offsetWidth === 0) return false
       const r = el.getBoundingClientRect()
@@ -159,6 +170,7 @@ async function run(name, { mobile, models, broken, choices, ending, slow = false
       await page.mouse.move(548, 465)
       await page.mouse.down()
       await page.mouse.move(893, 467, { steps: 5 })
+      await checkViewport()
       await page.mouse.up()
     } else await click('flip')
 
