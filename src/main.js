@@ -232,6 +232,7 @@ class Game {
     if (s.phase !== 'inspect') return
     switch (action) {
       case 'ask':
+        hud.tip.hidden = true
         s.ask()
         hud.speak(s)
         this.counter.mood = 1
@@ -252,7 +253,7 @@ class Game {
       }
       case 'focus':
         hud.close()
-        inspection.face(hud.lastNote.n)
+        inspection.face(this.counter.marks.find(mark => mark.id === hud.lastNote.id)?.normal || hud.lastNote.n)
         this.setUV(!!hud.lastNote.uv)
         break
       case 'discover': this.discover(Number(data.index)); break
@@ -316,14 +317,16 @@ class Game {
     requestAnimationFrame(() => this.frame())
     const now = performance.now()
     const dt = (now - this.lastFrame) / 1000
-    if (document.hidden || (this.hud.active && this.hud.active !== 'result')) {
+    if (document.hidden || this.hud.active) {
       this.lastFrame = now
       return
     }
-    if (dt < 1 / 62) return
+    // The ending has a blurred backdrop and no active input on the counter.
+    const ending = this.session.phase === 'ending'
+    if (dt < (ending ? 1 / 10 : 1 / 62)) return
     this.lastFrame = now
     const { counter, session, hud } = this
-    this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
+    this.slowFrames = !ending && dt > 0.09 ? this.slowFrames + 1 : 0
     if (this.slowFrames >= 6) counter.economy = true
     const reduced = this.motion.matches || counter.economy
     const speed = reduced ? 1 : 1 - Math.exp(-dt * 13)
@@ -340,7 +343,7 @@ class Game {
     else this.inspection.update(dt, reduced)
     const time = reduced ? 0 : this.elapsed
     this.rain.draw(this.motion.matches ? 0 : this.elapsed)
-    const points = counter.render(time, this.balance)
+    const points = counter.render(time, this.balance, this.inspection.pointers.size > 0)
     if (session.phase === 'inspect' && points) hud.positionMarkers(session, points)
   }
 }

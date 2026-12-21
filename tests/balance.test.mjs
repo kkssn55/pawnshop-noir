@@ -2,6 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Balance, LIMIT, ROUNDS, WEIGHTS } from '../src/game/balance.js'
 
+test('the weight controls reflect the current capacity', () => {
+  const state = new Balance()
+  assert.equal(state.canAdjust(10), false)
+  state.start()
+  assert.equal(state.canAdjust('undo'), false)
+  for (const w of [10, 10, 10, 5, 2]) assert.ok(state.adjust(w))
+  assert.equal(state.canAdjust(2), false)
+  assert.equal(state.adjust(2), false)
+  assert.equal(state.adjust(1), true)
+  assert.equal(state.canAdjust(1), false)
+  assert.equal(state.total, 38)
+  assert.equal(state.adjust('clear'), true)
+  assert.equal(state.canAdjust(10), true)
+})
+
 test('the 60s clock starts on demand and stops permanently at timeout', () => {
   const state = new Balance()
   state.advance(80)

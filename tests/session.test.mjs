@@ -31,7 +31,7 @@ test('arrival, UV gates, duplicate evidence, cancelling and a single settlement'
   assert.equal(game.cash, START_CASH)
   assert.equal(game.discover('serial', true), true)
   game.ask()
-  assert.notEqual(game.line, game.current.story)
+  assert.equal(game.line, game.current.clues[1].story)
   game.offer()
   game.takeBack()
   assert.equal(game.found.size, 2)
@@ -88,6 +88,9 @@ test('all clue IDs and local normals are usable', () => {
       assert.ok(!seen.has(clue.id))
       assert.ok(Math.abs(Math.hypot(...clue.n) - 1) < 0.001)
       assert.ok(clue.p.every(Number.isFinite))
+      for (const field of ['hint', 'title', 'description', 'question', 'story', 'reply']) {
+        for (const lang of ['ko', 'en']) assert.ok(clue[field][lang].length)
+      }
       seen.add(clue.id)
     }
   }

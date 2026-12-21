@@ -14,6 +14,9 @@ function stars(n) {
 function primary(action, label, image = 'arrow') {
   return `<button class="primary" data-action="${action}">${label} ${icon(image)}</button>`
 }
+function totals(session) {
+  return `<div class="totals">${icon('coins')} ${money(session.cash)} <i class="divider"></i> ${stars(session.rep)}</div>`
+}
 
 export class HUD {
   constructor(lang) {
@@ -88,7 +91,7 @@ export class HUD {
       <div class="speaker"><h2>${t(current.name)}</h2><i></i><span>${t(current.role)}</span></div>
       <p>${t(line)}</p>
       ${!asked && phase !== 'receipt' ? `<button class="text-btn" data-action="ask">
-        ${icon('bubble')}${t(current.question)}${icon('chevron')}</button>` : ''}`
+        ${icon('bubble')}${t(session.topic.question)}${icon('chevron')}</button>` : ''}`
   }
 
   log(session) {
@@ -205,6 +208,7 @@ export class HUD {
   close() {
     this.active = null
     this.modal.close()
+    this.modal.replaceChildren()
   }
 
   title(eyebrow, text) {
@@ -222,11 +226,16 @@ export class HUD {
   offer(session) {
     const l = this.pick, t = this.translate
     const c = session.current
-    const options = c.options.map(opt => `<button class="offer-btn" data-action="settle" data-choice="${opt.id}">
-      <span>${t(opt.title)}</span><b>${opt.cost ? money(opt.cost) : l('거절', 'Pass')}</b>${icon('chevron')}</button>`).join('')
+    const options = c.options.map(opt => {
+      const balance = session.cash - opt.cost
+      const warning = balance <= 0 ? `<small>${l('거래 후 잔액', 'Cash after deal')} ${money(balance)}</small>` : ''
+      return `<button class="offer-btn" data-action="settle" data-choice="${opt.id}">
+        <span>${t(opt.title)}${warning}</span><b>${money(opt.cost)}</b>${icon('chevron')}</button>`
+    }).join('')
     this.open('offer', `${this.title(l('감정 결정', 'Make an offer'), t(c.item))}
       <ul class="evidence-list">${c.clues.map(clue => `<li>${icon('tick')}${t(clue.title)}</li>`).join('')}</ul>
       <p>${t(c.advice)}</p>
+      ${totals(session)}
       <div class="options">${options}</div>
       <button class="text-btn" data-action="close">${icon('undo')}${l('다시 살펴보기', 'Inspect again')}</button>`)
   }
@@ -272,7 +281,7 @@ export class HUD {
       <div class="subtitle">Ending ${end.number}</div>
       <h2>${t(end.title)}</h2>${rule}
       <p>${t(end.text)}</p>
-      <div class="totals">${icon('coins')} ${money(session.cash)} <i class="divider"></i> ${stars(session.rep)}</div>
+      ${totals(session)}
       <h3>To be continued in Chapter 1...</h3>
       <div class="ending-actions">
         ${primary('secret', l('비밀 거래', 'Secret deal'), 'balance')}
@@ -322,6 +331,11 @@ export class HUD {
     }
     for (const [key, value] of Object.entries(readings)) {
       if (this.lastReadings[key] !== value) $(key).textContent = value
+    }
+    if (this.lastReadings.grams !== readings.grams) {
+      for (const button of this.balance.querySelectorAll('.weights button, .undo-row button')) {
+        button.disabled = !state.canAdjust(Number(button.dataset.weight) || button.dataset.action)
+      }
     }
     $('hold').style.transform = 'scaleX(' + state.progress + ')'
     $('remaining').classList.toggle('urgent', left <= 10)

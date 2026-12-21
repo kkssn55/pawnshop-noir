@@ -17,9 +17,12 @@ export class Rain {
   resize() {
     this.canvas.width = this.canvas.clientWidth
     this.canvas.height = this.canvas.clientHeight
+    this.lastDraw = null
   }
 
   draw(seconds) {
+    if (this.lastDraw === seconds) return
+    this.lastDraw = seconds
     const { width, height } = this.canvas
     const ctx = this.ctx
     ctx.clearRect(0, 0, width, height)

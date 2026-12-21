@@ -14,6 +14,7 @@ export class Session {
     this.history = []
     this.ending = null
     this.asked = false
+    this.topic = this.current
     this.line = this.current.opening
   }
 
@@ -27,13 +28,15 @@ export class Session {
   ask() {
     if (this.phase !== 'inspect' || this.asked) return
     this.asked = true
-    this.line = this.current.story
+    this.line = this.topic.story
   }
 
   discover(id, uv) {
     const clue = this.current.clues.find(c => c.id === id)
     if (this.phase !== 'inspect' || !clue || (clue.uv && !uv) || this.found.has(id)) return false
     this.found.add(id)
+    this.topic = clue
+    this.asked = false
     this.line = clue.reply
     return true
   }
@@ -77,6 +80,7 @@ export class Session {
     this.index++
     this.found.clear()
     this.asked = false
+    this.topic = this.current
     this.line = this.current.opening
     this.phase = 'arrival'
   }

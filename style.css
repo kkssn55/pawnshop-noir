@@ -300,6 +300,9 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   background: linear-gradient(115deg, #dbbb7d09, #dcba7733); text-align: left;
 }
 .offer-btn b { font-family: var(--serif); margin-left: auto; color: var(--gold) }
+.offer-btn small { display: block; font-size: .82em; color: #ff9f83; margin-top: .19em }
+.offer .totals { margin: 0 auto 1em; font-size: .99em }
+.offer p { margin-bottom: .83em }
 .offer-btn .icon { width: 1.12em; color: var(--gold) }
 .offer-btn:hover, .languages button:hover, .weights button:hover { border-color: #f5c87d; background-color: #7e562c59 }
 .languages { display: flex; justify-content: center; margin: 0 auto 1.36em }
@@ -361,6 +364,7 @@ html[lang="en"] .balance-title h2 { font-size: 1.65em }
   color: #f1ce91; font-weight: 600; border-radius: 3px; box-shadow: inset 0 0 0 3px #d2b07c14;
 }
 .weights button:active { background: #815931 }
+.weigh-controls button:disabled { opacity: .42; border-color: var(--line) }
 .undo-row { display: flex; justify-content: center; gap: 3.25em; margin-top: .79em }
 .teaser {
   font: 600 1.28em/1.5 var(--display); display: grid; gap: .61em; justify-items: center;
@@ -471,6 +475,11 @@ html[lang="en"] .balance-title h2 { font-size: 1.65em }
   .clue { font-size: .89em; gap: .38em }
   .clue .uv-tag { display: none }
 }
+@media (max-aspect-ratio: 13/20) and (max-height: 680px) {
+  .balance-title { top: 13.1% }
+  .balance-title h2 { margin-top: .09em; font-size: 1.61em }
+  .meter { margin-top: .41em }
+}
 @media (max-aspect-ratio: 11/10) and (min-aspect-ratio: 13/20) {
   #dialogue { right: 6%; width: 41%; top: 11.4% }
   .shade { background: radial-gradient(ellipse 56% 34% at 93% 24%, #03070bf0 11%, #05090bc4 46%, transparent 96%) }
@@ -530,6 +539,7 @@ html[lang="en"] .balance-title h2 { font-size: 1.65em }
   #dialogue .text-btn { margin-top: .21em }
   #dialogue { width: 30%; bottom: 2.25vh }
   .stat small, .status .divider, #stage .track { display: none }
+  #stage .filigree, [data-phase="secret"] .brand h1 span { display: none }
   .status { gap: 1.03em }
   .stat > .icon { width: 1.52em }
   #stage { font-size: 1em }
@@ -537,7 +547,7 @@ html[lang="en"] .balance-title h2 { font-size: 1.65em }
   .brand img { width: 8.01vh }
   #tip { top: 12.63%; font-size: .89em; padding: .6em .74em }
   #tip p { line-height: 1.43 }
-  .balance-title { top: 9.41%; width: min(94%, 37em) }
+  .balance-title { top: 11.4%; width: min(94%, 37em) }
   .balance-title h2 { font-size: 1.47em; margin: -.96em auto .02em }
   #balance-message { font-size: .932em }
   .meter { margin-top: .19em }

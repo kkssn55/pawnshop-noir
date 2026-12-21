@@ -108,7 +108,7 @@ export function makeMark(parent, model, clue, external) {
 
   const outward = new T.Vector3(), position = new T.Vector3()
   return {
-    id: clue.id,
+    id: clue.id, normal: normal.toArray(),
     update(camera, uv, time) {
       outward.copy(normal).transformDirection(parent.matrixWorld)
       const facing = outward.z

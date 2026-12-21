@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {
-  TAU, group, vec, surface, metal, unlit, painted, box, disc, oval, ring, cylinder, plaque, seeded, batch
+  TAU, group, vec, surface, metal, painted, box, disc, oval, ring, cylinder, plaque, seeded, batch
 } from './craft.js'
 
 function circle(ctx, radius, width, color) {
@@ -163,19 +163,19 @@ export function makeWatch() {
   const ebony = surface(0x171513, 0.42, 0.23)
   const red = metal(0x941a0a, 0.25)
   disc(root, tarnish, 0, 0, 0, 0.987, 0.208)
-  ring(root, gold, 0, 0, 0, 0.903, 0.106, 120, 20)
+  ring(root, gold, 0, 0, 0, 0.903, 0.106, 94, 14)
   for (let i = 0; i < 120; i++) {
     const angle = TAU * i / 120
     const x = Math.sin(angle), y = Math.cos(angle)
     const knurl = box(root, gold, 0.995 * x, 0.995 * y, 0, 0.018, 0.039, 0.116)
     knurl.rotation.z = -angle
-    oval(root, bevel, 0.935 * x, 0.935 * y, 0.137, 0.017, 0.017, 0.015, 8)
+    oval(root, bevel, 0.935 * x, 0.935 * y, 0.137, 0.017, 0.017, 0.015, 6)
   }
   for (const s of [-1, 1]) {
     for (const [r, t, z, mat] of [[0.966, 0.034, 0.089, gold], [0.921, 0.039, 0.112, tarnish],
       [0.902, 0.018, 0.138, bevel], [0.872, 0.033, 0.142, gold], [0.844, 0.01, 0.149, ebony],
       [0.833, 0.012, 0.14, bevel]]) {
-      ring(root, mat, 0, 0, z * s, r, t, 112)
+      ring(root, mat, 0, 0, z * s, r, t, 92, 7)
     }
   }
   const face = surface(0xffffff, 0.72, 0.035, { map: dialTexture(), envMapIntensity: 0.19 })
@@ -211,26 +211,57 @@ export function makeWatch() {
   return root
 }
 
-// Individual interlocked links drape onto the mat. They are not part of
-// the rotatable case, so the loose chain stays on the desk during inspection.
+// The loose links stay on the counter. A second run follows the rotating
+// bow, curving behind the watch so it never covers the dial or the evidence.
 export function makeChain() {
-  const chain = new T.Group()
+  const root = new T.Group()
   const gold = metal(0xe9a343, 0.29, { envMapIntensity: 1.39 })
-  const line = new T.CatmullRomCurve3([
-    vec(-0.81, -0.33, -0.32), vec(-1.16, -0.52, -0.5), vec(-1.27, -0.845, -0.4),
+  const link = new T.TorusGeometry(0.039, 0.0116, 5, 12)
+  const form = new T.Object3D()
+  const axis = vec(1, 0, 0)
+  form.scale.x = 1.35
+
+  function run(curve) {
+    const links = new T.InstancedMesh(link, gold, 78)
+    links.frustumCulled = false
+    root.add(links)
+    return () => {
+      curve.updateArcLengths()
+      const n = Math.min(77, Math.ceil(curve.getLength() / 0.063))
+      for (let i = 0; i <= n; i++) {
+        curve.getPointAt(i / n, form.position)
+        form.quaternion.setFromUnitVectors(axis, curve.getTangentAt(i / n))
+        form.rotateX(i % 2 ? 0.67 : -0.68)
+        form.updateMatrix()
+        links.setMatrixAt(i, form.matrix)
+      }
+      links.count = n + 1
+      links.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  const end = vec(-0.81, -0.33, -0.32)
+  const bed = new T.CatmullRomCurve3([
+    end, vec(-1.16, -0.52, -0.5), vec(-1.27, -0.845, -0.4),
     vec(-1.217, -1.102, -0.38), vec(-1.39, -1.35, -0.35), vec(-1.681, -1.301, -0.29),
     vec(-1.723, -1.142, -0.34), vec(-1.502, -1.036, -0.46), vec(-1.16, -1.094, -0.65),
     vec(-0.52, -1.237, -0.7), vec(-0.16, -1.212, -0.61)
   ])
-  const count = Math.floor(line.getLength() / 0.063)
-  for (let i = 0; i <= count; i++) {
-    const v = line.getPointAt(i / count)
-    const tangent = line.getTangentAt(i / count)
-    const link = ring(chain, gold, ...v.toArray(), 0.039, 0.0116, 14, 6)
-    link.scale.x = 1.35
-    link.quaternion.setFromUnitVectors(vec(1, 0, 0), tangent)
-    link.rotateX(i % 2 ? 0.67 : -0.68)
+  run(bed)()
+  ring(root, gold, -0.132, -1.22, -0.6, 0.065, 0.016)
+  const curve = new T.CubicBezierCurve3(vec(), vec(), vec(), end)
+  curve.arcLengthDivisions = 60
+  const drape = run(curve)
+  const last = new T.Quaternion(0, 0, 0, 0)
+  return {
+    root,
+    update(rotation) {
+      if (last.equals(rotation)) return
+      last.copy(rotation)
+      curve.v0.set(-0.173, 1.344, 0).applyQuaternion(rotation)
+      curve.v1.copy(curve.v0).add(vec(-0.466, -0.123, -0.337))
+      curve.v2.set(-1.047, 0.38 * curve.v0.y, -0.858)
+      drape()
+    }
   }
-  ring(chain, gold, -0.132, -1.22, -0.6, 0.065, 0.016)
-  return batch(chain)
 }

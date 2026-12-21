@@ -26,10 +26,25 @@ function decoder() {
   return draco
 }
 
-function requestSlot(slot) {
-  const embedded = globalThis.PawnshopModels?.[slot]
-  if (location.protocol === "file:" && embedded) return Promise.resolve(Uint8Array.from(atob(embedded), c => c.charCodeAt(0)).buffer)
-  if (!/^https?:$/.test(location.protocol) || !window.Worker) return Promise.resolve(null)
+let offlineSlots
+async function requestSlot(slot) {
+  if (location.protocol === 'file:') {
+    // Skip the potentially large embedded data on ordinary HTTP hosts.
+    offlineSlots ??= new Promise(resolve => {
+      const script = document.createElement('script')
+      script.src = './assets/offline-models.js'
+      script.onload = () => resolve(globalThis.PawnshopModels)
+      script.onerror = () => resolve({})
+      document.head.append(script)
+    })
+    const encoded = (await offlineSlots)?.[slot]
+    if (!encoded) return null
+    const decoded = atob(encoded)
+    const data = new Uint8Array(decoded.length)
+    for (let i = 0; i < decoded.length; i++) data[i] = decoded.charCodeAt(i)
+    return data.buffer
+  }
+  if (!/^https?:$/.test(location.protocol) || !window.Worker) return null
   return new Promise(resolve => {
     const worker = new Worker('./assets/model-worker.js')
     const deadline = setTimeout(() => finish(null), 30000)
@@ -58,7 +73,7 @@ function fit(scene, slot) {
   } else {
     scale = 2.21 / Math.max(size.x, size.y, size.z)
   }
-  if (!Number.isFinite(scale) || scale <= 0 || bounds.isEmpty()) return null
+  if (!Number.isFinite(scale) || scale <= 0 || bounds.isEmpty() || !size.lengthSq()) return null
   const root = new T.Group()
   root.name = slot
   root.add(scene)
@@ -73,7 +88,9 @@ export async function loadModel(slot) {
     const data = await requestSlot(slot)
     if (!data) return null
     const view = new DataView(data)
-    if (view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength) return null
+    if (data.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
+        view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||
+        view.getUint32(16, true) !== 0x4e4f534a) return null
     const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))))
     // Avoid broken sidecar URLs and keep user-provided models self-contained.
     const resources = [...(meta.buffers || []), ...(meta.images || [])]

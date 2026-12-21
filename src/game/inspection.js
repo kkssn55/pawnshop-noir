@@ -27,7 +27,6 @@ export class Inspection {
   }
 
   reset(pose) {
-    this.pose = pose
     this.angles = [...pose]
     this.target = [...pose]
     this.magnification = 1
@@ -49,7 +48,7 @@ export class Inspection {
 
   face(normal) {
     const [x, y, z] = normal
-    this.target = [Math.asin(y), y ? 0 : Math.atan2(-x, z), 0]
+    this.target = [Math.asin(clamp(y, -1, 1)), Math.hypot(x, z) < 1e-6 ? 0 : Math.atan2(-x, z), 0]
     // Take the shorter way around, even after multiple complete turns.
     this.target[1] += Math.round((this.angles[1] - this.target[1]) / (2 * Math.PI)) * 2 * Math.PI
   }

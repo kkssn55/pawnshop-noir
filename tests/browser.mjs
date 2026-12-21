@@ -22,7 +22,7 @@ const browser = await driver.launch({
 const results = []
 const failures = []
 
-async function run(name, { mobile, models, choices, ending, slow = false }) {
+async function run(name, { mobile, models, broken, choices, ending, slow = false }) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1366, height: 820 }
   const context = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile && engine !== 'firefox' })
   const errors = []
@@ -35,9 +35,33 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
     if (message.type() === 'error') errors.push(message.text())
     if (message.type() === 'warning') warnings.push(message.text())
   })
-  if (models) {
+  // Count real node starts. Leave the native graph and sound output intact.
+  await page.addInitScript(() => {
+    window.audioStarts = { notes: 0, buffers: 0 }
+    for (const [Node, key] of [[OscillatorNode, 'notes'], [AudioBufferSourceNode, 'buffers']]) {
+      const start = Node.prototype.start
+      Node.prototype.start = function (...args) {
+        window.audioStarts[key]++
+        return start.apply(this, args)
+      }
+    }
+  })
+  const audio = () => page.evaluate(() => window.audioStarts)
+  if (broken) {
+    const invalid = fixture()
+    invalid.writeUInt32LE(42, 8)
+    await context.route('**/models/*.glb', route => {
+      const slot = route.request().url().split('/').at(-1)
+      if (slot === 'item_1.glb') return route.fulfill({ status: 404, body: 'Not found' })
+      if (slot === 'cat_2.glb') return route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+      return route.fulfill({ contentType: 'model/gltf-binary', body: invalid })
+    })
+  }
+  if (models && !base.startsWith("file:")) {
     const glb = fixture()
-    await context.route('**/models/*.glb', route => route.fulfill({ contentType: 'model/gltf-binary', body: glb }))
+    await context.route('**/models/*.glb', route => route.fulfill({
+      contentType: 'model/gltf-binary', body: route.request().url().endsWith('/scale.glb') ? fixture(true) : glb
+    }))
   }
 
   const one = selector => page.locator(selector).first()
@@ -63,6 +87,7 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
   const note = i => press(`[data-action="note"][data-index="${i}"]`)
   const marker = id => `[data-clue="${id}"]`
   const loadSlots = async slots => {
+    if (broken) assert.equal(await one('#scene').getAttribute('data-models'), '')
     if (!models) return
     for (const slot of slots) {
       await page.waitForSelector(`#scene[data-models~="${slot}"]`)
@@ -72,7 +97,13 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
   const collect = async id => {
     await press(marker(id))
     await one(marker(id)).waitFor({ state: 'hidden' })
-    if (slow) await page.waitForTimeout(5300)
+    if (slow) {
+      // Leave time for both the note and the customer’s reply, then ask
+      // the optional follow-up. This measures a reading-paced run only.
+      await page.waitForTimeout(7700)
+      await click('ask')
+      await page.waitForTimeout(5800)
+    }
   }
   const rotateTo = async index => {
     await note(index)
@@ -89,9 +120,13 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
     await snap('01-arrival')
     await click('offer')
     assert.ok(await one('#tip').isVisible(), 'early offers should instead give a hint')
+    const wood = await audio()
+    assert.ok(wood.notes >= 2 && wood.buffers >= 3, 'counter impact and rain after first input')
     await click('sound')
+    assert.deepEqual(await audio(), wood, 'muting emits no sound')
     assert.equal(await one('#sound').getAttribute('aria-pressed'), 'false')
     await click('sound')
+    assert.ok((await audio()).buffers >= wood.buffers + 2, 'switch click on unmute')
     await click('menu')
     await click('en')
     assert.equal(await one('html').getAttribute('lang'), 'en')
@@ -143,10 +178,17 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
     async function settle(index) {
       await click('offer')
       await phase('offer')
+      const cash = await one('#funds strong').innerText()
+      assert.equal((await one('.offer .totals').innerText()).trim(), cash)
+      if (index === 2) assert.equal(await one('.offer-btn small').isVisible(), Number(cash.replace(/[$,]/g, '')) <= 1100)
       await snap('0' + (index + 1) + '-offer')
       if (slow) await page.waitForTimeout(6650)
+      const notes = (await audio()).notes
       await press(`[data-choice="${choices[index]}"]`)
       await phase('receipt')
+      if (!['refuse', 'confront'].includes(choices[index])) {
+        assert.ok((await audio()).notes >= notes + 8, 'coins for a purchase')
+      }
       assert.equal(await page.locator('#ledger .known').count(), 0)
       await snap('0' + (index + 1) + '-settled')
       if (slow) await page.waitForTimeout(5650)
@@ -202,6 +244,8 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
     await snap('scale-ready')
     assert.equal(await page.locator('.teaser').count(), 0)
     await click('start-balance')
+    assert.equal(await one(action('undo')).isDisabled(), true)
+    assert.equal(await one(action('clear')).isDisabled(), true)
     await click('menu')
     const clock = await one('#remaining').innerText()
     await page.waitForTimeout(1320)
@@ -215,6 +259,7 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
       log('timeout and retry')
     }
     await press('[data-weight="2"]')
+    assert.equal(await one(action('undo')).isDisabled(), false)
     await click('undo')
     assert.equal(await one('#grams').innerText(), '0 g')
     await press('[data-weight="5"]')
@@ -251,7 +296,8 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
     if (models) assert.equal(loaded.size, 7)
     assert.deepEqual(errors, [])
     log(ending + ', secret completed, restart OK')
-    results.push({ engine, name, ending, duration, choices, models: [...loaded], secret: 'won', errors, warnings })
+    results.push({ engine, name, ending, duration, paced: slow, choices, models: [...loaded],
+      secret: 'won', timedOutAndRetried: !!(mobile && process.env.REAL_TIMEOUT), audio: await audio(), errors, warnings })
   } catch (error) {
     console.error(name, error, errors)
     failures.push(name)
@@ -263,6 +309,7 @@ async function run(name, { mobile, models, choices, ending, slow = false }) {
 
 const runs = {
   desktop: { mobile: false, choices: ['cut', 'refuse', 'confront'], ending: 'trust', slow: !!process.env.PACED },
+  fallback: { mobile: false, broken: true, choices: ['refuse', 'cut', 'blind'], ending: 'traitor' },
   mobile: { mobile: true, choices: ['buy', 'cut', 'blind'], ending: 'bankrupt' },
   glb: { mobile: false, models: true, choices: ['refuse', 'buy', 'confront'], ending: 'traitor' }
 }

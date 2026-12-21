@@ -28,8 +28,9 @@ export class Counter {
     this.background = background
     this.cache = new Map()
     const gl = this.renderer.getContext()
-    const debug = gl.getExtension('WEBGL_debug_renderer_info')
-    this.economy = debug && /SwiftShader|llvmpipe|software|lavapipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+    const label = gl.getParameter(gl.RENDERER)
+    const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
+    this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
     canvas.addEventListener('webglcontextrestored', () => this.invalidate())
     this.env = reflectionMap()
     this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
@@ -74,7 +75,7 @@ export class Counter {
     this.version++
     for (const node of [...this.visitor.children, ...this.focus.children]) disposeObject(node)
     this.pivot = group(this.focus)
-    this.cat = this.scale = null
+    this.cat = this.scale = this.chain = null
     this.marks = []
     this.zoom = 1
     this.uv = 0
@@ -100,6 +101,7 @@ export class Counter {
 
   showCase(index) {
     this.clear()
+    this.itemScale = index === 2 ? 0.937 : 1
     this.cat = makeCustomer(index)
     this.visitor.add(this.cat.root)
     this.replace('cat_' + (index + 1), model => {
@@ -111,10 +113,17 @@ export class Counter {
       for (const node of [...this.pivot.children]) disposeObject(node)
       this.marks = cases[index].clues.map(c => makeMark(this.pivot, model, c, external))
       this.pivot.add(model)
+      if (external && this.chain) {
+        disposeObject(this.chain.root)
+        this.chain = null
+      }
     }
     install([makeWatch, makeCasket, makeChalice][index](), false)
     this.replace('item_' + (index + 1), model => install(model, true))
-    if (index === 0) this.focus.add(makeChain())
+    if (index === 0) {
+      this.chain = makeChain()
+      this.focus.add(this.chain.root)
+    }
     this.pivot.rotation.set(...cases[index].pose)
   }
 
@@ -140,7 +149,9 @@ export class Counter {
     const factor = compact ? Math.min(0.615, w / 7.6) : clamp(w / 16.5, 0.79, 1.08)
     const y = compact ? 0.87 : -0.853
     const center = compact ? 0 : 0.018 * w
-    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio, Math.sqrt(2200000 / (width * height))))
+    this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(2200000 / (width * height)))
+    this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
+    this.renderer.setPixelRatio(this.fullRatio)
     this.renderer.setSize(width, height, false)
     this.camera.left = -w / 2
     this.camera.right = w / 2
@@ -161,6 +172,7 @@ export class Counter {
     const canvas = this.renderer.domElement
     let layer = this.cache.get(this.uv)
     if (!layer) {
+      if (this.renderer.getPixelRatio() !== this.fullRatio) this.renderer.setPixelRatio(this.fullRatio)
       this.renderer.clear()
       this.renderer.render(this.room, this.camera)
       layer = document.createElement('canvas')
@@ -177,12 +189,14 @@ export class Counter {
     this.cachedLight = this.uv
   }
 
-  render(t, balance) {
+  render(t, balance, dragging) {
+    const moving = dragging || (balance && Math.abs(balance.speed) > 0.08)
+    const resolution = moving ? this.motionRatio : this.fullRatio
     if (this.economy) {
       const r = this.pivot.rotation
       const signature = balance
-        ? [Math.round(balance.angle * 1000), balance.weights.join(), balance.round].join('/')
-        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift].join('/')
+        ? [Math.round(balance.angle * 1000), balance.weights.join(), balance.round, resolution].join('/')
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution].join('/')
       if (this.lastFrame === signature) return null
       this.lastFrame = signature
     }
@@ -199,10 +213,11 @@ export class Counter {
       this.focus.position.set(0, this.compact ? 0.39 : -0.014, 0)
       this.focus.scale.setScalar(Math.min(this.w * 0.217, 1.725))
     } else {
+      this.chain?.update(this.pivot.quaternion)
       this.focus.position.copy(this.itemHome)
       this.focus.position.y += (this.zoom - 1) * 0.85 + (1 - this.lift) * 0.94
       this.focus.position.x -= (1 - this.lift) * 1.29
-      this.focus.scale.setScalar(this.baseSize * this.zoom * (0.48 + this.lift * 0.52))
+      this.focus.scale.setScalar(this.baseSize * this.itemScale * this.zoom * (0.48 + this.lift * 0.52))
       this.focus.visible = this.lift > 0
     }
     this.itemKey.color.set(0xffdfb6).lerp(uvLamp, this.uv)
@@ -212,6 +227,7 @@ export class Counter {
     const marks = this.marks.map(mark => mark.update(this.camera, this.uv, t))
     if (this.economy) {
       this.drawRoom()
+      if (resolution !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(resolution)
       this.renderer.clear()
     } else {
       this.renderer.clear()

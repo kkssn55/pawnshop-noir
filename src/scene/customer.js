@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { coats, makeFur, irisTexture } from './fur.js'
 import {
   group, vec, mesh, surface, metal, unlit, painted, oval, ring, rod, thread, plaque, lathe,
@@ -75,7 +76,7 @@ function ears(head, index, brass) {
 }
 
 function muzzle(head, index) {
-  const fur = surface(coats[index].muzzle, 0.95)
+  const fur = fabric(coats[index].muzzle)
   const dark = surface(0x180f12, 0.76)
   const nose = surface(index === 0 ? 0x352325 : 0x965047, 0.43)
   const whisker = surface(0xe9dac3, 0.47, 0.02, { emissive: 0x3d3121 })
@@ -110,14 +111,14 @@ function muzzle(head, index) {
 function fabric(base, stripe = false) {
   const map = painted(256, 256, (ctx, w, h) => {
     const random = seeded(41)
-    ctx.fillStyle = '#e7e7e7'
+    ctx.fillStyle = stripe ? '#aaa9a5' : '#e7e7e7'
     ctx.fillRect(0, 0, w, h)
     for (let i = 0; i < 9400; i++) {
       ctx.fillStyle = random() < 0.66 ? '#261e1563' : '#ffffff72'
       ctx.fillRect(random() * w, random() * h, 1, 2)
     }
     if (stripe) {
-      ctx.fillStyle = '#ffffffbe'
+      ctx.fillStyle = '#fffffff0'
       for (let x = 0; x < w; x += 12.8) ctx.fillRect(x, 0, 1.24, h)
     }
   })
@@ -163,13 +164,69 @@ function fedora(head, index, accent, brass) {
   return hat
 }
 
+// Curve the cut shirt, tie and lapels over the chest together. Applying the
+// inverse-transpose of the bend to each normal keeps the tailored edges sharp.
+function tailorPanels(bib) {
+  const subdivide = new TessellateModifier(0.147, 6)
+  bib.updateWorldMatrix(true, true)
+  const inverse = bib.matrixWorld.clone().invert()
+  const n = new T.Vector3()
+  bib.traverse(node => {
+    if (!node.isMesh) return
+    const matrix = new T.Matrix4().multiplyMatrices(inverse, node.matrixWorld)
+    if (node.geometry.isExtrudeGeometry || node.geometry.type === 'ExtrudeGeometry') {
+      node.geometry = subdivide.modify(node.geometry)
+    }
+    node.geometry.applyMatrix4(matrix)
+    const { position, normal } = node.geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i)
+      const sweep = Math.cos(x * 5.7) * 0.041
+      const z = 0.175 - 0.155 * x * x - 0.081 * y + sweep
+      position.setZ(i, position.getZ(i) + z)
+      n.fromBufferAttribute(normal, i)
+      n.x += (0.31 * x + Math.sin(x * 5.7) * 0.234) * n.z
+      n.y += 0.081 * n.z
+      n.normalize()
+      normal.setXYZ(i, n.x, n.y, n.z)
+    }
+    node.geometry.applyMatrix4(matrix.invert())
+  })
+}
+
+function sleeve(arm, wool) {
+  const curve = new T.CatmullRomCurve3([
+    vec(1.148, 1.546, 0), vec(1.419, 1.342, 0), vec(1.682, 0.99, 0.072),
+    vec(1.853, 0.412, 0.356), vec(1.863, 0.231, 0.634), vec(1.717, 0.184, 0.984),
+    vec(1.55, 0.121, 1.246)
+  ])
+  const steps = 53, sides = 32
+  const geo = new T.TubeGeometry(curve, steps, 1, sides)
+  const points = geo.getAttribute('position')
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps
+    const center = curve.getPointAt(f)
+    for (let j = 0; j <= sides; j++) {
+      const k = i * (sides + 1) + j
+      const a = j / sides * TAU
+      const r = 0.493 - 0.114 * f + Math.sin(4.05 * f) * 0.049
+        + 0.034 * Math.sin(f * 64 + Math.cos(a - 0.13) * 2.7) * Math.exp(-((f - 0.611) ** 2) * 23)
+      const radius = r * (0.48 + 0.52 * Math.min(f * 10, 1))
+      const p = vec().fromBufferAttribute(points, k).sub(center).multiplyScalar(radius).add(center)
+      points.setXYZ(k, p.x, p.y, p.z)
+    }
+  }
+  geo.computeVertexNormals()
+  mesh(arm, geo, wool)
+}
+
 // The jacket is built from shaped panels over the shoulders. The sleeves
 // run forward from the elbows so the paws sit on the customer's side.
 function coat(body, index, accent, brass) {
-  const suiting = fabric([0x26313a, 0x50372c, 0x28252c][index], index !== 1)
-  const lapel = surface([0x2c3640, 0x744e37, 0x27212b][index], 0.55, 0.026)
+  const suiting = fabric([0x394654, 0x50372c, 0x302d38][index], index !== 1)
+  const lapel = surface([0x243441, 0x694532, 0x281e28][index], 0.49, 0.08)
   const welt = surface([0x485663, 0xa98362, 0x4e4b4e][index])
-  const shirt = fabric(0xe2d8be)
+  const shirt = fabric(0xfff1d5)
   const paw = surface(coats[index].fur, 0.87)
   const pawTip = surface([0x55565a, 0xe8b77d, 0xd5c6ad][index])
   const jacket = lathe(body, suiting, [[0, -0.8], [1.46, -0.8], [1.58, 0.55], [1.794, 1.1],
@@ -194,20 +251,24 @@ function coat(body, index, accent, brass) {
     thread(flap, welt, [[0.515, 2.055, 0.257], [0.482, 1.36, 0.258], [0.073, 0.386, 0.257]], 0.013)
     rod(flap, welt, [0.057, 0.051, 0.26], [1.169, 1.49, 0.26], 0.0094)
     if (index === 1) {
-      for (let i = 0; i < 8; i++) {
-        oval(flap, shirt, 0.622 + 0.033 * i, 1.989 - 0.095 * i, 0.241, 0.149, 0.141, 0.086, 14)
+      const fur = fabric(0xb58b60)
+      for (let i = 0; i < 23; i++) {
+        const f = i / 22
+        const x = 0.624 + Math.sin(f * Math.PI * 0.87) * 0.204
+        oval(flap, fur, x, 2.041 - 0.702 * f, 0.236, 0.131 - f * 0.063, 0.098, 0.086, 12)
       }
     }
     // Sleeves and cuff buttons.
     const arm = group(body)
     arm.scale.x = s
     const tilt = s === 1 ? 0.05 : 0
-    oval(arm, suiting, 1.547, 0.908, 0.06, 0.537, 0.962, 0.591).rotation.z = 0.38
-    rod(arm, suiting, [1.39, 1.3, 0.11], [1.87, 0.079, 0.49], 0.495, 0.456, 36)
-    oval(arm, suiting, 1.74, 0.194, 0.62, 0.518, 0.448, 0.812).rotation.y = -0.48
-    rod(arm, lapel, [1.737, 0.181, 0.721], [1.536, 0.119, 1.216], 0.448, 0.369, 32)
+    sleeve(arm, suiting)
+    rod(arm, lapel, [1.737, 0.157, 1.016], [1.536, 0.119, 1.216], 0.368, 0.351, 32)
     rod(arm, shirt, [1.539, 0.131, 1.193], [1.422, 0.12, 1.361], 0.362, 0.319, 32)
     oval(arm, brass, 1.859, 0.295, 1.168, 0.067, 0.074, 0.037)
+    for (let i = 0; i < 3; i++) {
+      oval(arm, brass, 1.959 + i * 0.064, 0.298 + 0.037 * i, 1.085 - 0.083 * i, 0.031, 0.036, 0.026, 12)
+    }
     const hand = group(arm, 1.31 + tilt, 0.041, 1.639)
     hand.rotation.y = -0.319
     oval(hand, paw, 0, 0.016, 0, 0.422, 0.274, 0.469)
@@ -215,9 +276,9 @@ function coat(body, index, accent, brass) {
       oval(hand, pawTip, 0.213 * i, -0.069, 0.274 - 0.06 * Math.abs(i), 0.161, 0.181, 0.234)
     }
     if (s === 1) {
-      ring(hand, brass, 0, -0.061, 0.314, 0.186, 0.032)
-      oval(hand, brass, 0, 0.106, 0.33, 0.107, 0.061, 0.104)
-      oval(hand, accent, 0, 0.16, 0.33, 0.078, 0.033, 0.063)
+      ring(hand, brass, 0, -0.016, 0.329, 0.201, 0.033)
+      oval(hand, brass, 0, 0.19, 0.337, 0.097, 0.054, 0.098)
+      oval(hand, accent, 0, 0.231, 0.337, 0.068, 0.031, 0.064)
     }
     batch(arm)
     batch(hand)
@@ -233,7 +294,17 @@ function coat(body, index, accent, brass) {
     ring(pin, brass, 0, 0, 0, 0.087, 0.018)
     plaque(pin, brass, [[0, 0.107], [0.048, 0], [0, -0.107], [-0.048, 0]], 0.029)
   }
+  tailorPanels(bib)
   batch(bib)
+  halo(bib, -0.109, 1.997, 0.42, 2.69, 1.37, 0x0a0505, 0.96)
+  const pocket = group(body, 1.129, 0.879, 0.536)
+  pocket.rotation.y = 0.511
+  pocket.rotation.z = 0.07
+  plaque(pocket, accent, [[-0.252, 0], [-0.153, 0.181], [0.017, 0.034],
+    [0.119, 0.144], [0.253, 0]], 0.054)
+  plaque(pocket, lapel, [[-0.307, 0.033], [-0.302, -0.084], [0.282, -0.079], [0.281, 0.036]], 0.063).position.z = 0.027
+  rod(pocket, welt, [-0.316, 0.031, 0.121], [0.287, 0.035, 0.117], 0.008)
+  halo(body, 0, 0.034, 2.358, 5.68, 0.724, 0x060404, 0.36)
 }
 
 export function makeCustomer(index) {

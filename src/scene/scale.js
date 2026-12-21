@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {
-  group, mesh, surface, metal, ring, oval, lathe, rod, cylinder, disc, plaque, thread, batch,
+  group, surface, metal, ring, oval, lathe, rod, cylinder, disc, plaque, thread, batch,
   disposeObject, TAU
 } from './craft.js'
 
@@ -78,6 +78,17 @@ function weightSet(parent, weights) {
   return batch(set)
 }
 
+function mountWeights(dish) {
+  let weights = null, key = ''
+  return values => {
+    const nextKey = values.join()
+    if (key === nextKey) return
+    if (weights) disposeObject(weights)
+    weights = values.length ? weightSet(dish, values) : null
+    key = nextKey
+  }
+}
+
 export function makeScale() {
   const root = new T.Group()
   const base = group(root, 0, -0.1, 0)
@@ -131,19 +142,14 @@ export function makeScale() {
   const right = pan(beam, 1, gold, bronze)
   bag(left.dish, gold)
   batch(base)
-  let weights = null, key = ''
+  const updateWeights = mountWeights(right.dish)
   return {
     root,
     update(state) {
       beam.rotation.z = state.angle
       left.pivot.rotation.z = right.pivot.rotation.z = -state.angle - state.speed * 0.043
       ruby.emissive.set(state.difference ? 0x70100b : 0x27c593)
-      const nextKey = state.weights.join()
-      if (key !== nextKey) {
-        if (weights) disposeObject(weights)
-        weights = weightSet(right.dish, state.weights)
-        key = nextKey
-      }
+      updateWeights(state.weights)
     }
   }
 }
@@ -152,11 +158,40 @@ export function externalScale(root) {
   const beam = root.getObjectByName('Beam') || root
   const dishes = ['Pan_L', 'Pan_R'].map(name => root.getObjectByName(name)).filter(Boolean)
   const rest = [beam, ...dishes].map(node => node.rotation.z)
+  const box = new T.Box3().setFromObject(root)
+  const size = box.getSize(new T.Vector3())
+  const center = box.getCenter(new T.Vector3())
+  // Artists can supply empty sockets on the pans. Otherwise cast down from
+  // beneath the crossbar, looking for an upward-facing plate on each side.
+  function anchor(side) {
+    const socket = root.getObjectByName(side < 0 ? 'CargoAnchor' : 'WeightAnchor')
+    const pan = root.getObjectByName(side < 0 ? 'Pan_L' : 'Pan_R')
+    const parent = socket || pan || beam
+    let point
+    if (!socket) {
+      const origin = center.clone()
+      origin.x += side * size.x * 0.34
+      const hit = new T.Raycaster(origin, new T.Vector3(0, -1, 0)).intersectObject(pan || root, true)[0]
+      if (!hit) return null
+      point = parent.worldToLocal(hit.point)
+    }
+    const mount = group(parent)
+    if (point) mount.position.copy(point)
+    // Undo the imported file's units, including non-uniform parent scales.
+    const units = parent.getWorldScale(new T.Vector3())
+    mount.scale.setScalar(Math.min(1, size.x / 4.1)).divide(units)
+    return mount
+  }
+  const cargo = anchor(-1)
+  const weights = anchor(1)
+  if (cargo) bag(cargo, metal(0xfad079, 0.256))
+  const updateWeights = weights && mountWeights(weights)
   return {
     root,
     update(state) {
       beam.rotation.z = rest[0] + state.angle
       dishes.forEach((dish, i) => { dish.rotation.z = rest[i + 1] - state.angle })
+      updateWeights?.(state.weights)
     }
   }
 }

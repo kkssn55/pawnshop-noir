@@ -162,6 +162,7 @@ export function disposeObject(root) {
   const resources = new Set()
   root.traverse(node => {
     if (node.geometry) resources.add(node.geometry)
+    if (node.isInstancedMesh) resources.add(node)
     const materials = Array.isArray(node.material) ? node.material : [node.material]
     for (const m of materials) {
       if (!m) continue

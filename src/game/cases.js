@@ -21,6 +21,8 @@ export const cases = [
         hint: line('시계를 뒤집고 뒷판에 난 금을 눌러 보세요.', 'Turn the watch over and tap the crack in the back.'),
         title: line('깨진 뒷판', 'Cracked case'),
         description: line('한쪽이 안으로 찌그러졌다. 충격을 받은 순간 바늘이 10시 10분에 멎었다.', 'One side is crushed inward. The hands stopped at 10:10 on impact.'),
+        question: line('열 시 십 분에 뭘 했지?', 'Where were you at ten past ten?'),
+        story: line('창고에 있었어. 불이 꺼지고, 쾅! 그때 주머니에서 시계가 떨어졌어.', 'At the warehouse. Lights went out, then bang! That’s when the watch fell out of my pocket.'),
         reply: line('그 정도 금은 광만 내면 안 보여. 시곗바늘? 그것도 금방 고칠 수 있어.', 'A quick polish will hide that. The hands? An easy fix, too.')
       },
       {
@@ -29,6 +31,8 @@ export const cases = [
         hint: line('UV 라이트로 뒷판 아래의 긁힌 번호를 비춰 보세요.', 'Shine UV on the filed number low on the back.'),
         title: line('긁힌 일련번호', 'Filed serial number'),
         description: line('줄로 밀어낸 각인 사이로 보안 잉크가 빛난다. 대부의 개인 금고 번호, 17.', 'Security ink glows beneath the file marks. No. 17 is the Don’s private vault.'),
+        question: line('왜 번호를 지웠지?', 'Why file off the number?'),
+        story: line('마라가 시킨 거야. 부두 물건은 번호부터 지우는 게 예의라나.', 'Mara told me to. She says it’s good manners to file the numbers off anything from the pier.'),
         reply: line('17번? 난 그런 금고 몰라. 하자 있는 건 인정할게. 얼마까지 쳐줄 거야?', 'Seventeen? Never heard of that vault. Fine, it’s damaged. What can you give me?')
       }
     ],
@@ -59,6 +63,8 @@ export const cases = [
         hint: line('앞면 붉은 보석 바로 아래에 공구 자국이 있어요.', 'Look for tool marks just under the red jewel.'),
         title: line('뜯긴 자물쇠', 'Forced lock'),
         description: line('얇은 쇠붙이로 열쇠 구멍을 비틀었다. 정당한 주인이라면 열쇠가 있을 텐데.', 'Someone twisted the lock open with a thin tool. The owner would have had a key.'),
+        question: line('안에 뭐가 있었지?', 'What was inside?'),
+        story: line('금잔 하나. 짐을 받았을 땐 안감이 아직 축축했어.', 'A golden cup. When I took the job the lining was still wet.'),
         reply: line('항구를 거친 물건에 흠집 하나 없는 게 더 이상하지 않아?', 'What ever came through the docks without a scratch?')
       },
       {
@@ -67,14 +73,18 @@ export const cases = [
         hint: line('위에서 뚜껑 중앙을 내려다보며 UV 라이트를 켜세요.', 'Look down on the lid and check its center under UV.'),
         title: line('위조된 가문 문양', 'Counterfeit crest'),
         description: line('위조 잉크가 보랏빛으로 번졌다. 왕관 끝이 세 개다. 진짜는 다섯 개.', 'The ink bleeds violet. The crown has three points. The real one has five.'),
+        question: line('진짜 문양도 봤나?', 'Seen the real crest?'),
+        story: line('다섯 갈래 왕관 말이지? 금잔 밑바닥에 똑같은 게 있었어.', 'The five-point crown? There was one just like it on the bottom of that cup.'),
         reply: line('왕관 끝까지 세는 손님은 처음이네. 진짜라던 놈한테 따져야겠어.', 'Never met anyone who counted the points. Wait till I find the guy who sold it to me.')
       },
       {
         id: 'stolen', p: [0, -0.192, -0.64], n: [0, 0, -1], size: [0.77, 0.46], uv: true,
-        lead: line('뒷면 추적 표식', 'Trace the box'),
+        lead: line('뒷면 표식', 'Trace the box'),
         hint: line('뒷면 경첩 사이의 잉크는 UV에서만 보여요.', 'UV reveals invisible ink between the rear hinges.'),
         title: line('17번 금고의 장물', 'Stolen from Vault 17'),
         description: line('도난 방지 잉크의 식별 번호가 회중시계와 같다. 이 상자도 금고에서 나왔다.', 'The theft dye bears the same number as the watch. This came from the vault too.'),
+        question: line('루카도 한패인가?', 'Is Luca in on it?'),
+        story: line('그 녀석은 미끼였어. 총소리에 놀라 시계를 떨어뜨리고도 그걸 주우러 돌아왔다니까.', 'Luca was a decoy. Dropped his watch when he heard the shot. Can you believe he went back for it?'),
         reply: line('금고 번호가 남아 있었어? 난 상자만 운반했어. 피 묻은 성배는 내 손에 없었다고.', 'The vault number survived? I only moved the box. I never touched that bloody chalice.')
       }
     ],
@@ -105,22 +115,28 @@ export const cases = [
         hint: line('성배를 위로 돌려 받침 아래의 원형 각인을 확인하세요.', 'Tilt the chalice up to see the seal on its underside.'),
         title: line('금고의 원본 각인', 'Original vault seal'),
         description: line('다섯 갈래 왕관과 17번. 도난당한 물건 중 이것만은 진품이다.', 'Five points and No. 17. This is the real relic stolen from the vault.'),
+        question: line('대부의 열쇠는 어디 있지?', 'Where’s the Don’s key?'),
+        story: line('대부 목에 걸려 있겠지. 내 열쇠만으로도 문은 잘 열리던데.', 'Around his neck, I suppose. My key opened the door just fine.'),
         reply: line('그래, 진품이지. 17번 금고 열쇠는 대부와 나만 가졌으니까.', 'Of course it’s real. Only the Don and I had keys to Vault 17.')
       },
       {
         id: 'blood', p: [0.231, 0.777, 0.685], n: [0.32, 0, 0.948], size: [0.422, 0.57], uv: true,
-        lead: line('잔 가장자리 검사', 'Check the rim'),
+        lead: line('잔 테두리', 'Check the rim'),
         hint: line('앞면 루비 오른쪽 위, 잔 가장자리에 UV를 비춰 보세요.', 'Shine UV just above and to the right of the ruby.'),
         title: line('닦아 낸 혈흔', 'Traces of blood'),
         description: line('금테 밑으로 번진 혈흔. 빗물로 씻어도 홈 사이의 흔적은 남았다.', 'Blood seeped below the gold lip. The rain couldn’t wash the grooves clean.'),
+        question: line('그럼 왜 닦아 냈나?', 'Why wipe away the wine?'),
+        story: line('흔적을 남기지 않는 게 우리 일이지. 자네 장부도 예외는 아니야.', 'We’re in the business of leaving no traces. Your ledger is no exception.'),
         reply: line('그건 포도주야. 내가 말하면 포도주인 거야.', 'It’s wine. If I say it’s wine, it’s wine.')
       },
       {
         id: 'time', p: [0, 0.486, -0.735], n: [0, 0, -1], size: [0.35, 0.383], uv: true,
-        lead: line('뒷면 봉인 확인', 'Check the back seal'),
+        lead: line('뒷면 봉인', 'Check the back seal'),
         hint: line('뒷면 금장 타원 속에 UV 보안 잉크가 묻어 있어요.', 'Check the gold oval on the back for UV security ink.'),
         title: line('봉인 해제 시각', 'Time of the breach'),
         description: line('봉인이 열린 시각은 22시 10분. 시계가 멎고 항구에서 총성이 울린 순간이다.', 'The seal broke at 22:10, just as the watch stopped and a shot rang out at the docks.'),
+        question: line('총성도 우연이었다고?', 'And the gunshot?'),
+        story: line('쓸데없이 귀가 밝군. 문밖에 선 두 놈도 그 얘길 들었을까?', 'You hear too much. I wonder if those two boys outside heard you too.'),
         reply: line('입 다물고 값을 치러. 그깟 시계 하나로 날 끌어내릴 수 있을 것 같나?', 'Shut up and pay. You think you can bring me down with a broken watch?')
       }
     ],

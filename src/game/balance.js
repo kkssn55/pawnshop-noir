@@ -24,12 +24,17 @@ export class Balance {
     if (this.status === 'ready') this.status = 'playing'
   }
 
-  adjust(action) {
+  canAdjust(action) {
     if (this.status !== 'playing') return false
-    if (action === 'undo' && this.weights.length) this.weights.pop()
-    else if (action === 'clear' && this.weights.length) this.weights.length = 0
-    else if (WEIGHTS.includes(action) && this.total + action <= 38) this.weights.push(action)
-    else return false
+    if (action === 'undo' || action === 'clear') return this.weights.length > 0
+    return WEIGHTS.includes(action) && this.total + action <= 38
+  }
+
+  adjust(action) {
+    if (!this.canAdjust(action)) return false
+    if (action === 'undo') this.weights.pop()
+    else if (action === 'clear') this.weights.length = 0
+    else this.weights.push(action)
     this.held = 0
     return true
   }

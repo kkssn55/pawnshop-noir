@@ -13,8 +13,8 @@ FILES = [
     "index.html", "style.css", "assets/game.min.js", "assets/model-worker.js",
     "assets/rainy-district.png", "assets/emblem.svg",
     "assets/Three-LICENSE.txt", "assets/Draco-LICENSE.txt", "assets/Meshoptimizer-LICENSE.txt",
-    *[f"assets/fonts/{face}.{suffix}" if suffix == "woff2" else f"assets/fonts/{face}-OFL.txt"
-      for face in ("Cinzel", "NotoSansKR", "NotoSerifKR") for suffix in ("woff2", "txt")],
+    *[f"assets/fonts/{face}{suffix}" for face in ("Cinzel", "NotoSansKR", "NotoSerifKR")
+      for suffix in (".woff2", "-OFL.txt")],
 ]
 
 
