@@ -49,6 +49,19 @@ async function exercise(mobile) {
   try {
     let guideMs
     if (mobile) await page.addInitScript(() => {
+      // Measure from the visibility transition itself. Waiting for the page
+      // load event also waits for art and fonts, shortening the observation.
+      const observer = new MutationObserver(records => {
+        for (const { target } of records) {
+          if (target.id !== 'orientation') continue
+          if (!target.hidden) window.guideShown = performance.now()
+          else if (window.guideShown) {
+            window.guideDuration = performance.now() - window.guideShown
+            observer.disconnect()
+          }
+        }
+      })
+      observer.observe(document, { attributes: true, attributeFilter: ['hidden'], subtree: true })
       // Reproduce a mobile webview which refuses native orientation lock.
       Object.defineProperty(document, 'fullscreenEnabled', { value: false })
       Object.defineProperty(document, 'webkitFullscreenEnabled', { value: false })
@@ -58,11 +71,10 @@ async function exercise(mobile) {
     await latch('opening')
     assert.equal(await target('html').getAttribute('lang'), mobile ? 'ko' : 'en')
     if (mobile) {
-      await show('#orientation')
-      const then = await page.evaluate(() => performance.now())
+      await page.waitForFunction(() => !!window.guideShown)
       await page.waitForSelector('#orientation', { state: 'hidden' })
-      guideMs = Math.round(await page.evaluate(() => performance.now()) - then)
-      assert.ok(guideMs > 1200 && guideMs < 3000, '2s orientation message')
+      guideMs = Math.round(await page.evaluate(() => window.guideDuration))
+      assert.ok(guideMs >= 1950 && guideMs < 3000, '2s orientation message')
       await page.reload()
       await latch('opening')
       assert.equal(await target('#orientation').isVisible(), false)

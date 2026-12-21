@@ -34,6 +34,8 @@ const runs = {
   early: { early: true, choices: ['buy', 'refuse', 'confront'], ending: 'traitor', locale: 'fr-FR' },
   expiry: { expire: true, choices: ['refuse', 'refuse', 'blind'], ending: 'bankrupt' },
   fallback: { models: 'absent', choices: trust, ending: 'trust' },
+  fallback2: { models: 'absent', variant: 1, choices: trust, ending: 'trust' },
+  fallback3: { models: 'absent', variant: 2, choices: trust, ending: 'trust' },
   glb: { models: 'custom', choices: trust, ending: 'trust' },
   legacy: { models: 'legacy', choices: trust, ending: 'trust' }
 }
@@ -97,7 +99,11 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     assert.deepEqual(offscreen, [], 'controls outside the screen')
   }
   const slots = async (...names) => {
-    if (models === 'absent') return
+    if (models === 'absent') {
+      await page.waitForSelector('#game[aria-busy=false]')
+      assert.equal(await one('#scene').getAttribute('data-models'), '')
+      return
+    }
     for (const slot of names) {
       await page.waitForSelector(`#scene[data-models~="${slot}"]`)
       loaded.add(slot)
@@ -333,6 +339,11 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     if (mobile) {
       await page.waitForSelector('#game:not([data-screen=window])')
       assert.ok(await page.evaluate(() => document.querySelector('#game').clientWidth > document.querySelector('#game').clientHeight))
+      if (process.env.PORTRAIT) {
+        await click('fullscreen')
+        await page.waitForSelector('#game[data-screen=window]')
+        assert.ok(await page.evaluate(() => document.querySelector('#game').clientWidth < document.querySelector('#game').clientHeight))
+      }
     }
     for (const [i, item] of lineup.entries()) await playCase(item, i)
     await phase('ending')
