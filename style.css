@@ -636,6 +636,8 @@ html[lang="en"] .title-block .primary { font-size: .95em; text-transform: upperc
 .approach button .icon:last-child, .bargain .offer-btn .icon { margin-left: auto }
 .present small { color: var(--muted); font-size: .9em; text-align: center; text-wrap: balance }
 [data-phase="intro"] #play, [data-phase="receipt"] #play, [data-phase="secret"] #play { cursor: default }
+[data-phase="inspect"] #dialogue { pointer-events: none }
+[data-phase="inspect"] #dialogue button { pointer-events: auto }
 [data-phase="receipt"] #ledger .primary { font-size: .932em; padding-block: .7em; letter-spacing: 0 }
 #ledger.settled .quote { font-variant-numeric: tabular-nums; margin-top: .29em }
 #ledger.settled .quote b { font-size: 1.23em }
@@ -739,9 +741,10 @@ blockquote b { color: var(--gold); margin-right: .87em }
 .brief { left: auto; top: auto; bottom: 6.1cqh; transform: none; width: min(32cqw, 28em); left: var(--margin); padding: 1.6em 1.91em 1em }
 .brief p { font-size: 1.12em; margin-bottom: 1.09em }
 .brief .text-btn { display: flex; margin: .48em auto 0 }
+.balance-info { display: contents }
 .balance-title, #gaze {
   position: absolute; padding: 1.05em 1.33em; width: min(21cqw, 19em); border-block: 1px solid #d0a06887;
-  background: linear-gradient(115deg, #0b1718f5, #0a1012ee); text-align: left;
+  background-color: #0b1517; background-image: linear-gradient(115deg, #0b1718f5, #0a1012ee); text-align: left;
   box-shadow: 0 .7em 2em #0005;
 }
 .balance-title { right: var(--margin); bottom: 30.8% }
@@ -834,11 +837,17 @@ blockquote b { color: var(--gold); margin-right: .87em }
   #ledger.settled .quote { justify-content: space-between; gap: .25em }
   #ledger.settled .quote:nth-last-child(2) { grid-column: 1/3 }
   #incident { top: 10%; left: 4%; transform: none; max-width: 43%; font-size: .9em; padding: .58em .74em; gap: .58em }
-  .balance-title { top: 32.54%; left: auto; right: 4%; bottom: auto; width: 42%; padding: .79em .9em }
-  #gaze { top: 15%; bottom: auto; left: auto; right: 4%; transform: none; width: 42%; padding: .85em .92em }
-  #caution { font-size: .86em }
-  #turn-clock { display: none }
-  #look { font-size: 1.08em }
+  .balance-info {
+    position: absolute; right: 4%; width: 42%;
+    top: max(10.5cqh, calc(max(var(--top), env(safe-area-inset-top)) + 3.46em));
+    display: grid; gap: 1.15cqh;
+  }
+  #gaze, .balance-title { position: static; transform: none; width: 100%; padding: .65em .82em }
+  #gaze > div:first-child { gap: .36em }
+  #look-icon .icon { width: 1.38em; height: 1.38em }
+  #caution { font-size: .89em; margin-top: .42em }
+  #turn-clock { font-size: .96em }
+  #look { font-size: 1.045em }
   .clock { font-size: 1.04em }
   #balance-message { margin-top: .38em; font-size: 1.02em }
   #drop-zone { height: max(12cqh, 68px) }
@@ -869,6 +878,19 @@ blockquote b { color: var(--gold); margin-right: .87em }
   #ledger .primary { font-size: .91em }
   #dialogue p { font-size: .99em; line-height: 1.43 }
   .gestures button { font-size: .95em }
+  #gaze, .balance-title { padding-inline: .55em; font-size: .93em }
+  .balance-title .overline { letter-spacing: .02em; gap: .28em; white-space: nowrap }
+  .clock { gap: .24em }
+}
+@container game (max-aspect-ratio: 11/10) and (max-height: 700px) {
+  #ledger:not(.settled) { padding-block: .69em; bottom: calc(var(--bottom) + 6.95em) }
+  #ledger .evidence-header { margin: 0; padding-top: 0 }
+  #toolbar { gap: .38em }
+}
+@container game (max-aspect-ratio: 11/10) and (max-height: 590px) {
+  .balance-info { gap: .55em }
+  #gaze, .balance-title { padding-block: .4em }
+  #balance-message, #caution, .balance-info .meter { margin-top: .28em }
 }
 @container game (min-aspect-ratio: 11/10) and (max-width: 1030px) {
   .top { gap: 1.39cqw }

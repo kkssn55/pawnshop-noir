@@ -95,7 +95,13 @@ async function exercise(mobile) {
     await show('#game[data-screen=window]')
     await action('start')
     await latch('intro')
-    if (mobile) await show('#game.turned')
+    if (mobile) {
+      await show('#game[data-screen=window]:not(.turned)')
+      assert.equal(await target('#fullscreen').getAttribute('aria-label'), '가로 보기')
+      await action('fullscreen')
+      await show('#game.turned')
+      assert.equal(await target('#fullscreen').getAttribute('aria-label'), '세로 보기로 돌아가기')
+    }
     await action('approach')
     await action('present')
     await latch('inspect')

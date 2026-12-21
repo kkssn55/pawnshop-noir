@@ -91,13 +91,16 @@ export class HUD {
     this.prepareMarkers(session)
   }
 
-  fullscreen(active) {
+  fullscreen(active, rotation = this.rotationButton) {
     this.screenActive = !!active
+    this.rotationButton = rotation
     const button = $('fullscreen')
-    button.title = active ? this.pick('전체화면 종료', 'Exit fullscreen') : this.pick('전체화면 · 자동 가로 전환', 'Fullscreen · Auto landscape')
+    button.title = rotation
+      ? active ? this.pick('세로 보기로 돌아가기', 'Return to portrait') : this.pick('가로 보기', 'Landscape view')
+      : active ? this.pick('전체화면 종료', 'Exit fullscreen') : this.pick('전체화면 · 자동 가로 전환', 'Fullscreen · Auto landscape')
     button.setAttribute('aria-label', button.title)
     button.setAttribute('aria-pressed', String(!!active))
-    button.innerHTML = icon(active ? 'exit' : 'fullscreen')
+    button.innerHTML = icon(rotation ? 'phone' : active ? 'exit' : 'fullscreen')
   }
 
   openScene() {

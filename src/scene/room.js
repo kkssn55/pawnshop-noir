@@ -58,6 +58,8 @@ export class Counter {
     this.pivot = group(this.focus)
     this.version = 0
     this.marks = []
+    this.ledgerFloor = -Infinity
+    this.clearance = 0
     this.mood = 0
     this.uv = 0
     this.zoom = 1
@@ -120,6 +122,8 @@ export class Counter {
       this.addCustomer(index, visitor)
       const model = item || pieces[current.model]()
       this.marks = current.clues.map(c => makeMark(this.pivot, model, c, !!item))
+      const bottom = model.userData.bounds?.[1] ?? 0
+      this.clearance = Math.max(1.1, -bottom, ...this.marks.map(mark => mark.ink.position.length()))
       this.pivot.add(model)
       if (!item && current.model === 'watch') {
         this.chain = makeChain()
@@ -179,6 +183,14 @@ export class Counter {
     const deskCenter = 0.085 + clamp((height - 555) / 270, 0, 1) * (w >= 6.5 ? 0.238 : 0.399)
     this.itemHome = new T.Vector3(center, compact ? -deskCenter : -0.952, 0)
     this.baseSize = compact ? Math.min(w * 0.276, clamp(1.038 + (height - 540) * 0.0015, 1.03, 1.32)) : Math.min(1.685, w * 0.105)
+  }
+
+  fitLedger(top) {
+    const height = this.renderer.domElement.clientHeight
+    // Map the top of the ledger to the orthographic camera. Leave enough
+    // room for the glint at any angle, including the bottom of a long grip.
+    this.ledgerFloor = this.compact && top && height ? 5 - 10 * (top - 14) / height : -Infinity
+    this.lastFrame = null
   }
 
   setResolution(ratio) {
@@ -252,6 +264,8 @@ export class Counter {
       this.focus.position.y += (this.zoom - 1) * 0.85 + (1 - this.lift) * 0.94
       this.focus.position.x -= (1 - this.lift) * 1.29
       this.focus.scale.setScalar(this.baseSize * this.itemScale * this.zoom * (0.48 + this.lift * 0.52))
+      const minY = this.ledgerFloor + this.clearance * this.focus.scale.y
+      this.focus.position.y = Math.max(this.focus.position.y, minY)
       this.focus.visible = this.lift > 0
     }
     this.itemKey.color.set(0xffdfb6).lerp(uvLamp, this.uv)

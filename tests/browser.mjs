@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { devices } from 'playwright'
 import { harness, diagnostics } from './setup.mjs'
 import { pools } from '../src/game/catalog.js'
 import { fixture } from './fixture.mjs'
 
-const { engine, browser, base, close } = await harness()
+const { engine, browser, base, close } = await harness(process.env.IPHONE ? 'webkit' : undefined)
 const capture = process.env.CAPTURE || 'test-results/' + engine
 await mkdir(capture, { recursive: true })
 const results = [], failures = []
@@ -46,7 +47,14 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const ko = locale.startsWith('ko')
   const paced = !!process.env.PACED
   const shots = process.env.SHOTS !== '0'
-  const context = await browser.newContext({ viewport, locale, hasTouch: mobile, isMobile: mobile && engine !== 'firefox' })
+  const iphone = mobile && !!process.env.IPHONE
+  const context = await browser.newContext({
+    ...(iphone ? devices['iPhone 15'] : {}), viewport, locale, hasTouch: mobile, isMobile: mobile && engine !== 'firefox'
+  })
+  if (iphone) await context.addInitScript(() => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: false })
+    Object.defineProperty(document, 'webkitFullscreenEnabled', { value: false })
+  })
   const page = await context.newPage()
   const { errors, warnings } = diagnostics(page)
   const loaded = new Set(), timing = []
@@ -336,14 +344,21 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     measured = performance.now()
     await read('#opening p')
     await click('start')
-    if (mobile) {
-      await page.waitForSelector('#game:not([data-screen=window])')
-      assert.ok(await page.evaluate(() => document.querySelector('#game').clientWidth > document.querySelector('#game').clientHeight))
-      if (process.env.PORTRAIT) {
+    if (mobile && width < height) {
+      await phase('intro')
+      await page.waitForSelector('#game:not(.turned)')
+      if (process.env.ROTATED) {
+        if (await one('#game').getAttribute('data-screen') !== 'window') {
+          await click('fullscreen')
+          await page.waitForSelector('#game[data-screen=window]')
+        }
         await click('fullscreen')
-        await page.waitForSelector('#game[data-screen=window]')
-        assert.ok(await page.evaluate(() => document.querySelector('#game').clientWidth < document.querySelector('#game').clientHeight))
+        await page.waitForSelector('#game.turned')
       }
+      assert.equal(await page.evaluate(() => {
+        const el = document.querySelector('#game')
+        return el.clientWidth > el.clientHeight
+      }), !!process.env.ROTATED)
     }
     for (const [i, item] of lineup.entries()) await playCase(item, i)
     await phase('ending')
@@ -359,7 +374,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     const audio = await page.evaluate(() => window.audioStarts)
     assert.ok(audio.notes > 0 && audio.buffers > 0)
     assert.deepEqual(errors, [])
-    results.push({ engine, name, locale, viewport, paced, readingSeconds: readMs / 1000, timing, mainTime, duration,
+    results.push({ engine, iphone, name, locale, viewport, paced, readingSeconds: readMs / 1000, timing, mainTime, duration,
       choices, ending, secret: process.env.NO_BONUS ? 'skipped' : 'won', models: [...loaded], audio, errors, warnings: [...warnings] })
     log('PASS', mainTime, duration)
   } catch (error) {

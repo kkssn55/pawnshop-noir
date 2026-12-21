@@ -29,16 +29,18 @@ export class BalanceView {
     }
     const names = [l('가짜 보석', 'Fake gem'), l('고장 난 시계', 'Broken watch'), l('쇳덩이', 'Scrap iron')]
     this.root.innerHTML = `
-      <div class="balance-title">
-        <div class="overline">${icon('balance')}<span>${l('거래', 'Deal')} <b id="round"></b> / ${ROUNDS}</span>
-          <span class="clock">${icon('time')}<b id="remaining"></b></span></div>
-        <div id="balance-message" role="status"></div>
-        <div class="meter"><i id="hold"></i></div>
-      </div>
-      <div id="gaze" role="status">
-        <div><span id="look-icon"></span><strong id="look"></strong><time id="turn-clock"></time></div>
-        <div class="meter"><i id="alertness"></i></div>
-        <span id="caution"></span>
+      <div class="balance-info">
+        <div id="gaze" role="status">
+          <div><span id="look-icon"></span><strong id="look"></strong><time id="turn-clock" aria-hidden="true"></time></div>
+          <div class="meter"><i id="alertness"></i></div>
+          <span id="caution"></span>
+        </div>
+        <div class="balance-title">
+          <div class="overline">${icon('balance')}<span>${l('거래', 'Deal')} <b id="round"></b> / ${ROUNDS}</span>
+            <span class="clock">${icon('time')}<b id="remaining"></b></span></div>
+          <div id="balance-message" role="status"></div>
+          <div class="meter"><i id="hold"></i></div>
+        </div>
       </div>
       <button id="drop-zone" data-action="drop" aria-label="${l('오른쪽 접시에 놓기', 'Place on right pan')}">
         <i></i><span>${l('여기에 놓기', 'Drop here')}</span>
@@ -89,7 +91,7 @@ export class BalanceView {
       $('look-icon').innerHTML = icon(away ? 'away' : 'eye')
       $('look').textContent = watch ? l('감시 중', 'Watching') : away ? l('한눈파는 중', 'Looking away') : l('돌아본다!', 'Turning back!')
       $('caution').textContent = watch ? l('손대면 들킵니다.', 'Hands off the goods.') :
-        away ? l('지금! 오른쪽에 끌어 놓으세요.', 'Drag onto the right pan now.') : l('손을 떼세요!', 'Let go now!')
+        away ? l('오른쪽 접시에 놓으세요.', 'Drag to the right pan.') : l('손을 떼세요!', 'Let go now!')
     }
     if (carry !== previous.carry || state.total !== previous.total) {
       this.root.dataset.pieces = state.goods.join(' ')

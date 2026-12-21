@@ -24,8 +24,14 @@ const describe = root => {
   if (mesh.geometry.attributes.tangent || !map || !metalnessMap || !normalMap || !roughnessMap) {
     throw Error('Invalid tangent or missing PBR maps on ' + root.name)
   }
+  if (map.colorSpace !== T.SRGBColorSpace || normalMap.colorSpace !== T.NoColorSpace ||
+      metalnessMap.colorSpace !== T.NoColorSpace || roughnessMap !== metalnessMap) {
+    throw Error('Wrong colour space or packed channels on ' + root.name)
+  }
   return {
     name: root.name, triangles: (detail?.full || indices) / 3,
+    pixels: [map, normalMap, metalnessMap].every(t => t.isDataTexture && !t.flipY &&
+      t.generateMipmaps && t.image.data.byteLength === 4 * t.image.width * t.image.height),
     panTriangles: detail ? detail.count / 3 : undefined,
     mapWidths: [map.image.width, normalMap.image.width, metalnessMap.image.width],
     size: size.toArray().map(n => +n.toFixed(3))

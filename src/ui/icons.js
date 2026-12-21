@@ -1,4 +1,5 @@
 const paths = {
+  phone: '<rect x="5.5" y="2.5" width="11" height="16" rx="2" transform="rotate(-34 11 10.5)"/><path d="M3 15a10 10 0 0 0 15 5l2-2.5M20 22v-4.5h-4.5"/>',
   fullscreen: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/>',
   exit: '<path d="M4 9h5V4m11 5h-5V4m5 11h-5v5m-11-5h5v5"/>',
   heart: '<path d="M3 10C.5 3.5 8 1.3 12 6c4-4.7 11.5-2.5 9 4M4 14l8 7 8-7"/><path d="M1 12h7l2-3 3 6 2-3h8"/>',

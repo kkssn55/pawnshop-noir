@@ -2,7 +2,7 @@
 
 > 비가 그치면 빚쟁이가 온다. 자정 전까지 남은 손님은 셋. 그들의 거짓말에서 300달러를 벌어야 내일도 이 가게 문을 연다.
 
-**Tripothon S1.5 Game Jam · 한국어 / English · 1인칭 3D 감정 게임**
+**Tripothon S1.5 Game Jam · Chapter Zero v2.1 · 한국어 / English · 1인칭 3D 감정 게임**
 
 마피아 고양이 세 명이 차례로 찾아옵니다. 손님마다 물건이 세 가지라 한밤의 조합은 27가지입니다. 출처를 묻고, 물건을 돌리고, 빛을 바꾸고, 말이 맞지 않는 대목을 짚어 보세요. 장부의 잔액과 평판, 마지막 선택에 따라 세 결말 중 하나를 봅니다. 어느 결말에서든 전당포 주인과의 **비밀 거래**로 이어집니다.
 
@@ -10,8 +10,8 @@
 
 ## 바로 실행
 
-- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v2.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v2-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요.
+- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v2.1.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v2.1-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요.
 - **Git 저장소**에는 빌드된 번들과 17개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
 
 ```sh
@@ -19,6 +19,12 @@ node tools/serve.mjs
 ```
 
 **English quick start** — Extract the complete offline ZIP and open `index.html`, or run `node tools/serve.mjs` in this repository and visit [localhost:3000](http://localhost:3000/). Use a current WebGL 2 browser. The web ZIP is for static hosting. English is the default unless the browser language starts with `ko`. Use the gear icon to switch languages. Drag to rotate, scroll or pinch to zoom, and tap glints. UV reveals hidden evidence. Negotiate whenever you like. You have 60 seconds of active inspection per item. Finish a shift to unlock the secret deal.
+
+### v2에서 업데이트
+
+기존 v2의 GLB 17개는 그대로 씁니다. 기존에 배포한 폴더에서 `style.css`와 `assets/game.min.js`를 교체한 뒤 `index.html`을 갱신하세요. v2.1의 HTML은 두 파일을 `?v=2.1.0`으로 요청합니다. 웹 호스트가 이전 화면을 계속 보내면 해당 페이지의 HTML 캐시를 갱신하세요. 이전 버전이 v2보다 오래됐다면 전체 웹 배포용 ZIP을 사용하세요.
+
+Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. GLB 파일과 메시, 단서 위치는 유지합니다.
 
 ## 한밤의 플레이
 
@@ -45,7 +51,7 @@ node tools/serve.mjs
 | 설정 · 화면 | 오른쪽 위 소리, 전체화면, 설정 | `Esc` 취소 / 닫기 / 전체화면 종료 |
 | 비밀 거래 | 소품을 오른쪽 접시로 드래그하거나 선택 후 접시를 탭 | `1`~`3` 선택 · `Space` 놓기 · `Backspace` 하나 빼기 |
 
-모바일 세로 첫 방문에는 약 2초간 회전 안내가 뜹니다. 시작을 누르거나 전체화면 버튼을 누르면 허용되는 환경에서 전체화면과 가로 잠금을 요청합니다. iPhone Safari나 임베드된 웹뷰가 이를 제한하면 게임 영역을 가로로 회전하고 터치 좌표도 변환합니다. 이 경우 브라우저 주소창이나 시스템 표시줄이 남을 수 있습니다. 화면 확대와 길게 누르기, 텍스트 선택은 게임 안에서 제한합니다. 언어는 새로 열 때마다 `navigator.language`가 `ko`로 시작하면 한국어, 나머지는 영어입니다.
+모바일 세로 첫 방문에는 약 2초간 회전 안내가 뜹니다. 시작할 때 지원되는 기기에서 전체화면과 가로 잠금을 요청합니다. iPhone Safari나 임베드된 웹뷰가 제한하면 현재 기기 방향으로 플레이가 시작됩니다. 휴대폰을 돌리면 화면도 따라갑니다. 세로 잠금을 켜 둔 상태라면 오른쪽 위의 휴대폰 회전 버튼을 눌러 가로 보기로 전환하고, 다시 눌러 돌아오세요. 브라우저 주소창이나 시스템 표시줄은 남을 수 있습니다. 화면 확대와 길게 누르기, 텍스트 선택은 게임 안에서 제한합니다. 언어는 새로 열 때마다 `navigator.language`가 `ko`로 시작하면 한국어, 나머지는 영어입니다.
 
 ### 비밀 거래 《사기꾼의 저울》
 
@@ -105,14 +111,16 @@ npm run build
 npm test
 npm run package
 python3 tools/package.py --http-only
+python3 tools/package.py --update-only
 python3 tests/archives.py
 ```
 
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v2.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v2-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v2.1.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v2.1-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v2.1-update.zip` | 기존 v2 폴더에 덮어쓰는 세 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 `npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품만 미리 읽고 이후 방문의 모델은 앞선 거래를 정산할 때 불러옵니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
 

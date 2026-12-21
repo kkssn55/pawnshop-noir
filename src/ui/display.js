@@ -20,7 +20,7 @@ export class Display {
     this.game = document.getElementById('game')
     this.hint = document.getElementById('orientation')
     this.mobile = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
-    this.active = this.native = this.turned = false
+    this.active = this.native = this.turned = this.manual = false
     this.resize = resize
     this.generation = 0
     for (const type of ['fullscreenchange', 'webkitfullscreenchange']) {
@@ -54,17 +54,25 @@ export class Display {
 
   point = event => localPoint(event.clientX, event.clientY, this.game.getBoundingClientRect(), this.turned)
 
+  get rotationButton() {
+    return this.turned || (this.mobile && !this.active && innerHeight > innerWidth &&
+      !document.fullscreenEnabled && !document.webkitFullscreenEnabled)
+  }
+
   sync() {
-    this.turned = this.active && this.mobile && innerHeight > innerWidth
+    // A portrait browser with visible toolbars must stay upright on start.
+    // Only the player's explicit landscape button can rotate the CSS layout.
+    this.turned = this.manual && this.active && this.mobile && innerHeight > innerWidth
     if (this.active || innerWidth >= innerHeight) this.hint.hidden = true
     this.game.classList.toggle('turned', this.turned)
     this.game.dataset.screen = this.active ? this.native ? 'native' : 'fit' : 'window'
     this.resize()
   }
 
-  async enter() {
+  async enter({ automatic = false } = {}) {
     if (this.active) return
     this.active = true
+    this.manual = !automatic
     const generation = ++this.generation
     const root = document.documentElement
     // Keep the request synchronous with the user's tap. A denied request
@@ -81,15 +89,24 @@ export class Display {
     try { await request } catch { /* use the full available viewport */ }
     if (generation !== this.generation) return
     this.native = !!nativeElement()
+    let locked = false
     if (this.mobile) {
-      try { await screen.orientation?.lock?.('landscape') } catch { /* CSS rotates the entire game */ }
+      try {
+        if (screen.orientation?.lock) {
+          await screen.orientation.lock('landscape')
+          locked = true
+        }
+      } catch { /* Natural portrait and landscape are both playable. */ }
     }
-    if (generation === this.generation) this.sync()
+    if (generation === this.generation) {
+      this.active = this.native || locked || this.manual
+      this.sync()
+    }
   }
 
   reset() {
     this.generation++
-    this.native = this.active = false
+    this.native = this.active = this.manual = false
     if (this.mobile) {
       try { screen.orientation?.unlock?.() } catch { /* no lock to release */ }
     }

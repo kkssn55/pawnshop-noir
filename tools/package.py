@@ -26,10 +26,20 @@ def write(archive, name, data):
     archive.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=9)
 
 
+def update_v2():
+    """Only the three runtime files that differ from the v2 release."""
+    DIST.mkdir(exist_ok=True)
+    destination = DIST / "Pawnshop-Noir-v2.1-update.zip"
+    with ZipFile(destination, "w") as archive:
+        for name in ("assets/game.min.js", "index.html", "style.css"):
+            write(archive, name, (ROOT / name).read_bytes())
+    print(f"{destination} ({destination.stat().st_size:,} bytes, requires Chapter Zero v2)")
+
+
 def package(http_only=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v2{suffix}.zip"
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v2.1{suffix}.zip"
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in FILES:
@@ -62,5 +72,11 @@ def package(http_only=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    package(parser.parse_args().http_only)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
+    mode.add_argument("--update-only", action="store_true", help="Build the three-file update for existing v2 games")
+    args = parser.parse_args()
+    if args.update_only:
+        update_v2()
+    else:
+        package(args.http_only)

@@ -8,6 +8,7 @@ import { disposeObject, vec } from './craft.js'
 import slots from '../slots.json'
 import { GOODS } from '../game/balance.js'
 import { calibrate, calibratedProbe, repairTangents } from './tripo.js'
+import { useAppleTextures, hasScanColors } from './apple-textures.js'
 
 let draco
 function decoder() {
@@ -182,6 +183,7 @@ async function readModel(slot) {
     if (!meta.meshes?.length || resources.some(r => r.uri && !r.uri.startsWith('data:'))) return null
     if (meta.extensionsRequired?.includes('KHR_texture_basisu')) return null
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    useAppleTextures(loader, slot)
     if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(decoder())
     const { scene } = await loader.parseAsync(data, '')
     repairTangents(scene)
@@ -192,6 +194,10 @@ async function readModel(slot) {
     const pan = extra?.noirPan
     if (pan) delete extra.noirPan
     const root = fit(scene, slot)
+    if (root?.userData.calibrated && !hasScanColors(scene.children[0].material)) {
+      disposeObject(root)
+      return null
+    }
     if (slot === 'scale' || GOODS.includes(slot)) await attachPanDetail(root, pan)
     if (!root) disposeObject(scene)
     return root

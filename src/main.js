@@ -33,19 +33,27 @@ class Game {
   layoutCounter() {
     if (this.counter) return
     this.counter = new Counter($('scene'), $('room'))
+    // A translated clue or another row can raise the notebook while the
+    // viewport stays put. Measure it on reflow, never inside the render loop.
+    const ledger = this.hud.ledger
+    this.fitLedger = () => this.counter.fitLedger(
+      ledger.hidden || ledger.classList.contains('settled') ? null : ledger.offsetTop)
+    this.ledgerObserver = new ResizeObserver(this.fitLedger)
+    this.ledgerObserver.observe(ledger)
     this.rain = new Rain($('rain'))
     this.inspection = new Inspection($('play'), this.counter,
       () => this.session.phase === 'inspect' && !this.hud.active, index => this.discover(index), this.display.point)
   }
 
   resize() {
-    this.hud.fullscreen(this.display.active)
+    this.hud.fullscreen(this.display.active, this.display.rotationButton)
     const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + this.display.turned
     if (size === this.size) return
     this.size = size
     this.cancelDrag()
     this.inspection?.pointers.clear()
     this.counter?.resize()
+    this.fitLedger?.()
     this.rain?.resize()
   }
 
@@ -335,7 +343,7 @@ class Game {
     switch (action) {
       case 'start':
         if (s.phase !== 'opening') return
-        if (this.display.mobile) this.display.enter()
+        if (this.display.mobile) this.display.enter({ automatic: true })
         s.start()
         preference('last-lots', s.lineup.map(c => c.model).join(','))
         sound.play('bell')
