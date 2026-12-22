@@ -1,7 +1,7 @@
 // Exercise real transitions through the game. Only the named failure runs
 // replace a media response, or reject one audible autoplay attempt.
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
 import { harness, diagnostics } from './setup.mjs'
 
@@ -12,6 +12,9 @@ const capture = process.env.CAPTURE || 'test-results/films-' + engine
 await mkdir(capture, { recursive: true })
 const results = []
 const films = { teaser: 'teaser-scales', clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked' }
+const subtitles = JSON.parse(await readFile('src/subtitles.json', 'utf8'))
+const language = mobile ? 'ko' : 'en'
+const spoken = cue => [subtitles.speakers[cue.by]?.[language], cue[language]].filter(Boolean).join(' ').replace(/\s+/g, ' ')
 
 async function run(name) {
   const failure = name === 'failure'
@@ -42,7 +45,16 @@ async function run(name) {
     if (url.pathname.includes('/assets/video/')) seen.add(url.pathname.split('/').pop())
   })
   await page.addInitScript(deny => {
-    window.cutscenes = { plays: [], ends: [], fades: [], transitions: [] }
+    window.cutscenes = { plays: [], ends: [], fades: [], transitions: [], lines: [] }
+    // Log each subtitle against the film's own clock, not the wall clock.
+    let line = ''
+    requestAnimationFrame(function follow() {
+      requestAnimationFrame(follow)
+      const video = document.querySelector('#cinema video')
+      const text = document.querySelector('#cinema .film-sub:not(.off) p')?.textContent.replace(/\s+/g, ' ') || ''
+      if (video && text !== line) window.cutscenes.lines.push({ film: video.parentNode.dataset.film, at: video.currentTime, text })
+      line = video ? text : ''
+    })
     document.addEventListener('animationstart', e => {
       if (e.animationName === 'film-out') window.cutscenes.fades.push(e.target.dataset.film)
     })
@@ -128,12 +140,14 @@ async function run(name) {
         assert.ok(before.paused)
         await background(false)
         await page.waitForFunction(at => document.querySelector('#cinema video').currentTime > at + .2, before.at)
+        await page.waitForSelector('#cinema .film-sub p')
         await video.evaluate(v => v.pause())
       }
       await page.waitForSelector('#cinema[data-state=poster] img')
       await page.waitForFunction(() => document.querySelector('#cinema img')?.naturalWidth > 0)
       await page.waitForFunction(() => getComputedStyle(document.querySelector('#cinema')).opacity === '1')
       assert.ok(await leave.isVisible())
+      assert.equal(await page.locator('#cinema .film-sub p').count(), 0, 'no line left over the poster')
       await page.waitForTimeout(260)
       await shot(id + '-poster')
       status = 'poster'
@@ -155,12 +169,19 @@ async function run(name) {
       status = skip ? 'skipped' : 'ended'
     }
     await page.waitForSelector('#cinema', { state: 'hidden', timeout: 22500 })
-    const { ends, transitions, fades, plays } = await page.evaluate(() => window.cutscenes)
+    const { ends, transitions, fades, plays, lines } = await page.evaluate(() => window.cutscenes)
     assert.equal(fades.filter(film => film === id).length, 1, 'One fade for each transition')
     const states = transitions.filter(s => s.film === id)
     const at = state => states.find(s => s.state === state)?.at
     const elapsed = Math.round(at('leaving') - at('loading'))
     assert.equal(ends.filter(event => event === id).length, Number(status === 'ended'))
+    if (status === 'ended') {
+      const log = lines.filter(line => line.film === id)
+      assert.deepEqual(log.map(line => line.text), subtitles[id].flatMap(cue => [spoken(cue), '']))
+      const late = subtitles[id].flatMap(cue => [cue.in, cue.out]).map((due, i) => log[i].at - due)
+      assert.ok(late.every(lag => lag >= 0 && lag < .15), 'subtitles follow the voice: ' + late)
+      console.log(engine, name, id, 'subtitles at most', Math.round(Math.max(...late) * 1000), 'ms late')
+    }
     if (status === 'poster') {
       // Measure the media timeout before WebGL draws the next scene.
       assert.ok(elapsed < 9300 && (id !== 'teaser' || elapsed >= 4400), JSON.stringify(states))

@@ -1290,14 +1290,19 @@ dialog.pairing { width: min(92%, 39em) }
 #game[data-phase="cinema"] #surface { background: black }
 #game[data-phase="cinema"] :is(#board,#effects) { opacity: 0; transition: none }
 #cinema {
+  --film: min(100cqh, 56.25cqw);
+  --foot: env(safe-area-inset-bottom);
+  --caption: 'NotoUI', 'Malgun Gothic', Arial, sans-serif;
   position: absolute; inset: 0; z-index: 45; display: grid; place-items: center;
   overflow: hidden; background: #000; animation: lights-out .28s ease-out;
 }
+.turned #cinema { --foot: env(safe-area-inset-left) }
+html[lang="en"] #cinema { --caption: 'Avenir Next', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif }
 #cinema[data-state="leaving"] { animation: film-out .36s ease-in-out both }
 @keyframes lights-out { from { opacity: 0 } to { opacity: 1 } }
 @keyframes film-out { from { opacity: 1 } to { opacity: 0 } }
 #cinema :is(video,img) {
-  display: block; position: absolute; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
+  display: block; position: absolute; width: min(100cqw, 177.77778cqh); height: var(--film);
   object-fit: contain; pointer-events: none; background: black;
 }
 #cinema[data-state="poster"] video, #cinema:has(img) video { display: none }
@@ -1316,13 +1321,41 @@ dialog.pairing { width: min(92%, 39em) }
 }
 .turned #cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-right)) }
 .turned #cinema [data-action="skip-film"], .turned #cinema span { bottom: max(var(--top), env(safe-area-inset-left)) }
+/* Subtitles follow console cutscenes: no box, a coloured speaker and a hard
+   outline that holds over neon, smoke and paper. They scale with the projected
+   film instead of the window and stay clear of the Skip button beside them. */
 #cinema .film-sub {
-  position: absolute; left: 50%; bottom: calc(max(var(--top), env(safe-area-inset-bottom)) + max(3.4em, 44px) + .6em);
-  transform: translateX(-50%); z-index: 1;
-  max-width: min(78cqw, 620px); padding: .5em .92em;
-  background: #0c1416f2; border: 1px solid #b7935d80; border-radius: 3px; box-shadow: 0 3px 14px #000000a8;
-  color: #fff0db; font: 600 clamp(12px, 1.5vw, 15px)/1.5 var(--serif); letter-spacing: .01em;
+  position: absolute; inset-inline: 0; margin-inline: auto; width: fit-content; z-index: 1;
+  bottom: max(50cqh - var(--film) * .43, var(--foot) + .6em);
+  max-width: min(30em, 100cqw - 2 * (var(--margin) + max(104px, 8.4 * var(--unit))));
+  font: 500 max(17px, var(--film) * .042)/1.36 var(--caption); color: #f6fbfc;
   text-align: center; white-space: pre-line; text-wrap: balance; pointer-events: none;
+  text-shadow: .045em 0 #04080a, -.045em 0 #04080a, 0 .045em #04080a, 0 -.045em #04080a,
+    .032em .032em #04080a, -.032em .032em #04080a, .032em -.032em #04080a, -.032em -.032em #04080a,
+    0 .07em .14em #000c, 0 0 .6em #000b;
 }
-#cinema .film-sub:empty { display: none }
-.turned #cinema .film-sub { bottom: calc(max(var(--top), env(safe-area-inset-left)) + max(3.4em, 44px) + .6em) }
+#cinema .film-sub p { animation: signal .24s steps(1) both }
+#cinema .film-sub b { margin-right: .16em; color: #5eeafa; font-weight: inherit }
+#cinema .film-sub b::after { content: ":" }
+#cinema .film-sub.off { opacity: 0; transition: opacity .16s ease-out }
+html[lang="en"] #cinema .film-sub { font-weight: 600 }
+html[lang="en"] #cinema p:not(:has(b)) { font-style: italic }
+@keyframes signal {
+  0% { opacity: .5; translate: -.3em 0; clip-path: inset(0 0 58% 0); text-shadow: .13em 0 #ff2d55, -.13em 0 #17e9ff }
+  28% { opacity: 1; translate: .16em 0; clip-path: inset(46% 0 0 0); text-shadow: -.1em 0 #ff2d55, .1em 0 #17e9ff }
+  56% { translate: -.05em 0; clip-path: none; text-shadow: .05em 0 #ff2d55, -.05em 0 #17e9ff }
+  84% { translate: none; clip-path: none }
+}
+@container game (max-aspect-ratio: 6/5) {
+  /* The Skip button now sits below the film, so a line may use its full width. */
+  #cinema .film-sub { max-width: calc(100cqw - 2 * var(--margin)) }
+}
+@container game (max-aspect-ratio: 7/10) {
+  /* On an upright phone the film is a thin band. Set the line in the black right
+     below it. Squarer windows have too little black there to share with Skip. */
+  #cinema .film-sub {
+    top: calc(50cqh + var(--film) * .5 + 1em); bottom: auto; font-size: clamp(16px, 4.7cqw, 30px);
+  }
+  #cinema .film-sub b { display: block; margin: 0 0 .1em; font-size: .86em }
+  #cinema .film-sub b::after { content: none }
+}

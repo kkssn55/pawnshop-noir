@@ -2,6 +2,13 @@
 
 v2.1 기준점은 [e083bec](https://github.com/kkssn55/pawnshop-noir/commit/e083bec92019be4a48ebb0f6846c44acb9508bb6)입니다. [c3a5d93](https://github.com/kkssn55/pawnshop-noir/commit/c3a5d9304b3cad0f75e275322dad346cf5f59697)의 엔딩과 티저 파일 8개를 그대로 사용했습니다. [v3 감정·협상 구현](https://github.com/kkssn55/pawnshop-noir/commit/2d74b3a65acd26e3bcc6e5b3ac91b68bca33b2b9) 위에 [영상과 패키징 변경](https://github.com/kkssn55/pawnshop-noir/commit/8fd7d0a46851d7690add52649f0039845e53a9af)을 적용한 빌드입니다. [v2.1 당시 기록](https://github.com/kkssn55/pawnshop-noir/blob/e083bec92019be4a48ebb0f6846c44acb9508bb6/docs/QA.md)도 확인할 수 있습니다.
 
+## v3.0.3 영상 자막
+
+- 상자에 담긴 작은 명조체 자막을 콘솔 게임식으로 바꿨습니다. 고딕체 글자에 외곽선을 두르고, 화자 이름을 하늘색으로 구분하며, 줄이 바뀔 때 0.24초 동안 신호가 튀는 효과를 냅니다. 동작 줄이기를 켜면 이 효과가 나오지 않습니다.
+- [자막 화면 검사](../tests/subtitles.mjs)로 대사 12개를 두 언어와 화면 11종에서 확인했습니다. 총 264개 화면에서 자막이 실제로 보였다가 제때 사라지고, 이름 줄을 빼면 두 줄을 넘지 않으며, 소리와 건너뛰기 버튼에 닿지 않습니다. 세로로 든 휴대폰에서는 영상 바로 아래에, 태블릿과 분할 화면을 포함한 나머지에서는 영상 위에 나옵니다.
+- [영상 테스트](../tests/movies.mjs)에서 끝까지 재생한 네 편의 자막은 정해진 시각보다 최대 0.04초 늦게 바뀌었습니다. 이전에는 초당 약 4번만 갱신해 최대 0.25초 늦을 수 있었습니다. 대사 도중 영상이 멈춰 포스터로 바뀌면 자막도 함께 지워집니다.
+- [자막 데이터 검사](../tests/subtitles.test.mjs)로 시간 순서, 두 언어의 누락, 화자 이름, 읽을 수 있는 속도, 고친 대사가 번들에 들어갔는지를 확인합니다. 위 검사들은 Chromium 159와 Node.js 22에서 했습니다. WebKitGTK 2.52.6에서는 네 영상을 가로, 세로, 수동 회전 화면으로 열어 자막의 위치, 색과 글꼴을 따로 확인했습니다. iPhone 실기는 포함하지 않았습니다.
+
 ## v3.0.2 첫 방문 안내와 가로 화면
 
 - [화면 검사](../tests/display.mjs)로 iPhone과 Android의 일반 브라우저 및 홈 화면 실행을 Chromium에서 모의했습니다. 기존 회전 애니메이션을 본 사용자도 새 안내를 한 번 볼 수 있으며, 홈 화면에서 실행하면 설치 설명을 생략합니다. 가로 전환 후 다시 열면 안내가 사라진 상태를 유지합니다.
@@ -128,6 +135,8 @@ BROWSER=webkit RUNS=desktop,second,third ALL_CLAIMS=1 CAPTURE=test-results/all n
 RUNS=mouse CAPTURE=test-results/mouse node tests/inquiry.mjs
 IPHONE=1 RUNS=touch CAPTURE=test-results/phone node tests/inquiry.mjs
 node tests/display.mjs
+node tests/subtitles.mjs
+IPHONE=1 node tests/subtitles.mjs
 node tests/controls.mjs
 BROWSER=webkit RUNS=expiry REAL_TIMEOUT=1 CAUGHT=1 CAPTURE=test-results/timeouts node tests/browser.mjs
 BROWSER=webkit RUNS=fallback,fallback2,fallback3,legacy,glb,early CAPTURE=test-results/slots node tests/browser.mjs

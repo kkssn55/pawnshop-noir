@@ -47,15 +47,33 @@ export class Cinema {
     skip.focus({ preventScroll: true })
 
     let done = false, still = false, watchdog, attempt = 0, position = 0
-    let recovery, retryTimer, localURL, shown = null
+    let recovery, retryTimer, localURL, reel, shown = null
+    // Follow the picture frame by frame. "timeupdate" fires about four times
+    // a second, which leaves a line visibly behind the voice that speaks it.
     const caption = () => {
+      reel = requestAnimationFrame(caption)
+      // A clip being reopened reads zero for a moment. Keep its line up.
+      if (video.readyState < video.HAVE_CURRENT_DATA) return
       const t = video.currentTime
       const cue = cues.find(c => t >= c.in && t < c.out) || null
       if (cue === shown) return
       shown = cue
-      sub.textContent = cue ? hud.pick(cue.ko, cue.en) : ''
+      sub.classList.toggle('off', !cue)
+      if (!cue) return
+      // A new node per line replays the entrance animation. A line without
+      // a speaker is narration: nobody on screen says it.
+      const line = document.createElement('p')
+      const speaker = subtitles.speakers[cue.by]
+      if (speaker) {
+        const name = document.createElement('b')
+        name.textContent = hud.pick(speaker.ko, speaker.en)
+        line.append(name, ' ')
+      }
+      line.append(hud.pick(cue.ko, cue.en))
+      sub.replaceChildren(line)
     }
     const stop = () => {
+      cancelAnimationFrame(reel)
       clearTimeout(watchdog)
       clearTimeout(retryTimer)
       recovery?.abort()
@@ -64,7 +82,6 @@ export class Cinema {
     const finish = () => {
       if (done) return
       done = true
-      sub.textContent = ''
       stop()
       const release = () => {
         clearTimeout(watchdog)
@@ -94,8 +111,8 @@ export class Cinema {
     const fallback = () => {
       if (done || still) return
       still = true
-      sub.textContent = ''
       stop()
+      sub.replaceChildren()
       root.dataset.state = 'poster'
       status.textContent = l('잠시 후 계속됩니다', 'Continuing shortly')
       const image = new Image()
@@ -134,9 +151,7 @@ export class Cinema {
     // A stalled connection might never issue "error" or reject play().
     // Rearm only for actual advances, including after playback has begun.
     video.ontimeupdate = () => {
-      if (done || still) return
-      caption()
-      if (video.currentTime <= position) return
+      if (done || still || video.currentTime <= position) return
       position = video.currentTime
       root.dataset.state = 'playing'
       watch()
@@ -187,6 +202,7 @@ export class Cinema {
     showVolume()
     watch()
     video.src = base + '.mp4'
+    caption()
     start()
   }
 
