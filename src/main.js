@@ -2,6 +2,7 @@ import { Counter } from './scene/room.js'
 import { prepareModels } from './scene/models.js'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
+import { Cinema } from './ui/cinema.js'
 import { BalanceView } from './ui/balance.js'
 import { Display, preference } from './ui/display.js'
 import { $, money } from './ui/markup.js'
@@ -20,6 +21,7 @@ class Game {
     this.hud = new HUD(initialLanguage(navigator.language))
     this.scaleUI = new BalanceView(this.hud)
     this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
+    this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
     this.display = new Display(() => this.resize())
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.lastClock = this.lastFrame = now()
@@ -69,6 +71,7 @@ class Game {
       }, { capture: true, passive: true })
     }
     document.addEventListener('click', event => {
+      if (this.cinema.active) return
       const button = event.target.closest('[data-action]')
       if (!button || button.disabled) return
       if (this.hud.active && !this.hud.modal.contains(button)) return
@@ -97,7 +100,8 @@ class Game {
     })
     document.addEventListener('visibilitychange', () => {
       this.cancelDrag()
-      this.sound.pause(document.hidden)
+      if (this.cinema.active) this.cinema.visibility?.()
+      else this.sound.pause(document.hidden)
       this.lastClock = this.lastFrame = now()
     })
     window.addEventListener('blur', () => this.cancelDrag())
@@ -168,6 +172,12 @@ class Game {
     this.hud.game.dataset.phase = 'inspect'
     this.hud.markers.hidden = false
     this.lastClock = now()
+  }
+
+  setMuted(muted) {
+    this.sound.setMuted(muted)
+    preference('muted', String(muted))
+    this.hud.sound(muted)
   }
 
   setUV(uv) {
@@ -266,8 +276,10 @@ class Game {
     if (!this.balance || !this.session.leaveSecret(this.balance.status)) return
     this.hud.close()
     this.balance = null
-    this.sound.play('ending')
-    this.draw()
+    this.cinema.play(this.session.ending, () => {
+      this.sound.play('ending')
+      this.draw()
+    })
   }
 
   startBalance() {
@@ -420,9 +432,7 @@ class Game {
         hud.tip.hidden = true
         return
       case 'sound':
-        sound.setMuted(!sound.muted)
-        preference('muted', String(sound.muted))
-        hud.sound(sound.muted)
+        this.setMuted(!sound.muted)
         sound.play('light')
         return
       case 'menu':
@@ -461,7 +471,7 @@ class Game {
       case 'next':
         if (s.phase !== 'receipt') return
         s.next()
-        if (s.phase === 'handoff') this.openSecret()
+        if (s.phase === 'handoff') this.cinema.play('teaser', () => this.openSecret())
         else this.begin()
         return
       case 'leave': this.leaveSecret(); return
@@ -608,6 +618,7 @@ class Game {
 
   key(e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return
+    if (this.cinema.active) return this.cinema.key(e)
     const key = e.key.toLowerCase()
     if (key === 'escape') {
       e.preventDefault()
@@ -671,7 +682,8 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastFrame) / 1000
     const { counter, session: s, hud } = this
-    if (document.hidden || hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
+    if (document.hidden || this.cinema.active ||
+        hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
       this.lastClock = this.lastFrame = clock
       return
     }

@@ -10,11 +10,15 @@ root = Path(__file__).resolve().parents[1]
 manifest = json.loads((root / "docs/model-manifest.json").read_text(encoding="utf-8"))
 slots = json.loads((root / "src/slots.json").read_text(encoding="utf-8"))
 assert len(slots) == 17 and set(manifest) == {key + ".glb" for key in slots}
+media = {f"assets/video/{slug}{ext}" for slug in (
+    "ending-clean-exit", "ending-on-the-hook", "ending-marked", "teaser-scales"
+) for ext in (".mp4", "-poster.jpg")}
 for offline, suffix in [(True, ""), (False, "-web")]:
     path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.0" + suffix + ".zip")
     with ZipFile(path) as archive:
         files = set(archive.namelist())
         assert len(archive.namelist()) == len(files)
+        assert {n for n in files if n.startswith("assets/video/")} == media
         assert {"index.html", "style.css", "assets/game.min.js", "assets/model-worker.js"} <= files
         version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
         for asset in ("style.css", "assets/game.min.js"):
@@ -45,7 +49,8 @@ for offline, suffix in [(True, ""), (False, "-web")]:
 
 update = root / "dist/Pawnshop-Noir-v3.0-update.zip"
 with ZipFile(update) as patch:
-    assert sorted(patch.namelist()) == ["assets/game.min.js", "index.html", "style.css"]
+    assert len(patch.namelist()) == 11
+    assert set(patch.namelist()) == media | {"assets/game.min.js", "index.html", "style.css"}
     for name in patch.namelist():
         assert patch.read(name) == (root / name).read_bytes()
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())

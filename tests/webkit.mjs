@@ -94,6 +94,9 @@ try {
     await action('farewell')
     await action('next')
   }
+  await wait('#cinema[data-film=teaser]')
+  await action('skip-film')
+  await page.waitForSelector('#cinema', { state: 'hidden' })
   await wait('#game[data-phase=secret]')
   await wait('#scene[data-models~="boss"][data-models~="scale"]')
   await action('talk')

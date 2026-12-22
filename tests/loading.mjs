@@ -43,6 +43,7 @@ try {
       .filter(path => /\/assets\/(?:models\/.+\.glb|offline\/.+\.js)$/.test(path))
       .map(path => path.split('/').pop().split('.')[0])
     assert.deepEqual([...new Set(models)].sort(), ['luca', 'watch'])
+    assert.ok(requests.every(url => !url.includes('assets/video/')), 'No movie or poster at startup')
     if (!offline) assert.ok(requests.every(url => !url.includes('assets/offline')))
     assert.deepEqual(errors, [])
     const stat = { engine, offline, titleMs, warmupMs, counterMs, models, errors, warnings: [...warnings] }

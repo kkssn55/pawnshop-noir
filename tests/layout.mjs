@@ -78,7 +78,7 @@ try {
       await tap('proceed')
       await page.locator(`[data-choice="${i === 2 ? 'contract' : 'buy'}"]`).tap()
       await tap('farewell')
-      await tap('next')
+      if (i < lineup.length - 1) await tap('next')
     }
   }
   assert.deepEqual(errors, [])

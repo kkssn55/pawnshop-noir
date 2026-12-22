@@ -91,6 +91,21 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     readMs += ms
     await time(ms)
   }
+  const films = []
+  const film = async id => {
+    const overlay = `#cinema[data-film="${id}"]`
+    const video = one(overlay + ' video')
+    await video.waitFor({ state: 'visible' })
+    const slug = { teaser: 'teaser-scales', clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked' }[id]
+    assert.equal(await video.getAttribute('src'), './assets/video/' + slug + '.mp4')
+    const watch = paced || !!process.env.WATCH
+    if (!watch) await click('skip-film')
+    await page.waitForSelector('#cinema', { state: 'hidden', timeout: 29000 })
+    const ended = await page.evaluate(id => window.filmsEnded.includes(id), id)
+    if (watch) assert.ok(ended, 'Clip failed to reach ended: ' + slug)
+    films.push({ id, ended })
+    log(slug, ended ? 'ended' : 'skipped')
+  }
   const shot = async (title, force = false) => {
     if (!shots && !force) return
     await page.evaluate(() => document.fonts.ready)
@@ -371,10 +386,11 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await time(1450)
     await shot('teaser')
     await click('leave')
-    await phase('ending')
   }
   try {
     await page.addInitScript(() => {
+      window.filmsEnded = []
+      document.addEventListener('ended', e => window.filmsEnded.push(e.target.parentNode.dataset.film), true)
       window.audioStarts = { notes: 0, buffers: 0 }
       for (const [Node, key] of [[OscillatorNode, 'notes'], [AudioBufferSourceNode, 'buffers']]) {
         const start = Node.prototype.start
@@ -418,12 +434,14 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       }), !!process.env.ROTATED)
     }
     for (const [i, item] of lineup.entries()) await playCase(item, i)
-    await phase('secret')
     mainTime = elapsed()
+    await film('teaser')
+    await phase('secret')
     const caught = !process.env.NO_BONUS && !!process.env.ACCEPT_CAUGHT
     if (!process.env.NO_BONUS) await bonus()
     else await click('leave')
     if (caught) ending = 'marked'
+    await film(ending)
     await phase('ending')
     await page.waitForSelector(`#ending[data-ending="${ending}"]`)
     assert.match(await one('#ending h3').textContent(), /Scales of the Swindler|사기꾼의 저울/)
@@ -439,7 +457,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     const audio = await page.evaluate(() => window.audioStarts)
     assert.ok(audio.notes > 0 && audio.buffers > 0)
     assert.deepEqual(errors, [])
-    results.push({ engine, iphone, name, locale, viewport, paced, story, evidenceCounts, readingSeconds: readMs / 1000, timing, mainTime, duration,
+    results.push({ engine, iphone, name, locale, viewport, paced, story, films, evidenceCounts, readingSeconds: readMs / 1000, timing, mainTime, duration,
       choices, ending, secret: process.env.NO_BONUS ? 'skipped' : caught ? 'caught' : 'won', models: [...loaded], audio, errors, warnings: [...warnings] })
     log('PASS', mainTime, duration)
   } catch (error) {

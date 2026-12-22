@@ -1234,3 +1234,36 @@ dialog.pairing { width: min(92%, 39em) }
 }
 .probe i { position: relative; z-index: 1 }
 [data-tool] #dialogue .ask { visibility: hidden }
+
+/* A 16:9 projection inside the actual game viewport. Letterbox bars stay
+   black, including after a manual quarter turn on a portrait phone. */
+#board { transition: opacity .28s ease-out }
+#game[data-phase="cinema"] #surface { background: black }
+#game[data-phase="cinema"] :is(#board,#effects) { opacity: 0; transition: none }
+#cinema {
+  position: absolute; inset: 0; z-index: 45; display: grid; place-items: center;
+  overflow: hidden; background: #000; animation: lights-out .28s ease-out;
+}
+#cinema[data-state="leaving"] { animation: film-out .36s ease-in-out both }
+@keyframes lights-out { from { opacity: 0 } to { opacity: 1 } }
+@keyframes film-out { from { opacity: 1 } to { opacity: 0 } }
+#cinema :is(video,img) {
+  display: block; position: absolute; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
+  object-fit: contain; pointer-events: none; background: black;
+}
+#cinema[data-state="poster"] video, #cinema:has(img) video { display: none }
+#cinema button {
+  position: absolute; right: var(--margin); min-height: 44px; min-width: 44px;
+  padding: .61em 1.03em; gap: .65em; font-size: max(13px, .95em);
+  background-color: #080e10d9; border: 1px solid #e7bc75b8;
+  color: #f7dbac; border-radius: 4px; box-shadow: 0 2px 12px #0007;
+}
+#cinema button:hover, #cinema button:focus-visible { background: #332315; border-color: var(--gold) }
+#cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-top)) }
+#cinema [data-action="skip-film"], #cinema span { bottom: max(var(--top), env(safe-area-inset-bottom)) }
+#cinema span {
+  position: absolute; left: var(--margin); max-width: 49%; color: var(--cream); text-shadow: 0 1px 5px black;
+  font: 600 max(12px, 1em)/1.65 var(--serif); padding-block: .72em;
+}
+.turned #cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-right)) }
+.turned #cinema [data-action="skip-film"], .turned #cinema span { bottom: max(var(--top), env(safe-area-inset-left)) }

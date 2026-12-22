@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-  '.woff2': 'font/woff2', '.png': 'image/png', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' }
+  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' }
 
 export function serve(modelDirectory) {
   return createServer(async (req, res) => {
@@ -28,13 +28,35 @@ export function serve(modelDirectory) {
         res.writeHead(/^assets\/models\/[a-z0-9_]+\.glb$/.test(relative) ? 204 : 404).end()
         return
       }
-      res.writeHead(200, {
+      const headers = {
         'Content-Type': types[extname(file)] || 'text/plain',
         'Content-Length': entry.size,
         'Cache-Control': 'no-cache'
-      })
+      }
+      // Safari probes MP4 files with small byte ranges before streaming.
+      let range
+      if (extname(file) === '.mp4') {
+        headers['Accept-Ranges'] = 'bytes'
+        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
+        if (match && req.method === 'GET') {
+          const start = match[1] ? Number(match[1]) : Math.max(0, entry.size - Number(match[2]))
+          const end = match[1] && match[2] ? Math.min(Number(match[2]), entry.size - 1) : entry.size - 1
+          if (start > end) {
+            res.writeHead(416, { 'Content-Range': `bytes */${entry.size}` }).end()
+            return
+          }
+          range = { start, end }
+          headers['Content-Range'] = `bytes ${start}-${end}/${entry.size}`
+          headers['Content-Length'] = end - start + 1
+        }
+      }
+      res.writeHead(range ? 206 : 200, headers)
       if (req.method === 'HEAD') res.end()
-      else createReadStream(file).on('error', () => res.destroy()).pipe(res)
+      else {
+        const stream = createReadStream(file, range)
+        stream.on('error', () => res.destroy()).pipe(res)
+        res.on('close', () => stream.destroy())
+      }
     } catch {
       res.writeHead(400).end()
     }

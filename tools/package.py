@@ -9,7 +9,10 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
+MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
+MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
 FILES = [
+    *MEDIA,
     "index.html", "style.css", "assets/game.min.js", "assets/model-worker.js",
     "assets/rainy-district.png", "assets/night-shift.png", "assets/emblem.svg",
     "assets/props/fake_gem.png", "assets/props/broken_watch.png", "assets/props/scrap_iron.png",
@@ -27,11 +30,11 @@ def write(archive, name, data):
 
 
 def package_update():
-    """Only the three runtime files that differ from the v2.1 release."""
+    """Changed runtime code plus the four new films and their posters."""
     DIST.mkdir(exist_ok=True)
     destination = DIST / "Pawnshop-Noir-v3.0-update.zip"
     with ZipFile(destination, "w") as archive:
-        for name in ("assets/game.min.js", "index.html", "style.css"):
+        for name in ("assets/game.min.js", "index.html", "style.css", *MEDIA):
             write(archive, name, (ROOT / name).read_bytes())
     print(f"{destination} ({destination.stat().st_size:,} bytes, requires Chapter Zero v2.1)")
 
@@ -74,7 +77,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help="Build the three-file update for existing v2.1 games")
+    mode.add_argument("--update-only", action="store_true", help="Build the v3.0 code and video update for existing v2.1 games")
     args = parser.parse_args()
     if args.update_only:
         package_update()

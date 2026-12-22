@@ -31,7 +31,7 @@ async function run(mobile) {
     }, true)
   })
   const mode = mobile ? 'touch' : 'mouse'
-  const shot = async (label, ms = 260) => {
+  const shot = async (label, ms = 520) => {
     if (process.env.SHOTS === '0' && label !== 'failure') return
     await page.waitForTimeout(ms)
     await page.screenshot({ path: `${capture}/${mode}-${label}.png`, scale: 'css' })
@@ -51,12 +51,12 @@ async function run(mobile) {
     await choose('present')
     await inspect()
   }
-  const test = async (tool, index, marker = true) => {
+  const test = async (tool, index, marker = true, label = tool + index) => {
     await choose(tool)
     await choose('site', `.${marker ? 'probe' : 'sample'}[data-index="${index}"]`)
-    await shot(tool + index)
+    await shot(label)
     await choose('apply-tool')
-    await shot(tool + index + '-contact', 430)
+    await shot(label + '-contact', 430)
     await inspect()
     console.log(mode, tool, index, await text('#patience'))
   }
@@ -73,11 +73,12 @@ async function run(mobile) {
     await test('acid', 0, false)
     assert.equal(await page.locator('.test-report').count(), 2)
     assert.equal(await text('#ask-price'), '$360')
+    if (mobile && await page.locator('[data-action=dismiss-tip]').isVisible()) await choose('dismiss-tip')
     await choose('claim', '[data-index="1"]')
     await choose('choose-proof', '[data-proof=magnet]')
     await shot('pair')
     await choose('call-out')
-    await shot('admission', 320)
+    await shot('admission', 730)
     assert.equal(await text('#ask-price'), '$210')
     assert.match(await text('#tip'), /\+\$100/)
     assert.equal(await page.locator('.statement:disabled').count(), 1)
@@ -107,7 +108,7 @@ async function run(mobile) {
     await choose('bluff')
     await choose('settle', '[data-choice=bluff]')
     await page.waitForSelector('#game[data-phase=receipt]')
-    await shot('threat', 430)
+    await shot('threat', 755)
     assert.equal(await text('#ledger h2'), mobile ? '허세 적발' : 'Bluff paid off')
     await shot('receipt', 1280)
     await choose('farewell')
@@ -116,7 +117,7 @@ async function run(mobile) {
     await choose('present')
     await inspect()
     const then = parseInt(await text('#patience'))
-    await test('acid', 0)
+    await test('acid', 0, true, 'damaged-box')
     assert.match(await text('.damaged'), /\$70/)
     assert.ok(parseInt(await text('#patience')) <= then - 20)
     await shot('damage')
