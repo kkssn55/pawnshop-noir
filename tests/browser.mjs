@@ -51,7 +51,9 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   // Representative route: read the introduction, inspect one normal and
   // one UV mark in depth, use a physical tool and challenge a price per
   // customer. The default route instead collects every optional mark.
-  const story = !!process.env.STORY
+  // COMPLETE additionally checks both tools and all three claims for each lot.
+  const complete = !!process.env.COMPLETE
+  const story = !complete && !!process.env.STORY
   const evidenceCounts = []
   const shots = process.env.SHOTS !== '0'
   const iphone = mobile && !!process.env.IPHONE
@@ -80,6 +82,17 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     else await el.click()
   }
   const click = action => press(`[data-action="${action}"]:visible`)
+  // A notification may expire between the visibility check and the next
+  // touch. Wait only for an existing button, never for the next notice.
+  const dismissNotice = async () => {
+    const button = one('[data-action=dismiss-tip]')
+    if (!mobile || !await button.isVisible()) return
+    try {
+      await button.tap({ timeout: 850 })
+    } catch (error) {
+      if (error.name !== 'TimeoutError' || await button.isVisible()) throw error
+    }
+  }
   const phase = value => page.waitForSelector(`#game[data-phase="${value}"]`)
   const key = name => page.keyboard.press(name)
   const time = ms => page.waitForTimeout(ms)
@@ -197,17 +210,25 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const expose = async (item, i, ids) => {
     const file = testimony[item.model]
     const tool = ['magnet', 'acid', 'magnet'][i]
-    const part = file.sites.findIndex(site => site.kind === tool)
-    await click(tool)
-    await read('.assay p', '.sites', '.assay .risk')
-    await press(`.sample[data-index="${part}"]`)
-    if (i === 1) await shot('acid')
-    await click('apply-tool')
-    await page.waitForSelector('#game:not([data-tool])')
-    assert.equal(await one('#ask-price').innerText(), '$' + item.ask.toLocaleString('en-US'))
-    assert.ok(await page.locator(`.test-report[data-proof="${tool}"]`).isVisible())
-    if (mobile && await one('[data-action=dismiss-tip]').isVisible()) {
-      await click('dismiss-tip')
+    const tools = complete ? [tool, tool === 'acid' ? 'magnet' : 'acid'] : [tool]
+    for (const [index, instrument] of tools.entries()) {
+      const part = file.sites.findIndex(site => site.kind === instrument)
+      await click(instrument)
+      // The sites have already been read when switching instruments.
+      if (index === 0) await read('.assay p', '.sites', '.assay .risk')
+      else await read('.assay p')
+      await press(`.sample[data-index="${part}"]`)
+      if (i === 1 && !index) await shot('acid')
+      await click('apply-tool')
+      await page.waitForSelector('#game:not([data-tool])')
+      assert.equal(await one('#ask-price').innerText(), '$' + item.ask.toLocaleString('en-US'))
+      assert.ok(await page.locator(`.test-report[data-proof="${instrument}"]`).isVisible())
+      if (complete) {
+        // The instruction beneath the test result is identical on every hit.
+        await read(i || index ? '#tip strong' : '#tip')
+        log(instrument, 'clock', await one('#patience').innerText())
+      }
+      await dismissNotice()
     }
     const claim = file.claims.findIndex(q => q.accepts.includes(tool))
     await press(`[data-action=claim][data-index="${claim}"]`)
@@ -217,14 +238,15 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await click('call-out')
     assert.equal(await one('#ask-price').innerText(), ['$210', '$140', '$640'][i])
     await read('#tip')
-    if (process.env.ALL_CLAIMS && !story) {
+    if (complete || (process.env.ALL_CLAIMS && !story)) {
       for (const [index, q] of file.claims.entries()) {
         if (index === claim) continue
-        if (mobile && await one('[data-action=dismiss-tip]').isVisible()) await click('dismiss-tip')
+        await dismissNotice()
         const proof = q.accepts.find(id => ids.includes(id))
         assert.ok(proof, `No matched clue for ${item.model} statement ${index}`)
         await press(`[data-action=claim][data-index="${index}"]`)
         await press(`[data-action=choose-proof][data-proof="${proof}"]`)
+        if (complete) await read('#comparison')
         await click('call-out')
         await read('#tip')
       }
@@ -269,7 +291,9 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
         }
         await expose(item, i, order)
         assert.equal(await page.locator('#ledger .known').count(), order.length)
-        evidenceCounts.push(order.length + 1)
+        const reports = await page.locator('.test-report').count()
+        assert.equal(reports, complete ? 2 : 1)
+        evidenceCounts.push(order.length + reports)
         await checkView()
         await shot('solved-' + item.model)
       }
@@ -457,7 +481,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     const audio = await page.evaluate(() => window.audioStarts)
     assert.ok(audio.notes > 0 && audio.buffers > 0)
     assert.deepEqual(errors, [])
-    results.push({ engine, iphone, name, locale, viewport, paced, story, films, evidenceCounts, readingSeconds: readMs / 1000, timing, mainTime, duration,
+    results.push({ engine, iphone, name, locale, viewport, paced, story, complete, films, evidenceCounts, readingSeconds: readMs / 1000, timing, mainTime, duration,
       choices, ending, secret: process.env.NO_BONUS ? 'skipped' : caught ? 'caught' : 'won', models: [...loaded], audio, errors, warnings: [...warnings] })
     log('PASS', mainTime, duration)
   } catch (error) {
