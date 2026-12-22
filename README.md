@@ -11,7 +11,7 @@
 ## 바로 실행
 
 - **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.0.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 영상과 포스터까지 전부 포함해 약 48.5MB입니다.
 - **Git 저장소**에는 빌드된 번들과 17개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
 
 ```sh
@@ -24,7 +24,7 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 
 ### v2.1에서 업데이트
 
-기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js` 세 파일이 바뀝니다. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML이 CSS와 JS를 `?v=3.0.0`으로 요청하는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`를 교체하고 `assets/video/`에 MP4 4개와 JPG 4개를 추가합니다. 이 11개 파일과 폴더 구조를 모두 유지하세요. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML이 CSS와 JS를 `?v=3.0.0`으로 요청하는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
 
 Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. GLB 파일과 메시, 단서 위치는 유지합니다.
 
@@ -40,6 +40,8 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 4. **정밀 감정으로 보너스를 노립니다.** 단서를 정면으로 맞추거나 물리 검사에 성공하면 정밀 감정입니다. 16초 안에 연달아 발견하면 감정료가 ×1.5, ×2.0까지 오릅니다. 인내심이 30초 이상 남았을 때 연속 기록을 유지하며 반박하면 손님당 한 번, 2회 $100, 3회 $150, 4회 이상 $200을 더 받습니다. 물건별 돌발 사건은 8초 안에 대응하면 추가 증언과 $20을 줍니다.
 5. **거래를 결정합니다.** 마지막 질문에는 정답 수당 $15이 걸립니다. 감가에 성공하면 낮춘 가격으로 매입할 수 있습니다. 진품 부위를 확인하면 ‘진품을 가짜로 몰기’도 열립니다. 예상 수익과 성공 확률을 보고 결정하세요. 들키면 평판이 2 떨어지고 보스 적대도와 적발 횟수가 각각 1 늘어납니다.
 6. **시간을 확인하세요.** 수첩에서 증거를 읽거나 대화·반박·협상·설정 창을 연 동안, 물리 검사 연출 중, 탭이 숨겨진 동안 시계는 멈춥니다. 단서를 전부 찾아도 협상 전에는 시간이 흐릅니다. 15초부터 심장 소리가 빨라집니다. 시간이 다 되면 수당이 사라지고 루카는 물건을 낚아챕니다. 마라는 마지막 제안만 받고 비토는 증언 보상을 막습니다.
+
+![대사와 증거를 짝짓는 화면](docs/call-out.jpg)
 
 ![UV 조명으로 보석함의 숨은 문양을 살피는 화면](docs/uv.jpg)
 
@@ -57,6 +59,26 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 | 비밀 거래 | 소품을 오른쪽 접시로 드래그하거나 선택 후 접시를 탭 | `1`~`3` 선택 · `Space` 놓기 · `Backspace` 하나 빼기 |
 
 모바일 세로 첫 방문에는 약 2초간 회전 안내가 뜹니다. 시작할 때 지원되는 기기에서 전체화면과 가로 잠금을 요청합니다. iPhone Safari나 임베드된 웹뷰가 제한하면 현재 기기 방향으로 플레이가 시작됩니다. 휴대폰을 돌리면 화면도 따라갑니다. 세로 잠금을 켜 둔 상태라면 오른쪽 위의 휴대폰 회전 버튼을 눌러 가로 보기로 전환하고, 다시 눌러 돌아오세요. 브라우저 주소창이나 시스템 표시줄은 남을 수 있습니다. 화면 확대와 길게 누르기, 텍스트 선택은 게임 안에서 제한합니다. 언어는 새로 열 때마다 `navigator.language`가 `ko`로 시작하면 한국어, 나머지는 영어입니다.
+
+### 전환 영상과 엔딩
+
+비토의 마지막 대사를 듣고 서랍을 열면 저울 티저가 자동으로 시작됩니다. 비밀 거래의 결과를 받아들이거나 도전을 거절하면 결말에 맞는 영상이 재생되고 결산 카드가 열립니다. 저울에서 재도전하는 동안은 결말이 확정되지 않습니다.
+
+| 순서 | 영상 | 대체 포스터 |
+| --- | --- | --- |
+| 비토 → 비밀 거래 | `teaser-scales.mp4` | `teaser-scales-poster.jpg` |
+| 빚 청산 성공 · Clean Exit | `ending-clean-exit.mp4` | `ending-clean-exit-poster.jpg` |
+| 보스의 거래 · On the Hook | `ending-on-the-hook.mp4` | `ending-on-the-hook-poster.jpg` |
+| 붉은 낙인 · Marked | `ending-marked.mp4` | `ending-marked-poster.jpg` |
+
+[파일 매핑](src/movies.json)은 `assets/video/` 기준입니다. 각 영상은 1280×720 H.264/AAC, 15초입니다. 카운터에서 감정하는 동안에는 영상을 요청하지 않습니다. 화면 비율을 유지하고 남는 공간은 검은색으로 채웁니다. 영상 중에는 재즈와 빗소리를 일시 정지합니다.
+
+- 우상단 **소리**로 음소거를 전환합니다. 브라우저가 소리가 있는 자동 재생을 막으면 해당 영상만 무음으로 다시 시도합니다. 게임에서 음소거를 선택했다면 처음부터 무음으로 시작합니다.
+- 우하단 **건너뛰기** 또는 `Esc`로 언제든 다음 장면으로 갑니다. 영상이 끝나거나 건너뛰면 한 번만 전환됩니다.
+- 재생에 실패하거나 4.5초간 진행이 없으면 포스터를 약 2초간 보여주고 이어갑니다. 포스터도 열리지 않으면 바로 다음 장면으로 갑니다. HTTP에서 이미 끝까지 버퍼링된 영상이 도중에 멈춘 경우에 한해 원본 MP4를 메모리에서 한 번 더 엽니다. 이때 같은 영상을 다시 요청할 수 있습니다.
+- iPhone에서는 `playsinline`, `webkit-playsinline`, `preload="metadata"`로 인라인 재생합니다. 웹 호스트에서 `video/mp4`와 `image/jpeg` MIME 형식 및 바이트 범위 요청(HTTP 206)을 지원하는지 확인하세요. 저장소의 로컬 서버도 이를 지원합니다.
+
+**Movie controls** — The 15-second scale teaser plays after Vito. Your ending film plays before the final ledger. Use **Sound On/Off** in the top right. Select **Skip** in the bottom right or press `Esc` to continue. If a film cannot play, its poster leads to the next scene.
 
 ### 비밀 거래 《사기꾼의 저울》
 
@@ -140,7 +162,7 @@ python3 tests/archives.py
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
 | `dist/Pawnshop-Noir-Chapter-Zero-v3.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
 | `dist/Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 세 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 11개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 `npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품만 미리 읽고 이후 방문의 모델은 앞선 거래를 정산할 때 불러옵니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
 
@@ -165,6 +187,7 @@ MODELS=/path/to/originals/assets/models OUTPUT=dist/references node tools/refere
 
 ## 출처와 라이선스
 
+- [엔딩 영상 3종과 저울 티저, 포스터 4종](assets/video/)은 프로젝트에서 제공한 웹용 Omni 파일을 그대로 사용했습니다.
 - 고양이 4명, 감정품 9개, 천칭과 비밀 거래용 물건 3개는 이 프로젝트를 위해 제공된 Tripo GLB를 사용했습니다. [모델 명세](docs/model-manifest.json)에서 버전과 파일 해시를 확인할 수 있습니다.
 - `assets/rainy-district.png`와 `assets/night-shift.png`는 프로젝트용으로 이미지 생성 도구를 사용해 제작했습니다. 카운터, 스탠드, 단서, 저울의 봉인 주머니와 대체 모델은 코드로 렌더링합니다.
 - [Three.js](assets/Three-LICENSE.txt)와 [meshoptimizer](assets/Meshoptimizer-LICENSE.txt)는 MIT, [Draco](assets/Draco-LICENSE.txt)는 Apache 2.0 라이선스를 따릅니다. [Cinzel](assets/fonts/Cinzel-OFL.txt), [Noto Sans KR](assets/fonts/NotoSansKR-OFL.txt), [Noto Serif KR](assets/fonts/NotoSerifKR-OFL.txt)은 SIL Open Font License 1.1로 제공됩니다. 해당 라이선스를 ZIP에 포함합니다.

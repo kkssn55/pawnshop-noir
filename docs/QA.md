@@ -1,125 +1,139 @@
-# Chapter Zero v2.1 검증 기록
+# Chapter Zero v3.0 검증 기록
 
-## iPhone 화면과 재질
+v2.1 기준점은 [e083bec](https://github.com/kkssn55/pawnshop-noir/commit/e083bec92019be4a48ebb0f6846c44acb9508bb6)입니다. [c3a5d93](https://github.com/kkssn55/pawnshop-noir/commit/c3a5d9304b3cad0f75e275322dad346cf5f59697)의 엔딩과 티저 파일 8개를 그대로 사용했습니다. [v3 감정·협상 구현](https://github.com/kkssn55/pawnshop-noir/commit/2d74b3a65acd26e3bcc6e5b3ac91b68bca33b2b9) 위에 [영상과 패키징 변경](https://github.com/kkssn55/pawnshop-noir/commit/8fd7d0a46851d7690add52649f0039845e53a9af)을 적용한 빌드입니다. [v2.1 당시 기록](https://github.com/kkssn55/pawnshop-noir/blob/e083bec92019be4a48ebb0f6846c44acb9508bb6/docs/QA.md)도 확인할 수 있습니다.
 
-![WebKit의 652×394 가로 화면에서 본 전당포 주인과 황동 저울](iphone-scale.png)
+## 플레이 시간
 
-Playwright의 Linux WebKit에서 iPhone 15 프로필로 세로 394×652와 가로 652×394를 시험했습니다. 실제 iPhone의 Safari와 운영 사이트에서 같은 원인으로 발생하는지는 확인되지 않았습니다.
+웹 ZIP을 별도 폴더에 풀고 로컬 HTTP에서 실행했습니다. 오프닝을 읽기 시작한 시점부터 비토의 마지막 대사를 넘기는 시점까지를 본편으로 쟀습니다. 이후 **저울 전환 영상 → 주인과의 대화 → 비밀 거래 한 판(세 주머니) → Steam 예고 → 엔딩 영상 → 결산 카드 읽기**를 포함했습니다. 영상 두 편은 각각 약 15초로 끝까지 재생했습니다.
 
-- **재현** · `tests/webkit.mjs`는 테스트 페이지에서만 GLB의 디코딩된 이미지가 GPU에 검게 전달되는 상황을 만듭니다. 이전 v2에서는 주인과 저울의 색이 사라졌지만 콘솔 오류가 없었습니다. 그래서 화면을 캡처해 얼굴과 천칭 영역에 실제로 색이 남아 있는지도 검사합니다.
-- **수정** · 같은 조건에서 v2.1은 색상, 노멀, 금속성·거칠기 맵을 RGBA 픽셀로 전달했습니다. 첫 감정부터 저울까지 이 경로에서 로드한 모델 9종의 맵 27개가 모두 이 방식으로 전달됐습니다. 정상 조건으로 오프라인 ZIP을 열었을 때도 같은 검사를 통과했습니다.
-- **모델** · 별도의 검사에서 Tripo 17종의 해시, 삼각형, 맵 크기, 색 공간, UV 방향, 회전 중심, 단서 45개 중 UV 전용 24개를 확인했습니다. 로컬 HTTP와 소프트웨어 WebGL에서 감정 9장면의 배치 시간 중앙값은 0.75초, 두 번째 프레임까지는 1.46초였습니다. 주인과 천칭, 소품 3개는 각각 0.70초와 1.30초였습니다. 각 장면을 한 번씩 측정했으며 실제 휴대폰의 속도와 다를 수 있습니다.
-- **세로 화면** · 자동 전체화면과 가로 잠금을 거부한 환경에서 게임이 옆으로 눕지 않았습니다. 320×568에서 오프라인 ZIP으로 라이터, 단검, 반지의 단서 15개를 모두 누르고 비밀 거래 3건을 마쳤습니다. 단검 손잡이의 마지막 단서가 수첩에 가려지지 않는 것도 확인했습니다.
-- **조작** · Chromium에서 데스크톱 전체화면, 모바일 회전 버튼, 기기 방향 전환, 두 손가락 확대, 휠, 더블탭과 길게 누르기 방지를 확인했습니다. 첫 회전 안내는 2.10초 동안 표시됐습니다.
+| 환경 | 언어 | 본편 | 전체 | 결말 | 콘솔 오류 / 처리되지 않은 예외 |
+| --- | --- | ---: | ---: | --- | --- |
+| Chromium 1280×720 | 영어 | 6분 51초 | 8분 20초 | 빚 청산 성공 | 0 / 0 |
+| WebKit 390×844 | 한국어 | 7분 47초 | 9분 26초 | 붉은 낙인 | 0 / 0 |
 
-| 저울 장면에서 센 픽셀 | 주인 털색 | 천칭 황동색 | 세로 시작 시 강제 회전 |
-| --- | ---: | ---: | --- |
-| v2 · 전송 문제 모의 재현 | 3 | 0 | 발생 |
-| v2.1 · 같은 조건 | 3,686 | 1,343 | 없음 |
-| v2.1 · 정상 전송 | 3,686 | 1,343 | 없음 |
+Playwright로 경로마다 한 번씩 시간을 재고 게임 시계는 실제 속도로 두었습니다. 영어는 분당 230단어, 한국어는 공백 포함 분당 560자로 화면에 나온 문구 길이에 맞춰 읽는 시간을 반영했습니다. 두 실행의 읽기 시간은 각각 408.5초, 468.0초였습니다. 물증을 향하도록 단축키로 회전하고, 위치마다 1.28초씩 살펴본 뒤 마우스나 터치로 선택했습니다. 이 수치는 사람을 대상으로 한 평균이 아닙니다.
 
-검사 범위와 색의 기준은 [WebKit 테스트](../tests/webkit.mjs)에 있습니다. 비와 조명 등에 따라 픽셀 수가 달라질 수 있어 정확한 수치 대신 하한을 검사합니다. 테스트를 통과한 실행에서 콘솔 오류와 처리되지 않은 예외는 각각 0건이었습니다. Chromium의 소프트웨어 WebGL에서 `ReadPixels` 성능 경고는 관찰됐습니다.
+- 회중시계, 보석함, 성배에서 각각 일반 단서 1개와 UV 단서 1개를 찾아 추가 증언을 듣고, 물리 검사에 성공한 뒤 거짓말 하나를 반박했습니다. 회차당 총 9개 단서를 기록했습니다. 결말을 나눠 살펴보려고 영어 경로에서는 감가 매입·위조품 거절·정면 반박을, 한국어 경로에서는 두 번의 원가 매입과 비토의 물건 인수를 골랐습니다.
+- 곧바로 협상을 선택하거나 영상을 넘기면 단축됩니다. 반대로 모든 단서를 읽으면 목표보다 길어집니다. 영상 연결 전 한국어로 모든 일반·UV 단서와 추가 증언을 조사한 경로는 11분 54초였습니다. 세 브라우저가 CPU를 함께 쓴 영상 연결 직후의 영어 시험은 10분 30초였습니다. 표의 두 경로는 최종 ZIP에서 다른 브라우저 검사와 겹치지 않게 실행했습니다.
 
-## v2.1 플레이 시간
+## 영상과 전환
 
-기존 v2 웹 배포본에 세 파일을 덮어쓴 뒤 WebKit의 iPhone 15 프로필로 한 번 완주했습니다. 한국어 오프닝을 읽기 시작할 때부터 조직의 신뢰 결말까지 **9분 1초**, 비밀 거래 세 건을 성사시키고 Steam 예고가 뜰 때까지 **9분 39초** 걸렸습니다.
+기기별로 시나리오 6개씩, 영상 전환은 합계 24번 실행했습니다. 비토의 마지막 대사 전에는 영상과 포스터를 요청하지 않았습니다. 한 회차에서 요청한 영상과 포스터는 저울 티저와 해당 결말의 두 쌍이었습니다. [영상 테스트](../tests/movies.mjs)는 실제 화면에서 거래를 선택하고 영상의 URL, 해상도, 전환 횟수, 조작 영역, 재시작을 확인합니다.
 
-| 감정 경로 | 본편 | 결말을 읽고 비밀 거래 완료까지 | 전체 |
-| --- | ---: | ---: | ---: |
-| 카메라 → 향수병 → 가면 | 541.32초 | 37.83초 | 579.15초 |
+| 조건 | Chromium 1280×720 | WebKit 390×844 |
+| --- | --- | --- |
+| `teaser-scales` 종료 → 주인과 천칭 | 통과 | 통과 |
+| `ending-clean-exit` 종료 → 빚 청산 성공 | 통과 | 통과 |
+| `ending-on-the-hook` 종료 → 보스의 거래 | 통과 | 통과 |
+| `ending-marked` 종료 → 붉은 낙인 | 통과 | 통과 |
+| 소리 켜기·끄기, 기존 음소거 유지, 건너뛰기 | 통과 | 통과 |
+| 소리가 있는 첫 재생 요청 거부 → 무음 재시도 → 직접 켜기 | 통과 | 통과 |
+| 응답 멈춤, 손상된 동영상 → 해당 포스터 → 자동 진행 | 통과 | 통과 |
+| 탭 숨김·복귀 시 일시 정지와 재개, 재생 중 정지 시 대체 포스터 | 통과 | 통과 |
+| 동영상과 포스터 모두 손상 → 결산으로 바로 진행 | 통과 | 통과 |
 
-화면의 한국어를 공백 포함 분당 560자로 읽는 시간(502.1초)을 반영했습니다. 단서 15개를 각각 1.28초씩 살펴보고 추가 증언과 협상 8회를 거쳤습니다. 키보드와 터치로 조작했습니다. 게임 시계를 가속하지 않고 자동으로 한 번 완주한 기록입니다. 실제 플레이 시간은 읽는 속도와 조사 범위에 따라 달라집니다.
+세로에서 390×219.375 CSS px의 영상이 중앙에 놓입니다. 남는 영역은 검은색이고 우상단 소리 버튼과 우하단 건너뛰기 버튼은 각각 최소 44px 높이입니다. 가로에서는 1280×720 전체를 사용합니다. 소리 정책 거부는 테스트 페이지에서 최초의 소리 재생 한 번만 거부해 재현했습니다. 통신 지연은 MP4 응답을 보류하고, 디코딩 오류는 잘린 데이터를 반환해 재현했습니다. 지연 시 약 4.5초 후 포스터가 나오고 약 2초 뒤 계속됩니다. 재생할 수 없는 파일은 바로 포스터로 넘어갑니다. 이어서 포스터까지 손상시킨 시험에서는 결산까지 2초를 기다리지 않고 다음 화면으로 전환했습니다. 탭 이동은 `visibilitychange`와 숨김 속성으로, 재생 중 정지는 JS로 현재 영상을 일시 정지해 재현했습니다.
 
-별도 실행으로 Chromium 웹의 세로 화면에서 파산, 수동 가로 보기에서 조직의 신뢰, WebKit 오프라인에서 단서 없이 협상해 배신자 낙인을 확인했습니다. 세 경로 모두 비밀 거래를 마치고 예고 문구까지 도달했습니다.
-
-## v2.1 배포 파일
-
-Node 단위 테스트 15개를 통과했습니다. 별도 폴더에서 커밋을 풀고 의존성을 다시 설치해 빌드한 결과 아래 압축 파일 3개가 모두 바이트 단위로 일치했습니다. 웹·오프라인 v2에 패치를 덮어쓴 결과도 v2.1의 각 전체 압축본을 풀었을 때와 모든 파일이 일치했습니다.
-
-| 파일 | 바이트 | 포함 항목 |
+| 재생 요청부터 전환을 시작할 때까지 | Chromium | WebKit |
 | --- | ---: | ---: |
-| `Pawnshop-Noir-v2.1-update.zip` | 372,439 | 3 |
-| `Pawnshop-Noir-Chapter-Zero-v2.1-web.zip` | 40,988,075 | 38 |
-| `Pawnshop-Noir-Chapter-Zero-v2.1.zip` | 75,727,916 | 55 |
+| 티저 전체 재생 | 15.23초 | 15.33초 |
+| Clean Exit 전체 재생 | 15.23초 | 15.15초 |
+| On the Hook 전체 재생 | 15.22초 | 16.10초 |
+| Marked 전체 재생 | 15.20초 | 15.20초 |
+| 응답 없는 티저를 즉시 건너뛰기 | 0.11초 | 0.57초 |
+| 응답 없는 티저를 포스터로 자동 전환 후 진행 | 6.50초 | 6.50초 |
+| 손상된 Marked를 포스터로 대체 후 진행 | 2.01초 | 2.05초 |
 
-## 이전 v2 플레이 시간
+영상 한 편마다 해당 시나리오에서 측정한 값입니다. 브라우저의 준비 시간과 자동 복구는 포함하며, 다음 장면으로 페이드하는 시간은 제외합니다. 로딩 중 건너뛰기는 테스트가 버튼을 확인하고 누르는 시간도 포함합니다.
 
-| 플레이 경로 | 감정품 | 본편 | 비밀 거래와 대화 | 합계 |
-| --- | --- | ---: | ---: | ---: |
-| KO · 모바일 웹 | 거리계 카메라 → 밀봉 향수병 → 야회 가면 | 9분 41초 | 48초 | 10분 29초 |
-| EN · 오프라인 | 금빛 회중시계 → 골동품 보석함 → 대부의 성배 | 9분 48초 | 41초 | 10분 29초 |
+[서버 테스트](../tests/media.test.mjs)는 네 영상의 파일 크기, JPEG와 MP4 MIME 형식, 첫 2바이트·끝부분 요청에 대한 `206` 본문 및 범위를 벗어난 요청의 `416` 응답을 확인합니다.
 
-- 배포 ZIP을 모두 풀었습니다. 한국어는 390×844 모바일 Chromium에서 가로 회전한 웹 배포본, 영어는 1280×760 WebKit에서 `file://`로 실행한 직접 열기용 배포본입니다. 숫자는 각각 한 번의 실시간 자동 완주 기록이며 모집된 플레이어의 평균이 아닙니다.
-- 오프닝을 읽기 시작하면서 측정을 시작했습니다. 1~3단계의 단서 15개와 추가 질문, 돌발 사건, 여덟 차례의 협상과 정산을 거쳐 결말을 읽고, 비밀 거래의 성공 문구가 보일 때 측정을 마쳤습니다. 게임 시계를 가속하거나 내부 상태를 바꾸지 않았습니다.
-- 자동 플레이는 표시된 텍스트 길이에 따라 한국어 분당 560자(공백 포함), 영어 분당 230단어로 읽는 시간을 두고, 단서마다 1.28초의 관찰 시간을 더했습니다. 키보드와 마우스, 터치로 화면을 조작했습니다. 감정 시간이 멈추는 증언과 협상에 쓴 시간도 실측에 포함합니다. 게임 자체에는 최소 대기 시간이 없습니다.
-- 읽기 시간을 두지 않고 단서를 전혀 수집하지 않은 별도 경로도 본편 결말과 비밀 거래에 도달했습니다. 이 경로는 한국어·영어의 정독 시간에 포함하지 않았습니다.
+## 감정과 협상
 
-별도로 무작위 조합을 열고 화면에 나타난 대사와 단서를 보며 브라우저를 단계별로 조작했습니다. 본편 5분 47초, 비밀 거래 포함 6분 49초가 걸렸습니다. 이 기록에는 화면을 읽고 브라우저 도구에 다음 입력을 전달하는 시간이 포함됩니다. 두 자동 플레이의 평균에는 합산하지 않았습니다.
+- 물건 9개에 반박할 수 있는 대사 27개를 연결했습니다. 단서나 검사 결과만으로는 가격이 변하지 않습니다. 예를 들어 회중시계에 자석과 시약을 모두 써도 요구가는 $360입니다. “통째로 순금이야”에 철심 증거를 들이밀면 $210, 다른 거짓말도 밝히면 $180, $160까지 내려갑니다. 반박 실패는 −6초와 평판 −1, 연속 기록 초기화로 처리합니다.
+- 각 물건의 세 부위에 두 도구를 교차 적용했습니다. 철심은 자석, 도금은 시약에 반응합니다. 잘못된 검사에 따른 무반응은 4초, 진품 손상은 20초와 $70~180의 배상입니다. 남은 시간이 20초보다 적어도 한 번만 배상합니다.
+- 감정료 배수는 ×1.5, ×2.0으로 올랐습니다. 두 번 이상 정밀 감정을 연달아 성공하고 30초 이상 남겨 반박하면 $100~200을 한 번 받습니다. 정확히 30초, 30초 미만, 연속 기록 만료, 중복 시도를 분리해 검사했습니다.
+- 후려치기는 진품을 확인한 경우에만 활성화됩니다. 테스트에서 선택을 확정하는 순간의 난수만 고정해 성공과 적발을 각각 확인했습니다. 적발 시 위협 반응, 평판 −2와 적대도 +1이 다음 거래와 결말에 반영됩니다.
+- 27개 물건 조합의 기본 거래 선택과 무단서 경로를 검사했습니다. 60초가 지나 루카가 물건을 회수하고 마라와 비토가 최후통첩을 하는 경로, 저울에서 적발되거나 시간이 끝난 뒤 다시 도전하는 경로도 실행했습니다. 실제 시간 만료 시험에는 게임 시간을 앞당기는 코드를 사용하지 않았습니다.
 
-## 이전 v2 확인 범위
+## 모델과 모바일 조작
 
-| 항목 | 결과 |
-| --- | --- |
-| 게임 규칙 | Node 테스트 14개 통과. 감정품 조합 27종에서 조사 완료 후 486경로와 단서 없이 216경로, 총 702경로의 정산·엔딩을 확인했습니다. |
-| 감정품 9종 | 원본 및 웹용 17종의 SHA-256과 삼각형, 재질 맵을 비교했습니다. 단서 45개 중 24개는 UV 전용입니다. 실제 투영된 면이 있고 정면에서 발견할 수 있으며 360도 회전 후 위치 변화는 0.00001 월드 단위 이하입니다. |
-| 브라우저 | Chromium, WebKit, Firefox에서 본편과 비밀 거래 성공. 조직의 신뢰, 배신자 낙인, 파산, 비밀 거래 적발·재도전, 양 언어의 Steam 예고와 재시작을 확인했습니다. |
-| 시간 초과 | 세 차례 60초 감정과 60초 비밀 거래를 실시간으로 만료시켰습니다. 물건 회수, 최후통첩, 증언 수당 박탈, 비밀 거래 시간 초과 후 재도전을 확인했습니다. |
-| 경계와 저울 | 18가지 목표 조합을 모두 맞출 수 있습니다. 주인의 머리와 접시가 움직이며 받침은 고정됩니다. 감시 중 소품에 손을 대거나 경고를 넘겨 물건을 들고 있으면 적발됩니다. |
-| 입력 | 기본 전체화면과 방향 잠금 거부 시의 CSS 가로 회전, 휠, 드래그, 두 손가락 확대, 더블탭, 길게 누르기, 텍스트 선택 방지, 언어 전환과 오디오 재생을 확인했습니다. 첫 세로 안내의 표시 시간은 2.10초였습니다. |
-| 교체 | 비어 있는 슬롯, 손상된 GLB, 구버전 이름 및 테스트용 GLB의 단서 노드와 접시 기준점을 확인했습니다. |
-| ZIP | 두 패키지 루트에 `index.html`이 있습니다. GLB 17개와 직접 열기용 오프라인 사본이 모두 웹 모델 명세와 일치합니다. |
-| 오류 | 위의 통과한 브라우저 실행에서 콘솔 오류와 처리되지 않은 페이지 예외 각각 0건. 소프트웨어 WebGL이 캔버스를 읽을 때 Chromium의 `GPU stall due to ReadPixels` 성능 경고가 있었습니다. |
+![WebKit에서 본 천칭의 황동색과 주인 얼굴](iphone-scale.png)
 
-휴대폰은 브라우저의 모바일 화면 및 터치 입력으로 시험했습니다. 실제 iPhone Safari와 Android 기기, 외부 게임잼 플랫폼의 임베드 권한 및 통신망 속도는 측정하지 않았습니다.
+- [모델 검사](../tests/scans.mjs)에서 17종의 SHA-256과 총 3,345,592개 삼각형, 재질별 맵, 색 공간, UV 방향을 확인했습니다. 단서 45개 중 24개가 UV 전용입니다. 각 단서가 원래 표면에 닿는 삼각형 수가 v2.1과 일치했습니다. 천칭에 세 소품을 올린 장면에서 움직일 때 그리는 삼각형 수가 796,946개에서 66,894개로 줄었습니다. 물리 검사의 27개 접점과 손님별 반응, 땀의 화면 위치, 주인 시선과 천칭 움직임도 검사했습니다.
+- [WebKit 색상 검사](../tests/webkit.mjs)는 이미지 전송이 검게 되는 문제를 모의 재현한 실행과 정상 실행을 비교합니다. 웹용에서는 이미지 전송 오류를 유도하고, 직접 열기용에서는 일반 이미지 경로를 유지했습니다. 두 경우 모두 맵 27개(135,266,304바이트)가 RGBA로 올라가고 검은 텍스처는 0개였습니다. 화면 표본에서 주인의 털 색상 3,686픽셀, 황동색 1,343픽셀이 일치했습니다.
+- [입력 검사](../tests/controls.mjs)에서 마우스 회전과 휠, 두 손가락 확대, 더블탭·길게 누르기 방지, 언어 전환, 전체화면과 수동 가로 전환을 확인했습니다. 첫 회전 안내는 약 2.10초였습니다. 전체화면이 거부되는 세로 기기에서 화면이 강제로 눕지 않았습니다. 394×652에서 수동 가로 보기로 바꾸고 저울 적발을 받아들인 경로는 티저·Marked 모두 자연 종료됐고 결산 카드에 적발 1회가 표시됐습니다.
+- [레이아웃 검사](../tests/layout.mjs)에서 320×568, 390×844, 394×652, 652×394, 844×390의 다섯 크기로 바꿔 가며 물건 9개, 두 언어, 대사와 검사 도구 화면을 확인했습니다. 총 180개 화면에서 2,070개 버튼의 경계와 중앙 지점을 검사했고 부위 표시가 서로 겹치지 않았습니다.
+- 전체 단서와 반박을 실행한 세 경로는 데스크톱 1280×720(시계·보석함·성배), 가로 652×394(카메라·향수병·가면), 직접 열기용 ZIP의 세로 320×568(라이터·단검·반지)입니다. 각 경로에서 일반·UV 단서 15개와 물리 검사 결과 3개를 얻고 진술 9개를 반박한 뒤 저울까지 완료했습니다. 320×568 경로에서는 서버 없이 저울 티저와 빚 청산 영상을 끝까지 재생했습니다.
+- [오디오 검사](../tests/audio.mjs)에서 빗소리와 재즈 세 코러스, 라이트·시약·자석·반박·도장·심박음의 출력, 연속 단서의 음높이 상승, 첫 입력 후 시작과 재생 거부 시 무음 진행을 확인했습니다. 음소거 시 샘플의 최댓값은 0이었습니다.
 
-## 이전 v2 크기와 로딩
+### 측정 한계와 수정 사항
 
-- Drive에서 받은 원본은 351,417,744바이트, 웹용은 35,741,528바이트로 89.8% 줄었습니다. 원본의 삼각형 3,345,592개를 웹용 GLB에도 유지했습니다. 압축 과정에서 정점·UV를 양자화하고 텍스처를 재인코딩하므로 파일은 원본과 다릅니다. [모델별 결과](model-manifest.json)
-- 기본 색상, 노멀, 금속성 및 거칠기 맵의 폭은 원본 4096에서 2048, 1536, 1024로 조정했습니다. 저울에 올리는 세 소품은 그 절반입니다. 3성분이거나 유한하지 않은 접선 속성은 제외하고 UV 기반 접선으로 노멀 맵을 사용합니다.
-- Chromium 소프트웨어 WebGL과 로컬 HTTP의 1280×760 화면에서 동일한 방문 순서로 각각 한 번 측정했습니다. 미리 읽기 없이 장면 요청부터 모델을 해석해 배치할 때까지, 이어서 렌더링 요청 뒤 두 번째 애니메이션 프레임까지를 기록했습니다. 실제 하드웨어·회선에서의 속도와 다를 수 있습니다.
+- 모바일은 Linux용 Playwright WebKit의 iPhone 15 프로필입니다. 실물 iPhone, Safari의 시스템 UI와 외부 호스팅 환경은 확인하지 않았습니다. Chromium 소프트웨어 렌더러에서 `ReadPixels` 성능 경고가 있었습니다. 오류와 경고를 분리해 기록했습니다.
+- 개발 중 WebKit에서 티저와 저울 사이에 페이지 프로세스가 한 차례 종료됐습니다. 그 뒤 최종 ZIP의 두 화면에서 재현되지 않았습니다. 별도로 Linux WebKit에서 일부 MP4가 초반에 멈춰, 전체 버퍼가 있는 경우에만 원본을 메모리에서 한 번 다시 여는 경로를 추가했습니다. 최종 시험에서는 두 화면 모두 네 영상이 끝까지 재생됐습니다.
 
-| 화면 | 원본 배치 | 웹용 배치 | 원본 표시 | 웹용 표시 |
-| --- | ---: | ---: | ---: | ---: |
-| 손님과 물건 2개 · 9장면 중앙값 | 1.12초 | 0.34초 | 5.01초 | 2.10초 |
-| 주인, 천칭과 소품 5개 · 1장면 | 1.83초 | 0.46초 | 10.61초 | 3.08초 |
+## 배포 파일
 
-- 같은 웹 모델에서 오른쪽 접시에 세 소품을 하나씩 올리고 같은 각도로 흔들었습니다. 각 조건에서 준비 4프레임 이후 20프레임을 측정했습니다. 움직이는 레이어의 삼각형은 796,946개에서 66,894개로, 프레임 간격 중앙값은 859.9ms에서 114.1ms로 줄었습니다. 고정된 배경은 소프트웨어 모드에서 별도로 캐시합니다.
-- 실제 배포본의 첫 방문에서는 루카와 시계만 요청했습니다. 새 브라우저 컨텍스트에서 즉시 시작했을 때 제목 화면 표시 / 시작 버튼 입력 후 카운터 표시까지 웹 Chromium은 0.42초 / 2.92초, 오프라인 WebKit은 0.82초 / 2.47초였습니다.
+| ZIP | 항목 수 | 바이트 | SHA-256 |
+| --- | ---: | ---: | --- |
+| `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` | 46 | 48,513,020 | `1266510089e042bcd4717984a02319608f9b417544af75b0f1ec36da3dd42589` |
+| `Pawnshop-Noir-Chapter-Zero-v3.0.zip` | 63 | 83,252,861 | `54ec8c1776b2683a412b6b0010988e0a0a40fe6e658a5ece1d10dbb8367ee3e2` |
+| `Pawnshop-Noir-v3.0-update.zip` | 11 | 7,897,384 | `6f0ed95f5b50e424b056f1b80275d682a64f0cc01c811f0785ba14cee03105fe` |
 
-## v2.1에서 테스트 재현
+인덱스는 ZIP의 최상위에 있습니다. 웹용 GLB 합계는 35,741,528바이트, MP4·JPG 8개는 7,524,543바이트입니다. 웹 ZIP과 직접 열기용 ZIP 모두 압축 검사, 슬롯 수, 라이선스, 원본 데이터와의 일치를 확인했습니다. v2.1에 업데이트 ZIP을 덮어쓴 결과도 두 버전 각각 v3.0의 모든 파일과 일치했습니다.
 
-먼저 `npm ci`와 `npm run build`를 실행합니다. 브라우저가 없는 개발 환경에서는 `npx playwright install --with-deps chromium webkit firefox`로 테스트용 브라우저를 준비할 수 있습니다. 시스템 Chromium은 `/usr/bin/chromium`을 자동 탐지하며 다른 위치는 `BROWSER_BIN`으로 지정합니다. Firefox의 헤드리스 모드에서 WebGL이 꺼져 있다면 디스플레이가 있는 환경에서 `HEADLESS=false`를 사용하세요.
+브라우저 캐시가 비어 있는 Chromium 1280×760의 로컬 HTTP 요청을 두 번 측정했습니다. 시작 버튼 표시까지 362ms와 293ms가 걸렸습니다. 시작 버튼을 누른 뒤 루카와 회중시계가 준비될 때까지 즉시 시작은 3,156ms, 오프닝을 4초 읽은 뒤 시작은 2,442ms였습니다. 첫 감정에 들어갈 때까지 GLB는 이 두 개만 요청했고 영상·포스터·오프라인 사본과 외부 서비스 요청은 0건이었습니다. 네트워크 속도와 기기 성능에 따라 달라집니다.
+
+## 재현 방법
+
+검증 환경은 Linux, Node.js 24, Python 3.12, Playwright의 Chromium 156 및 WebKit 26.5입니다. WebKit은 이 환경에서 MP4를 재생하기 위해 쓰기 가능한 미디어 임시 폴더와 H.264/AAC 디코더가 필요했습니다. 배포본은 기기 브라우저의 디코더를 사용합니다.
 
 ```sh
+npm ci
+npx playwright install chromium webkit
+npm run build
 npm test
-npm run test:browser
-npm run test:webkit
-CLEAN_IMAGES=1 CAPTURE=test-results/normal npm run test:webkit
-IPHONE=1 CAPTURE=test-results/iphone-scans node tests/scans.mjs
-node tests/controls.mjs
-node tests/loading.mjs
-MOTION=1 node tests/scans.mjs
-ORIGINAL_MODELS=/path/to/originals/assets/models CAPTURE=test-results/raw node tests/scans.mjs
-RUNS=touch2,touch3 CAUGHT=1 CAPTURE=test-results/touch node tests/browser.mjs
-RUNS=fallback,fallback2,fallback3,glb,legacy CAPTURE=test-results/slots node tests/browser.mjs
-RUNS=expiry REAL_TIMEOUT=1 CAUGHT=1 CAPTURE=test-results/expiry node tests/browser.mjs
-IPHONE=1 RUNS=touch2 VIEWPORT=320x568 CAPTURE=test-results/small node tests/browser.mjs
-ROTATED=1 VIEWPORT=394x652 RUNS=touch2 CAPTURE=test-results/rotated node tests/browser.mjs
-npm run package
 python3 tools/package.py --http-only
+python3 tools/package.py
 python3 tools/package.py --update-only
 python3 tests/archives.py
 ```
 
-압축을 푼 웹용 폴더를 `http://127.0.0.1:3000/`에서 제공하고 직접 열기용 폴더는 절대 경로로 지정합니다. 아래 두 개의 `PACED=1` 테스트는 읽는 시간이 포함되어 각각 약 10분 걸립니다. 게임 내용에 맞게 모델을 고정하는 `?lots=`를 테스트가 자동으로 붙입니다.
+아래 검사들은 기본적으로 로컬 서버를 직접 시작하고 종료합니다. 배포본을 검사할 때는 압축을 푼 폴더를 정적 서버로 열고 `GAME_URL=http://127.0.0.1:3000/`처럼 실제 포트와 마지막 슬래시를 포함해 지정합니다. `CAPTURE`는 캡처 및 결과 파일이 저장될 위치입니다.
 
 ```sh
-GAME_URL=http://127.0.0.1:3000/ IPHONE=1 VIEWPORT=394x652 RUNS=touch3 PACED=1 SHOTS=0 CAPTURE=test-results/ko node tests/browser.mjs
-GAME_URL=file:///absolute/path/to/index.html BROWSER=webkit RUNS=desktop PACED=1 SHOTS=0 CAPTURE=test-results/en node tests/browser.mjs
-GAME_URL=file:///absolute/path/to/index.html IPHONE=1 VIEWPORT=320x568 RUNS=touch2 ALL_SHOTS=1 CAPTURE=test-results/small-offline node tests/browser.mjs
-GAME_URL=file:///absolute/path/to/index.html BROWSER=webkit RUNS=early SHOTS=0 CAPTURE=test-results/early node tests/browser.mjs
-GAME_URL=file:///absolute/path/to/index.html BROWSER=firefox RUNS=second CAPTURE=test-results/firefox node tests/browser.mjs
+# 세 엔딩과 티저, 음소거 정책, 지연과 손상, 로딩 중 건너뛰기
+node tests/movies.mjs
+IPHONE=1 node tests/movies.mjs
+
+# 영상 두 편을 끝까지 보는 대표 경로
+RUNS=desktop STORY=1 PACED=1 SHOTS=0 CAPTURE=test-results/story-en node tests/browser.mjs
+IPHONE=1 RUNS=mobile STORY=1 PACED=1 SHOTS=0 CAPTURE=test-results/story-ko node tests/browser.mjs
+
+# 대사 27개, 물리 검사, 리스크, 손님 반응, 제스처, 타임아웃
+BROWSER=webkit RUNS=desktop,second,third ALL_CLAIMS=1 CAPTURE=test-results/all node tests/browser.mjs
+RUNS=mouse CAPTURE=test-results/mouse node tests/inquiry.mjs
+IPHONE=1 RUNS=touch CAPTURE=test-results/phone node tests/inquiry.mjs
+node tests/controls.mjs
+BROWSER=webkit RUNS=expiry REAL_TIMEOUT=1 CAUGHT=1 CAPTURE=test-results/timeouts node tests/browser.mjs
+BROWSER=webkit RUNS=fallback,fallback2,fallback3,legacy,glb,early CAPTURE=test-results/slots node tests/browser.mjs
+
+# 모바일 화면, 도구, 재질, 오디오, 로딩과 빠른 재접속
+node tests/layout.mjs
+LOCALE=ko-KR CAPTURE=test-results/layout-ko node tests/layout.mjs
+node tests/webkit.mjs
+CLEAN_IMAGES=1 CAPTURE=test-results/normal node tests/webkit.mjs
+MOTION=1 node tests/scans.mjs
+IPHONE=1 MOTION=1 CAPTURE=test-results/iphone-scans node tests/scans.mjs
+node tests/audio.mjs
+BROWSER=webkit node tests/audio.mjs
+node tests/loading.mjs
+node tests/reload.mjs
+
+# 직접 열기용 ZIP과 작은 화면
+IPHONE=1 VIEWPORT=394x652 ROTATED=1 ACCEPT_CAUGHT=1 STORY=1 WATCH=1 SHOTS=0 RUNS=touch2 CAPTURE=test-results/turned node tests/browser.mjs
+IPHONE=1 VIEWPORT=652x394 RUNS=touch3 ALL_CLAIMS=1 CAPTURE=test-results/landscape node tests/browser.mjs
+GAME_URL=file:///absolute/path/to/index.html IPHONE=1 VIEWPORT=320x568 RUNS=touch2 ALL_CLAIMS=1 WATCH=1 CAPTURE=test-results/offline node tests/browser.mjs
 ```
 
-- `RUNS`는 쉼표로 여러 경로를 받습니다. 기본 실행은 `desktop,mobile,second,third,early`입니다. `SHOTS=0`으로 스크린샷을 끄거나 `ALL_SHOTS=1`로 개별 단서를 모두 촬영할 수 있습니다. 결과와 오류는 각 `CAPTURE` 폴더의 `results.json`에 기록됩니다.
-- `tests/scans.mjs`는 이 릴리스의 모델 ID와 해시, PBR 맵, 단서의 표면 투영과 회전, 주인과 천칭의 동작을 검증합니다. 직접 만든 파일의 일반 교체 동작은 `glb`와 `legacy` 시나리오를 참고하세요. 별도 카메라와 성능 측정 코드는 플레이용 번들에 포함되지 않습니다.
+`STORY=1`을 생략하면 선택 단서까지 모두 조사합니다. `PACED=1`은 대사와 정보를 읽는 시간을 반영하며 `WATCH=1`은 읽기 대기를 추가하지 않고 두 영상을 끝까지 봅니다. 둘 다 생략하면 일반 경로 검사에서 영상을 건너뜁니다. `DOCS=1`은 데스크톱 캡처로 README의 장면을 갱신할 때만 지정합니다.

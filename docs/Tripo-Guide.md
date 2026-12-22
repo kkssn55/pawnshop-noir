@@ -1,6 +1,6 @@
-# Pawnshop Noir v2 · Tripo 제작 가이드
+# Pawnshop Noir v3.0 · Tripo 제작 가이드
 
-게임에 필요한 **17종 모두 v2에 들어 있습니다.** 이 가이드는 다른 색상이나 재질로 다시 제작할 때 쓰세요. 감정품 9개, 인물 4명, 천칭과 위장용 소품 3개로 구성했습니다. 배경, 비, HUD, 단서 잉크, 왼쪽 봉인 주머니는 게임에서 처리합니다.
+v3.0에는 **기존 Tripo 모델 17종**이 모두 들어 있습니다. 이 가이드는 다른 색상이나 재질로 다시 제작할 때 쓰세요. 감정품 9개, 인물 4명, 천칭과 위장용 소품 3개로 구성했습니다. 배경, 비, HUD, 단서 잉크, 왼쪽 봉인 주머니는 게임에서 처리합니다.
 
 참고 이미지 ZIP에 실린 78장은 제공받은 원본 GLB를 여러 각도에서 렌더링한 것입니다. 정면과 회전축을 정리해 게임 안 물건과 방향을 맞췄습니다. 영문 문장은 같은 분위기로 새 에셋을 만들 수 있도록 작성한 제안입니다.
 
@@ -30,6 +30,29 @@
 ```text
 clay, claymation, plasticine, putty, Play-Doh, wax, rubber, vinyl figure, toy, chibi, plush, bobblehead, mascot, pillow-like bevels, monochrome grey sculpt, untextured base mesh, chalky surface, doughy edges, smeared detail, plastic fur, fused geometry, extra limbs, human hands, display plinth, painted shadows, neon spill, text overlay, collage
 ```
+
+## 감정품을 다시 만들 때
+
+v3.0의 자석과 시약병, 초록 거품과 연기는 Three.js로 그립니다. 별도 GLB는 필요 없습니다. 도구가 닿을 곳이 정면에서 보이도록 아래 표를 확인하세요. 같은 물건에 철심과 도금, 손상시키면 안 되는 진품 부위가 하나씩 있습니다.
+
+<details>
+<summary>감정 도구가 닿는 27곳 확인하기 · 게임 단서 포함</summary>
+
+| 모델 | 자석이 붙는 곳 | 시약이 반응하는 곳 | 진품 부위 |
+| --- | --- | --- | --- |
+| `watch` | 케이스 | 아래 금테 | 초침 축 |
+| `lighter` | 경첩 | 뚜껑 무늬 | 황동 몸통 |
+| `camera` | 상판 | 하단 띠 | 렌즈 |
+| `jewel_box` | 모서리 | 왼쪽 발 | 자물쇠 |
+| `dagger` | 손막이 | 칼날 | 손잡이 |
+| `perfume` | 마개 심 | 목걸이 띠 | 유리병 |
+| `chalice` | 기둥 | 윗테 | 받침 |
+| `ring` | 왼쪽 밴드 | 오른쪽 밴드 | 인장 |
+| `mask` | 오른쪽 고리 | 왼쪽 테 | 야회 문장 |
+
+형태가 바뀌면 [testimony.js](../src/game/testimony.js)의 해당 `sites` 좌표도 확인하세요. 정면에서 물체 왼쪽 아래는 (0, 0), 오른쪽 위는 (1, 1)입니다. `clue_` 노드는 일반·UV 단서를 배치할 때 사용합니다. 자석과 시약의 접점은 이와 따로 계산합니다.
+
+</details>
 
 ## 파일별 복사용 프롬프트
 
