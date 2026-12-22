@@ -1,4 +1,5 @@
 import movies from '../movies.json'
+import subtitles from '../subtitles.json'
 import { icon } from './icons.js'
 import { $ } from './markup.js'
 
@@ -29,11 +30,14 @@ export class Cinema {
     root.dataset.state = 'loading'
     root.innerHTML = `
       <video playsinline webkit-playsinline preload="metadata" poster="${poster}" disablepictureinpicture></video>
+      <div class="film-sub"></div>
       <span role="status"></span>
       <button data-action="film-sound"></button>
       <button data-action="skip-film">${l('건너뛰기', 'Skip')}${icon('skip')}</button>`
     const video = root.querySelector('video')
     const status = root.querySelector('[role=status]')
+    const sub = root.querySelector('.film-sub')
+    const cues = subtitles[id] || []
     const [volume, skip] = root.querySelectorAll('button')
     const board = $('board')
     board.inert = true
@@ -43,7 +47,14 @@ export class Cinema {
     skip.focus({ preventScroll: true })
 
     let done = false, still = false, watchdog, attempt = 0, position = 0
-    let recovery, retryTimer, localURL
+    let recovery, retryTimer, localURL, shown = null
+    const caption = () => {
+      const t = video.currentTime
+      const cue = cues.find(c => t >= c.in && t < c.out) || null
+      if (cue === shown) return
+      shown = cue
+      sub.textContent = cue ? hud.pick(cue.ko, cue.en) : ''
+    }
     const stop = () => {
       clearTimeout(watchdog)
       clearTimeout(retryTimer)
@@ -53,6 +64,7 @@ export class Cinema {
     const finish = () => {
       if (done) return
       done = true
+      sub.textContent = ''
       stop()
       const release = () => {
         clearTimeout(watchdog)
@@ -82,6 +94,7 @@ export class Cinema {
     const fallback = () => {
       if (done || still) return
       still = true
+      sub.textContent = ''
       stop()
       root.dataset.state = 'poster'
       status.textContent = l('잠시 후 계속됩니다', 'Continuing shortly')
@@ -121,7 +134,9 @@ export class Cinema {
     // A stalled connection might never issue "error" or reject play().
     // Rearm only for actual advances, including after playback has begun.
     video.ontimeupdate = () => {
-      if (done || still || video.currentTime <= position) return
+      if (done || still) return
+      caption()
+      if (video.currentTime <= position) return
       position = video.currentTime
       root.dataset.state = 'playing'
       watch()

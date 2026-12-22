@@ -1267,3 +1267,13 @@ dialog.pairing { width: min(92%, 39em) }
 }
 .turned #cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-right)) }
 .turned #cinema [data-action="skip-film"], .turned #cinema span { bottom: max(var(--top), env(safe-area-inset-left)) }
+#cinema .film-sub {
+  position: absolute; left: 50%; bottom: calc(max(var(--top), env(safe-area-inset-bottom)) + max(3.4em, 44px) + .6em);
+  transform: translateX(-50%); z-index: 1;
+  max-width: min(78cqw, 620px); padding: .5em .92em;
+  background: #0c1416f2; border: 1px solid #b7935d80; border-radius: 3px; box-shadow: 0 3px 14px #000000a8;
+  color: #fff0db; font: 600 clamp(12px, 1.5vw, 15px)/1.5 var(--serif); letter-spacing: .01em;
+  text-align: center; white-space: pre-line; text-wrap: balance; pointer-events: none;
+}
+#cinema .film-sub:empty { display: none }
+.turned #cinema .film-sub { bottom: calc(max(var(--top), env(safe-area-inset-left)) + max(3.4em, 44px) + .6em) }

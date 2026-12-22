@@ -1,0 +1,22 @@
+{
+  "clean": [
+    { "in": 0.5, "out": 4.4, "ko": "빚은 다 갚았다. 장부는 닫혔다.", "en": "The debt is paid. The ledger is closed." },
+    { "in": 5.2, "out": 9.2, "ko": "열쇠는 내 손에 있다.", "en": "The keys are mine." },
+    { "in": 12.0, "out": 14.8, "ko": "이번엔 내가 값을 부를 차례다.", "en": "This time I name the price." }
+  ],
+  "hook": [
+    { "in": 1.5, "out": 3.6, "ko": "여기 왜 불려왔는지 알겠지?", "en": "You know why you're here, don't you?" },
+    { "in": 5.1, "out": 7.6, "ko": "이 세상 모든 것엔 값이 있다.", "en": "Everything in this life has a price." },
+    { "in": 8.1, "out": 11.5, "ko": "계약서에 서명하면 거래 성사다.", "en": "Just sign the contract, and we have a deal." }
+  ],
+  "marked": [
+    { "in": 0.6, "out": 2.3, "ko": "시간이 없어.", "en": "We're out of time." },
+    { "in": 2.7, "out": 4.8, "ko": "남은 거 챙겨서 나가.", "en": "Take what's left and get out." },
+    { "in": 9.2, "out": 14.4, "ko": "가게 열쇠를 내놓고도 놓아주지 않는다.", "en": "Handing over the keys doesn't buy my freedom." }
+  ],
+  "teaser": [
+    { "in": 0.9, "out": 4.6, "ko": "저울은 거짓말을 하지 않는다.", "en": "The scale never lies." },
+    { "in": 5.3, "out": 8.4, "ko": "올리는 손만 거짓말을 한다.", "en": "Only the hand that loads it lies." },
+    { "in": 9.8, "out": 14.6, "ko": "《사기꾼의 저울》. 곧 Steam에서.", "en": "Scales of the Swindler. Coming to Steam." }
+  ]
+}
