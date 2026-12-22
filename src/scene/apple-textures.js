@@ -30,6 +30,19 @@ async function pixels(url, maxSide) {
   }
 }
 
+async function decode(url, maxSide) {
+  try {
+    return await pixels(url, maxSide)
+  } catch (error) {
+    // WebKit cancels in-flight decode() calls when navigating away,
+    // before pagehide. Retry once after a paint if this document survives.
+    // Keep the queue serial and propagate persistent errors to GLTFLoader.
+    if (error.name !== 'EncodingError') throw error
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    return pixels(url, maxSide)
+  }
+}
+
 export function useAppleTextures(loader, slot) {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   if (!ios && !navigator.vendor?.startsWith('Apple')) return
@@ -40,7 +53,7 @@ export function useAppleTextures(loader, slot) {
   const pixelLoader = {
     load(url, done, progress, fail) {
       // The five-model scene can request fifteen JPEG decodes at once.
-      const image = decoded.then(() => pixels(url, maxSide))
+      const image = decoded.then(() => decode(url, maxSide))
       decoded = image.then(done, fail)
     }
   }

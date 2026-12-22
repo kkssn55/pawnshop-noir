@@ -373,7 +373,7 @@ export function makeCustomer(index) {
   }
   // The silhouette moves independently of the item, which is in the player's hands.
   return {
-    root,
+    root, eyes,
     update(time, mood, turn = 0) {
       const breath = Math.sin(time * 1.73 + index)
       head.position.y = 2.84 + breath * 0.018 + mood * 0.037

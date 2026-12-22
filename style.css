@@ -220,7 +220,7 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
   display: flex; padding: 4px; border-radius: 4px;
   background: #0c1416ef; border: 1px solid #bb9460; box-shadow: 0 4px 22px #0008;
 }
-.lights button { min-height: 2.83em; min-width: 8.78em; padding: .38em 1.1em; border: 1px solid transparent; gap: .54em; border-radius: 2px }
+.lights button { min-height: 2.95em; min-width: 0; padding: .38em .9em; border: 1px solid transparent; gap: .54em; border-radius: 2px }
 .lights .icon { width: 1.42em; height: 1.42em }
 .lights [data-action="lamp"] { color: #efd49a }
 .lights [data-action="lamp"][aria-pressed="true"] {
@@ -325,13 +325,13 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   font-size: clamp(2.36em, 6.39cqh, 4.16em); letter-spacing: .028em; margin: .24em auto 0;
   color: #f9dc9d; text-shadow: 0 2px 24px #b9862b42;
 }
-#ending:not([data-ending="trust"]) h2 { color: #f4a68b }
+#ending[data-ending="marked"] h2 { color: #f4a68b }
 .ending-content p { font: 600 1.16em/1.94 var(--serif); color: #e3d6bc; text-wrap: pretty; max-width: 29em; margin: 0 auto }
 .totals { display: flex; align-items: center; justify-content: center; gap: .72em; margin: 1.37em auto; color: var(--gold); font: 600 1.08em/1.3 var(--display) }
 .totals .divider { height: 1.27em }
 .totals .stars { font-size: .86em }
 .ending-content h3 { font: italic 1.28em/1.56 Georgia, serif; letter-spacing: .051em; margin: 1.6em auto 1.86em; color: #f5e5c6 }
-.ending-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1em; width: min(100%, 28em); margin: auto }
+.ending-actions { display: grid; grid-template-columns: 1fr; width: min(100%, 17.5em); margin: auto }
 
 /* The compact layout keeps both the witness and all controls in view.
    The same aspect threshold is used for the orthographic composition. */
@@ -395,7 +395,7 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   #ledger .primary { grid-row: 1; grid-column: 3; min-height: 3.03em; padding: .46em 1.17em }
   #ledger.settled { bottom: max(5cqh, var(--bottom)); padding: 1.32em; grid-template-columns: 1fr 1fr; row-gap: .78em }
   #ledger.settled h2 { grid-column: 1 / 3 }
-  #ledger.settled .primary { grid-column: 1 / 3; grid-row: 5; margin-top: 0 }
+  #ledger.settled .primary { grid-column: 1 / 3; grid-row: auto; margin-top: 0 }
   #ledger.settled .quote { margin: 0 }
   #toolbar { bottom: var(--bottom); left: 50%; gap: .64em; width: 92% }
   .lights { width: 100%; padding: 3px }
@@ -467,7 +467,7 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   .clue { min-height: 2.61em }
   .round { width: 2.94em; height: 2.94em }
   .settings { gap: .34em }
-  .lights button { min-width: 7.67em; min-height: 2.45em }
+  .lights button { min-height: 2.45em }
   .lights { padding: 2px }
   #toolbar { gap: .14em }
   .gestures { gap: .62em; font-size: .87em }
@@ -823,7 +823,7 @@ blockquote b { color: var(--gold); margin-right: .87em }
   .patience span { display: none }
   .evidence-header { gap: .6em; padding: 0; grid-column: 1/4; grid-row: 2 }
   .evidence-header .text-btn { padding-block: 0; min-height: 2.1em; font-size: .936em }
-  .evidence-header:has(button[hidden]):not(:has([data-action=witness])) { display: none }
+  .evidence-header:has(button[hidden]):not(:has([data-action=witness], .test-report, .premium:not([hidden]))) { display: none }
   #ledger ol {
     display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-row: 3; gap: 0 .58em;
     padding-top: .23em; margin: 0;
@@ -970,7 +970,7 @@ blockquote b { color: var(--gold); margin-right: .87em }
   #ledger .check, .clue > .icon { display: none }
   .gestures { gap: .44em; font-size: .83em }
   .gestures button { gap: .29em }
-  .lights button { min-width: 7.24em; padding-inline: .71em }
+  .lights button { padding-inline: .54em }
   #gaze { width: 30.4cqw; left: 19.4% }
   .balance-title { width: 22.4cqw }
   .goods button { min-width: 0; padding: .53em .79em }
@@ -1002,3 +1002,235 @@ blockquote b { color: var(--gold); margin-right: .87em }
 }
 html[lang="ko"] #game[aria-busy="true"] #board::before { content: "카운터 준비 중…" }
 #game[aria-busy="true"] .primary:disabled { opacity: .58; cursor: progress }
+
+/* Chapter Zero · statements and cross-examination */
+.prologue {
+  display: flex; align-items: center; justify-content: center; margin-top: 1.36em;
+  gap: .65em; color: #d7bb8c; font: 500 .93em/1.54 var(--serif); letter-spacing: .022em;
+}
+.prologue .icon { font-size: 1.21em }
+.statements { display: grid; gap: .22em }
+.statement {
+  position: relative; min-width: 0; width: 100%; min-height: 2.69em; padding: .46em .75em .46em .66em;
+  text-align: left; justify-content: flex-start; gap: .57em; line-height: 1.42;
+  border-left: 2px solid #ca9a57; border-bottom: 1px solid #c49d5b45;
+  background: linear-gradient(90deg, #0c1617f5, #0b1012be 83%, #13171870);
+  font: 600 1.043em/1.47 var(--serif);
+}
+.statement i, .quotes i { font: 600 1.82em/.84 Georgia,serif; height: .58em; color: var(--gold); flex-shrink: 0 }
+.statement .icon { margin-left: auto; color: var(--gold); width: .93em }
+.statement:disabled { color: #bbb5a4; border-left-color: #89ceb5; background: #142525bd }
+.statement:disabled span, .quotes button:disabled { text-decoration: line-through; text-decoration-color: #aacec29e }
+.statement:disabled .icon { color: #9bdfc9 }
+.statement:not(:disabled):hover { border-left-color: #ffda90; background-color: #8b6437 }
+#dialogue .ask { margin-top: .52em; gap: .59em; color: #e9ca98; text-shadow: 0 1px 3px #000 }
+#dialogue .ask:hover { color: #fff6d8 }
+.ask-price del { color: #c1ad91; margin-left: auto; font-size: .94em }
+#combo.ready, .verified, .test-report .icon:last-child { color: #9bedd3 }
+#combo.ready { background: #1169574d }
+.test-report { gap: .08em; padding: .12em }
+.test-report .icon:last-child { width: .93em }
+.damaged, .receipt-note { display: block; font-size: .87em; color: #ffb092; margin: .09em 0 .53em }
+.gambit { border-color: #a86c4c; background: linear-gradient(107deg,#8b482e45,#50231c33) }
+.gambit b { color: #ffb594 }
+.opportunity { display: block; margin-top: .92em; color: #dfbe86; font-size: .91em }
+.risk { display: block; color: #ffac93; font-size: .9em; margin: .81em auto; line-height: 1.48; text-align: center }
+.pairing .risk { margin-bottom: 0 }
+.primary:disabled { filter: grayscale(.57); opacity: .58; box-shadow: none }
+.counter-proof { width: 100%; margin: 0 auto .79em }
+.verified { display: flex; align-items: center; text-align: left; gap: .73em; margin: 0 auto 1.18em; font-size: .935em }
+dialog.pairing { width: min(92%, 39em) }
+.pair-options { display: grid; gap: .42em; text-align: left }
+.pair-options button, .sample {
+  border-radius: 2px; border: 1px solid #a58b5b75; background: #0409074d; text-align: left;
+  min-height: 3.05em; min-width: 0; justify-content: flex-start; padding: .56em .88em;
+}
+.quotes button { font-family: var(--serif); font-weight: 600; gap: .69em }
+.quotes button:disabled { opacity: .64 }
+.quotes button:disabled i { font-size: .86em; height: auto; color: #85d8ba }
+.pair-options .icon { color: var(--gold) }
+.link-line { display: flex; align-items: center; gap: .68em; margin-block: 1.07em .87em; color: var(--gold) }
+.link-line::after { content: ""; flex: 1; height: 1px; background: var(--line) }
+.proofs { grid-template-columns: repeat(auto-fit, minmax(min(12em,100%),1fr)); font-size: .91em }
+.proofs button { line-height: 1.4; gap: .46em }
+.proofs:empty { display: none }
+#comparison { margin: .92em auto 1.03em; padding: .75em .91em; color: #f4e3c4; background: #b19d7630; font-size: .98em; text-align: left; line-height: 1.68 }
+.pair-options button:not(:disabled):hover, .sample:not(:disabled):hover { border-color: var(--gold) }
+.pair-options button[aria-pressed=true], .sample[aria-pressed=true] {
+  border-color: #f2ce86; color: #ffe5a9; background: linear-gradient(109deg,#82572673,#46371f52);
+  box-shadow: inset 3px 0 #efd18f;
+}
+.odds { display: flex; align-items: center; justify-content: space-between; color: var(--gold) }
+.odds strong { font: 600 1.55em/1.3 var(--display) }
+.lowball .meter { margin: .58em 0 1.2em }
+.lowball .quote { justify-content: space-between }
+.lowball .quote + .quote b { color: #ffc0a2 }
+.lowball .risk + p { font-size: .9em; color: var(--muted) }
+
+
+/* Physical tools. The marks on the object and the three rows in the
+   notebook are interchangeable touch targets. */
+.lights [data-action=magnet] { color: #ffb69d }
+.lights [data-action=magnet][aria-pressed=true] { color: #fff6e2; border-color: #fca282; background: #8b3f27 }
+.lights [data-action=acid] { color: #b3dfb2 }
+.lights [data-action=acid][aria-pressed=true] { color: #e1ffe0; border-color: #9ce1ac; background: #285a42 }
+[data-tool] #play { cursor: crosshair }
+[data-tool] .gestures, [data-testing] .probe { visibility: hidden }
+[data-tool] #dialogue { opacity: .63 }
+[data-testing] .lights { pointer-events: none }
+#ledger.assay { --ink: #ffb798 }
+[data-tool=acid] #ledger.assay { --ink: #a6e6ba }
+.assay-head { display: flex; align-items: center; color: var(--ink); gap: .62em }
+.assay-head strong { font: 600 1.33em/1.3 var(--serif) }
+.assay-head > .icon { font-size: 1.29em }
+.assay-head b { margin-left: auto; color: var(--gold); font-variant-numeric: tabular-nums }
+.assay-head .round { width: 2.28em; height: 2.28em }
+.assay p { color: var(--muted); margin: .78em auto .92em; font-size: .94em }
+.sites { display: grid; gap: .45em }
+.probe {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); pointer-events: auto;
+  width: max(44px, 3.3em); height: max(44px, 3.3em); border-radius: 50%; touch-action: manipulation;
+}
+.probe i, .sample i {
+  display: grid; place-items: center; border-radius: 50%; flex: 0 0 auto; font: 600 1.06em/1 var(--display);
+  color: var(--gold); background: #091514f5; border: 1px solid; width: 1.9em; height: 1.9em;
+}
+.probe i { font-size: 1.18em; box-shadow: 0 0 0 2px #241609c9, 0 3px 10px #000; border-width: 2px }
+.probe[aria-pressed=true] i, .sample[aria-pressed=true] i { color: #091514; background: #ffd688; border-color: #ffeac3 }
+.probe[aria-pressed=true] i { outline: 1px dashed #ffeac3; outline-offset: 4px }
+.sample { padding: .62em; gap: .64em }
+.sample span { line-height: 1.4 }
+.sample small { display: block; color: #c8c0ae; margin-top: .17em; line-height: 1.4; font-size: .86em }
+.sample:disabled { opacity: .52 }
+.probe:disabled i { background: #102321d9; color: #90c2b0; font-size: .83em }
+.assay .risk { font-size: .84em; margin-block: 1.14em }
+.teaser span { font-size: .83em; color: #e0d5bd }
+.final-stats {
+  display: grid; gap: 0; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--line);
+  margin: 1.1em auto; padding-block: .96em; background: linear-gradient(90deg,#1a272300,#253d3444,#1a272300);
+}
+.final-stats div + div { border-left: 1px solid var(--line) }
+.final-stats dt { display: flex; justify-content: center; align-items: center; gap: .48em; font-size: .86em; color: #d7b689 }
+.final-stats dd { font: 600 1.46em/1.34 var(--display); margin: .26em 0 0; color: #ffe4a7 }
+.ending-content h3 { margin: 1.02em auto 1.26em }
+:lang(ko) .ending-content h3 { font-family: var(--serif); font-style: normal; font-size: 1.12em }
+@container game (min-aspect-ratio: 11/10) {
+  #toolbar { max-width: 36cqw; }
+  .lights { width: min(34.6cqw, 28.1em); justify-content: space-evenly }
+  .lights button { flex: 1 1 auto; padding-inline: .56em }
+  .evidence-header { gap: .41em }
+  #ledger:not(.settled) { max-height: 78cqh; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #9b7d4a transparent }
+}
+@container game (min-aspect-ratio: 11/10) and (max-width: 1100px) {
+  .lights { width: 34.8cqw }
+  .lights button { padding-inline: .36em; gap: .35em; font-size: .93em }
+  .lights .icon { width: 1.14em; height: 1.14em }
+  .evidence-header { gap: .29em; font-size: .835em }
+  .statement { font-size: .998em; gap: .39em; padding-inline: .48em }
+}
+@container game (min-aspect-ratio: 11/10) and (max-width: 830px) {
+  .lights button { display: flex; flex-direction: column; gap: .14em; line-height: 1.17; padding: .33em .25em; font-size: .892em }
+  .lights .icon { width: 1.43em; height: 1.43em }
+  .evidence-header { flex-wrap: wrap }
+}
+@container game (min-aspect-ratio: 11/10) and (max-height: 600px) {
+  #dialogue:has(.statements) { width: 29cqw }
+  .statements { gap: .12em }
+  .statement { min-height: 2.42em; line-height: 1.32; padding-block: .39em }
+  .statement i { font-size: 1.44em }
+  #dialogue .ask { margin-top: .14em; min-height: 2.31em; font-size: .87em }
+  #dialogue:has(.statements) .speaker { font-size: .88em; gap: .59em }
+  #dialogue:has(.statements) .speaker::after { display: none }
+  .assay-head { gap: .47em }
+  .assay-head strong { font-size: 1.09em }
+  .assay-head > .icon { font-size: .97em }
+  .assay p, .assay .risk { margin: .53em auto; font-size: .81em }
+  .sites { gap: .25em }
+  .sample { min-height: 2.76em; padding: .31em .5em; font-size: .94em }
+  .sample small { margin: 0 }
+  .pair-options { gap: .31em }
+  .pair-options button { min-height: 2.86em; padding: .45em .75em }
+  .link-line { margin-block: .58em }
+  #comparison { margin-block: .7em }
+  .ending-content img { display: none }
+}
+
+
+@container game (max-aspect-ratio: 11/10) {
+  #dialogue:has(.statements) { top: 10.14%; right: 3.3%; width: 47% }
+  #dialogue:has(.statements) .speaker { font-size: .93em; margin-bottom: .47em; gap: .59em }
+  .statements { gap: .18em }
+  .statement { line-height: 1.37; font-size: .936em; min-height: 3.04em; padding: .43em .43em .43em .51em; gap: .36em }
+  .statement i { font-size: 1.3em; align-self: flex-start; margin-top: .19em }
+  .statement .icon { width: .8em }
+  #dialogue .ask { min-height: 2.52em; margin-top: .38em; font-size: .847em; line-height: 1.41 }
+  #tip { top: 9.65%; right: 3%; width: 48.4%; background-color: #0b1617fe }
+  .lights button { flex: 1 1 auto; padding-inline: .45em; gap: .38em; font-size: .96em }
+  .lights .icon { width: 1.33em; height: 1.33em }
+  .evidence-header { padding-inline: .09em; min-height: 2.03em }
+  .test-report { padding-inline: .28em }
+  .damaged, .receipt-note { grid-column: 1/-1; margin: .06em 0 .1em }
+  #ledger.assay { display: grid; grid-template-columns: 1fr; gap: .36em; bottom: calc(var(--bottom) + 4.42em) }
+  #ledger.assay .primary { grid-row: auto; grid-column: 1 }
+  .assay-head strong { font-size: 1.19em }
+  .assay-head .round { font-size: .97em }
+  .assay-head .icon { width: 1.13em; height: 1.13em }
+  .assay p, .assay .risk { font-size: .85em; margin: .12em auto; text-align: center }
+  .sites { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .39em }
+  .sample { flex-direction: column; text-align: center; padding: .48em .37em; gap: .3em; font-size: .93em }
+  .sample small { text-wrap: balance; margin-top: .13em }
+  .sample i { width: 1.61em; height: 1.61em; font-size: .913em }
+  .sample[aria-pressed=true] { box-shadow: inset 0 -2px #ffd785 }
+  [data-tool] .gestures { display: none }
+  dialog.pairing { padding-inline: 1.06em; width: 93%; max-width: 94% }
+  .pair-options button { padding: .5em .67em }
+  .proofs { grid-template-columns: repeat(2, minmax(0,1fr)); font-size: .87em }
+  .proofs button { min-height: 3.1em; padding-inline: .49em }
+  .offer-btn small { font-size: .77em }
+  .final-stats { grid-template-columns: repeat(2,1fr); row-gap: 1.27em; padding-block: 1.32em }
+  .final-stats div:nth-child(odd) { border: 0 }
+  .final-stats dt { font-size: .97em }
+  .ending-content h3 { margin-block: 1.3em 1.68em }
+}
+@container game (max-aspect-ratio: 11/10) and (max-height: 730px) {
+  #dialogue:has(.statements) { top: 10.6%; width: 48% }
+  #dialogue:has(.statements) .speaker { margin-bottom: .15em; font-size: .89em }
+  .statement { padding: .32em .48em; min-height: 2.72em; font-size: .91em }
+  .statement i { display: none }
+  #dialogue .ask { margin: .16em 0 0; min-height: 2.32em }
+  #ledger.assay { gap: .21em; bottom: calc(var(--bottom) + 4.3em) }
+  .sample { padding: .35em .22em }
+  .assay-head .round { width: 2.13em; height: 2.13em }
+  .lights button { padding-inline: .26em; font-size: .94em }
+  .assay .risk { margin: .04em auto }
+}
+@container game (max-aspect-ratio: 11/10) and (max-height: 610px) {
+  .assay p { display: none }
+  #ledger.assay { gap: .18em }
+  .sample { padding: .21em .25em; gap: .15em }
+  .sample small { margin: 0 }
+  .statement { min-height: 2.51em; line-height: 1.27 }
+}
+
+
+.risk b { color: #aedfc2; font-weight: 600 }
+#tip button { display: none }
+@container game (max-aspect-ratio: 11/10) {
+  /* A reply temporarily covers a statement. A tap dismisses it without
+     also opening the claim underneath. */
+  #tip { padding-right: 2em }
+  #tip button { position: absolute; inset: 0; display: flex; justify-content: end; align-items: start; padding: .32em .37em; pointer-events: auto }
+  #tip button .icon { width: 1.13em; height: 1.13em; margin-top: 0 }
+}
+
+
+.probe b {
+  position: absolute; height: 2px; top: calc(50% - 1px); left: 50%; transform-origin: left;
+  background: #ffe09f; box-shadow: 0 0 0 1px #342314aa;
+}
+.probe b::after {
+  content: ""; position: absolute; right: -.22em; top: calc(50% - .22em);
+  width: .44em; height: .44em; border-radius: 50%; background: #ffecb8; box-shadow: 0 0 0 2px #23170ce8;
+}
+.probe i { position: relative; z-index: 1 }
+[data-tool] #dialogue .ask { visibility: hidden }

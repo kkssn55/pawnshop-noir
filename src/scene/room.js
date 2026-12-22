@@ -11,6 +11,9 @@ import { loadModel, panDetail } from './models.js'
 import { cases } from '../game/cases.js'
 import { GOODS } from '../game/balance.js'
 import { makeGood, pile } from './goods.js'
+import { actor } from './acting.js'
+import { contacts, instruments } from './assay.js'
+import { testimony } from '../game/testimony.js'
 
 const violet = new T.Color(0xb796ff)
 const uvLamp = new T.Color(0x9c78ff)
@@ -61,6 +64,7 @@ export class Counter {
     this.ledgerFloor = -Infinity
     this.clearance = 0
     this.mood = 0
+    this.reveal = 1
     this.uv = 0
     this.zoom = 1
     this.lift = 1
@@ -81,6 +85,13 @@ export class Counter {
     this.updatePile = this.goods = this.dishPoint = this.bossHead = null
     this.panDetail = null
     this.turn = 0
+    this.reveal = 1
+    this.acting = this.reaction = this.assay = this.kit = this.subject = this.sites = this.sitePoints = null
+    this.camera.zoom = 1
+    this.camera.position.set(0, 0, 24)
+    this.focus.rotation.set(0, 0, 0)
+    this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
     for (const node of [...this.visitor.children, ...this.focus.children]) disposeObject(node)
     this.pivot = group(this.focus)
     this.cat = this.scale = this.chain = null
@@ -112,6 +123,7 @@ export class Counter {
       this.cat = makeCustomer(index)
       this.visitor.add(this.cat.root)
     }
+    if (index < 3) this.acting = actor(index, this.visitor, model, this.cat)
   }
 
   showCase(index, current = cases[index]) {
@@ -121,6 +133,8 @@ export class Counter {
     return this.install([current.character, current.model], (visitor, item) => {
       this.addCustomer(index, visitor)
       const model = item || pieces[current.model]()
+      this.subject = model
+      this.siteSpecs = testimony[current.model].sites
       this.marks = current.clues.map(c => makeMark(this.pivot, model, c, !!item))
       const bottom = model.userData.bounds?.[1] ?? 0
       this.clearance = Math.max(1.1, -bottom, ...this.marks.map(mark => mark.ink.position.length()))
@@ -133,6 +147,40 @@ export class Counter {
     })
   }
 
+  react(kind, reduced = false) {
+    this.reaction = { kind, reduced, time: 0, duration: kind === 'wait' ? 2 : 1.65 }
+    this.lastFrame = null
+  }
+
+  assayMode(tool, index = -1, result = null) {
+    this.lastFrame = null
+    this.assay = tool ? { tool, index, result, progress: 0 } : null
+    if (!tool) {
+      if (this.kit) this.kit.root.visible = false
+      return
+    }
+    if (!this.sites) {
+      // Cast with the prop at its original calibrated pose. Restore the
+      // player's orbit afterwards without mutating the mesh or its UVs.
+      this.subject.removeFromParent()
+      this.sites = contacts(this.subject, this.siteSpecs)
+      this.pivot.add(this.subject)
+    }
+    this.kit ??= instruments(this.pivot)
+    this.kit.root.visible = index >= 0
+  }
+
+  advanceFX(dt) {
+    if (this.reaction) {
+      this.reaction.time += dt
+      if (this.reaction.time >= this.reaction.duration) {
+        this.reaction = null
+        this.lastFrame = null
+      }
+    }
+    this.reveal = Math.min(1, this.reveal + dt / 1.18)
+  }
+
   showScale() {
     this.clear()
     this.renderer.domElement.dataset.item = 'scale'
@@ -142,6 +190,7 @@ export class Counter {
         this.bossHead = boss.getObjectByName('Head') || boss
         this.turnArc = boss.userData.calibrated ? -1.84 : -1.48
         this.restAngle = this.bossHead.rotation.y
+        this.restPitch = this.bossHead.rotation.x
       }
       const library = group(this.focus)
       library.visible = false
@@ -203,20 +252,22 @@ export class Counter {
 
   // On software WebGL, keep a real render of each light setting behind
   // the canvas. Only the manipulated object needs to be drawn while dragging.
-  drawRoom() {
-    const key = this.uv + '/' + this.turn
+  drawRoom(motion) {
+    const key = this.uv + '/' + this.turn + '/' + motion
     if (this.cachedLight === key) return
     const canvas = this.renderer.domElement
     let layer = this.cache.get(key)
     if (!layer) {
-      if (this.renderer.getPixelRatio() !== this.fullRatio) this.setResolution(this.fullRatio)
+      const ratio = motion ? this.motionRatio : this.fullRatio
+      if (this.renderer.getPixelRatio() !== ratio) this.setResolution(ratio)
       this.renderer.clear()
       this.renderer.render(this.room, this.camera)
       layer = document.createElement('canvas')
       layer.width = canvas.width
       layer.height = canvas.height
       layer.getContext('2d').drawImage(canvas, 0, 0)
-      this.cache.set(key, layer)
+      // A reaction is transient. Never retain a screen buffer per pose.
+      if (!motion) this.cache.set(key, layer)
     }
     const background = this.background
     background.width = layer.width
@@ -227,14 +278,23 @@ export class Counter {
   }
 
   render(t, balance, dragging) {
-    const moving = dragging || (balance && Math.abs(balance.speed) > 0.08)
+    const act = this.reaction
+    const age = act ? act.time / act.duration : 0
+    const pose = act && this.economy ? age < .58 ? .23 : .81 : age
+    const reveal = this.economy ? Math.floor(this.reveal * 6) / 6 : this.reveal
+    // The owner looks down as he puts the scale on the mat. Hold one
+    // transient nod on slower GPUs, then restore the normal gaze exactly.
+    const nod = reveal < 1 ? (this.economy ? .19 : .27 * Math.sin(Math.PI * reveal)) : 0
+    const motion = act ? act.kind + pose : nod ? 'nod' : ''
+    const test = this.assay
+    const moving = dragging || !!act || !!test?.result || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
     const reducePan = balance && (this.economy || moving || balance.goods.length > 3)
     const resolution = moving ? this.motionRatio : this.fullRatio
     if (this.economy) {
       const r = this.pivot.rotation
       const signature = balance
-        ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution].join('/')
-        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution].join('/')
+        ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress].join('/')
       if (this.lastFrame === signature) return null
       this.lastFrame = signature
     }
@@ -242,7 +302,19 @@ export class Counter {
     this.visitor.position.y -= (1 - this.enter) * 0.48
     this.visitor.position.x -= (1 - this.enter) * 1.9
     this.cat?.update(t, this.mood, this.turn)
-    if (this.bossHead) this.bossHead.rotation.y = this.restAngle + this.turnArc * this.turn
+    const weight = this.acting?.(act?.kind, pose, act?.reduced)
+    const push = act?.kind === 'lie' && !act.reduced ? weight * .18 : 0
+    if (this.camera.zoom !== 1 + push) {
+      this.camera.zoom = 1 + push
+      this.camera.position.x = this.home.x * push * .63
+      this.camera.position.y = (this.compact ? 2.45 : 1.2) * push
+      this.camera.updateProjectionMatrix()
+      this.camera.updateMatrixWorld()
+    }
+    if (this.bossHead) {
+      this.bossHead.rotation.y = this.restAngle + this.turnArc * this.turn
+      this.bossHead.rotation.x = this.restPitch + nod
+    }
     if (!this.cat) {
       this.visitor.position.z = -2.58
       this.visitor.rotation.y = Math.sin(t * 0.67) * 0.034 + (this.bossHead ? 0 : 0.079)
@@ -258,6 +330,11 @@ export class Counter {
       this.updatePile(balance.goods, this.goods)
       this.focus.position.set(this.compact ? 0 : this.w * 0.068, this.compact ? -0.36 : -0.09, 0)
       this.focus.scale.setScalar(this.compact ? Math.min(this.w * 0.212, 1.33) : Math.min(this.w * 0.128, 1.69))
+      const travel = (1 - reveal) ** 3
+      this.focus.position.x += travel * (this.home.x * .7)
+      this.focus.position.y += travel * 1.28 - Math.sin(reveal * Math.PI * 2) * .14
+      this.focus.scale.multiplyScalar(1 - travel * .68)
+      this.focus.rotation.y = -travel * .7
     } else {
       this.chain?.update(this.pivot.quaternion)
       this.focus.position.copy(this.itemHome)
@@ -267,6 +344,7 @@ export class Counter {
       const minY = this.ledgerFloor + this.clearance * this.focus.scale.y
       this.focus.position.y = Math.max(this.focus.position.y, minY)
       this.focus.visible = this.lift > 0
+      if (test?.index >= 0) this.kit.place(this.sites[test.index].position, test.tool, test.result, test.progress)
     }
     this.itemKey.color.set(0xffdfb6).lerp(uvLamp, this.uv)
     this.itemKey.intensity = 2.53 - 0.66 * this.uv
@@ -277,8 +355,12 @@ export class Counter {
       this.dishPoint = { x: (pt.x + 1) / 2, y: (1 - pt.y) / 2, width: this.focus.scale.x * 1.38 / this.w }
     }
     const marks = this.marks.map(mark => mark.update(this.camera, this.uv, t))
+    if (test) {
+      for (const mark of this.marks) mark.ink.visible = false
+      this.sitePoints = this.kit.points(this.sites, this.camera)
+    }
     if (this.economy) {
-      this.drawRoom()
+      this.drawRoom(motion)
       if (resolution !== this.renderer.getPixelRatio()) this.setResolution(resolution)
       this.renderer.clear()
     } else {

@@ -160,10 +160,10 @@ export const story = {
       }
     ],
     farewell: {
-      confront: line('전화가 울리면 받아. 대부가 누구 말을 믿을지 정했을 테니. 자네가 옳았더라도, 오늘처럼 조용한 밤은 다시 안 올 거야.',
-        'When that phone rings, pick it up. The Don will have chosen whom to believe. Even if you’re right, you’ll never have another quiet night.'),
-      blind: line('이제 자넨 장물 주인이야. 빚쟁이 얘기? 구두로 한 약속은 비에 잘 씻기더군. 밖에서 누가 기다리네.',
-        'Now you own stolen property. Your collector? Gentlemen’s agreements wash away in the rain. Someone’s waiting outside.')
+      confront: line('말솜씨는 인정하지. 이젠 손이 얼마나 빠른지 보겠어. 주인장, 맨 아래 서랍에서 저울 좀 꺼내 줘.',
+        'You’ve got a quick tongue. Let’s see how quick your hands are. Boss, get the scales from the bottom drawer.'),
+      blind: line('이제 장물 주인은 자네야. 입막음 값도 달아야지. 주인장, 맨 아래 서랍에서 저울 좀 꺼내.',
+        'Now you own stolen goods. We’ll weigh the price of my silence. Boss, fetch the scale from the bottom drawer.')
     },
     parting: line('자정 종이 울리네. 이제 어쩔 셈이지?', 'There’s the midnight bell. What happens now?')
   }

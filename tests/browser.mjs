@@ -3,13 +3,15 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
 import { harness, diagnostics } from './setup.mjs'
 import { pools } from '../src/game/catalog.js'
+import { LIMIT } from '../src/game/balance.js'
+import { testimony } from '../src/game/testimony.js'
 import { fixture } from './fixture.mjs'
 
 const { engine, browser, base, close } = await harness(process.env.IPHONE ? 'webkit' : undefined)
 const capture = process.env.CAPTURE || 'test-results/' + engine
 await mkdir(capture, { recursive: true })
 const results = [], failures = []
-const trust = ['cut', 'refuse', 'confront']
+const clean = ['cut', 'refuse', 'confront']
 const lots = [
   [
     ['seconds', 'powder', 'crack', 'serial'],
@@ -26,26 +28,31 @@ const lots = [
   ]
 ]
 const runs = {
-  desktop: { choices: trust, ending: 'trust' },
-  mobile: { mobile: true, locale: 'ko-KR', choices: ['buy', 'cut', 'blind'], ending: 'bankrupt' },
-  second: { variant: 1, choices: ['refuse', 'buy', 'confront'], ending: 'traitor' },
-  third: { variant: 2, choices: trust, ending: 'trust', locale: 'ko-KR' },
-  touch2: { mobile: true, locale: 'en-US', variant: 1, choices: trust, ending: 'trust' },
-  touch3: { mobile: true, locale: 'ko-KR', variant: 2, choices: trust, ending: 'trust' },
-  early: { early: true, choices: ['buy', 'refuse', 'confront'], ending: 'traitor', locale: 'fr-FR' },
-  expiry: { expire: true, choices: ['refuse', 'refuse', 'blind'], ending: 'bankrupt' },
-  fallback: { models: 'absent', choices: trust, ending: 'trust' },
-  fallback2: { models: 'absent', variant: 1, choices: trust, ending: 'trust' },
-  fallback3: { models: 'absent', variant: 2, choices: trust, ending: 'trust' },
-  glb: { models: 'custom', choices: trust, ending: 'trust' },
-  legacy: { models: 'legacy', choices: trust, ending: 'trust' }
+  desktop: { choices: clean, ending: 'clean' },
+  mobile: { mobile: true, locale: 'ko-KR', choices: ['buy', 'buy', 'blind'], ending: 'marked' },
+  second: { variant: 1, choices: ['refuse', 'buy', 'contract'], ending: 'hook' },
+  third: { variant: 2, choices: clean, ending: 'clean', locale: 'ko-KR' },
+  touch2: { mobile: true, locale: 'en-US', variant: 1, choices: clean, ending: 'clean' },
+  touch3: { mobile: true, locale: 'ko-KR', variant: 2, choices: clean, ending: 'clean' },
+  early: { early: true, choices: ['buy', 'refuse', 'confront'], ending: 'marked', locale: 'fr-FR' },
+  expiry: { expire: true, choices: ['refuse', 'refuse', 'blind'], ending: 'marked' },
+  fallback: { models: 'absent', choices: clean, ending: 'clean' },
+  fallback2: { models: 'absent', variant: 1, choices: clean, ending: 'clean' },
+  fallback3: { models: 'absent', variant: 2, choices: clean, ending: 'clean' },
+  glb: { models: 'custom', choices: clean, ending: 'clean' },
+  legacy: { models: 'legacy', choices: clean, ending: 'clean' }
 }
 
 async function run(name, { mobile = false, variant = 0, choices, ending, locale = 'en-US', models = 'drive', early, expire }) {
-  const [width, height] = (process.env.VIEWPORT || (mobile ? '390x844' : '1280x760')).split('x').map(Number)
+  const [width, height] = (process.env.VIEWPORT || (mobile ? '390x844' : '1280x720')).split('x').map(Number)
   const viewport = { width, height }
   const ko = locale.startsWith('ko')
   const paced = !!process.env.PACED
+  // Representative route: read the introduction, inspect one normal and
+  // one UV mark in depth, use a physical tool and challenge a price per
+  // customer. The default route instead collects every optional mark.
+  const story = !!process.env.STORY
+  const evidenceCounts = []
   const shots = process.env.SHOTS !== '0'
   const iphone = mobile && !!process.env.IPHONE
   const context = await browser.newContext({
@@ -66,6 +73,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const elapsed = () => Number(((performance.now() - (measured ?? start)) / 1000).toFixed(2))
   const log = (...txt) => console.log(engine, name, elapsed() + 's', ...txt)
   const one = selector => page.locator(selector).first()
+  const textStat = name => one(`[data-stat=${name}]`).innerText()
   const press = async selector => {
     const el = one(selector)
     if (mobile) await el.tap()
@@ -86,9 +94,9 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const shot = async (title, force = false) => {
     if (!shots && !force) return
     await page.evaluate(() => document.fonts.ready)
-    await time(title === 'title' ? 950 : 295)
+    await time(title === 'title' ? 950 : process.env.DOCS && title !== 'away' ? 650 : 295)
     await page.screenshot({ path: `${capture}/${name}-${title}.png` })
-    const doc = { title: 'opening', 'counter-watch': 'counter', away: 'after-hours', crest: 'uv' }[title]
+    const doc = { title: 'opening', 'counter-watch': 'counter', away: 'after-hours', crest: 'uv', 'call-out': 'call-out' }[title]
     if (process.env.DOCS && doc && name === 'desktop') {
       await page.screenshot({ path: `docs/${doc}.jpg`, type: 'jpeg', quality: 90 })
     }
@@ -147,7 +155,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       x > 0.72 ? 'ArrowLeft' : x < -0.72 ? 'ArrowRight' : null
     if (step) for (let i = 0; i < 4; i++) await key(step)
   }
-  const collect = async (c, i, count) => {
+  const collect = async (c, i) => {
     if (c.uv && !(await one('#game').getAttribute('class'))?.includes('ultraviolet')) await click('uv')
     if (c.id === 'crest' && models === 'drive') await face({ n: [0, 0, 1] })
     else await face(c)
@@ -164,15 +172,49 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await click('probe')
     await read('blockquote')
     await click('close')
-    if (i === count - 3 && !await page.locator('[data-action=witness]').count()) {
-      await page.waitForSelector('#incident', { timeout: 3200 })
-    }
     if (await one('#incident').isVisible()) {
       await click('intercept')
       await one('[data-action=witness]').waitFor({ state: 'visible' })
       if (paced) await read('#tip')
     }
     log(c.id, 'clock', await one('#patience').innerText())
+  }
+  const expose = async (item, i, ids) => {
+    const file = testimony[item.model]
+    const tool = ['magnet', 'acid', 'magnet'][i]
+    const part = file.sites.findIndex(site => site.kind === tool)
+    await click(tool)
+    await read('.assay p', '.sites', '.assay .risk')
+    await press(`.sample[data-index="${part}"]`)
+    if (i === 1) await shot('acid')
+    await click('apply-tool')
+    await page.waitForSelector('#game:not([data-tool])')
+    assert.equal(await one('#ask-price').innerText(), '$' + item.ask.toLocaleString('en-US'))
+    assert.ok(await page.locator(`.test-report[data-proof="${tool}"]`).isVisible())
+    if (mobile && await one('[data-action=dismiss-tip]').isVisible()) {
+      await click('dismiss-tip')
+    }
+    const claim = file.claims.findIndex(q => q.accepts.includes(tool))
+    await press(`[data-action=claim][data-index="${claim}"]`)
+    await press(`[data-action=choose-proof][data-proof="${tool}"]`)
+    await read('#comparison', '.pairing .risk')
+    if (!i) await shot('call-out')
+    await click('call-out')
+    assert.equal(await one('#ask-price').innerText(), ['$210', '$140', '$640'][i])
+    await read('#tip')
+    if (process.env.ALL_CLAIMS && !story) {
+      for (const [index, q] of file.claims.entries()) {
+        if (index === claim) continue
+        if (mobile && await one('[data-action=dismiss-tip]').isVisible()) await click('dismiss-tip')
+        const proof = q.accepts.find(id => ids.includes(id))
+        assert.ok(proof, `No matched clue for ${item.model} statement ${index}`)
+        await press(`[data-action=claim][data-index="${index}"]`)
+        await press(`[data-action=choose-proof][data-proof="${proof}"]`)
+        await click('call-out')
+        await read('#tip')
+      }
+      assert.equal(await page.locator('.statement:disabled').count(), 3)
+    }
   }
   const playCase = async (item, i) => {
     const mark = elapsed()
@@ -190,7 +232,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     assert.equal(await page.locator('#ledger .clue').count(), 0)
     assert.doesNotMatch(await one('#ledger').innerText(), /0\s*\/\s*\d/)
     await shot('counter-' + item.model)
-    await read('#dialogue p', '#dialogue .text-btn')
+    await read('.statements', '#dialogue .text-btn')
     if (expire) {
       await phaseAfterTimeout()
       await shot('expired-' + i)
@@ -201,22 +243,31 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
         await click('ask')
         await read('.story p')
         await click('close')
-        const order = lots[variant][i]
+        const order = [...lots[variant][i]]
         assert.equal(order.length, item.clues.length)
-        for (const [index, id] of order.entries()) await collect(item.clues.find(c => c.id === id), index, order.length)
+        if (story) {
+          const isUV = id => item.clues.find(c => c.id === id).uv
+          order.splice(0, order.length, order.find(id => !isUV(id)), order.find(isUV))
+        }
+        for (const [index, id] of order.entries()) {
+          await collect(item.clues.find(c => c.id === id), index)
+        }
+        await expose(item, i, order)
         assert.equal(await page.locator('#ledger .known').count(), order.length)
+        evidenceCounts.push(order.length + 1)
         await checkView()
         await shot('solved-' + item.model)
       }
       await click('offer')
-      for (const [n, q] of item.challenges.entries()) {
-        await page.waitForSelector('dialog.bargain[open]')
-        if (n === 0) await shot('bargain-' + i)
-        await read('dialog h2', 'blockquote', '.options')
-        await press(`[data-action=argue][data-index="${early ? (q.best + 1) % 3 : q.best}"]`)
-        await read('dialog p', 'blockquote')
-        await click('proceed')
-      }
+      await page.waitForSelector('dialog.bargain[open]')
+      const question = await one('#modal-title').textContent()
+      const q = item.challenges.find(entry => entry.prompt[ko ? 'ko' : 'en'] === question)
+      assert.ok(q, question)
+      await shot('bargain-' + i)
+      await read('dialog h2', 'blockquote', '.options')
+      await press(`[data-action=argue][data-index="${early ? (q.best + 1) % 3 : q.best}"]`)
+      await read('dialog p', 'blockquote')
+      await click('proceed')
     }
     await page.waitForSelector('dialog.offer[open]')
     await read('dialog p', '.options')
@@ -239,7 +290,10 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       return { ...b.dataset, round: Number(document.querySelector('#round')?.textContent), left: parseFloat(document.querySelector('#turn-clock')?.textContent) }
     })
     let last = 0, guess = 2
-    for (let i = 0; i < 180; i++) {
+    // A short poll-count cap can expire while the player still has
+    // time left. Allow the full challenge and a final rendered frame.
+    const timeout = performance.now() + (LIMIT + 5) * 1000
+    while (performance.now() < timeout) {
       const ui = await fields()
       if (ui.status === 'won') return
       assert.equal(ui.status, 'playing', 'Secret deal ' + ui.status)
@@ -285,7 +339,6 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     throw Error('Scale never settled')
   }
   const bonus = async () => {
-    await click('secret')
     await phase('secret')
     await slots('boss', 'scale', 'fake_gem', 'broken_watch', 'scrap_iron')
     await read('.brief p', '[data-action=talk]')
@@ -293,10 +346,14 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await read('.brief p')
     await shot('boss')
     await click('start-balance')
-    if (process.env.CAUGHT) {
+    if (process.env.CAUGHT || process.env.ACCEPT_CAUGHT) {
       await press('[data-good=fake_gem]')
       await page.waitForSelector('#balance[data-status=caught]')
       assert.equal(await page.locator('.teaser').count(), 0)
+      if (process.env.ACCEPT_CAUGHT) {
+        await click('leave')
+        return
+      }
       await click('retry')
     }
     if (process.env.REAL_TIMEOUT) {
@@ -307,9 +364,9 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await checkView()
     await shot('away')
     await solve()
-    const line = ko ? '주인이 한눈판 사이 물건을 바꿔치기하고, 가짜를 올려 눈속임을 하라. — 《사기꾼의 저울》, 곧 스팀으로 찾아옵니다!'
-      : 'Swap the goods while the boss turns away, stack fake gems on the scale, and get away with the deal. — Scales of the Swindler, coming soon to Steam!'
-    assert.equal(await one('.teaser span').textContent(), line)
+    const line = ko ? '사기꾼의 저울 — 곧 Steam에서' : 'Scales of the Swindler — Coming to Steam'
+    assert.equal(await one('.teaser strong').textContent(), line)
+    await read('.result p', '.teaser')
     duration = elapsed()
     await time(1450)
     await shot('teaser')
@@ -361,21 +418,29 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       }), !!process.env.ROTATED)
     }
     for (const [i, item] of lineup.entries()) await playCase(item, i)
+    await phase('secret')
+    mainTime = elapsed()
+    const caught = !process.env.NO_BONUS && !!process.env.ACCEPT_CAUGHT
+    if (!process.env.NO_BONUS) await bonus()
+    else await click('leave')
+    if (caught) ending = 'marked'
     await phase('ending')
     await page.waitForSelector(`#ending[data-ending="${ending}"]`)
-    assert.equal(await one('#ending h3').textContent(), 'To be continued in Chapter 1...')
-    await read('#ending p')
-    mainTime = duration = elapsed()
+    assert.match(await one('#ending h3').textContent(), /Scales of the Swindler|사기꾼의 저울/)
+    assert.equal(await page.locator('[data-stat]').count(), 4)
+    assert.equal(Number(await textStat('book')), evidenceCounts.reduce((sum, n) => sum + n, 0))
+    assert.equal(Number(await textStat('eye')), Number(caught))
+    await read('#ending p', '.final-stats')
+    duration = elapsed()
     log('ending', ending)
     await shot(ending)
-    if (!process.env.NO_BONUS) await bonus()
     await press('#ending [data-action=restart]')
     await phase('opening')
     const audio = await page.evaluate(() => window.audioStarts)
     assert.ok(audio.notes > 0 && audio.buffers > 0)
     assert.deepEqual(errors, [])
-    results.push({ engine, iphone, name, locale, viewport, paced, readingSeconds: readMs / 1000, timing, mainTime, duration,
-      choices, ending, secret: process.env.NO_BONUS ? 'skipped' : 'won', models: [...loaded], audio, errors, warnings: [...warnings] })
+    results.push({ engine, iphone, name, locale, viewport, paced, story, evidenceCounts, readingSeconds: readMs / 1000, timing, mainTime, duration,
+      choices, ending, secret: process.env.NO_BONUS ? 'skipped' : caught ? 'caught' : 'won', models: [...loaded], audio, errors, warnings: [...warnings] })
     log('PASS', mainTime, duration)
   } catch (error) {
     console.error(name, error, errors)

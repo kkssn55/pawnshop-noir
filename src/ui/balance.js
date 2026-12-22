@@ -16,13 +16,13 @@ export class BalanceView {
       this.root.innerHTML = `<div class="brief">
         <div class="speaker"><h2>${brief ? l('전당포 주인', 'The boss') : l('나', 'Me')}</h2>
           <i></i><span>${l('사기꾼의 저울', 'Scales of the Swindler')}</span></div>
-        <p>${brief ? l('한밤중에 세 주머니라… 왼쪽은 내 몫이야. 오른쪽에 같은 무게만큼 진짜 보석을 올려. 내가 눈을 떼는 일은 없을 테니.',
-          'Three bags after midnight? Mine go on the left. Match each one with real jewels on the right. I won’t take my eyes off you.')
-          : l('진짜는 이미 팔았다. 주인이 한눈팔 때 가짜를 오른쪽 접시로 끌어 놓자. 경고음이 울리면 손을 떼야 한다.',
-            'The real gems are gone. When he looks away, I’ll drag fakes onto the right pan. Hands off before the warning ends.')}</p>
+        <p>${brief ? l('비토가 자넬 시험해 보라더군. 이 황동 저울에 내 몫 세 주머니를 달겠네. 오른쪽에 같은 무게로 진짜 보석을 쌓아 봐.',
+          'Vito says I should test you. My three bags go on the left of this brass scale. Match each weight with real gems on the right.')
+          : l('진짜 보석은 내 소매로. 초록불에만 가짜를 오른쪽 접시로 끌자. 무거우면 하나 빼고, 경고음이 울리면 손을 뗀다.',
+            'The real gems go up my sleeve. Move fakes to the right pan on green. Too heavy? Take one back. Hands off at the warning.')}</p>
         ${brief ? primary('talk', l('어디 한번 재 보시죠.', 'Let’s weigh them.'), 'bubble') :
           primary('start-balance', l('비밀 거래 시작 · 60초', 'Start the deal · 60s'), 'time')}
-        <button data-action="leave" class="text-btn">${l('엔딩으로 돌아가기', 'Return to ending')}</button>
+        <button data-action="leave" class="text-btn">${l('거래를 거절하고 결산', 'Decline and settle')}</button>
       </div>`
       if (this.hud.busy) this.hud.loading(true)
       return
@@ -128,17 +128,20 @@ export class BalanceView {
     const won = state.status === 'won', caught = state.status === 'caught'
     this.root.dataset.status = state.status
     const title = won ? l('거래 성사', 'Deal sealed') : caught ? l('현장 적발', 'Caught red-handed') : l('시간 초과', 'Time’s up')
-    this.hud.open('result', `${this.hud.title('Secret Deal', title)}
+    this.hud.open('result', `${this.hud.title(l('비밀 거래', 'Secret deal'), title)}
       <p>${won ? l('“세 주머니 모두 정확하군.” 주인이 금고를 여는 사이, 나는 진짜 보석을 쥐고 빗속으로 사라졌다.',
         '“All three bags, perfectly matched.” As the boss opens his safe, I slip into the rain with the real gems.')
         : caught ? l('“내 눈앞에서 바꿔치기를 해?” 주인이 고개를 돌리기 전에 손을 떼야 한다.',
           '“Switching goods right under my nose?” Take your hands off before the boss looks back.')
           : l('종이 울렸다. 주인이 저울을 치운다. 다음에는 가벼운 보석으로 마지막 무게를 맞추자.',
             'The bell rings. He takes the scale away. Next time, finish with the lightest gems.')}</p>
-      ${won ? `<div class="teaser">${icon('balance')}<span>${l(
-        '주인이 한눈판 사이 물건을 바꿔치기하고, 가짜를 올려 눈속임을 하라. — 《사기꾼의 저울》, 곧 스팀으로 찾아옵니다!',
-        'Swap the goods while the boss turns away, stack fake gems on the scale, and get away with the deal. — Scales of the Swindler, coming soon to Steam!')}</span></div>` : ''}
-      ${primary(won ? 'leave' : 'retry', won ? l('엔딩으로 돌아가기', 'Return to ending') : l('비밀 거래 재도전', 'Try again'), won ? 'arrow' : 'retry')}
-      <button class="text-btn" data-action="${won ? 'retry' : 'leave'}">${won ? l('한 번 더 도전', 'Play again') : l('엔딩으로 돌아가기', 'Return to ending')}</button>`, false)
+      ${won ? `<div class="teaser">${icon('balance')}
+        <strong>${l('사기꾼의 저울 — 곧 Steam에서', 'Scales of the Swindler — Coming to Steam')}</strong>
+        <span>${l('오늘 밤엔 빚을 달았다. 내일은 도시 전체를 속일 차례다.',
+          'Tonight you weighed a debt. Tomorrow you’ll swindle a city.')}</span></div>`
+        : caught ? `<small class="risk">${l('지금 결산하면 적발 1회와 낙인이 남습니다. 재도전하면 이번 실수는 지워집니다.',
+          'Settle now and be marked with one more detection. Retry to erase this attempt.')}</small>` : ''}
+      ${primary(won ? 'leave' : 'retry', won ? l('자정 결산', 'Settle at midnight') : l('비밀 거래 재도전', 'Try again'), won ? 'arrow' : 'retry')}
+      <button class="text-btn" data-action="${won ? 'retry' : 'leave'}">${won ? l('한 번 더 도전', 'Play again') : l('자정 결산', 'Settle at midnight')}</button>`, false)
   }
 }

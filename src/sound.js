@@ -1,6 +1,9 @@
+import { jazz } from './jazz.js'
+
 // Entire soundtrack synthesized locally. Nothing starts before a user gesture.
 export class Sound {
-  constructor(muted) {
+  constructor(muted, onUnavailable) {
+    this.onUnavailable = onUnavailable
     this.muted = muted
     this.ctx = null
     this.paused = false
@@ -8,11 +11,11 @@ export class Sound {
   }
 
   unlock() {
-    if (this.muted || this.paused) return
+    if (this.muted || this.paused || this.unavailable) return
     try {
       if (!this.ctx) {
         const Audio = window.AudioContext || window.webkitAudioContext
-        if (!Audio) return
+        if (!Audio) return this.silent()
         const ctx = this.ctx = new Audio()
         this.main = ctx.createGain()
         this.main.gain.value = 0.52
@@ -32,13 +35,33 @@ export class Sound {
         rain.gain.value = 0.047
         source.connect(filter).connect(rain).connect(this.main)
         source.start()
+        const schedule = jazz(ctx, this.main, noise)
+        const fill = () => {
+          if (!this.muted && !this.paused && this.ctx?.state === 'running') {
+            try { schedule() } catch { this.silent() }
+          }
+        }
+        this.bandTimer = setInterval(fill, 350)
+        fill()
         this.pending.forEach(sound => this.play(sound))
         this.pending = []
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {})
+      if (this.ctx && ['suspended', 'interrupted'].includes(this.ctx.state)) {
+        this.ctx.resume()?.catch(() => this.silent())
+      }
     } catch {
-      this.muted = true
+      this.silent()
     }
+  }
+
+  silent() {
+    clearInterval(this.bandTimer)
+    this.pending.length = 0
+    try { this.main?.disconnect() } catch { /* Audio session ended. */ }
+    try { this.ctx?.close()?.catch(() => {}) } catch { /* Already closed. */ }
+    this.ctx = null
+    this.unavailable = true
+    this.onUnavailable?.()
   }
 
   setMuted(muted) {
@@ -50,8 +73,8 @@ export class Sound {
   pause(hidden) {
     this.paused = hidden
     if (!this.ctx) return
-    if (hidden) this.ctx.suspend().catch(() => {})
-    else this.unlock()
+    if (!hidden && !this.muted) return this.unlock()
+    try { this.ctx.suspend()?.catch(() => {}) } catch { /* Already interrupted. */ }
   }
 
   tone(from, to, start, length, volume, type = 'sine') {
@@ -94,8 +117,8 @@ export class Sound {
     this.hit(144, 0.008, 0.117, gain * 0.38)
   }
 
-  play(sound) {
-    if (this.muted || this.paused) return
+  play(sound, streak = 0) {
+    if (this.muted || this.paused || this.unavailable) return
     if (!this.ctx) {
       if (sound === 'wood' && !this.pending.length) this.pending.push(sound)
       return
@@ -120,10 +143,43 @@ export class Sound {
           this.tone(2.31 * pitch, 2.29 * pitch, time, 0.168, 0.046)
         }
         break
-      case 'clue':
-        this.tone(523, 523, 0, 0.27, 0.12)
-        this.tone(784, 784, 0.091, 0.44, 0.104)
+      case 'uv':
+        this.hit(5270, 0, 0.11, 0.33)
+        this.hit(3100, 0.112, 0.29, 0.22)
+        this.tone(74, 121, 0.075, 0.6, 0.13, 'sawtooth')
+        this.tone(2031, 2035, 0.165, 0.37, 0.038)
         break
+      case 'magnet':
+        this.tone(118, 663, 0, 0.15, 0.18, 'triangle')
+        this.hit(1280, 0.131, 0.19, 0.7)
+        this.tone(916, 554, 0.134, 0.093, 0.38)
+        this.tone(2256, 2223, 0.142, 0.52, 0.126)
+        break
+      case 'acid':
+        this.tone(840, 311, 0, 0.146, 0.21)
+        this.hit(3780, 0.117, 0.95, 0.63)
+        this.hit(5580, 0.29, 0.78, 0.27)
+        for (let i = 0; i < 11; i++) {
+          const f = 374 + (i * 277 % 586)
+          this.tone(f, f * 1.68, 0.16 + 0.052 * i, 0.069, 0.082)
+        }
+        break
+      case 'stamp':
+        this.hit(490, 0, 0.24, 0.91)
+        this.hit(2800, 0.05, 0.09, 0.44)
+        this.tone(186, 36, 0, 0.34, 0.66)
+        this.tone(105, 40, 0.084, 0.26, 0.37, 'triangle')
+        break
+      case 'miss':
+        this.tone(277, 221, 0, 0.18, 0.23, 'triangle')
+        this.tone(217, 91, 0.14, 0.38, 0.22, 'triangle')
+        break
+      case 'clue': {
+        const f = 523.25 * 2 ** ([0, 0, 3, 7, 10, 12, 15][Math.min(6, streak)] / 12)
+        this.tone(f, f, 0, 0.31, 0.17)
+        this.tone(f * 1.5, f * 1.5, 0.06, 0.52, 0.116)
+        break
+      }
       case 'bell':
         this.tone(988, 987, 0, 1.39, 0.22)
         this.tone(1978, 1976, 0, 0.87, 0.088)

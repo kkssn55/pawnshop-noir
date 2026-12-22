@@ -49,6 +49,7 @@ window.inspectScan = async slot => {
   const item = pools.flat().find(c => c.model === slot)
   const start = ms()
   const clues = []
+  let sites
   let balance = null
   if (item) {
     const stage = pools.findIndex(pool => pool.includes(item))
@@ -76,7 +77,7 @@ window.inspectScan = async slot => {
       const lit = mark.update(counter.camera, 1, 0)
       if (!!dark === !!c.uv || !lit || lit.facing < 0.999 || lit.x < 0.29 || lit.x > 0.74 ||
           lit.y < 0.18 || lit.y > 0.84 || mark.ink.geometry.type === 'PlaneGeometry') {
-        throw Error('Invalid clue projection ' + c.id + ' ' + JSON.stringify({ dark, lit }))
+        throw Error('Invalid clue projection ' + c.id + ' ' + JSON.stringify({ dark, lit, uv: c.uv, geometry: mark.ink.geometry.type, point: mark.ink.position.toArray() }))
       }
       const original = mark.ink.getWorldPosition(new T.Vector3())
       pivot.rotation.y += 2 * Math.PI
@@ -89,6 +90,37 @@ window.inspectScan = async slot => {
     await present(null)
     counter.pivot.rotation.y += Math.PI / 3
     await present(null, true)
+    counter.pivot.rotation.set(0, 0, 0)
+    counter.assayMode('magnet')
+    await present(null)
+    sites = counter.sitePoints
+    if (sites.length !== 3 || counter.sites.some(c => !c.surface) ||
+        sites.some(p => p.x <= 0 || p.x >= 1 || p.y <= 0 || p.y >= 1)) {
+      throw Error('Invalid tool contacts on ' + slot)
+    }
+    counter.assayMode(null)
+    const visitor = counter.room.getObjectByName(item.character)
+    const head = visitor.getObjectByName('Head')
+    const jacket = visitor.getObjectByName('Jacket')
+    const eyes = visitor.getObjectByName('Gaze')
+    if (!head || !jacket || !eyes) throw Error('Missing expression rig')
+    for (const kind of ['lie', 'wait', 'caught']) {
+      counter.react(kind)
+      counter.advanceFX(.47)
+      counter.render(0, null, false)
+      const drop = counter.visitor.getObjectByName('Sweat')
+      const bead = drop.getWorldPosition(new T.Vector3()).project(counter.camera)
+      if (!drop.parent.visible || Math.abs(bead.x) > 1 || Math.abs(bead.y) > 1) {
+        throw Error('Sweat left the viewport for ' + slot + '/' + kind)
+      }
+      if (!head.rotation.y || !jacket.rotation.x || !eyes.position.x ||
+          ((kind === 'lie') !== (counter.camera.zoom > 1))) throw Error('Missing reaction ' + kind)
+    }
+    counter.advanceFX(3)
+    counter.render(0, null, false)
+    if (head.rotation.y || jacket.rotation.x || eyes.position.x || counter.camera.zoom !== 1) {
+      throw Error('Rig did not return to rest')
+    }
   } else {
     const root = counter.scale.root
     const top = root.getObjectByName('Pedestal')
@@ -97,7 +129,13 @@ window.inspectScan = async slot => {
     if (!top || !anchor || boss.name !== 'Head') throw Error('Missing scan rig')
     const origin = top.getWorldPosition(new T.Vector3())
     const y = anchor.getWorldPosition(new T.Vector3()).y
-    const face = boss.rotation.y
+    const face = boss.rotation.y, pitch = boss.rotation.x
+    counter.reveal = .33
+    await present(balance)
+    if (boss.rotation.x <= pitch || top.getWorldPosition(new T.Vector3()).distanceTo(origin) < .1) {
+      throw Error('The owner did not put the scale down')
+    }
+    counter.reveal = 1
     counter.turn = 1
     balance.angle = -0.22
     balance.speed = 0.1
@@ -107,11 +145,11 @@ window.inspectScan = async slot => {
       if (detail && (o.geometry.drawRange.start !== detail.full ||
           o.geometry.drawRange.count !== detail.count)) throw Error('Inactive moving detail range on ' + o.name)
     })
-    if (boss.rotation.y === face || anchor.getWorldPosition(new T.Vector3()).y >= y ||
+    if (boss.rotation.x !== pitch || boss.rotation.y === face || anchor.getWorldPosition(new T.Vector3()).y >= y ||
         top.getWorldPosition(new T.Vector3()).distanceTo(origin) > 1e-5 ||
         counter.scale.dish.children[0].children.length !== 3) throw Error('Scale or gaze failed to move')
   }
-  return { slot, models, clues, decodeMs: Math.round(decoded - start), shownMs: Math.round(loaded - start) }
+  return { slot, models, clues, sites, decodeMs: Math.round(decoded - start), shownMs: Math.round(loaded - start) }
 }
 
 // Benchmark the same physical scene with and without its secondary index

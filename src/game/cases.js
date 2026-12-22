@@ -34,7 +34,7 @@ export const cases = [
         lead: line('유리 가장자리', 'Crystal edge'),
         hint: line('UV로 앞면 두 시 방향 유리를 확대해 보세요.', 'Zoom in under UV near the two on the dial.'),
         title: line('화약 잔사', 'Powder residue'),
-        description: line('유리와 금테 사이에 파편이 박혔다. 알갱이가 한쪽으로만 튀었다. 아주 가까이에서 총이 발사됐다.', 'Tiny flecks are embedded between crystal and gold. The spray runs in one direction. Someone fired at close range.'),
+        description: line('유리와 금테 사이, 화약에 섞인 녹색 파편. 대부 금고의 방탄유리가 총에 맞아 튄 것이다.', 'Green splinters in the powder between crystal and gold. The shot sprayed the watch with safety glass from the Don’s vault.'),
         question: line('누가 방아쇠를 당겼지?', 'Who pulled the trigger?'),
         story: line('흰 장갑을 봤어. 그 손에 반지가 있었지. 어둠 속에서도 V자가 반짝였어.', 'A white glove. A ring over it. I could see the V flashing even in the dark.'),
         reply: line('석탄 가루겠지. 창고 근처는 온통 까맣다고.', 'Coal dust. Everything near that warehouse is black.')
@@ -60,12 +60,12 @@ export const cases = [
         reply: line('17번? 난 그런 금고 몰라. 하자 있는 건 인정할게. 얼마까지 쳐줄 거야?', 'Seventeen? Never heard of that vault. Fine, it’s damaged. What can you give me?')
       }
     ],
-    advice: line('수리 후 매각가는 280달러. 하자를 짚어 160달러에 사면 차익이 남는다.', 'It will resell for $280. Use the damage to bargain him down to $160.'),
+    advice: line('수리 후 매각가는 280달러. 거짓말을 밝혀낼 때마다 값이 내려간다.', 'It will resell for $280. Each lie you expose lowers the asking price.'),
     options: [
-      { id: 'buy', cost: 360, income: 280, rep: 0, title: line('요구가에 매입', 'Pay his price'),
+      { id: 'buy', cost: 360, income: 280, rep: 0, title: line('처음 부른 값에 매입', 'Pay the original ask'),
         reply: line('말이 통하네. 오늘 밤엔 금고 얘기만 안 꺼내면 돼.', 'Pleasure doing business. Keep quiet about that vault tonight.') },
       { id: 'cut', cost: 160, income: 280, rep: 1, title: line('하자 지적 후 감가', 'Deduct the repairs'),
-        reply: line('160이라… 눈썰미 하난 여전하군. 다음 손님이 17번 얘길 하면 잘 들어 둬.', '$160… Still sharp, I see. If the next customer mentions 17, listen closely.') },
+        reply: line('좋아… 눈썰미 하난 여전하군. 다음 손님이 17번 얘길 하면 잘 들어 둬.', 'Fine… Still sharp, I see. If the next customer mentions 17, listen closely.') },
       { id: 'refuse', cost: 0, income: 0, rep: -1, title: line('거래 거절', 'Turn him away'),
         reply: line('내가 여기서 빈손으로 나간 걸 형님들이 알면, 자네도 곤란할 텐데.', 'When the boys hear you sent me away empty-handed, you’ll have trouble too.') }
     ]
@@ -136,10 +136,10 @@ export const cases = [
     ],
     advice: line('장물을 거절하면 신고 포상금 100달러. 고철로 넘기면 95달러지만 조직이 알게 될 거다.', 'Turn in the forgery for a $100 bounty. Scrap pays $95, but the family will hear about it.'),
     options: [
-      { id: 'buy', cost: 540, income: 0, rep: -2, title: line('요구가에 매입', 'Pay her price'),
+      { id: 'buy', cost: 540, income: 0, rep: -2, title: line('처음 부른 값에 매입', 'Pay the original ask'),
         reply: line('이렇게 후할 줄이야. 금고 주인에게는 자네가 직접 설명해.', 'So generous. You can explain it to the vault owner yourself.') },
       { id: 'cut', cost: 60, income: 95, rep: -1, title: line('고철값으로 매입', 'Buy it for scrap'),
-        reply: line('60달러면 배표 한 장이네. 장물을 떠안은 건 이제 당신이야.', 'Just enough for a ticket. You’re the fence now.') },
+        reply: line('배표 한 장은 사겠네. 장물을 떠안은 건 이제 당신이야.', 'Just enough for a ticket. You’re the fence now.') },
       { id: 'refuse', cost: 0, income: 100, rep: 1, title: line('위조품 거절', 'Reject the forgery'),
         reply: line('영리하네. 간부 비토가 이쪽으로 오고 있어. 그 손에 든 걸 잘 살펴봐.', 'Smart. Vito’s on his way here. Take a good look at what he’s carrying.') }
     ]
@@ -222,23 +222,26 @@ export const cases = [
     options: [
       { id: 'confront', cost: 0, income: 150, rep: 0, title: line('증거로 정면 반박', 'Confront him with the evidence'),
         reply: line('좋아. 네 말과 내 말 중 누구 쪽에 무게가 실릴지 두고 보자고.', 'Fine. We’ll see whose word carries more weight.') },
-      { id: 'blind', cost: 1100, income: 0, rep: -2, title: line('눈감고 고가 인수', 'Pay for his silence'),
+      { id: 'blind', cost: 1100, income: 0, rep: -2, title: line('눈감고 인수', 'Pay for his silence'),
         reply: line('장부도, 성배도 이제 자네 것이야. 그 안에 묻은 피까지 전부.', 'The books and the chalice are yours now. Every last drop of blood, too.') }
     ]
   }
 ]
 
 export const endings = {
-  trust: {
-    number: 'I', title: line('조직의 신뢰', 'The family’s trust'),
-    text: line('자정, 마지막 빚을 갚았다. 조직은 내 장부를 믿었고 비토는 검은 차에 실려 갔다. 카운터엔 17번 금고의 열쇠와 내 이름이 새겨진 봉투가 남았다.', 'I paid off the debt at midnight. The family believed my ledger. A black car took Vito away. On the counter lay the key to Vault 17 and an envelope with my name on it.')
+  clean: {
+    number: 'I', title: line('빚 청산 성공', 'Clean Exit'),
+    text: line('새벽 첫 전차가 지날 때 차용증을 태웠다. 열쇠는 내 손에 있다. 주인이 두고 간 황동 저울 밑에서 빈 전당표가 나왔다. 이번엔 내가 값을 부를 차례다.',
+      'I burn my IOU as the first tram rattles past. The keys are mine. Under the brass scale the owner left a blank pawn ticket. This time I name the price.')
   },
-  traitor: {
-    number: 'II', title: line('배신자 낙인', 'Branded a traitor'),
-    text: line('아침 신문은 금고를 턴 범인으로 나를 지목했다. 간판 아래 붉은 발자국 하나. 조직이 배신자의 문에 남기는 표식이다.', 'By morning, the paper named me as the vault thief. A single red paw print stained my door. The family’s mark for a traitor.')
+  hook: {
+    number: 'II', title: line('보스의 거래', 'On the Hook'),
+    text: line('장부엔 빚이 없다. 대신 내 발도장이 찍힌 계약서가 있다. “내일부턴 내 물건을 달아.” 첫 번째 손님이 들어오기도 전에 저울은 벌써 기울었다.',
+      'The debt is gone. In its place, a contract bearing my paw print. “Tomorrow, you weigh for me.” The scale tips before the first customer walks in.')
   },
-  bankrupt: {
-    number: 'III', title: line('파산', 'Bankruptcy'),
-    text: line('자정이 되자 빚쟁이가 찾아왔다. 모자란 돈 대신 내민 건, 평생 남의 물건을 받아 오던 이 가게의 열쇠였다.', 'The collector arrived at midnight. For the first time in my life, I pawned something of my own. The key to this shop.')
+  marked: {
+    number: 'III', title: line('붉은 낙인', 'Marked'),
+    text: line('셔터에 찍힌 붉은 발자국. 가게 열쇠를 내놓고도 놓아주지 않는다. 철문 너머에서 주인이 황동 접시를 두드린다. “이제 네 몸값을 달아 볼까?”',
+      'A red paw print on the shutter. Handing over the keys doesn’t buy my freedom. A brass pan rings behind the iron door. “Shall we weigh what you’re worth?”')
   }
 }

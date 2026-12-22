@@ -32,7 +32,7 @@ export const signet = {
       l('장갑을 언제 벗었지?', 'When did you remove it?'), l('검문소를 지나고. 손을 보이라더군.', 'After the checkpoint. They asked to see my paws.')),
     trace('pass', 'back', [0, 0.365, -0.916], [0.504, 0.229], '22:10', 'uv',
       l('출입증 잉크', 'Pass ink'), l('뒤집어서 고리 중앙에 UV를 비추세요.', 'Flip it and check the band under UV.'),
-      l('출입증의 시각이 전사됐다. 22시 10분. 비토가 부두에 도착했다고 주장한 시각보다 이십 분 빠르다.', 'The pass left a timestamp. 22:10, twenty minutes before Vito claims to have arrived.'),
+      l('금고 출입증의 시각이 전사됐다. 22시 10분. 비토가 부두에 도착했다고 주장한 시각보다 이십 분 빠르다.', 'The vault pass left a timestamp. 22:10, twenty minutes before Vito claims to have arrived.'),
       l('항구 시계가 빠른가 보군.', 'The port clock runs fast.'),
       l('금고 시계도 빠른가?', 'The vault clock too?'), l('그건 내 시계에 맞춰 놨지. 잠깐, 그 얘긴 잊어.', 'That one is set by my watch. Wait. Forget I said that.')),
     trace('ring_dye', 'front', [0.004, -0.758, 0.488], [0.469, 0.226], '17', 'uv',
@@ -65,8 +65,8 @@ export const signet = {
   ],
   parting: l('반지 두 개 얘긴 어떻게 할까?', 'What becomes of that second ring?'),
   farewell: {
-    confront: l('내 사람들은 아직 한 개만 봤지. 문밖에서 몇이나 자네 말을 믿을까?', 'My men only saw one. How many out there will believe you?'),
-    blind: l('사본 값은 자네가 냈고, 원본은 내 손에 있지. 이제 자네 지장만 찍으면 돼.', 'You paid for the copy. I have the original. Just put your print here.')
+    confront: l('두 개를 구별했다고? 주인장, 황동 저울 꺼내 봐. 무게도 맞히는지 보자고.', 'You can tell two seals apart? Bring out the brass scale, boss. Let’s see if you can match their weight.'),
+    blind: l('사본 값은 받았네. 원본까지 원하나? 주인장, 서랍에서 저울 좀 꺼내 줘.', 'That paid for the copy. Want the original? Boss, get the scale out of the drawer.')
   },
   replies: [l('수리공 하나가 내게 등을 돌리는군. 대부에게 직접 설명해 봐.', 'A repairman turns on me. Explain it to the Don.'),
     l('복제품 한 개. 잉크가 마를 때까지 손 떼.', 'One replica. Keep your paws off until the ink dries.')]
@@ -137,8 +137,8 @@ export const mask = {
   ],
   parting: l('이제 가면을 벗을 시간인가?', 'Is it time to unmask?'),
   farewell: {
-    confront: l('바깥도 무도회장이야. 누가 자네 편인지 끝까지 잘 봐.', 'It’s a masquerade out there too. Watch who takes your side.'),
-    blind: l('이젠 자네 차례야. 가면 쓰고 문을 열어. 다들 자네를 기다리거든.', 'Your turn. Put it on and open the door. They’re expecting you.')
+    confront: l('대역을 알아보다니, 눈썰미가 좋군. 주인장, 저울 꺼내. 저 손도 좀 보자고.', 'Good eye, spotting my double. Boss, bring out the scale. Let’s test those hands.'),
+    blind: l('이젠 자네가 가면을 써. 내 몫까지 달아야지. 주인장, 황동 저울을 꺼내게.', 'Your turn to wear the mask. Weigh my share for me. Bring out the brass scale, boss.')
   },
   replies: [l('가면 안쪽까지 들여다본 대가는 곧 알게 되겠지.', 'Soon you’ll learn what it costs to look inside.'),
     l('오늘 날짜를 빼. 그럼 오늘 밤의 주인공도 자네가 되는 거야.', 'Leave off the date. That makes you tonight’s guest of honor.')]

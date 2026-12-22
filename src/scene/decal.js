@@ -11,13 +11,23 @@ export function projectInk(mesh, point, rotation, [width, height]) {
   const triangles = mesh.geometry.index.array
   const coords = new Float32Array(input.count * 3)
   const sides = new Uint8Array(input.count)
-  const v = new T.Vector3()
   const depth = Math.min(0.31, Math.max(width, height) * 0.65)
+  // Mesh → decal is affine. Read the three rows once, then use the exact
+  // same local coordinates for the clipping masks, projection and UVs.
+  const [xx, yx, zx, , xy, yy, zy, , xz, yz, zz, , tx, ty, tz] = transform.elements
+  const w = width / 2, h = height / 2
   for (let i = 0; i < input.count; i++) {
-    v.fromBufferAttribute(input, i).applyMatrix4(transform).toArray(coords, 3 * i)
-    sides[i] = (v.x < -width / 2 ? 1 : v.x > width / 2 ? 2 : 0) |
-      (v.y < -height / 2 ? 4 : v.y > height / 2 ? 8 : 0) |
-      (v.z < -depth ? 16 : v.z > depth ? 32 : 0)
+    const a = input.getX(i), b = input.getY(i), c = input.getZ(i)
+    const x = xx * a + xy * b + xz * c + tx
+    const y = yx * a + yy * b + yz * c + ty
+    const z = zx * a + zy * b + zz * c + tz
+    const offset = 3 * i
+    coords[offset] = x
+    coords[offset + 1] = y
+    coords[offset + 2] = z
+    sides[i] = (x < -w ? 1 : x > w ? 2 : 0) |
+      (y < -h ? 4 : y > h ? 8 : 0) |
+      (z < -depth ? 16 : z > depth ? 32 : 0)
   }
   const positions = [], uvs = []
   function push(index) {

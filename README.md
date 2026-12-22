@@ -2,27 +2,29 @@
 
 > 비가 그치면 빚쟁이가 온다. 자정 전까지 남은 손님은 셋. 그들의 거짓말에서 300달러를 벌어야 내일도 이 가게 문을 연다.
 
-**Tripothon S1.5 Game Jam · Chapter Zero v2.1 · 한국어 / English · 1인칭 3D 감정 게임**
+**Tripothon S1.5 Game Jam · Chapter Zero v3.0 · 한국어 / English · 1인칭 3D 감정 게임**
 
-마피아 고양이 세 명이 차례로 찾아옵니다. 손님마다 물건이 세 가지라 한밤의 조합은 27가지입니다. 출처를 묻고, 물건을 돌리고, 빛을 바꾸고, 말이 맞지 않는 대목을 짚어 보세요. 장부의 잔액과 평판, 마지막 선택에 따라 세 결말 중 하나를 봅니다. 어느 결말에서든 전당포 주인과의 **비밀 거래**로 이어집니다.
+《사기꾼의 저울》의 프롤로그입니다. 손님은 마피아 고양이 셋, 각자 물건 세 가지 중 하나를 들고 옵니다. 물건을 돌려 보고, 빛을 바꾸고, 손님의 말과 증거를 대조하세요. 돈이 모자라면 진품을 가짜라고 우겨도 됩니다. 비토가 마지막 서랍을 열면 전당포 주인이 황동 천칭을 꺼냅니다. 주인이 등을 돌린 틈에 마지막 거래까지 마쳐야 합니다.
 
 ![비 오는 골목의 전당포와 오프닝](docs/opening.jpg)
 
 ## 바로 실행
 
-- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v2.1.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v2.1-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요.
+- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.0.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요.
 - **Git 저장소**에는 빌드된 번들과 17개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
 
 ```sh
 node tools/serve.mjs
 ```
 
-**English quick start** — Extract the complete offline ZIP and open `index.html`, or run `node tools/serve.mjs` in this repository and visit [localhost:3000](http://localhost:3000/). Use a current WebGL 2 browser. The web ZIP is for static hosting. English is the default unless the browser language starts with `ko`. Use the gear icon to switch languages. Drag to rotate, scroll or pinch to zoom, and tap glints. UV reveals hidden evidence. Negotiate whenever you like. You have 60 seconds of active inspection per item. Finish a shift to unlock the secret deal.
+**English quick start** — Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and visit [localhost:3000](http://localhost:3000/). Upload the web ZIP to static hosting. Play in a WebGL 2 browser. The game starts in English unless the browser language begins with `ko`. Switch languages in Settings.
 
-### v2에서 업데이트
+You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspection. Drag to rotate, scroll or pinch to zoom and tap glints under the lamp or UV. Try a magnet on rust and acid on flaking metal. Damaging an original costs time and money. Tap a statement, match a piece of evidence and choose **Call out** to lower the ask. Chain precise finds and call out a lie with 30 seconds left to earn a bonus. Identify a genuine part to unlock a risky lowball. After Vito’s visit, switch the goods on the brass scale when the owner looks away. This is the prologue to *Scales of the Swindler*.
 
-기존 v2의 GLB 17개는 그대로 씁니다. 기존에 배포한 폴더에서 `style.css`와 `assets/game.min.js`를 교체한 뒤 `index.html`을 갱신하세요. v2.1의 HTML은 두 파일을 `?v=2.1.0`으로 요청합니다. 웹 호스트가 이전 화면을 계속 보내면 해당 페이지의 HTML 캐시를 갱신하세요. 이전 버전이 v2보다 오래됐다면 전체 웹 배포용 ZIP을 사용하세요.
+### v2.1에서 업데이트
+
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js` 세 파일이 바뀝니다. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML이 CSS와 JS를 `?v=3.0.0`으로 요청하는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
 
 Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. GLB 파일과 메시, 단서 위치는 유지합니다.
 
@@ -30,13 +32,14 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 ![루카와 회중시계를 만나는 1인칭 카운터](docs/counter.jpg)
 
-시작 자금은 **$1,200**, 자정까지 갚아야 할 빚은 **$1,500**입니다. 처음 보는 물건의 사연과 증언을 꼼꼼히 읽으면 비밀 거래를 포함해 약 10분 분량입니다. 협상에 바로 들어가거나 대사를 넘기면 더 짧아집니다. [실측 조건과 완주 기록](docs/QA.md)에서 차이를 확인할 수 있습니다.
+시작 자금은 **$1,200**, 자정까지 갚아야 할 빚은 **$1,500**입니다. 손님 세 명과 저울 한 판까지 일반적인 진행은 **약 7~10분**입니다. 단서 없이 바로 협상할 수도 있고, 모든 증거를 수집하고 추가 대화를 읽으면 더 길어집니다. [측정 조건과 완주 기록](docs/QA.md)을 참고하세요.
 
-1. **손님과 대화** — 두 질문 중 하나를 골라 물건을 받습니다. 모델을 불러오는 동안에는 시계가 가지 않습니다.
-2. **60초 감정** — 반짝이는 부분을 눌러 증거를 기록하세요. 처음부터 단서 목록이나 총개수를 보여 주지 않습니다. 마름모 표시는 확대해서 봅니다. 수첩의 단서를 다시 열거나 손님에게 출처와 알리바이를 더 물어볼 수 있습니다.
-3. **잇따른 발견** — 표식을 정면으로 맞추면 정밀 감정입니다. 16초 이내에 연속으로 찾으면 감정 수익이 ×1.5, ×2.0까지 올라갑니다. 물건마다 별개의 돌발 사건이 있고 8초 안에 대응하면 추가 증언과 $20을 얻습니다. 놓쳐도 계속 진행됩니다.
-4. **협상과 정산** — 물증이 없어도 언제든 협상을 시작할 수 있습니다. 증언의 모순을 짚으면 수익이 늘고, 하자나 증언이 있으면 감가 매입도 가능합니다. 즉시 매입, 거절, 고발에는 각기 다른 비용과 위험이 있습니다. 거래 후에는 손님의 반응과 정산표를 확인하세요.
-5. **시간 초과** — 루카는 물건을 낚아채고, 마라는 최종 가격만 받아 주며, 비토는 증언 대가를 막습니다. 시간 초과로 잃은 감정 수익과 협상 기회가 다음 거래에 영향을 줍니다. 감정이 완료되거나 증거 카드·대화창·협상창·설정을 열었을 때, 그리고 탭이 숨겨졌을 때는 감정 시간이 차감되지 않습니다.
+1. **감정할 물건을 받습니다.** 처음에는 손님에게 던질 질문을 고릅니다. 모델을 준비하고 ‘감정 시작’을 누른 뒤에 60초가 시작됩니다. 반짝임을 누르면 단서가 수첩에 기록됩니다. 미세한 흔적은 확대하고, 보이지 않는 잉크에는 UV를 비춰 보세요.
+2. **검사 도구는 부위부터 고릅니다.** 각 물건의 A·B·C 중 하나를 물체 위나 수첩에서 선택합니다. 붉은 녹이 보이는 철심에는 자석이 붙고, 들뜬 도금에는 시약이 초록 거품을 냅니다. 반응이 없으면 4초, 진품을 훼손하면 20초와 물건에 따라 $70~180을 잃습니다. 피해액은 거래를 거절해도 배상합니다. 도구를 내려놓으면 이전의 각도와 줌, 조명으로 돌아갑니다.
+3. **거짓말을 들이밉니다.** 단서 발견은 감정료만 줍니다. 손님의 말을 누르고 근거를 골라 ‘들이밀기’를 해야 요구가가 내려갑니다. 수첩 속 증거나 검사 결과에서 먼저 시작해도 됩니다. 틀리면 인내심 6초와 평판 1을 잃고 연속 기록이 끊깁니다.
+4. **정밀 감정으로 보너스를 노립니다.** 단서를 정면으로 맞추거나 물리 검사에 성공하면 정밀 감정입니다. 16초 안에 연달아 발견하면 감정료가 ×1.5, ×2.0까지 오릅니다. 인내심이 30초 이상 남았을 때 연속 기록을 유지하며 반박하면 손님당 한 번, 2회 $100, 3회 $150, 4회 이상 $200을 더 받습니다. 물건별 돌발 사건은 8초 안에 대응하면 추가 증언과 $20을 줍니다.
+5. **거래를 결정합니다.** 마지막 질문에는 정답 수당 $15이 걸립니다. 감가에 성공하면 낮춘 가격으로 매입할 수 있습니다. 진품 부위를 확인하면 ‘진품을 가짜로 몰기’도 열립니다. 예상 수익과 성공 확률을 보고 결정하세요. 들키면 평판이 2 떨어지고 보스 적대도와 적발 횟수가 각각 1 늘어납니다.
+6. **시간을 확인하세요.** 수첩에서 증거를 읽거나 대화·반박·협상·설정 창을 연 동안, 물리 검사 연출 중, 탭이 숨겨진 동안 시계는 멈춥니다. 단서를 전부 찾아도 협상 전에는 시간이 흐릅니다. 15초부터 심장 소리가 빨라집니다. 시간이 다 되면 수당이 사라지고 루카는 물건을 낚아챕니다. 마라는 마지막 제안만 받고 비토는 증언 보상을 막습니다.
 
 ![UV 조명으로 보석함의 숨은 문양을 살피는 화면](docs/uv.jpg)
 
@@ -47,6 +50,8 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 | 회전 · 뒤집기 | 드래그 · 빈 곳 더블탭 또는 뒤집기 | 방향키 · `F` |
 | 확대 · 초기화 | 휠, 두 손가락, 확대 버튼 · 회전 버튼 | `+` / `−` · `R` |
 | 감정 조명 | 스탠드 / UV 라이트 | `1` / `2` 또는 `U` |
+| 물리 검사 | 자석 또는 시약 → 부위 선택 → 검사 버튼 | `3` / `4` · `A` / `B` / `C` · `Enter` · `Esc`로 내려놓기 |
+| 거짓말 반박 | 대사 → 증거 → 들이밀기 | `Tab` 이동 후 `Enter` |
 | 단서 · 협상 | 반짝임, 힌트, 수첩, 협상 버튼 | `Tab` 이동 후 `Enter` |
 | 설정 · 화면 | 오른쪽 위 소리, 전체화면, 설정 | `Esc` 취소 / 닫기 / 전체화면 종료 |
 | 비밀 거래 | 소품을 오른쪽 접시로 드래그하거나 선택 후 접시를 탭 | `1`~`3` 선택 · `Space` 놓기 · `Backspace` 하나 빼기 |
@@ -57,7 +62,20 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 ![전당포 주인이 시선을 돌린 순간의 천칭과 소품](docs/after-hours.jpg)
 
-엔딩에서 **비밀 거래**를 누르고 주인과 대화하세요. 주인이 한눈팔 때 가짜 보석, 고장 난 시계, 쇳덩이를 오른쪽 접시로 옮깁니다. 물건을 더하거나 빼서 수평을 잠시 유지하면 봉인 주머니 하나가 넘어갑니다. 주인이 돌아오기 전 경고음이 들리면 손을 떼세요. 주인이 볼 때 물건을 만지거나 손에 들고 있으면 적발됩니다. 60초 안에 주머니 셋을 바꿔치기하면 차기작 예고를 볼 수 있습니다. 실패해도 본편 결말을 유지한 채 다시 도전할 수 있습니다.
+비토와 정산하고 서랍을 열면 전당포 주인이 황동 천칭을 내밉니다. 초록색으로 바뀌면 가짜 보석, 고장 난 시계, 쇳덩이를 오른쪽 접시로 옮기세요. 물건을 더하거나 빼서 수평을 잠시 유지하면 한 거래가 성사됩니다. 주인이 돌아오기 전 경고음이 들리면 손을 떼세요. 주인이 볼 때 물건을 만지거나 손에 들고 있으면 적발됩니다.
+
+60초 안에 세 거래를 끝내면 **Scales of the Swindler — Coming to Steam** 예고가 나옵니다. 저울에 도전하기 전 거래를 거절해도 결산할 수 있습니다. 실패한 판은 다시 도전하면 지워집니다. 적발된 상태로 결산하면 적발 횟수와 평판에 반영됩니다.
+
+<details>
+<summary>세 결말과 자정 정산 조건 보기</summary>
+
+- **붉은 낙인 · Marked** — $1,500이 모자라거나, 근거 없이 비토를 고발하거나, 후려치기가 두 번 이상 들키면 낙인이 남습니다. 저울 거래에서 들킨 결과를 받아들여도 이 결말입니다.
+- **보스의 거래 · On the Hook** — 빚을 갚았어도 후려치기로 보스의 적대감을 샀거나, 계약에 서명하거나, 침묵을 사거나, 보상 없는 고발을 했다면 조직에 발이 묶입니다. 계약을 고르면 부족한 금액은 비토가 댑니다.
+- **빚 청산 성공 · Clean Exit** — 위 위험 없이 빚을 갚습니다. 비토를 정면으로 고발하려면 유효한 반박과 평판 3 이상, 남은 인내심이 필요합니다.
+
+결말 카드의 최종 자금은 빚을 한 번 차감한 잔액입니다. 음수는 갚지 못한 금액입니다. 단서 수에는 성공한 물리 검사도 포함합니다.
+
+</details>
 
 ## Tripo 모델 17종
 
@@ -73,7 +91,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 - HTTP로 실행 중이면 파일을 바꾸고 새로고침하세요. 직접 열기용 ZIP은 모델을 바꾼 뒤 다시 패키징하세요. 정상적인 파일이 없는 슬롯에는 Three.js로 만든 모델이 나타납니다. 손님, 개인 소장품과 비밀 거래 소품을 따로 교체할 수 있습니다.
 - `cat_1.glb`, `cat_2.glb`, `cat_3.glb`는 순서대로 루카, 마라, 비토에 대응합니다. `item_1.glb`, `item_2.glb`, `item_3.glb`는 회중시계, 보석함, 성배에 해당합니다. 반지는 `signet.glb`도 사용할 수 있습니다. 표에 있는 파일을 먼저 읽으므로 구버전 이름으로 교체할 때는 해당 표준 이름의 파일을 다른 곳에 보관하세요.
 - GLB 2.0에 메시와 텍스처를 모두 포함하세요. 위쪽은 `+Y`, 정면은 `+Z`입니다. 일반 glTF 메시, Draco와 Meshopt 압축을 지원합니다. 외부 텍스처나 `.bin`을 참조하거나 KTX2 디코더를 필수로 요구하는 파일은 사용할 수 없습니다.
-- 제공된 17종은 Tripo 노드 ID를 식별해 [전용 보정](src/scene/tripo.js)을 적용합니다. 예를 들어 보석함의 잠금쇠가 앞을 향하고, 단검은 칼끝이 위를 향하며, 회중시계는 사슬 대신 문자판을 중심으로 돕니다. 원본 주인의 머리와 천칭 접시는 런타임에 관절을 붙여 움직입니다. 다른 모델은 크기를 자동으로 맞추고 광선으로 표면을 찾습니다.
+- 제공된 17종은 Tripo 노드 ID를 식별해 [전용 보정](src/scene/tripo.js)을 적용합니다. 예를 들어 보석함의 잠금쇠가 앞을 향하고, 단검은 칼끝이 위를 향하며, 회중시계는 사슬 대신 문자판을 중심으로 돕니다. 세 손님의 재킷과 머리, 시선, 전당포 주인의 머리와 천칭 접시는 실행 중에 관절을 붙여 움직입니다. 다른 모델은 크기를 자동으로 맞추고 광선으로 표면을 찾습니다.
 - 교체용 주인은 목 회전축에 `Head`, 천칭은 중심축에 `Beam`과 그 자식 `Pan_L`, `Pan_R`을 두면 각각 움직입니다. 왼쪽 접시의 `CargoAnchor`와 오른쪽 `WeightAnchor`가 물건의 바닥 위치입니다. 이 노드들이 없어도 거래할 수 있지만 단일 메시에서는 몸체 전체가 움직일 수 있습니다.
 
 <details>
@@ -93,6 +111,8 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 | ring | monogram, jade, glove, pass, ring_dye, ring_blood |
 | mask | ruby_seal, rouge, cord_end, ball_time, pass_dye, silk_cut |
 
+검사 도구의 부위와 반박의 근거는 [src/game/testimony.js](src/game/testimony.js)에 있습니다. 부위의 `x`, `y`는 정면을 기준으로 왼쪽 아래가 (0, 0), 오른쪽 위가 (1, 1)인 비율입니다. 이 위치에서 실제 표면으로 광선을 쏘므로 방향과 크기가 크게 다른 모델로 교체했다면 좌표도 확인하세요.
+
 일반 플레이에서는 무작위로 하나씩 고릅니다. 다시하기를 누르면 각 손님은 직전 방문과 다른 물건을 가져옵니다. 특정 장면을 확인할 때는 주소 끝에 아래와 같이 `lots` 쿼리를 붙이세요.
 
 - [회중시계 → 보석함 → 성배](http://localhost:3000/?lots=watch,jewel_box,chalice)
@@ -103,7 +123,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 ## 빌드와 ZIP 생성
 
-개발에는 Node.js 22 이상과 Python 3.10 이상을 권장합니다. Three.js, 디코더, 글꼴, 배경은 로컬 파일에 포함됩니다. 효과음과 빗소리는 Web Audio API로 합성합니다.
+개발에는 Node.js 22 이상과 Python 3.10 이상을 권장합니다. Three.js, 디코더, 글꼴, 배경은 로컬 파일에 포함됩니다. 빗소리, 16마디의 재즈 연주, 심장박동과 도구별 효과음을 Web Audio API로 합성합니다. 첫 입력으로 오디오를 열고, 재생이 차단되면 무음으로 진행합니다.
 
 ```sh
 npm ci
@@ -118,9 +138,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v2.1.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v2.1-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v2.1-update.zip` | 기존 v2 폴더에 덮어쓰는 세 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 세 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 `npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품만 미리 읽고 이후 방문의 모델은 앞선 거래를 정산할 때 불러옵니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
 

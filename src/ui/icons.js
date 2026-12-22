@@ -1,4 +1,9 @@
 const paths = {
+  magnet: '<g transform="rotate(36 12 12)"><path d="M4 4h5v10a3 3 0 1 0 6 0V4h5v10a8 8 0 1 1-16 0Z"/><path d="M4 9h5m6 0h5M5 1h3m8 0h3"/></g>',
+  acid: '<path d="m14 5 5 5-9.8 9.8-4.1.9.7-4.4L16 6m-4-3 9 9m-5-5 4-4a1.7 1.7 0 0 1 2 2l-4 4M9 13h6M3 20s-1 1.2-1 2a1.2 1.2 0 1 0 2 0c0-.8-1-2-1-2Z"/>',
+  stamp: '<path d="M8 13h8c-2-4 2-5 0-9-1.4-2-6.6-2-8 0-2 4 2 5 0 9ZM4 13h16l2 5H2l2-5Zm0 8h16"/>',
+  link: '<path d="m9 15 6-6M8 11 6 9l5-5a5 5 0 0 1 7 7l-2 2m0 0 2 2-5 5a5 5 0 0 1-7-7l2-2"/>',
+  warning: '<path d="M12 2 1 21h22L12 2Zm0 7v5m0 3v1"/>',
   phone: '<rect x="5.5" y="2.5" width="11" height="16" rx="2" transform="rotate(-34 11 10.5)"/><path d="M3 15a10 10 0 0 0 15 5l2-2.5M20 22v-4.5h-4.5"/>',
   fullscreen: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/>',
   exit: '<path d="M4 9h5V4m11 5h-5V4m5 11h-5v5m-11-5h5v5"/>',

@@ -1,4 +1,4 @@
-"""Verify the distribution archives and the v2 update against the checked-in files."""
+"""Verify the distribution archives and the v2.1 → 3.0 update against the checked-in files."""
 
 import base64
 import hashlib
@@ -11,7 +11,7 @@ manifest = json.loads((root / "docs/model-manifest.json").read_text(encoding="ut
 slots = json.loads((root / "src/slots.json").read_text(encoding="utf-8"))
 assert len(slots) == 17 and set(manifest) == {key + ".glb" for key in slots}
 for offline, suffix in [(True, ""), (False, "-web")]:
-    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v2.1" + suffix + ".zip")
+    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.0" + suffix + ".zip")
     with ZipFile(path) as archive:
         files = set(archive.namelist())
         assert len(archive.namelist()) == len(files)
@@ -43,7 +43,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
                 assert base64.b64decode(script[len(prefix):-2], validate=True) == data
         print(path.name, len(files), "entries", hashlib.sha256(path.read_bytes()).hexdigest())
 
-update = root / "dist/Pawnshop-Noir-v2.1-update.zip"
+update = root / "dist/Pawnshop-Noir-v3.0-update.zip"
 with ZipFile(update) as patch:
     assert sorted(patch.namelist()) == ["assets/game.min.js", "index.html", "style.css"]
     for name in patch.namelist():

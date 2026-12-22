@@ -88,15 +88,13 @@ try {
     await wait('#game[data-phase=inspect]')
     if (!i) await photo('inspect')
     await action('offer')
-    for (let round = 0; round < lot.challenges.length; round++) {
-      await action('argue')
-      await action('proceed')
-    }
+    await action('argue')
+    await action('proceed')
     await tap('[data-choice="' + choice + '"]')
     await action('farewell')
     await action('next')
   }
-  await action('secret')
+  await wait('#game[data-phase=secret]')
   await wait('#scene[data-models~="boss"][data-models~="scale"]')
   await action('talk')
   await action('start-balance')

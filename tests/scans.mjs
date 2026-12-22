@@ -7,6 +7,20 @@ import { harness, diagnostics } from './setup.mjs'
 import { bundle } from '../tools/build.mjs'
 import { pools } from '../src/game/catalog.js'
 
+// The v2.1 calibrated web scans and projection sizes are fixed. A lost
+// triangle patch can still appear as a glint on a flat fallback plane.
+const surfaces = {
+  watch: [1584, 3269, 4263, 1394],
+  lighter: [6874, 1704, 1217, 3095],
+  camera: [5691, 1598, 547, 5017],
+  jewel_box: [380, 1395, 3290, 3465, 1208],
+  dagger: [2308, 2126, 3211, 2290, 9324],
+  perfume: [1863, 4781, 1279, 1360, 4708],
+  chalice: [12039, 4813, 1686, 4130, 10228, 8541],
+  ring: [30479, 3353, 2696, 2003, 1815, 951],
+  mask: [1112, 1030, 3647, 3900, 2151, 378],
+  scale: []
+}
 const manifest = JSON.parse(await readFile('docs/model-manifest.json', 'utf8'))
 const original = process.env.ORIGINAL_MODELS
 const capture = process.env.CAPTURE || 'test-results/scans'
@@ -46,6 +60,7 @@ try {
       assets.add(file)
     }
     assert.equal(report.models.length, slot === 'scale' ? 5 : 2)
+    if (!original) assert.deepEqual(report.clues.map(c => c.contactTriangles), surfaces[slot], slot + ' projection')
     stats.push(report)
     if (process.env.SCENE_SHOTS) await page.screenshot({ path: join(capture, slot + '.png') })
     console.log(slot, report.decodeMs, report.shownMs, report.clues.length, 'clues')

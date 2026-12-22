@@ -130,12 +130,38 @@ function rigBoss(mesh) {
     belongs(i) ? [1, T.MathUtils.smoothstep(y, 0.389, 0.431)] : [0])
 }
 
+// Measured collar, shoulder pivot and eye centres in the original scans.
+// Blend into the jacket at the neck. Only the frontal eye patches receive
+// a few millimetres of sideways motion, leaving whiskers and hat intact.
+const visitors = {
+  luca: [0.614, 0.46, 0.754, -0.079, 0.084, 0.056],
+  mara: [0.469, 0.32, 0.671, -0.123, 0.113, 0.073],
+  vito: [0.514, 0.39, 0.709, -0.131, 0.065, 0.061]
+}
+
+function rigVisitor(mesh, [neck, shoulder, eyeY, left, right, radius]) {
+  const base = bone(null, 'Hips')
+  const body = bone(base, 'Jacket', 0, shoulder)
+  const head = bone(body, 'Head', 0, neck - shoulder)
+  const eyes = bone(head, 'Gaze', 0, eyeY - neck)
+  skin(mesh, [base, body, head, eyes], (x, y, z) => {
+    if (y < neck - 0.035) return [1, T.MathUtils.smoothstep(y, shoulder - 0.07, shoulder + 0.064)]
+    if (y < neck + 0.035) return [2, T.MathUtils.smoothstep(y, neck - 0.035, neck + 0.035), 1]
+    if (z > 0.056 && Math.abs(y - eyeY) < radius) {
+      const distance = Math.hypot(x - (x < 0 ? left : right), y - eyeY)
+      if (distance < radius) return [3, 1 - T.MathUtils.smoothstep(distance, radius * 0.45, radius), 2]
+    }
+    return [2]
+  })
+}
+
 export function calibrate(scene, slot) {
   const scan = alignScan(scene, slot)
   if (!scan) return null
   const mesh = scene.children[0]
   if (slot === 'scale') rigScale(mesh)
   if (slot === 'boss') rigBoss(mesh)
+  if (visitors[slot]) rigVisitor(mesh, visitors[slot])
   return scan
 }
 

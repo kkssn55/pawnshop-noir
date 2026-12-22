@@ -22,11 +22,19 @@ function decoder() {
     }
     return urls.get(path)
   })
-  manager.onLoad = () => {
-    for (const url of urls.values()) URL.revokeObjectURL(url)
-    urls.clear()
-  }
-  draco = new DRACOLoader(manager).setWorkerLimit(2)
+  // Prime the embedded decoder before GLTFLoader starts any image work.
+  // Safari can revoke blob access during navigation. Avoid starting new
+  // decoder workers for a model whose textures have already been cancelled.
+  const loader = new DRACOLoader(manager).setWorkerLimit(2)
+  draco = new Promise((resolve, reject) => {
+    manager.onLoad = () => {
+      for (const url of urls.values()) URL.revokeObjectURL(url)
+      urls.clear()
+      resolve(loader)
+    }
+    manager.onError = reject
+    loader.preload()
+  })
   return draco
 }
 
@@ -113,7 +121,7 @@ function fit(scene, slot) {
   return root
 }
 
-// Decode at most one upcoming visitor and lot during the preceding story.
+// Only the next scene (visitor and lot or the scale set) can be prefetched.
 // Transferring ownership on take prevents disposed meshes leaking into replays.
 const upcoming = new Map()
 export function prepareModels(slots) {
@@ -184,7 +192,7 @@ async function readModel(slot) {
     if (meta.extensionsRequired?.includes('KHR_texture_basisu')) return null
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     useAppleTextures(loader, slot)
-    if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(decoder())
+    if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(await decoder())
     const { scene } = await loader.parseAsync(data, '')
     repairTangents(scene)
     const lights = []

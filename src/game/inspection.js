@@ -17,7 +17,9 @@ export class Inspection {
     this.reset([0, 0, 0])
     // Discovery runs on pointerup. A synthetic click at the same touch
     // coordinate would otherwise activate the newly opened evidence sheet.
-    surface.addEventListener('touchstart', e => e.preventDefault(), { passive: false })
+    surface.addEventListener('touchstart', e => {
+      if (!e.target.closest('[data-action=site]')) e.preventDefault()
+    }, { passive: false })
     surface.addEventListener('pointerdown', e => this.down(e))
     surface.addEventListener('pointermove', e => this.move(e))
     surface.addEventListener('pointerup', e => this.up(e))
