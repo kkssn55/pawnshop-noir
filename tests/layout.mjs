@@ -60,7 +60,6 @@ try {
   for (let variant = 0; variant < 3; variant++) {
     const lineup = pools.map(pool => pool[variant].model)
     await page.goto(base + '?lots=' + lineup.join(','))
-    await page.waitForSelector('#orientation', { state: 'hidden' })
     await tap('start')
     for (const [i, slot] of lineup.entries()) {
       await page.waitForSelector(`#scene[data-models~="${slot}"]`)

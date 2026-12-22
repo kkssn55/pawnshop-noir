@@ -29,7 +29,10 @@ class Game {
     this.bind()
     this.restart()
     this.display.sync()
-    this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
+    if (this.display.mobile && !preference('play-guide')) {
+      this.hud.playGuide(this.display.ios, this.display.installed)
+      preference('play-guide', 'seen')
+    }
     requestAnimationFrame(() => this.frame())
   }
 
@@ -50,7 +53,8 @@ class Game {
   }
 
   resize() {
-    this.hud.fullscreen(this.display.active, this.display.rotationButton)
+    const { rotationButton, turned, active } = this.display
+    this.hud.fullscreen(rotationButton ? turned : active, rotationButton)
     const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + this.display.turned
     if (size === this.size) return
     this.size = size
@@ -403,7 +407,11 @@ class Game {
     this.tick()
     if (hud.active && !modal) return
     if (this.bench?.applying && action !== 'sound') return
+    if (action === 'dismiss-guide' || action === 'start' || action === 'fullscreen' || action === 'menu') {
+      hud.dismissGuide()
+    }
     switch (action) {
+      case 'dismiss-guide': return
       case 'start':
         if (s.phase !== 'opening') return
         if (this.display.mobile) this.display.enter({ automatic: true })
@@ -413,8 +421,7 @@ class Game {
         this.begin()
         return
       case 'fullscreen':
-        if (this.display.active) this.display.exit()
-        else this.display.enter()
+        this.display.toggle()
         return
       case 'approach':
         s.approach(Number(data.index))
@@ -622,7 +629,8 @@ class Game {
     const key = e.key.toLowerCase()
     if (key === 'escape') {
       e.preventDefault()
-      if (this.hud.active) this.dismiss()
+      if (!$('orientation').hidden) this.hud.dismissGuide()
+      else if (this.hud.active) this.dismiss()
       else if (this.bench?.tool) this.action('put-away')
       else if (this.balance?.carry) this.cancelDrag()
       else if (this.display.active) this.display.exit()

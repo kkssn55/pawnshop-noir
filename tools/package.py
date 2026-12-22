@@ -11,8 +11,10 @@ DIST = ROOT / "dist"
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
+PWA = ["manifest.webmanifest", "assets/icons/apple-touch-icon.png",
+       "assets/icons/icon-192.png", "assets/icons/icon-512.png"]
 FILES = [
-    *MEDIA,
+    *MEDIA, *PWA,
     "index.html", "style.css", "assets/game.min.js", "assets/model-worker.js",
     "assets/rainy-district.png", "assets/night-shift.png", "assets/emblem.svg",
     "assets/props/fake_gem.png", "assets/props/broken_watch.png", "assets/props/scrap_iron.png",
@@ -30,11 +32,11 @@ def write(archive, name, data):
 
 
 def package_update():
-    """Changed runtime code plus the four new films and their posters."""
+    """Changed runtime, home screen assets, films and posters."""
     DIST.mkdir(exist_ok=True)
     destination = DIST / "Pawnshop-Noir-v3.0-update.zip"
     with ZipFile(destination, "w") as archive:
-        for name in ("assets/game.min.js", "index.html", "style.css", *MEDIA):
+        for name in ("assets/game.min.js", "index.html", "style.css", *MEDIA, *PWA):
             write(archive, name, (ROOT / name).read_bytes())
     print(f"{destination} ({destination.stat().st_size:,} bytes, requires Chapter Zero v2.1)")
 

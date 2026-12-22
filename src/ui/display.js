@@ -18,8 +18,12 @@ const nativeElement = () => document.fullscreenElement || document.webkitFullscr
 export class Display {
   constructor(resize) {
     this.game = document.getElementById('game')
-    this.hint = document.getElementById('orientation')
-    this.mobile = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
+    // iPadOS can report a Mac user agent. A touchscreen laptop with a
+    // primary mouse should still get the desktop composition.
+    this.ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    this.mobile = this.ios || /Android/.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches
+    this.game.classList.toggle('desktop', !this.mobile)
     this.active = this.native = this.turned = this.manual = false
     this.resize = resize
     this.generation = 0
@@ -44,29 +48,34 @@ export class Display {
     }, { passive: false })
   }
 
-  guide(text) {
-    if (!this.mobile || innerWidth >= innerHeight || preference('landscape-guide')) return
-    this.hint.querySelector('span').textContent = text
-    this.hint.hidden = false
-    preference('landscape-guide', 'seen')
-    setTimeout(() => { this.hint.hidden = true }, 2100)
+  get installed() {
+    return navigator.standalone ||
+      matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
   }
 
   point = event => localPoint(event.clientX, event.clientY, this.game.getBoundingClientRect(), this.turned)
 
   get rotationButton() {
-    return this.turned || (this.mobile && !this.active && innerHeight > innerWidth &&
-      !document.fullscreenEnabled && !document.webkitFullscreenEnabled)
+    return this.mobile && innerHeight > innerWidth
   }
 
   sync() {
     // A portrait browser with visible toolbars must stay upright on start.
     // Only the player's explicit landscape button can rotate the CSS layout.
-    this.turned = this.manual && this.active && this.mobile && innerHeight > innerWidth
-    if (this.active || innerWidth >= innerHeight) this.hint.hidden = true
+    this.turned = this.manual && this.active && this.rotationButton
     this.game.classList.toggle('turned', this.turned)
     this.game.dataset.screen = this.active ? this.native ? 'native' : 'fit' : 'window'
     this.resize()
+  }
+
+  toggle() {
+    // Automatic fullscreen can succeed even when orientation lock fails.
+    // A tap in portrait must still turn the game on the very first press.
+    if (this.rotationButton && this.active && !this.turned) {
+      this.manual = true
+      this.sync()
+    } else if (this.active) this.exit()
+    else this.enter()
   }
 
   async enter({ automatic = false } = {}) {

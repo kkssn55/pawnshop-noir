@@ -101,12 +101,49 @@ export class HUD {
     this.screenActive = !!active
     this.rotationButton = rotation
     const button = $('fullscreen')
+    if (!$('orientation').hidden) this.guideCaption()
     button.title = rotation
       ? active ? this.pick('세로 보기로 돌아가기', 'Return to portrait') : this.pick('가로 보기', 'Landscape view')
       : active ? this.pick('전체화면 종료', 'Exit fullscreen') : this.pick('전체화면 · 자동 가로 전환', 'Fullscreen · Auto landscape')
     button.setAttribute('aria-label', button.title)
     button.setAttribute('aria-pressed', String(!!active))
     button.innerHTML = icon(rotation ? 'phone' : active ? 'exit' : 'fullscreen')
+  }
+
+  guideCaption() {
+    $('guide-title').innerHTML = this.rotationButton
+      ? this.pick('위 버튼을 눌러 <b>가로 화면</b>으로 보세요', 'Tap above for <b>landscape view</b>.')
+      : this.pick('세로일 때 위 버튼으로 <b>가로 전환</b>', 'In portrait, tap above for <b>landscape</b>.')
+  }
+
+  playGuide(ios, installed) {
+    const l = this.pick
+    const install = ios
+      ? l(`Safari에서 ${icon('share')} 공유 → <b>홈 화면에 추가</b>`,
+        `In Safari, tap ${icon('share')} Share → <b>Add to Home Screen</b>.`)
+      : l(`Chrome에서 ${icon('more')} 메뉴 → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>`,
+        `In Chrome, tap ${icon('more')} → <b>Install app</b> or <b>Add to Home screen</b>.`)
+    const guide = $('orientation')
+    guide.innerHTML = `<span id="guide-title"></span>
+      <button data-action="dismiss-guide" aria-label="${l('닫기', 'Close')}">${icon('close')}</button>`
+    if (!installed) {
+      this.opening.querySelector('.title-block').insertAdjacentHTML('beforeend', `
+        <div class="install-guide">
+          <img src="./assets/icons/apple-touch-icon.png" width="40" height="40" alt="">
+          <div><h2>${l('앱처럼 전체 화면으로 즐기기', 'Play from your Home Screen')}</h2>
+          <p>${install}</p></div>
+        </div>`)
+    }
+    this.guideCaption()
+    $('fullscreen').setAttribute('aria-describedby', 'guide-title')
+    guide.hidden = false
+  }
+
+  dismissGuide() {
+    if ($('orientation').hidden) return
+    $('orientation').hidden = true
+    $('fullscreen').removeAttribute('aria-describedby')
+    this.opening.querySelector('.install-guide')?.remove()
   }
 
   openScene() {

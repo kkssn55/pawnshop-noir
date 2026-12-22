@@ -2,7 +2,14 @@
 
 v2.1 기준점은 [e083bec](https://github.com/kkssn55/pawnshop-noir/commit/e083bec92019be4a48ebb0f6846c44acb9508bb6)입니다. [c3a5d93](https://github.com/kkssn55/pawnshop-noir/commit/c3a5d9304b3cad0f75e275322dad346cf5f59697)의 엔딩과 티저 파일 8개를 그대로 사용했습니다. [v3 감정·협상 구현](https://github.com/kkssn55/pawnshop-noir/commit/2d74b3a65acd26e3bcc6e5b3ac91b68bca33b2b9) 위에 [영상과 패키징 변경](https://github.com/kkssn55/pawnshop-noir/commit/8fd7d0a46851d7690add52649f0039845e53a9af)을 적용한 빌드입니다. [v2.1 당시 기록](https://github.com/kkssn55/pawnshop-noir/blob/e083bec92019be4a48ebb0f6846c44acb9508bb6/docs/QA.md)도 확인할 수 있습니다.
 
-## 플레이 시간
+## v3.0.2 첫 방문 안내와 가로 화면
+
+- [화면 검사](../tests/display.mjs)로 iPhone과 Android의 일반 브라우저 및 홈 화면 실행을 Chromium에서 모의했습니다. 기존 회전 애니메이션을 본 사용자도 새 안내를 한 번 볼 수 있으며, 홈 화면에서 실행하면 설치 설명을 생략합니다. 가로 전환 후 다시 열면 안내가 사라진 상태를 유지합니다.
+- 320×568, 394×652, 440×360, 844×390, 390×844에서 제목, 안내와 주요 버튼이 화면 안에 있고 누를 수 있는지 확인했습니다. 전체 화면 진입 후 방향 잠금만 거부되는 경우에도 한 번에 가로로 전환됩니다.
+- PC에서 800×1080, 1280×720, 768×768로 바꿀 때 가로 화면이 중앙에 유지됩니다. [입력 검사](../tests/controls.mjs)로 닫기와 새로고침, 화면 전환 후 드래그와 확대도 확인했습니다.
+- [서버 검사](../tests/media.test.mjs)와 [ZIP 검사](../tests/archives.py)로 매니페스트와 아이콘 3개가 제공되는지 확인했습니다. iPhone 실기와 Safari 설치 과정은 이번 검사에 포함하지 않았습니다.
+
+## v3.0.0 플레이 시간
 
 웹 ZIP을 별도 폴더에 풀고 로컬 HTTP에서 실행했습니다. 오프닝을 읽기 시작한 시점부터 비토의 마지막 대사를 넘기는 시점까지를 본편으로 쟀습니다. 이후 **저울 전환 영상 → 주인과의 대화 → 비밀 거래 한 판(세 주머니) → Steam 예고 → 엔딩 영상 → 결산 카드 읽기**를 포함했습니다. 영상 두 편은 각각 약 15초로 끝까지 재생했습니다.
 
@@ -64,7 +71,7 @@ Playwright로 경로마다 한 번씩 완주 시간을 재고 게임 시계는 �
 
 - [모델 검사](../tests/scans.mjs)에서 17종의 SHA-256과 총 3,345,592개 삼각형, 재질별 맵, 색 공간, UV 방향을 확인했습니다. 단서 45개 중 24개가 UV 전용입니다. 각 단서가 원래 표면에 닿는 삼각형 수가 v2.1과 일치했습니다. 천칭에 세 소품을 올린 장면에서 움직일 때 그리는 삼각형 수가 796,946개에서 66,894개로 줄었습니다. 물리 검사의 27개 접점과 손님별 반응, 땀의 화면 위치, 주인 시선과 천칭 움직임도 검사했습니다.
 - [WebKit 색상 검사](../tests/webkit.mjs)는 이미지 전송이 검게 되는 문제를 모의 재현한 실행과 정상 실행을 비교합니다. 웹용에서는 이미지 전송 오류를 유도하고, 직접 열기용에서는 일반 이미지 경로를 유지했습니다. 두 경우 모두 맵 27개(135,266,304바이트)가 RGBA로 올라가고 검은 텍스처는 0개였습니다. 화면 표본에서 주인의 털 색상 3,686픽셀, 황동색 1,343픽셀이 일치했습니다.
-- [입력 검사](../tests/controls.mjs)에서 마우스 회전과 휠, 두 손가락 확대, 더블탭·길게 누르기 방지, 언어 전환, 전체화면과 수동 가로 전환을 확인했습니다. 첫 회전 안내는 약 2.10초였습니다. 전체화면이 거부되는 세로 기기에서 화면이 강제로 눕지 않았습니다. 394×652에서 수동 가로 보기로 바꾸고 저울 적발을 받아들인 경로는 티저·Marked 모두 자연 종료됐고 결산 카드에 적발 1회가 표시됐습니다.
+- [입력 검사](../tests/controls.mjs)에서 마우스 회전과 휠, 두 손가락 확대, 더블탭·길게 누르기 방지, 언어 전환, 전체화면과 수동 가로 전환을 확인했습니다. 당시 회전 안내는 약 2.10초였습니다. 전체화면이 거부되는 세로 기기에서 화면이 강제로 눕지 않았습니다. 394×652에서 수동 가로 보기로 바꾸고 저울 적발을 받아들인 경로는 티저·Marked 모두 자연 종료됐고 결산 카드에 적발 1회가 표시됐습니다.
 - [레이아웃 검사](../tests/layout.mjs)에서 320×568, 390×844, 394×652, 652×394, 844×390의 다섯 크기로 바꿔 가며 물건 9개, 두 언어, 대사와 검사 도구 화면을 확인했습니다. 총 180개 화면에서 2,070개 버튼의 경계와 중앙 지점을 검사했고 부위 표시가 서로 겹치지 않았습니다.
 - 전체 단서와 반박을 실행한 세 경로는 데스크톱 1280×720(시계·보석함·성배), 가로 652×394(카메라·향수병·가면), 직접 열기용 ZIP의 세로 320×568(라이터·단검·반지)입니다. 각 경로에서 일반·UV 단서 15개와 물리 검사 결과 3개를 얻고 진술 9개를 반박한 뒤 저울까지 완료했습니다. 320×568 경로에서는 서버 없이 저울 티저와 빚 청산 영상을 끝까지 재생했습니다.
 - [오디오 검사](../tests/audio.mjs)에서 빗소리와 재즈 세 코러스, 라이트·시약·자석·반박·도장·심박음의 출력, 연속 단서의 음높이 상승, 첫 입력 후 시작과 재생 거부 시 무음 진행을 확인했습니다. 음소거 시 샘플의 최댓값은 0이었습니다.
@@ -75,7 +82,7 @@ Playwright로 경로마다 한 번씩 완주 시간을 재고 게임 시계는 �
 - 전체 조사 첫 시도에서 자동으로 사라진 검사 알림의 닫기 버튼을 테스트가 계속 기다려 감정 시간이 만료됐습니다. 사라진 알림만 건너뛰도록 테스트를 수정하고 처음부터 다시 쟀습니다. 게임의 60초 제한은 바꾸지 않았습니다.
 - 개발 중 WebKit에서 티저와 저울 사이에 페이지 프로세스가 한 차례 종료됐습니다. 그 뒤 최종 ZIP의 두 화면에서 재현되지 않았습니다. 별도로 Linux WebKit에서 일부 MP4가 초반에 멈춰, 전체 버퍼가 있는 경우에만 원본을 메모리에서 한 번 다시 여는 경로를 추가했습니다. 최종 시험에서는 두 화면 모두 네 영상이 끝까지 재생됐습니다.
 
-## 배포 파일
+## v3.0.0 배포 파일 (이전 기록)
 
 | ZIP | 항목 수 | 바이트 | SHA-256 |
 | --- | ---: | ---: | --- |
@@ -120,6 +127,7 @@ IPHONE=1 RUNS=mobile COMPLETE=1 PACED=1 SHOTS=0 CAPTURE=test-results/full-ko nod
 BROWSER=webkit RUNS=desktop,second,third ALL_CLAIMS=1 CAPTURE=test-results/all node tests/browser.mjs
 RUNS=mouse CAPTURE=test-results/mouse node tests/inquiry.mjs
 IPHONE=1 RUNS=touch CAPTURE=test-results/phone node tests/inquiry.mjs
+node tests/display.mjs
 node tests/controls.mjs
 BROWSER=webkit RUNS=expiry REAL_TIMEOUT=1 CAUGHT=1 CAPTURE=test-results/timeouts node tests/browser.mjs
 BROWSER=webkit RUNS=fallback,fallback2,fallback3,legacy,glb,early CAPTURE=test-results/slots node tests/browser.mjs

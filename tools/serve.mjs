@@ -5,7 +5,7 @@ import { resolve, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
+const types = { '.html': 'text/html', '.webmanifest': 'application/manifest+json', '.css': 'text/css', '.js': 'text/javascript',
   '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' }
 
 export function serve(modelDirectory) {
@@ -14,7 +14,7 @@ export function serve(modelDirectory) {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
       const relative = path === '/' ? 'index.html' : path.slice(1)
       if (!['GET', 'HEAD'].includes(req.method) ||
-          !/^(index\.html|style\.css|assets\/[\w./-]+)$/.test(relative) ||
+          !/^(index\.html|style\.css|manifest\.webmanifest|assets\/[\w./-]+)$/.test(relative) ||
           relative.split('/').some(segment => segment.startsWith('.'))) {
         res.writeHead(404).end()
         return

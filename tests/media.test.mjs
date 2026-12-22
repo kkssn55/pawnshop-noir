@@ -4,6 +4,25 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { serve } from '../tools/serve.mjs'
 
+test('the home screen manifest and all three app icons are served', async t => {
+  const server = serve().listen(0, '127.0.0.1')
+  t.after(() => server.close())
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${server.address().port}/`
+  const response = await fetch(base + 'manifest.webmanifest')
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('Content-Type'), 'application/manifest+json')
+  const manifest = await response.json()
+  assert.equal(manifest.display, 'fullscreen')
+  assert.deepEqual(manifest.icons.map(icon => icon.sizes), ['192x192', '512x512'])
+  for (const src of ['./assets/icons/apple-touch-icon.png', ...manifest.icons.map(icon => icon.src)]) {
+    const icon = await fetch(new URL(src, base))
+    assert.equal(icon.status, 200)
+    assert.equal(icon.headers.get('Content-Type'), 'image/png')
+    assert.deepEqual(Buffer.from(await icon.arrayBuffer()), await readFile(src))
+  }
+})
+
 test('the local server streams all four films and supports iOS byte-range probes', async t => {
   const films = JSON.parse(await readFile('src/movies.json', 'utf8'))
   assert.deepEqual(films, {

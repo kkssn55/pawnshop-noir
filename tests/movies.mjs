@@ -176,7 +176,6 @@ async function run(name) {
   page.setDefaultTimeout(17000)
   try {
     await page.goto(base + '?lots=watch,jewel_box,chalice')
-    await page.waitForSelector('#orientation', { state: 'hidden' })
     await click('start')
     await phase('intro')
     if (name === 'marked') await click('sound')

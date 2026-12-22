@@ -13,8 +13,8 @@
   <link rel="icon" href="./assets/emblem.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
   <link rel="preload" href="./assets/night-shift.png" as="image">
-  <link rel="stylesheet" href="./style.css?v=3.0.1">
-  <script defer src="./assets/game.min.js?v=3.0.1"></script>
+  <link rel="stylesheet" href="./style.css?v=3.0.2">
+  <script defer src="./assets/game.min.js?v=3.0.2"></script>
 </head>
 <body>
   <main id="game" data-phase="opening">
@@ -45,6 +45,7 @@
             <button id="sound" data-action="sound" class="round"></button>
             <button id="fullscreen" data-action="fullscreen" class="round"></button>
             <button id="menu" data-action="menu" class="round" aria-label="설정 / Settings"></button>
+            <aside id="orientation" aria-labelledby="guide-title" hidden></aside>
           </nav>
         </header>
         <section id="dialogue" class="bottom-ui" aria-live="polite"></section>
@@ -61,13 +62,6 @@
       </div>
       <div id="effects" aria-live="polite"></div>
       <section id="cinema" role="dialog" aria-modal="true" hidden></section>
-      <div id="orientation" hidden>
-        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
-          <path d="M6 48a44 44 0 0 1 44-42m-8 9 9-9-10-4m53 50a44 44 0 0 1-44 42m8-9-9 9 10 4"/>
-          <g><rect x="32" y="16" width="36" height="68" rx="6"/><path d="M46 22h8m-7 55h6"/></g>
-        </svg>
-        <span></span>
-      </div>
       <section id="unsupported" hidden>
         <h2>Pawnshop Noir</h2>
         <p>3D 화면을 열 수 없습니다. WebGL 2와 하드웨어 가속을 켜고 새로고침해 주세요.</p>

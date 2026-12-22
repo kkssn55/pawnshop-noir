@@ -118,7 +118,7 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
 .stars { gap: .18em; line-height: 1; color: #d2b078 }
 .stars .icon { width: 1.22em; height: 1.22em; stroke-width: 1.4; filter: drop-shadow(0 0 .28em #000) }
 .stars .on { color: #f0c57c; fill: currentColor }
-.settings { gap: .65em; pointer-events: auto }
+.settings { position: relative; gap: .65em; pointer-events: auto }
 .round {
   width: 2.63em; height: 2.63em; color: #ead7ae; background: #0a1012a3;
   border-radius: 50%; border: 1px solid #bc95598c;
@@ -509,6 +509,12 @@ html, body, button { touch-action: manipulation }
 html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
 body { position: fixed; inset: 0 }
 #game { container: game / size; height: 100dvh }
+/* The desktop counter stays upright and at least 4:3 even in a split window.
+   Both the camera and the container queries read this same game rectangle. */
+#game.desktop {
+  position: absolute; inset: 0; margin: auto;
+  height: min(100vh, 75vw); height: min(100dvh, 75vw);
+}
 #game.turned {
   width: 100vh; width: 100dvh; height: 100vw;
   transform-origin: 0 0; transform: translateX(100vw) rotate(90deg);
@@ -524,16 +530,59 @@ body { position: fixed; inset: 0 }
    Don't let focus or a tap scroll that invisible box sideways. Dialogs still scroll. */
 html, body, #game, #board { overflow: clip }
 .top { z-index: 7 }
-#orientation {
-  position: absolute; inset: 0; z-index: 29; display: flex; gap: 1.16em; pointer-events: none;
-  flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  background: #080f13ed; padding: 9%; color: #ffdfa3; font-size: 1.23em;
-  font-family: var(--serif); animation: guide 2.08s both;
+/* The pointer sits over the middle of the three equally sized buttons. */
+#game:not(.desktop)[data-phase="opening"] .settings { gap: 8px }
+#game:not(.desktop)[data-phase="opening"] .round {
+  width: clamp(36px, 6cqh, 44px); height: clamp(36px, 6cqh, 44px);
 }
-#orientation svg { width: 5.3em }
-#orientation svg g { transform-origin: 50% 50%; animation: phone 1.75s .05s both }
-@keyframes guide { 0%,100% { opacity: 0 } 11%,79% { opacity: 1 } }
-@keyframes phone { 0%,19% { transform: rotate(0) } 67% { transform: rotate(95deg) } 83%,100% { transform: rotate(90deg) } }
+#game:not(.desktop)[data-phase="opening"] .round .icon { width: 19px; height: 19px }
+.settings:has(#orientation:not([hidden])) #fullscreen {
+  color: #22190e; border-color: #ffe8b0; background: var(--gold);
+  box-shadow: 0 0 0 3px #14130d, 0 0 0 4px #edbf76, 0 0 20px #ffc76f85;
+}
+.settings:has(#orientation:not([hidden]))::after {
+  content: ""; position: absolute; top: calc(100% + 10px); left: 50%;
+  width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg);
+  border: solid #d6ab6b; border-width: 1px 0 0 1px; background: #152322;
+  pointer-events: none;
+}
+#orientation, .install-guide {
+  width: min(338px, 100cqw - 2 * var(--margin)); align-items: center; color: #f9ecd8;
+  border: 1px solid #d6ab6b; border-radius: 5px; text-shadow: none;
+  background: linear-gradient(#152322, #0a1415);
+  box-shadow: inset 0 0 0 3px #0c1616, inset 0 0 0 4px #d4ac673d, 0 6px 16px #0007;
+  font: 500 14px/1.5 var(--ui);
+}
+#orientation {
+  position: absolute; top: calc(100% + 16px); right: 0; width: max-content;
+  max-width: calc(100cqw - 2 * var(--margin)); padding-left: 16px; display: flex;
+}
+#orientation button { width: 44px; height: 46px; color: var(--gold) }
+#orientation b { color: var(--gold) }
+.install-guide { display: flex; text-align: left; margin: 20px auto 0; gap: 13px; padding: 13px }
+.install-guide img { border-radius: 10px; border: 1px solid var(--line) }
+.install-guide h2 { margin-bottom: 4px; font-size: 16px; color: #ffe1a6 }
+.title-block .install-guide p { color: #e3daca; text-wrap: pretty }
+.install-guide p .icon { width: 1.16em; height: 1.16em; vertical-align: -.18em }
+.install-guide b { white-space: nowrap }
+.title-block:has(.install-guide) .prologue { display: none }
+@container game (max-aspect-ratio: 11/10) {
+  .title-block:has(.install-guide) {
+    padding-bottom: max(2.4cqh,env(safe-area-inset-bottom));
+  }
+}
+@keyframes guideEnter { from { opacity: 0 } }
+@container game (aspect-ratio > 11/10) {
+  /* Translating the title would temporarily anchor the card to the title. */
+  .title-block:has(.install-guide) { animation-name: guideEnter }
+  #orientation { max-width: 46cqw; text-wrap: balance }
+  .install-guide { position: absolute; right: var(--margin); bottom: var(--bottom); width: min(340px,46cqw) }
+}
+@container game (max-height: 700px) {
+  #orientation, .install-guide { font-size: 13px }
+  .install-guide { padding: 11px; gap: 10px; margin-top: 15px }
+  .install-guide h2 { font-size: 15px }
+}
 
 /* Title card */
 [data-phase="opening"] :is(.brand,.status,#stage,#district,#play,.vignette,.shade),
@@ -578,7 +627,7 @@ html, body, #game, #board { overflow: clip }
 .chapter-name::before,.chapter-name::after {
   content: ""; width: 3.29em; height: 3px; border-block: 1px solid #d1a35aa6;
 }
-.title-block p {
+.title-block > p {
   font: 500 1.06em/1.82 var(--serif); color: #f0e3ce; margin: 2.53em -3% 2.32em;
   text-shadow: 0 1px 5px #000, 0 1px 14px #000;
 }
@@ -603,7 +652,7 @@ html[lang="en"] .title-block .primary { font-size: .95em; text-transform: upperc
   .title-block h1 { font-size: 3.59em; filter: drop-shadow(0 3px 8px #020708) }
   .title-block h1 strong { line-height: 1.06 }
   .chapter-name { font-size: .91em }
-  .title-block p { font-size: 1.09em; line-height: 1.78; margin: 1.65em 0 1.94em }
+  .title-block > p { font-size: 1.09em; line-height: 1.78; margin: 1.65em 0 1.94em }
   .title-block .primary { font-size: 1.06em; width: 17em }
   html[lang="en"] .title-block .primary { font-size: 1.02em }
 }
@@ -612,7 +661,7 @@ html[lang="en"] .title-block .primary { font-size: .95em; text-transform: upperc
   .title-block h1 { font-size: 3.32em }
   .title-block .chapter { margin-bottom: .65em }
   .chapter img { width: 2.61em; height: 2.61em }
-  .title-block p { font-size: 1.2em; line-height: 1.6; margin: 1.32em -2% 1.56em }
+  .title-block > p { font-size: 1.2em; line-height: 1.6; margin: 1.32em -2% 1.56em }
   .title-block .primary, html[lang="en"] .title-block .primary { font-size: 1.13em }
 }
 

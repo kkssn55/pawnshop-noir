@@ -157,11 +157,13 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await page.goto(url, { waitUntil: 'load' })
     await phase('opening')
     assert.equal(await one('html').getAttribute('lang'), ko ? 'ko' : 'en')
-    if (mobile && width < height) {
-      await page.waitForSelector('#orientation', { state: 'visible' })
-      assert.match(await one('#orientation').innerText(), /가로로 전환해서 플레이할 시 더 재밌습니다|Rotate to landscape for the best experience/)
+    if (mobile) {
+      await page.waitForSelector('#orientation')
+      assert.match(await one('#orientation').innerText(), ko ? /가로/ : /landscape/)
+      assert.match(await one('.install-guide').innerText(), ko ? /홈 화면에 추가/ : /Add to Home [Ss]creen/)
       await shot('rotate')
-      await page.waitForSelector('#orientation', { state: 'hidden', timeout: 3600 })
+      await click('dismiss-guide')
+      assert.equal(await one('#orientation').isVisible(), false)
     }
     await shot('title')
     await click('menu')
@@ -445,10 +447,6 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       await phase('intro')
       await page.waitForSelector('#game:not(.turned)')
       if (process.env.ROTATED) {
-        if (await one('#game').getAttribute('data-screen') !== 'window') {
-          await click('fullscreen')
-          await page.waitForSelector('#game[data-screen=window]')
-        }
         await click('fullscreen')
         await page.waitForSelector('#game.turned')
       }

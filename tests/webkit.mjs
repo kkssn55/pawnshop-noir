@@ -76,7 +76,6 @@ async function colorCheck(png) {
 
 try {
   await page.goto(base + '?lots=watch,jewel_box,chalice')
-  await page.waitForSelector('#orientation', { state: 'hidden' })
   await action('start')
   await wait('#game[data-phase=intro][aria-busy=false]')
   const turned = await page.locator('#game').evaluate(el => el.classList.contains('turned'))

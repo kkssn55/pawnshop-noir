@@ -45,7 +45,6 @@ async function run(mobile) {
   const inspect = () => page.waitForSelector('#game[data-phase=inspect]:not([data-tool])')
   const begin = async () => {
     await page.goto(base + '?lots=watch,jewel_box,chalice')
-    await page.waitForSelector('#orientation', { state: 'hidden' })
     await choose('start')
     await choose('approach', '[data-index="0"]')
     await choose('present')
