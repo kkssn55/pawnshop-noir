@@ -16,17 +16,31 @@ function prepare({ phone }) {
     }
   }
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const { getContext } = HTMLCanvasElement.prototype
+  const papers = new Set(), context = canvas => getContext.call(canvas, '2d')
+  // A picture starts with the size of its canvas, the first time and again.
+  window.paints = 0
+  const size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width')
+  Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
+    ...size,
+    set(width) {
+      if (papers.has(this) && !this.isConnected) window.paints++
+      size.set.call(this, width)
+    }
+  })
   // A clock that ticks with the frames, however slow this machine is. There are
   // only a few of them, to leave the renderer to the other pages. settle() can
-  // skip the seconds in which a visitor still moves.
+  // skip the seconds in which a visitor still moves. Painting takes a phone long.
   const refresh = window.requestAnimationFrame.bind(window)
-  let time = 0, frames = 0
+  let time = 0, frames = 0, painted = 0
   performance.now = () => time
   window.requestAnimationFrame = callback => setTimeout(async () => {
     while (document.hidden) await wait(20)
     refresh(() => {
       frames++
-      callback(time += 17)
+      time += window.paints === painted ? 17 : 120
+      painted = window.paints
+      callback(time)
     })
   }, 80)
   // Another app covers the browser. No frames until the player comes back.
@@ -39,12 +53,11 @@ function prepare({ phone }) {
     const enough = frames + 4
     while (frames < enough) await wait(20)
   }
-  const { getContext } = HTMLCanvasElement.prototype
-  const papers = new Set(), context = canvas => getContext.call(canvas, '2d')
   window.returned = 0
+  const back = () => { window.returned++ }
   HTMLCanvasElement.prototype.getContext = function (type, ...options) {
     if (type === '2d') papers.add(this)
-    else this.addEventListener('webglcontextrestored', () => { window.returned++ })
+    else this.addEventListener('webglcontextrestored', back)
     return getContext.call(this, type, ...options)
   }
   const scene = () => document.getElementById('scene')
@@ -117,9 +130,10 @@ function prepare({ phone }) {
     lost.forEach(wipe)
     for (const canvas of lost) context(canvas).isContextLost = () => true
     await lose()
-    await window.settle()
+    const pause = () => document.hidden ? wait(50) : window.settle()
+    await pause()
     for (const canvas of lost) {
-      await (canvas.isConnected ? window.settle() : wait(15))
+      await (canvas.isConnected ? pause() : wait(50))
       wipe(canvas) // Whatever was painted meanwhile went nowhere.
       delete context(canvas).isContextLost
       canvas.dispatchEvent(new Event('contextrestored'))
@@ -137,23 +151,28 @@ async function inspect(page) {
   await phase(page, 'inspect')
 }
 // The back of the watch bears a crack and a number that only shows here.
-const ultraviolet = async page => {
-  await inspect(page)
+const turn = async page => {
   await press(page, '[data-action=uv]')
   await press(page, '[data-action=flip]')
+  await page.evaluate(() => window.settle())
+}
+const ultraviolet = async page => {
+  await inspect(page)
+  await turn(page)
 }
 const card = async page => {
   // The visitor starts at the discovery. Open the card once more from the
   // notebook, when everybody is at rest.
   await page.locator('[data-clue=seconds]:visible').click()
   const width = await page.locator('dialog.note[open] canvas').evaluate(canvas => canvas.width)
+  await press(page, 'dialog.note[open] [data-action=probe]') // Opens a new card.
   await press(page, 'dialog.note[open] [data-action=close]')
   await page.evaluate(width => window.depart(width), width)
   await page.evaluate(() => window.settle(2000))
   await press(page, '#ledger [data-action=note]')
   await page.waitForSelector('dialog.note[open] canvas')
 }
-const weighing = async page => {
+const night = async page => {
   for (const choice of ['refuse', 'refuse', 'confront']) {
     await inspect(page)
     await press(page, '[data-action=offer]')
@@ -165,8 +184,49 @@ const weighing = async page => {
     await page.evaluate(() => window.depart())
     await press(page, '[data-action=next]')
   }
+}
+const weighing = async page => {
+  await night(page)
   await press(page, '[data-action=skip-film]')
   await phase(page, 'secret')
+}
+// A film covers the room. What gets lost meanwhile comes back after it.
+const film = async page => {
+  await page.waitForSelector('#cinema:not([hidden])')
+  await page.evaluate(() => window.silent())
+  await press(page, '[data-action=skip-film]')
+  await phase(page, 'ending')
+  await page.evaluate(() => window.settle())
+}
+const ending = async page => {
+  await press(page, '[data-action=talk]')
+  await press(page, '[data-action=start-balance]')
+  await page.evaluate(() => window.settle())
+  await press(page, '#menu')
+  await press(page, '[data-action=leave]')
+  await film(page)
+}
+const again = async page => {
+  await night(page)
+  // Decline the deal at once, before the scale is on the desk.
+  const early = page.evaluate(() => new Promise(resolve => {
+    new MutationObserver(() => {
+      const leave = document.querySelector('#balance [data-action=leave]')
+      if (!leave) return
+      resolve(document.querySelector('#game').getAttribute('aria-busy'))
+      leave.click()
+    }).observe(document.querySelector('#balance'), { childList: true })
+  }))
+  await press(page, '[data-action=skip-film]')
+  assert.equal(await early, 'true', 'the scale was already there')
+  await film(page)
+  await press(page, '#ending [data-action=restart]')
+  await phase(page, 'opening')
+  await page.evaluate(() => window.depart())
+  // The title hides the room. What gets lost there comes back with the visitor.
+  await page.evaluate(() => window.silent())
+  await press(page, '[data-action=start]')
+  await inspect(page)
 }
 // Pages of one browser share a graphics process, and wait for each other there.
 const groups = [
@@ -180,11 +240,15 @@ const groups = [
     // Without the scans there are more painted pictures, some of them at random.
     { name: 'built-in lighter', reach: inspect, size: [640, 400], lots: 'lighter,jewel_box,chalice', plain: true },
     { name: 'built-in weighing', phone: true, reach: weighing, size: [640, 400], plain: true }
+  ], [
+    { name: 'ending', phone: true, reach: weighing, then: ending, size: [640, 400], plain: true },
+    { name: 'second game', reach: again, then: turn, size: [640, 400], plain: true }
   ]
 ]
 
-// Everything that changes with the clock is not part of the picture.
-const style = `.top, .bottom-ui, #marks, #incident, #tip, #balance, #effects { visibility: hidden !important }
+// Everything that changes with the clock is not part of the picture. The ending
+// would hide most of the room.
+const style = `.top, .bottom-ui, #marks, #incident, #tip, #balance, #effects, #ending { visibility: hidden !important }
   * { animation: none !important; transition: none !important }`
 
 async function open(test, { browser, base }) {
@@ -218,8 +282,9 @@ async function open(test, { browser, base }) {
 async function compare(test, round) {
   const { page } = test
   const label = `${test.name}, ${round}`
-  // The first frame after a loss builds all shaders again. Give it time.
-  const end = Date.now() + 15000
+  // The first frame after a loss builds all shaders again, and a visitor who has
+  // waited for long moves for two seconds. Give it time.
+  const end = Date.now() + 40000
   let same = false, changes
   while (!same && Date.now() < end) {
     await page.evaluate(() => window.settle())
@@ -230,18 +295,21 @@ async function compare(test, round) {
   assert.ok(same, label + ': the screen does not show the same picture')
   assert.equal(await page.evaluate(() => window.leftovers()), 0, label + ': old pictures pile up')
   assert.deepEqual(test.errors, [], label)
+  // It is over then: no more painting, and a fast device still counts as one.
+  const paints = await page.evaluate(() => window.paints)
+  await page.evaluate(() => window.settle())
+  assert.equal(await page.evaluate(() => window.paints), paints, label + ': paints again and again')
+  assert.equal(await page.locator('#room').isHidden(), !!test.phone, label + ': wrong way of drawing')
 }
 
 const everywhere = (tests, act) => Promise.all(tests.map(test => act(test.page)))
 
 // The graphics process of the browser dies, and with it the memory of its pages.
 async function crash(tests, { browser }) {
-  const away = tests.filter(test => test.away)
-  await everywhere(away, page => page.evaluate(() => window.cover(true)))
+  for (const { page } of tests) await page.evaluate(() => { window.returned = 0 })
   const all = await browser.newBrowserCDPSession()
   await all.send('Browser.crashGpuProcess').catch(() => {}) // It cannot answer.
   await everywhere(tests, page => page.waitForFunction(() => window.returned === 1, null, { polling: 100 }))
-  await everywhere(away, page => page.evaluate(() => window.cover(false)))
 }
 
 const rounds = [
@@ -253,11 +321,14 @@ const rounds = [
 async function run(tests) {
   const session = await harness()
   const { engine, close } = session
+  const cover = hidden => everywhere(tests.filter(test => test.away), page => page.evaluate(hidden => window.cover(hidden), hidden))
   try {
     await Promise.all(tests.map(test => open(test, session)))
     for (const [round, happen] of rounds) {
       if (happen === crash && engine !== 'chromium') continue
+      await cover(true)
       await happen(tests, session)
+      await cover(false)
       await Promise.all(tests.map(test => compare(test, round)))
       for (const { name } of tests) console.log(engine, name.padEnd(20), round)
     }

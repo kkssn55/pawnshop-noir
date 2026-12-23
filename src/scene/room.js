@@ -115,7 +115,7 @@ export class Counter {
     this.camera.updateMatrixWorld()
     for (const node of [...this.visitor.children, ...this.focus.children]) disposeObject(node)
     this.pivot = group(this.focus)
-    this.cat = this.scale = this.chain = null
+    this.cat = this.scale = this.chain = this.deal = null
     this.marks = []
     this.zoom = 1
     this.uv = 0
@@ -202,8 +202,9 @@ export class Counter {
     this.reveal = Math.min(1, this.reveal + dt / 1.18)
   }
 
-  showScale() {
+  showScale(balance) {
     this.clear()
+    this.deal = balance
     this.renderer.domElement.dataset.item = 'scale'
     return this.install(['boss', 'scale', ...GOODS], (boss, scale, ...goods) => {
       this.addCustomer(3, boss)
@@ -300,6 +301,8 @@ export class Counter {
 
   render(t, balance, dragging) {
     if (this.torn) this.mend()
+    // Behind the ending the scale stands as the deal left it.
+    this.deal = balance ||= this.deal
     const act = this.reaction
     const age = act ? act.time / act.duration : 0
     const pose = act && this.economy ? age < .58 ? .23 : .81 : age

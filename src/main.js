@@ -281,7 +281,7 @@ class Game {
     this.hud.close()
     this.hud.tip.hidden = true
     this.balance = new Balance()
-    this.loadScene(this.counter.showScale())
+    this.loadScene(this.counter.showScale(this.balance))
     this.counter.reveal = this.motion.matches ? 1 : 0
     this.sound.play('wood')
     this.draw()
@@ -702,6 +702,8 @@ class Game {
 
   paint() {
     const { counter, motion, elapsed } = this
+    // To paint everything again takes a while, on a fast device as well.
+    if (counter.torn) this.slowFrames = 0
     const points = counter.render(motion.matches || counter.economy ? 0 : elapsed,
       this.balance, this.inspection.pointers.size > 0)
     // The rain comes second, because render() finds out when it was lost.
