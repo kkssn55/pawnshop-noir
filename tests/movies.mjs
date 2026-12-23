@@ -178,11 +178,15 @@ async function run(name) {
         const firstTwo = await page.evaluate(() => window.cutscenes.plays.slice(0, 2).map(p => p.muted))
         assert.deepEqual(firstTwo, [false, true])
       }
+      // A tap and a screenshot hold the page up for as long as 0.2 s. Do both in
+      // the middle of a line, where they cannot make the next one late.
+      const [first] = subtitles[id]
+      await page.waitForFunction(at => document.querySelector('#cinema video')?.currentTime > at, first.in + .5)
       await click('film-sound')
       assert.equal(await video.evaluate(v => v.muted), !initial)
       if (name !== 'hook' || id !== 'teaser') await click('film-sound')
-      await page.waitForFunction(() => document.querySelector('#cinema video')?.currentTime > .75)
       await shot(id)
+      assert.ok(await video.evaluate(v => v.currentTime) < first.out - .3, 'the screenshot took too long')
       if (name === 'marked' && id === 'marked') {
         await page.waitForFunction(() => document.querySelector('#cinema video')?.src.startsWith('blob:') &&
           document.querySelector('#cinema video').currentTime > window.cutscenes.stopped + .5)
