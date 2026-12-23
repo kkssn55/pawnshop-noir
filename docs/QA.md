@@ -2,6 +2,13 @@
 
 v2.1 기준점은 [e083bec](https://github.com/kkssn55/pawnshop-noir/commit/e083bec92019be4a48ebb0f6846c44acb9508bb6)입니다. [c3a5d93](https://github.com/kkssn55/pawnshop-noir/commit/c3a5d9304b3cad0f75e275322dad346cf5f59697)의 엔딩과 티저 파일 8개를 그대로 사용했습니다. [v3 감정·협상 구현](https://github.com/kkssn55/pawnshop-noir/commit/2d74b3a65acd26e3bcc6e5b3ac91b68bca33b2b9) 위에 [영상과 패키징 변경](https://github.com/kkssn55/pawnshop-noir/commit/8fd7d0a46851d7690add52649f0039845e53a9af)을 적용한 빌드입니다. [v2.1 당시 기록](https://github.com/kkssn55/pawnshop-noir/blob/e083bec92019be4a48ebb0f6846c44acb9508bb6/docs/QA.md)도 확인할 수 있습니다.
 
+## v3.0.4 시작, 움직임, 소리
+
+- “카운터 준비 중…”에서 끝나지 않던 문제를 고쳤습니다. 모델 해독기가 실패하면 바로, 응답이 없으면 10초 뒤에 코드로 만든 모델로 시작합니다. Safari에서 이미지 하나가 응답하지 않으면 5초 뒤에 그 모델만 바꿉니다. 실패한 해독기는 다음 모델에서 새로 시작하고, 늦게 답한 해독기는 다음 방문부터 다시 씁니다. 제목 화면에서 휴대폰이 3D 화면을 회수해도 카운터가 열립니다. [시작 검사](../tests/start.mjs)로 12가지 경우를 확인했으며, 이전 버전은 그중 9가지에서 카운터를 제대로 열지 못했습니다.
+- 프레임을 최대 절반까지 건너뛰던 문제를 고쳤습니다. 100Hz까지는 화면이 바뀔 때마다 그리고, 120Hz와 144Hz에서는 두 번에 한 번씩 고르게 그립니다. 90Hz를 계속 따라가지 못하는 기기에서는 간격이 들쭉날쭉하지 않도록 10초 안에 초당 45번으로 낮추고, 다음 게임에서 다시 90번으로 시작합니다. [주사율 검사](../tests/pacing.mjs)는 30~240Hz의 10가지 화면에 정확한 시계, 1ms 단위 시계, 늦은 호출을 조합하고, 한 장면을 그리는 데 14, 15, 19ms가 걸리는 90Hz 기기를 더해 간격이 일정한지 확인합니다. 시계가 1ms 단위인 WebKitGTK 2.52.6에서 5초 동안 실제로 그린 프레임은 화면 갱신 249번 중 134번에서 244번 중 244번으로 늘었습니다.
+- 브라우저가 소리를 한 번 거부하면 새로고침할 때까지 무음이던 문제를 고쳤습니다. 5초 동안 응답이 없는 것도 거부로 봅니다. 거부되면 소리 버튼이 꺼진 모양으로 바뀌고, 다음 입력이나 소리 버튼에서 다시 시도합니다. 통화가 끝난 뒤 소리 버튼을 먼저 눌러도 음소거되지 않고 소리가 돌아옵니다. [소리 검사](../tests/sound.mjs)로 계속되는 거부와 무응답, 한 번 거부된 뒤의 회복, 버튼으로 다시 켜기를 확인했습니다. 통화로 중단된 동안의 효과음이 끝난 뒤 한꺼번에 울리지 않는지도 봅니다. WebKitGTK에서 출력 장치를 숨겨 실제로 거부시킨 뒤 60번 더 시도해도 오류가 없었습니다.
+- 위 검사들은 Chromium 159와 WebKitGTK 2.52.6에서 했습니다. 느린 기기와 통화, Safari의 응답 없는 이미지는 브라우저 안에서 모의했으며, iPhone과 Android 실기는 포함하지 않았습니다.
+
 ## v3.0.3 영상 자막
 
 - 상자에 담긴 작은 명조체 자막을 콘솔 게임식으로 바꿨습니다. 고딕체 글자에 외곽선을 두르고, 화자 이름을 하늘색으로 구분하며, 줄이 바뀔 때 0.24초 동안 신호가 튀는 효과를 냅니다. 동작 줄이기를 켜면 이 효과가 나오지 않습니다.
@@ -150,6 +157,9 @@ MOTION=1 node tests/scans.mjs
 IPHONE=1 MOTION=1 CAPTURE=test-results/iphone-scans node tests/scans.mjs
 node tests/audio.mjs
 BROWSER=webkit node tests/audio.mjs
+node tests/sound.mjs
+node tests/pacing.mjs
+node tests/start.mjs
 node tests/loading.mjs
 node tests/reload.mjs
 

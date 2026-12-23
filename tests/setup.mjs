@@ -3,13 +3,13 @@ import { once } from 'node:events'
 import { chromium, webkit, firefox } from 'playwright'
 import { serve } from '../tools/serve.mjs'
 
-export async function harness(engine = process.env.BROWSER || 'chromium', modelDirectory) {
+export async function harness(engine = process.env.BROWSER || 'chromium', modelDirectory, flags = []) {
   const driver = { chromium, firefox, webkit }[engine]
   const browser = await driver.launch({
     executablePath: process.env.BROWSER_BIN ||
       (engine === 'chromium' && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : driver.executablePath()),
     headless: process.env.HEADLESS !== 'false',
-    args: engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : []
+    args: engine === 'chromium' ? ['--enable-unsafe-swiftshader', ...flags] : []
   })
   let server, base = process.env.GAME_URL
   // file:// tests run with no HTTP server at all.

@@ -1,6 +1,6 @@
 // Browser-only test entry point, never included in the playable bundle.
 import * as T from 'three'
-import { Counter } from '../src/scene/room.js'
+import { Counter, createRenderer } from '../src/scene/room.js'
 import { Balance, GOODS } from '../src/game/balance.js'
 import { pools } from '../src/game/catalog.js'
 
@@ -10,7 +10,7 @@ document.getElementById('game').dataset.phase = 'inspect'
 for (const el of document.querySelectorAll('#board > :not(#play, #district, .vignette, .shade)')) el.hidden = true
 const scene = document.getElementById('scene')
 if (getComputedStyle(scene).visibility !== 'visible' || !scene.clientWidth) throw Error('Hidden WebGL canvas')
-const counter = new Counter(scene, document.getElementById('room'))
+const counter = new Counter(createRenderer(scene), document.getElementById('room'))
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 const ms = () => performance.now()
 const describe = root => {

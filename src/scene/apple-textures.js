@@ -1,5 +1,6 @@
 import { DataTexture } from 'three'
 import { GOODS } from '../game/balance.js'
+import { within } from './patience.js'
 
 // WebKit can accept an ImageBitmap upload without a GL error and sample black
 // for every channel. A black normal map plus zero roughness looks like chrome.
@@ -7,12 +8,20 @@ import { GOODS } from '../game/balance.js'
 // Keep GLTFLoader in charge of UVs, colour space, filtering and texture reuse.
 let decoded = Promise.resolve()
 
+// Older Safari never answers for an image that it fails to decode. The queue
+// would wait for it, and so would every later model. Wait once. After that rely
+// on the load event, which always comes, and let drawImage() decode.
+let mute = false
+const ready = image => mute
+  ? new Promise((resolve, reject) => Object.assign(image, { onload: resolve, onerror: reject }))
+  : within(5, image.decode(), () => { mute = true })
+
 async function pixels(url, maxSide) {
   const image = new Image()
   const canvas = document.createElement('canvas')
   try {
     image.src = url
-    await image.decode()
+    await ready(image)
     const factor = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight))
     const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * factor))
     const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * factor))

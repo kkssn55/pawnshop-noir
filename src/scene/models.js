@@ -9,6 +9,40 @@ import slots from '../slots.json'
 import { GOODS } from '../game/balance.js'
 import { calibrate, calibratedProbe, repairTangents } from './tripo.js'
 import { useAppleTextures, hasScanColors } from './apple-textures.js'
+import { within } from './patience.js'
+
+// Three.js never hears of a decoder that fails to start and would wait for it
+// forever. That happens without WebAssembly, under a strict content policy or
+// when a phone runs out of memory. Report it, so that the waiting models can
+// give way to the built-in ones.
+class Decoder extends DRACOLoader {
+  failed = new Promise((_, reject) => { this.fail = reject })
+
+  async _getWorker(...task) {
+    const worker = await super._getWorker(...task)
+    worker.onerror = event => {
+      event.preventDefault()
+      this.fail(event)
+    }
+    return worker
+  }
+
+  // Silence proves nothing, a slow phone may still answer. Until it does, the
+  // next models do not wait for it.
+  decodeGeometry(...task) {
+    if (this.overdue) return Promise.reject(new Error('Still no answer'))
+    const answer = super.decodeGeometry(...task)
+    const late = () => {
+      const over = () => { this.overdue = false }
+      this.overdue = true
+      answer.then(over, over)
+    }
+    return Promise.race([this.failed, within(10, answer, late)])
+  }
+}
+
+// A failed promise inside the worker is silent. Turn it into an error event.
+const alarm = "addEventListener('unhandledrejection', event => { throw event.reason })\n"
 
 let draco
 function decoder() {
@@ -17,24 +51,33 @@ function decoder() {
   const urls = new Map()
   manager.setURLModifier(path => {
     if (!urls.has(path)) {
-      const data = path.endsWith('wasm') ? dracoWasm : dracoWrapper
-      urls.set(path, URL.createObjectURL(new Blob([data])))
+      const data = path.endsWith('wasm') ? [dracoWasm] : [alarm, dracoWrapper]
+      urls.set(path, URL.createObjectURL(new Blob(data)))
     }
     return urls.get(path)
   })
+  const release = () => {
+    for (const url of urls.values()) URL.revokeObjectURL(url)
+    urls.clear()
+  }
   // Prime the embedded decoder before GLTFLoader starts any image work.
   // Safari can revoke blob access during navigation. Avoid starting new
   // decoder workers for a model whose textures have already been cancelled.
-  const loader = new DRACOLoader(manager).setWorkerLimit(2)
-  draco = new Promise((resolve, reject) => {
+  const loader = new Decoder(manager).setWorkerLimit(2)
+  // One failure is not final. The next model starts over with a new decoder.
+  loader.failed.catch(() => {
+    release()
+    loader.dispose()
+    draco = null
+  })
+  draco = Promise.race([loader.failed, new Promise(resolve => {
     manager.onLoad = () => {
-      for (const url of urls.values()) URL.revokeObjectURL(url)
-      urls.clear()
+      release()
       resolve(loader)
     }
-    manager.onError = reject
+    manager.onError = loader.fail
     loader.preload()
-  })
+  })])
   return draco
 }
 

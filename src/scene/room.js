@@ -25,9 +25,12 @@ function light(scene, color, intensity, x, y, z) {
   return sun
 }
 
+export const createRenderer = canvas =>
+  new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+
 export class Counter {
-  constructor(canvas, background) {
-    this.renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  constructor(renderer, background) {
+    this.renderer = renderer
     this.renderer.autoClear = false
     this.renderer.setClearColor(0x000000, 0)
     this.background = background
@@ -36,7 +39,7 @@ export class Counter {
     const label = gl.getParameter(gl.RENDERER)
     const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
     this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
-    canvas.addEventListener('webglcontextrestored', () => this.invalidate())
+    renderer.domElement.addEventListener('webglcontextrestored', () => this.invalidate())
     this.env = reflectionMap()
     this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
     this.camera.position.z = 24

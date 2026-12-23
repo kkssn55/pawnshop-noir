@@ -2,20 +2,31 @@ import { jazz } from './jazz.js'
 
 // Entire soundtrack synthesized locally. Nothing starts before a user gesture.
 export class Sound {
-  constructor(muted, onUnavailable) {
-    this.onUnavailable = onUnavailable
+  constructor(muted, onChange = () => {}) {
+    this.onChange = onChange
     this.muted = muted
     this.ctx = null
     this.paused = false
-    this.pending = []
+    this.missed = null
   }
+
+  // What the button shows. A refused start turns it off as well, without
+  // changing what the player chose.
+  get on() { return !this.muted && !this.refused && !this.unavailable }
+
+  // The clock of any other context stands still. Everything scheduled on it
+  // would sound at once when it goes on, for example after a phone call.
+  get running() { return this.ctx?.state === 'running' }
 
   unlock() {
     if (this.muted || this.paused || this.unavailable) return
     try {
       if (!this.ctx) {
         const Audio = window.AudioContext || window.webkitAudioContext
-        if (!Audio) return this.silent()
+        if (!Audio) {
+          this.unavailable = true
+          return this.onChange()
+        }
         const ctx = this.ctx = new Audio()
         this.main = ctx.createGain()
         this.main.gain.value = 0.52
@@ -37,31 +48,43 @@ export class Sound {
         source.start()
         const schedule = jazz(ctx, this.main, noise)
         const fill = () => {
-          if (!this.muted && !this.paused && this.ctx?.state === 'running') {
-            try { schedule() } catch { this.silent() }
+          if (!this.muted && !this.paused && ctx.state === 'running') {
+            try { schedule() } catch { this.settle(ctx, true) }
           }
         }
         this.bandTimer = setInterval(fill, 350)
         fill()
-        this.pending.forEach(sound => this.play(sound))
-        this.pending = []
       }
-      if (this.ctx && ['suspended', 'interrupted'].includes(this.ctx.state)) {
-        this.ctx.resume()?.catch(() => this.silent())
-      }
+      const { ctx } = this
+      if (this.running) return this.settle(ctx, false)
+      // An iPhone can leave a start unanswered. That is a refusal as well.
+      this.deadline ??= setTimeout(() => this.settle(ctx, true), 5000)
+      ctx.resume()?.then(() => this.settle(ctx, false), () => this.settle(ctx, true))
     } catch {
-      this.silent()
+      this.settle(this.ctx, true)
     }
   }
 
-  silent() {
-    clearInterval(this.bandTimer)
-    this.pending.length = 0
-    try { this.main?.disconnect() } catch { /* Audio session ended. */ }
-    try { this.ctx?.close()?.catch(() => {}) } catch { /* Already closed. */ }
-    this.ctx = null
-    this.unavailable = true
-    this.onUnavailable?.()
+  // A phone call or another app can keep the speaker for a while. Drop the
+  // refused context, so that the next gesture starts over with a new one.
+  // The answer can arrive after that has already happened.
+  settle(ctx, refused) {
+    if (ctx !== this.ctx) return
+    const { missed } = this
+    this.missed = null
+    this.deadline = clearTimeout(this.deadline)
+    if (refused) {
+      clearInterval(this.bandTimer)
+      try { this.main?.disconnect() } catch { /* Audio session ended. */ }
+      try { ctx?.close()?.catch(() => {}) } catch { /* Already closed. */ }
+      this.ctx = null
+    }
+    if (refused !== !!this.refused) {
+      this.refused = refused
+      this.onChange()
+    }
+    // The tap that starts the speaker is over before the speaker is ready.
+    if (!refused && missed && performance.now() - missed.at < 2000) this.play(missed.sound, missed.streak)
   }
 
   setMuted(muted) {
@@ -72,6 +95,7 @@ export class Sound {
 
   pause(hidden) {
     this.paused = hidden
+    this.deadline = clearTimeout(this.deadline)
     if (!this.ctx) return
     if (!hidden && !this.muted) return this.unlock()
     try { this.ctx.suspend()?.catch(() => {}) } catch { /* Already interrupted. */ }
@@ -110,7 +134,7 @@ export class Sound {
   }
 
   heartbeat(pressure) {
-    if (!this.ctx || this.muted || this.paused) return
+    if (!this.running || this.muted || this.paused) return
     const gain = 0.08 + pressure ** 2 * 0.38
     this.tone(113, 47, 0, 0.223, gain)
     this.tone(134, 53, 0.15, 0.166, gain * 0.7)
@@ -119,10 +143,7 @@ export class Sound {
 
   play(sound, streak = 0) {
     if (this.muted || this.paused || this.unavailable) return
-    if (!this.ctx) {
-      if (sound === 'wood' && !this.pending.length) this.pending.push(sound)
-      return
-    }
+    if (!this.running) return void (this.missed = { sound, streak, at: performance.now() })
     switch (sound) {
       case 'light':
         this.hit(3400, 0, 0.057, 0.54)

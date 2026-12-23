@@ -1,4 +1,4 @@
-import { Counter } from './scene/room.js'
+import { Counter, createRenderer } from './scene/room.js'
 import { prepareModels } from './scene/models.js'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
@@ -17,10 +17,11 @@ const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3)
 const now = () => performance.now()
 
 class Game {
-  constructor() {
+  constructor(renderer) {
+    this.renderer = renderer
     this.hud = new HUD(initialLanguage(navigator.language))
     this.scaleUI = new BalanceView(this.hud)
-    this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
+    this.sound = new Sound(preference('muted') === 'true', () => this.showSound())
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
     this.display = new Display(() => this.resize())
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -33,12 +34,12 @@ class Game {
       this.hud.playGuide(this.display.ios, this.display.installed)
       preference('play-guide', 'seen')
     }
-    requestAnimationFrame(() => this.frame())
+    requestAnimationFrame(time => this.frame(time))
   }
 
   layoutCounter() {
     if (this.counter) return
-    this.counter = new Counter($('scene'), $('room'))
+    this.counter = new Counter(this.renderer, $('room'))
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
     const ledger = this.hud.ledger
@@ -71,6 +72,10 @@ class Game {
     for (const type of ['pointerdown', 'touchend', 'pointerup', 'keydown', 'click']) {
       document.addEventListener(type, event => {
         if (type === 'pointerdown' && event.pointerType !== 'mouse') return
+        // The sound button acts on what it shows. Starting the sound here on
+        // the way down would let the click that follows turn it off again.
+        const press = !event.key || ['Enter', ' '].includes(event.key)
+        if (press && event.target.closest?.('#sound')) return
         this.sound.unlock()
       }, { capture: true, passive: true })
     }
@@ -118,6 +123,10 @@ class Game {
   }
 
   restart() {
+    // Draw every refresh up to 100 Hz. Faster screens skip evenly, so 120 Hz
+    // gets 60 frames. The limit has to stay clear of any refresh interval.
+    this.spacing = 0.0092
+    this.uneven = this.lastStep = 0
     this.cancelDrag()
     this.bench?.close(this.session)
     this.counter?.clear()
@@ -165,7 +174,7 @@ class Game {
   }
 
   draw() {
-    this.hud.draw(this.session, this.sound.muted, this.uv)
+    this.hud.draw(this.session, !this.sound.on, this.uv)
   }
 
   finishArrival() {
@@ -181,7 +190,11 @@ class Game {
   setMuted(muted) {
     this.sound.setMuted(muted)
     preference('muted', String(muted))
-    this.hud.sound(muted)
+    this.showSound()
+  }
+
+  showSound() {
+    this.hud.sound(!this.sound.on, this.sound.unavailable)
   }
 
   setUV(uv) {
@@ -230,7 +243,7 @@ class Game {
     const outcome = s.callOut(hud.inquiry.index, hud.inquiry.id)
     if (!outcome) return
     hud.close()
-    hud.header(s, sound.muted)
+    hud.header(s, !sound.on)
     this.lastClock = this.lastFrame = now()
     if (s.rushed) return this.expire()
     hud.speak(s)
@@ -439,7 +452,9 @@ class Game {
         hud.tip.hidden = true
         return
       case 'sound':
-        this.setMuted(!sound.muted)
+        // After a phone call the sound can be on and still not be heard. The
+        // first press brings it back then, only the next one mutes.
+        this.setMuted(sound.on && (sound.running || !sound.ctx))
         sound.play('light')
         return
       case 'menu':
@@ -685,18 +700,29 @@ class Game {
     e.preventDefault()
   }
 
-  frame() {
-    requestAnimationFrame(() => this.frame())
-    const clock = now()
-    const dt = (clock - this.lastFrame) / 1000
+  // Pace by the time that the browser passes, not by the moment of this call,
+  // which drifts by milliseconds. Chrome and Firefox pass the time of the
+  // refresh. Safari passes the start of its update in whole milliseconds. That
+  // is even enough for the 60 frames a second that it offers.
+  frame(time) {
+    requestAnimationFrame(next => this.frame(next))
+    const dt = (time - this.lastFrame) / 1000
     const { counter, session: s, hud } = this
     if (document.hidden || this.cinema.active ||
         hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
-      this.lastClock = this.lastFrame = clock
+      this.lastFrame = time
+      this.lastClock = now()
       return
     }
-    if (dt < 1 / 62) return
-    this.lastFrame = clock
+    if (dt < this.spacing) return
+    this.lastFrame = time
+    // A 90 Hz phone that cannot keep up jumps between 11 and 22 ms. If that
+    // goes on for seconds, every second refresh looks steadier. This does not
+    // concern 60, 75 and 120 Hz.
+    const jump = Math.min(dt, this.lastStep) < 0.0128 && Math.max(dt, this.lastStep) > 0.018
+    this.uneven = Math.max(0, this.uneven + (jump ? 2 : -1))
+    this.lastStep = dt
+    if (this.uneven > 300) this.spacing = 0.0128
     this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
     if (this.slowFrames >= 6) counter.economy = true
     const reduced = this.motion.matches || counter.economy
@@ -737,10 +763,13 @@ class Game {
   }
 }
 
-if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
-  alpha: true, antialias: true, powerPreference: 'high-performance'
-})) {
-  new Game()
-} else {
+// Create the renderer with the page, not with the first visitor. A phone can
+// take the 3D context away behind the title, and gives it back only if somebody
+// already listens for that. Three.js does so from the start.
+let renderer
+try {
+  renderer = createRenderer($('scene'))
+} catch {
   $('unsupported').hidden = false
 }
+if (renderer) new Game(renderer)

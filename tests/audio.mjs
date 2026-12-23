@@ -19,6 +19,8 @@ try {
     function setup(seconds) {
       const sound = new Sound(false)
       const ctx = sound.ctx = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate)
+      // The game waits for a running context. This one runs only once it renders.
+      Object.defineProperty(ctx, 'state', { value: 'running', writable: true })
       sound.main = ctx.createGain()
       sound.main.gain.value = .52
       sound.main.connect(ctx.destination)
@@ -34,10 +36,15 @@ try {
       return loudest
     }
     for (const name of ['light', 'uv', 'magnet', 'acid', 'clue', 'miss', 'impact', 'stamp', 'combo',
-      'heartbeat', 'muted']) {
+      'heartbeat', 'muted', 'interrupted']) {
       const sound = setup(1.7)
       if (name === 'muted') {
         sound.setMuted(true)
+        sound.play('impact')
+        sound.heartbeat(1)
+      } else if (name === 'interrupted') {
+        // A phone call stops the clock. Sounds must not collect until it ends.
+        sound.ctx.state = 'interrupted'
         sound.play('impact')
         sound.heartbeat(1)
       } else if (name === 'heartbeat') sound.heartbeat(1)
@@ -71,7 +78,7 @@ try {
     return { levels, pitches: pitches.filter((_, i) => i % 2 === 0), quietest, loudest: peak(music) }
   })
   for (const [key, level] of Object.entries(rendered.levels)) {
-    if (key === 'muted') assert.equal(level, 0)
+    if (['muted', 'interrupted'].includes(key)) assert.equal(level, 0)
     else assert.ok(level > .001 && level < 1, `${key}: ${level}`)
   }
   assert.ok(rendered.pitches.every((x, i, arr) => !i || x > arr[i - 1]))
@@ -111,7 +118,7 @@ try {
   assert.equal(await page.evaluate(() => window.started), 1)
   await page.goto(base + '?fail')
   await page.click('#menu')
-  await page.waitForSelector('#sound:disabled')
+  await page.waitForSelector('#sound:enabled[aria-pressed=false]')
   await page.click('[data-action=close]')
   await page.click('[data-action=start]')
   await page.waitForSelector('#game[data-phase=intro]')
