@@ -20,8 +20,11 @@ async function run(name) {
   const failure = name === 'failure'
   const interrupted = name === 'interrupted'
   const ending = failure || interrupted || name === 'skip' ? 'marked' : name
+  // An iPhone has nine pixels for one of the page. Without a graphics chip, this
+  // machine takes up to 0.2 s to paint a line with them, and that would count as
+  // a late subtitle. One is enough here, as in layout.mjs.
   const context = await browser.newContext({
-    ...(mobile ? devices['iPhone 15'] : {}), viewport, locale: mobile ? 'ko-KR' : 'en-US'
+    ...(mobile ? devices['iPhone 15'] : {}), deviceScaleFactor: 1, viewport, locale: mobile ? 'ko-KR' : 'en-US'
   })
   // No response at all. In one run the player skips immediately, in
   // the other they wait for the poster to transition automatically.
@@ -44,7 +47,7 @@ async function run(name) {
     const url = new URL(r.url())
     if (url.pathname.includes('/assets/video/')) seen.add(url.pathname.split('/').pop())
   })
-  await page.addInitScript(deny => {
+  await page.addInitScript(({ deny, stop }) => {
     window.cutscenes = { plays: [], ends: [], fades: [], transitions: [], lines: [] }
     // Log each subtitle against the film's own clock, not the wall clock.
     let line = ''
@@ -76,8 +79,18 @@ async function run(name) {
       }
       return play.apply(this, args)
     }
+    // Some decoders stop although the whole clip is there. A new source starts
+    // at the normal speed again.
+    if (stop) document.addEventListener('timeupdate', function halt({ target: video }) {
+      const { buffered, currentTime, duration } = video
+      if (video.parentNode?.dataset.film !== stop || currentTime < 1 || !buffered.length || buffered.end(buffered.length - 1) < duration - .1) return
+      document.removeEventListener('timeupdate', halt, true)
+      window.cutscenes.stopped = currentTime
+      video.playbackRate = 0
+      video.dispatchEvent(new Event('waiting'))
+    }, true)
     document.addEventListener('ended', e => window.cutscenes.ends.push(e.target.parentNode.dataset.film), true)
-  }, name === 'hook')
+  }, { deny: name === 'hook', stop: name === 'marked' && 'marked' })
   const el = selector => page.locator(selector).first()
   const press = async selector => mobile ? el(selector).tap() : el(selector).click()
   const click = action => press(`[data-action="${action}"]:visible`)
@@ -155,7 +168,6 @@ async function run(name) {
       await page.waitForSelector('#cinema[data-state=playing]', { timeout: 6500 })
       assert.equal(await video.evaluate(v => v.muted), initial)
       assert.equal(await audio.getAttribute('aria-pressed'), String(!initial))
-      assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight]), [1280, 720])
       if (name === 'hook' && id === 'teaser') {
         const firstTwo = await page.evaluate(() => window.cutscenes.plays.slice(0, 2).map(p => p.muted))
         assert.deepEqual(firstTwo, [false, true])
@@ -164,7 +176,14 @@ async function run(name) {
       assert.equal(await video.evaluate(v => v.muted), !initial)
       if (name !== 'hook' || id !== 'teaser') await click('film-sound')
       await page.waitForFunction(() => document.querySelector('#cinema video')?.currentTime > .75)
+      // The WebKit of this machine can stop within the first frames. The player
+      // then opens the clip once more, and has no picture at that moment.
+      assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight]), [1280, 720])
       await shot(id)
+      if (name === 'marked' && id === 'marked') {
+        await page.waitForFunction(() => document.querySelector('#cinema video')?.src.startsWith('blob:') &&
+          document.querySelector('#cinema video').currentTime > window.cutscenes.stopped + .5)
+      }
       if (skip) await click('skip-film')
       status = skip ? 'skipped' : 'ended'
     }

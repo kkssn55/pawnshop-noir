@@ -928,8 +928,10 @@ blockquote b { color: var(--gold); margin-right: .87em }
   #dialogue p { font-size: .99em; line-height: 1.43 }
   .gestures button { font-size: .95em }
   #gaze, .balance-title { padding-inline: .55em; font-size: .93em }
-  .balance-title .overline { letter-spacing: .02em; gap: .28em; white-space: nowrap }
   .clock { gap: .24em }
+}
+@container game (max-width: 730px) {
+  .balance-title .overline { letter-spacing: .02em; gap: .28em; white-space: nowrap }
 }
 @container game (max-aspect-ratio: 11/10) and (max-height: 700px) {
   #ledger:not(.settled) { padding-block: .69em; bottom: calc(var(--bottom) + 6.95em) }

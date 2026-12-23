@@ -7,7 +7,7 @@ import { bundle } from '../tools/build.mjs'
 import { diagnostics, harness } from './setup.mjs'
 import { inspect, night, phase, press, stage, turn, weighing } from './stage.mjs'
 
-function prepare() {
+function prepare(engine) {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   const { getContext } = HTMLCanvasElement.prototype
   const papers = new Set(), context = canvas => getContext.call(canvas, '2d')
@@ -25,6 +25,10 @@ function prepare() {
   HTMLCanvasElement.prototype.getContext = function (type, ...options) {
     if (type === '2d') papers.add(this)
     else this.addEventListener('webglcontextrestored', back)
+    // WebKit leaves the graphics chip once a page has read a canvas, and rounds
+    // some pixels the other way from then on. It has to know from the beginning
+    // that this test reads, or the first painting could not be compared.
+    if (type === '2d' && engine === 'webkit') return getContext.call(this, type, { ...options[0], willReadFrequently: true })
     return getContext.call(this, type, ...options)
   }
   const scene = () => document.getElementById('scene')
@@ -185,14 +189,16 @@ const groups = [
 const style = `.top, .bottom-ui, #marks, #incident, #tip, #balance, #effects, #ending { visibility: hidden !important }
   * { animation: none !important; transition: none !important }`
 
-async function open(test, { browser, base }) {
+async function open(test, { engine, browser, base }) {
   const [width, height] = test.size
   const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', reducedMotion: 'reduce' })
   const page = test.page = await context.newPage()
   test.errors = test.plain ? [] : diagnostics(page).errors
   page.on('pageerror', error => test.errors.push(error.message))
+  // Chrome only warns when the game uses something that a lost context took away.
+  page.on('console', message => { if (message.text().includes('INVALID_')) test.errors.push(message.text()) })
   await page.addInitScript(stage, test)
-  await page.addInitScript(prepare)
+  await page.addInitScript(prepare, engine)
   if (test.plain) await page.route('**/*.glb', route => route.abort())
   await page.goto(base + '?lots=' + (test.lots || 'watch,jewel_box,chalice'))
   await page.locator('[data-action=start]').evaluate(button => {
@@ -304,7 +310,7 @@ async function gallery() {
   try {
     const page = await browser.newPage()
     await page.addInitScript(stage, {})
-    await page.addInitScript(prepare)
+    await page.addInitScript(prepare, engine)
     await page.route('**/game.min.js*', route => route.fulfill({ contentType: 'text/javascript', body: script.text }))
     await page.goto(base)
     const pictures = await page.evaluate(() => window.remember())

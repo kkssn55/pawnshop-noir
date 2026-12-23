@@ -28,9 +28,9 @@ const check = async (slot, width, height, mode) => {
     for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve))
     const buttonRects = []
     const root = document.getElementById('game')
-    const selector = mode === 'kit'
-      ? '.probe,.sample,[data-action=put-away],.lights button'
-      : '.statement,.ask,[data-action=offer],.lights button,.gestures button'
+    const selector = '.settings > button,.lights button,' + (mode === 'kit'
+      ? '.probe,.sample,[data-action=put-away],[data-action=apply-tool]'
+      : '.statement,.ask,[data-action=offer],.gestures button')
     for (const button of root.querySelectorAll(selector)) {
       const { x, y, width, height } = button.getBoundingClientRect()
       const top = document.elementFromPoint(x + width / 2, y + height / 2)
@@ -47,7 +47,7 @@ const check = async (slot, width, height, mode) => {
   }, mode)
   const key = `${slot}-${width}-${height}-${mode}`
   report.push({ key, ...stats })
-  const failed = stats.bad.length || !stats.spread || stats.controls !== (mode === 'kit' ? 11 : 12)
+  const failed = stats.bad.length || !stats.spread || stats.controls !== 15
   if (failed) {
     console.error(key, stats.controls, stats.bad.map(b => b.title + '/' + b.top))
     failures.push(key)

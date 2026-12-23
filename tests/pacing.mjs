@@ -7,6 +7,14 @@ import { diagnostics, harness } from './setup.mjs'
 const { engine, browser, base, close } = await harness()
 
 function simulate() {
+  // In Chrome the game notices that this machine draws without a graphics chip,
+  // and paints the room only when it changes. WebKit calls every one an Apple
+  // GPU. The game would paint the room for each of these ten thousand frames.
+  const { getParameter } = WebGL2RenderingContext.prototype
+  WebGL2RenderingContext.prototype.getParameter = function (name) {
+    const value = getParameter.call(this, name)
+    return value === 'Apple GPU' ? 'llvmpipe' : value
+  }
   const refresh = window.requestAnimationFrame.bind(window)
   const clock = performance.now.bind(performance)
   let waiting = [], ids = 0, simulated = null, ahead = 0, drawn = 0

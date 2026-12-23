@@ -2,6 +2,24 @@
 
 v2.1 기준점은 [e083bec](https://github.com/kkssn55/pawnshop-noir/commit/e083bec92019be4a48ebb0f6846c44acb9508bb6)입니다. [c3a5d93](https://github.com/kkssn55/pawnshop-noir/commit/c3a5d9304b3cad0f75e275322dad346cf5f59697)의 엔딩과 티저 파일 8개를 그대로 사용했습니다. [v3 감정·협상 구현](https://github.com/kkssn55/pawnshop-noir/commit/2d74b3a65acd26e3bcc6e5b3ac91b68bca33b2b9) 위에 [영상과 패키징 변경](https://github.com/kkssn55/pawnshop-noir/commit/8fd7d0a46851d7690add52649f0039845e53a9af)을 적용한 빌드입니다. [v2.1 당시 기록](https://github.com/kkssn55/pawnshop-noir/blob/e083bec92019be4a48ebb0f6846c44acb9508bb6/docs/QA.md)도 확인할 수 있습니다.
 
+## v3.0.7 WebKit 검사
+
+![WebKit의 iPhone 15 프로필로 실행한 v3.0.7의 감정, 검사 도구, 영상 자막, 비밀 거래 화면](webkit-3.0.7.jpg)
+
+- Playwright의 내려받기 서버가 막힌 환경에서도 Safari용 검사를 돌릴 수 있게 했습니다. [tools/webkit.mjs](../tools/webkit.mjs)가 Playwright의 공식 컨테이너 이미지에서 같은 버전의 WebKit 26.5를 꺼내 오고, 받은 파일을 이미지에 적힌 체크섬과 비교합니다.
+- [화면 배치](../tests/layout.mjs), [모델 표시](../tests/webkit.mjs), [재접속](../tests/reload.mjs) 검사는 고치지 않은 채로 모두 통과했습니다. 두 언어로 물건 9개를 다섯 크기에서 본 180개 화면에서 버튼이 잘리거나 가려지지 않았고, 이미지 전송이 검게 되는 상황에서도 맵 27개가 모두 RGBA로 올라갔습니다.
+- 그 뒤 고장을 심어 보니 세 가지를 놓쳐서 검사를 더 엄격하게 고쳤고, 게임은 그대로 통과했습니다. 화면 배치 검사는 도구 모음에 가려진 검사 실행 버튼을 보지 않았습니다. 이제 이 버튼과 위쪽 설정 버튼 3개까지 화면마다 버튼 15개를 확인합니다. 모델 표시 검사는 반사광이 꺼져 저울의 황동이 거의 검게 되어도 통과했습니다. 이제 털과 황동의 색이 정상의 약 70%보다 적게 남으면 실패합니다. 영상 검사는 멈춘 영상을 다시 여는 기능이 없어져도 재생기가 우연히 멈출 때만 알아챘습니다. 이제 한 회차에서 영상을 일부러 멈추고, 다시 열려 끝까지 재생되는지 두 브라우저에서 매번 확인합니다.
+- 나머지 브라우저 검사도 WebKit에서 돌리다가 게임의 결함을 하나 찾아 고쳤습니다. 기기가 그래픽 메모리를 회수하면 텍스처와 버퍼도 함께 없어지는데, Three.js가 이미 없어진 것을 나중에 다시 지우려 했습니다. WebKit은 그때마다 콘솔에 오류를 남겨, 두 번 회수된 뒤 다음 손님이 오면 92건이 쌓였습니다. 이제 남아 있는 것만 지웁니다. 실제로 해제되는 수는 이전과 같습니다. Chromium은 같은 일을 경고로만 남겨 복원 검사가 놓치고 있었습니다. 이제 두 브라우저에서 모두 실패로 처리합니다.
+- WebKit 스크린샷을 보다가 찾은 배치 결함도 고쳤습니다. iPhone 15 세로 전체 화면(390×844)을 비롯해 폭 390–430px 휴대폰과 568×320 가로 화면의 비밀 거래에서 “거래 1 / 3”이 두 줄로 꺾였습니다. Chromium에서도 같았습니다. 이제 15개 화면 크기에서 두 언어 모두 한 줄에 들어가며, 모델 표시 검사가 휴대폰 크기 5개에서 확인합니다.
+- 다음 검사는 WebKit에 맞지 않는 준비 과정 때문에 실패했습니다. 준비 과정만 고치고 통과 기준은 그대로 두었습니다.
+  - [복원](../tests/restore.mjs): WebKit은 페이지가 캔버스를 한 번 읽으면 그래픽 칩 대신 CPU로 그려서 몇 픽셀의 반올림이 달라집니다. 이제 검사가 읽는다는 사실을 처음부터 알립니다. 읽지 않고 따로 두 번 그린 그림 118장에는 원래 차이가 없었습니다.
+  - 복원, [크기 변경](../tests/resize.mjs), [주사율](../tests/pacing.mjs): WebKit은 모든 그래픽 칩을 “Apple GPU”라고 답해 느린 기기를 재현할 수 없었습니다. 이 이름만 소프트웨어 렌더러로 바꿔 전달합니다.
+  - [영상](../tests/movies.mjs)과 [자막 화면](../tests/subtitles.mjs): Linux용 WebKit의 재생기가 `ending-on-the-hook`의 첫 0.2초에서 멈추면 게임이 영상을 한 번 다시 엽니다. 그 순간에 해상도를 읽거나 영상을 멈추지 않도록 0.75초가 지난 뒤 확인합니다. 자막 화면 검사는 영상을 멈춘 채 대사를 하나씩 넘기는데, 한 편에 4.5초가 넘게 걸리면 게임이 멈춘 영상으로 보고 포스터로 바꿉니다. 이제 실제로 넘길 때처럼 바뀐 재생 위치를 게임에 알립니다. 영상 검사에서는 화면 배율을 1로 둡니다. 그래픽 칩이 없는 검사 장비가 3배 화면에 자막을 칠하는 시간(최대 약 0.2초)이 자막의 지연으로 잡혔기 때문입니다.
+- 고장을 하나씩 심은 사본 30개를 WebKit 검사가 모두 찾아냈습니다. 화면 밖으로 밀리거나 가려진 버튼, 버튼 밖으로 넘친 글자, 겹친 부위 표시, 검은 재질, 꺼진 반사광, 강제로 누운 화면, 끊긴 이미지의 재시도 누락, 없어진 텍스처의 중복 삭제, 회수나 크기 변경 뒤 다시 그리지 않는 경우, 멈춘 영상을 다시 열지 않는 경우 등입니다.
+- 직접 열기용 ZIP을 파일로 열면 WebKit이 홈 화면 설치용 `manifest.webmanifest`를 거부해 콘솔 오류 2건을 남겼고, 직접 열기 검사가 끝까지 통과하지 못했습니다. 이제 웹 서버에서 열 때만 이 파일을 연결합니다. 서버에서 연 페이지에서는 WebKit과 Chromium 모두 이전처럼 읽습니다.
+- 검사 장비에서 두 가지 한계를 확인했습니다. WebKit 두 개를 동시에 돌리면 화면이 느려져 안내창을 0.85초 안에 닫지 못할 때가 있습니다. 이전 버전도 같으며, 두 버전의 속도는 초당 24.6프레임과 24.5프레임으로 차이가 없습니다. 또 Linux용 WebKit의 화면 합성 스레드가 널 포인터 오류로 네 번 종료되었습니다. 네 번 모두 라이브러리의 같은 위치였고 한 번은 v3.0.6이었습니다. 게임의 메모리는 약 1GB로 일정했으며, 멈춘 경로는 다시 돌려 모두 통과했습니다.
+- 검사에 쓴 것은 Linux용 Playwright WebKit입니다. iPhone과는 그래픽 칩, 영상 재생기, 메모리를 회수하는 시점이 다르고 Safari의 주소 표시줄도 없습니다. iPhone과 Android 실기는 포함하지 않았습니다.
+
 ## v3.0.6 창이 열린 동안의 크기 변경
 
 - 증거 카드를 연 채 창 크기를 바꾸거나 휴대폰을 돌리면 카드 뒤의 책상, 램프, 손님, 감정품과 단서 잉크, 빗줄기가 카드를 닫을 때까지 비어 있던 문제를 고쳤습니다. 캔버스는 크기가 바뀌면 내용이 지워지는데, 창이 열린 동안에는 프레임이 쉬어 다시 그리지 않았습니다. 이제 창 뒤에서도 원래 그림을 새 크기로 한 번 그리고 다시 쉽니다.
@@ -139,6 +157,13 @@ python3 tools/package.py --update-only
 python3 tests/archives.py
 ```
 
+Playwright의 내려받기 서버가 막힌 Ubuntu에서는 WebKit을 다음과 같이 설치합니다. 실행할 때는 Chromium 경로를 지정하는 `BROWSER_BIN`을 비웁니다. 그래픽 칩이 없는 컴퓨터에서는 WebKit 검사를 한 번에 하나씩 실행합니다. 둘을 함께 돌리면 화면이 느려져 제한 시간을 넘길 수 있습니다.
+
+```sh
+node tools/webkit.mjs
+npx playwright install-deps webkit
+```
+
 아래 검사들은 기본적으로 로컬 서버를 직접 시작하고 종료합니다. 배포본을 검사할 때는 압축을 푼 폴더를 정적 서버로 열고 `GAME_URL=http://127.0.0.1:3000/`처럼 실제 포트와 마지막 슬래시를 포함해 지정합니다. `CAPTURE`는 캡처 및 결과 파일이 저장될 위치입니다.
 
 ```sh
@@ -180,6 +205,9 @@ node tests/restore.mjs
 node tests/resize.mjs
 node tests/loading.mjs
 node tests/reload.mjs
+
+# 위에서 Chromium으로만 돌린 검사를 WebKit으로 한 번 더
+for name in start restore resize pacing sound loading display; do BROWSER=webkit node tests/$name.mjs || break; done
 
 # 직접 열기용 ZIP과 작은 화면
 IPHONE=1 VIEWPORT=394x652 ROTATED=1 ACCEPT_CAUGHT=1 STORY=1 WATCH=1 SHOTS=0 RUNS=touch2 CAPTURE=test-results/turned node tests/browser.mjs

@@ -26,8 +26,25 @@ function light(scene, color, intensity, x, y, z) {
   return sun
 }
 
-export const createRenderer = canvas =>
-  new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+export function createRenderer(canvas) {
+  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  // A lost 3D context takes everything with it that was made there. Three.js
+  // still deletes those things later, for example when a visitor leaves, and
+  // Safari reports an error for each of them. Delete only what is still there.
+  const gl = renderer.getContext()
+  let made = new WeakSet()
+  canvas.addEventListener('webglcontextlost', () => { made = new WeakSet() })
+  for (const type of ['Buffer', 'Framebuffer', 'Program', 'Renderbuffer', 'Shader', 'Texture', 'VertexArray']) {
+    const create = gl['create' + type], remove = gl['delete' + type]
+    gl['create' + type] = (...options) => {
+      const thing = create.apply(gl, options)
+      if (thing) made.add(thing)
+      return thing
+    }
+    gl['delete' + type] = thing => { if (made.has(thing)) remove.call(gl, thing) }
+  }
+  return renderer
+}
 
 export class Counter {
   constructor(renderer, background) {

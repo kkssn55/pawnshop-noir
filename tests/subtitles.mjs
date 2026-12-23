@@ -50,6 +50,9 @@ async function check(locale, [width, height, touch, turned]) {
       video.currentTime = time
       await landed
     } else Object.defineProperty(video, 'currentTime', { configurable: true, value: time })
+    // Without progress for 4.5 s, the player shows the poster instead. All lines
+    // of a film take a slow machine longer than that.
+    video.dispatchEvent(new Event('timeupdate'))
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
     for (const animation of document.getElementById('cinema').getAnimations({ subtree: true })) animation.finish()
     await document.fonts.ready
@@ -58,7 +61,9 @@ async function check(locale, [width, height, touch, turned]) {
   assert.equal(await page.locator('#game.turned').count(), Number(!!turned))
   for (const [film, cues] of Object.entries(films)) {
     await page.evaluate(id => window.cinema.play(id, () => {}), film)
-    await page.waitForSelector('#cinema[data-state=playing]')
+    // The WebKit of this machine can stop within the first frames. The player
+    // then opens the clip once more, which must not meet the pause() of show().
+    await page.waitForFunction(() => document.querySelector('#cinema[data-state=playing] video')?.currentTime > .75)
     for (const cue of cues) {
       const at = `${name}, ${film} at ${cue.in}s`
       await show((cue.in + cue.out) / 2, !!capture)

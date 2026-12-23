@@ -5,11 +5,12 @@
 export function stage({ phone }) {
   // A fast graphics chip draws the room anew in every frame. The game takes the
   // software renderer of this machine for a slow one and keeps a copy instead.
-  if (phone) {
-    const { getParameter } = WebGL2RenderingContext.prototype
-    WebGL2RenderingContext.prototype.getParameter = function (name) {
-      return name === this.RENDERER ? 'Phone GPU' : getParameter.call(this, name)
-    }
+  // WebKit calls every graphics chip an Apple GPU, this renderer as well.
+  const { getParameter } = WebGL2RenderingContext.prototype
+  WebGL2RenderingContext.prototype.getParameter = function (name) {
+    if (phone && name === this.RENDERER) return 'Phone GPU'
+    const value = getParameter.call(this, name)
+    return value === 'Apple GPU' ? 'llvmpipe' : value
   }
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   // A clock that ticks with the frames, however slow this machine is. There are

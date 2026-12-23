@@ -117,11 +117,24 @@ try {
   await wait('#balance[data-pieces~="fake_gem"]')
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const uploads = await page.evaluate(() => window.uploads)
-  const result = { turned, color, uploads, errors, warnings: [...warnings] }
+  // The round and the clock of the deal share one line on every phone.
+  const broken = []
+  for (const [width, height] of [[320, 568], [390, 844], [430, 932], [568, 320], [652, 394]]) {
+    await page.setViewportSize({ width, height })
+    const fits = await page.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve))
+      const line = document.querySelector('.balance-title .overline'), label = line.querySelector('span')
+      return label.offsetHeight < 2 * parseFloat(getComputedStyle(label).fontSize) && line.scrollWidth <= line.clientWidth
+    })
+    if (!fits) broken.push(width + 'x' + height)
+  }
+  const result = { turned, color, uploads, broken, errors, warnings: [...warnings] }
   await writeFile(capture + '/result.json', JSON.stringify(result, null, 2))
   console.log(result)
-  assert.ok(color.fur > 900 && color.brass > 300, 'Lost the boss’s fur or brass texture')
+  // About 3700 and 1340. Without its reflections, the brass has 460 and looks black.
+  assert.ok(color.fur > 2700 && color.brass > 950, 'Lost the boss’s fur, the brass texture or its reflections')
   assert.ok(uploads.rgba >= 27 && !uploads.black, 'Expected three RGBA maps on each visible scan')
+  assert.deepEqual(broken, [], 'Round counter of the deal on two lines')
   assert.equal(turned, false, 'Fullscreen denial must leave a portrait page upright')
   assert.deepEqual(errors, [])
 } finally {
