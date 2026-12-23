@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
+import { faded, repaint, watch } from './pictures.js'
 import { makeDesk } from './desk.js'
 import { makeLamp } from './lamp.js'
 import { makeCustomer } from './customer.js'
@@ -39,7 +40,8 @@ export class Counter {
     const label = gl.getParameter(gl.RENDERER)
     const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
     this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
-    renderer.domElement.addEventListener('webglcontextrestored', () => this.invalidate())
+    watch(renderer.domElement, 'webglcontextrestored')
+    watch(background)
     this.env = reflectionMap()
     this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
     this.camera.position.z = 24
@@ -79,6 +81,22 @@ export class Counter {
     this.cache.clear()
     this.lastFrame = null
     this.cachedLight = -1
+  }
+
+  // The graphics memory was taken away, and the 3D context is back.
+  get torn() {
+    const canvas = this.renderer.domElement
+    return faded && canvas.clientWidth > 0 && !this.renderer.getContext().isContextLost()
+  }
+
+  mend() {
+    repaint()
+    this.invalidate()
+    // Three.js starts over with an opaque black, which would hide the window.
+    this.renderer.setClearColor(0x000000, 0)
+    // Chrome copies an empty picture from a restored 3D canvas until its size
+    // is set again. The room behind the canvas is such a copy.
+    this.setResolution(this.renderer.getPixelRatio())
   }
 
   clear() {
@@ -281,6 +299,7 @@ export class Counter {
   }
 
   render(t, balance, dragging) {
+    if (this.torn) this.mend()
     const act = this.reaction
     const age = act ? act.time / act.duration : 0
     const pose = act && this.economy ? age < .58 ? .23 : .81 : age

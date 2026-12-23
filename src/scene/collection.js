@@ -14,8 +14,8 @@ function stone(parent, color, x, y, z, w, h, depth) {
 }
 
 function grain(color, scratches = false) {
-  const rng = seeded(8102)
   const pattern = painted(512, 512, ctx => {
+    const rng = seeded(8102)
     ctx.fillStyle = '#c6c5bc'
     ctx.fillRect(0, 0, 512, 512)
     for (let i = 0; i < 35000; i++) {

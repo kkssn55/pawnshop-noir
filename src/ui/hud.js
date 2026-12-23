@@ -1,6 +1,7 @@
 import { Inquiry } from './inquiry.js'
 import { icon } from './icons.js'
 import { $, money, count, rule, signed, stars, primary, totals } from './markup.js'
+import { forget, keep } from '../scene/pictures.js'
 import { cases, endings } from '../game/cases.js'
 import { incidents, deadlines } from '../game/catalog.js'
 import { PRECISION, CHAIN_TIME, ARGUMENT_FEE, INCIDENT_TIME, DEBT } from '../game/session.js'
@@ -357,6 +358,7 @@ export class HUD {
     $('board').inert = true
     $('scrim').hidden = false
     this.modal.className = 'paper ' + kind
+    forget(this.modal.querySelector('canvas'))
     this.modal.innerHTML = `${dismiss ? `<button class="round close" data-action="close"
       aria-label="${this.pick('닫기', 'Close')}">${icon('close')}</button>` : ''}${html}`
     if (!this.modal.open) this.modal.show()
@@ -367,6 +369,7 @@ export class HUD {
   close() {
     this.active = null
     this.modal.close()
+    forget(this.modal.querySelector('canvas'))
     this.modal.replaceChildren()
     $('scrim').hidden = true
     $('board').inert = false
@@ -390,12 +393,13 @@ export class HUD {
       ${s.called.size < s.file.claims.length ? `<button class="secondary counter-proof" data-action="use-proof" data-proof="${clue.id}">${icon('link')}${l('이 증거로 반박', 'Call out with this')}</button>` : ''}
       ${s.asked.has(clue) ? '' : primary('probe', t(clue.question), 'bubble')}
       <button class="${s.asked.has(clue) ? 'primary' : 'text-btn'}" data-action="close">${icon('book')}${l('감정 계속', 'Continue inspection')}</button>`)
-    const ctx = this.modal.querySelector('canvas').getContext('2d')
-    if (mark?.image) {
+    const card = this.modal.querySelector('canvas')
+    if (mark?.image) keep(card, () => {
+      const ctx = card.getContext('2d')
       ctx.fillStyle = clue.uv ? '#0b2030' : '#d5b576'
       ctx.fillRect(0, 0, 150, 150)
       ctx.drawImage(mark.image, 6, 6, 138, 138)
-    }
+    })
   }
 
   expired(s) {

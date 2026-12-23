@@ -700,6 +700,15 @@ class Game {
     e.preventDefault()
   }
 
+  paint() {
+    const { counter, motion, elapsed } = this
+    const points = counter.render(motion.matches || counter.economy ? 0 : elapsed,
+      this.balance, this.inspection.pointers.size > 0)
+    // The rain comes second, because render() finds out when it was lost.
+    this.rain.draw(motion.matches ? 0 : elapsed)
+    return points
+  }
+
   // Pace by the time that the browser passes, not by the moment of this call,
   // which drifts by milliseconds. Chrome and Firefox pass the time of the
   // refresh. Safari passes the start of its update in whole milliseconds. That
@@ -712,6 +721,8 @@ class Game {
         hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
       this.lastFrame = time
       this.lastClock = now()
+      // Frames rest behind a window, but a lost picture has to come back there.
+      if (counter?.torn && !document.hidden && !this.cinema.active && !hud.busy) this.paint()
       return
     }
     if (dt < this.spacing) return
@@ -753,8 +764,7 @@ class Game {
         ? 0.39 + 0.6 * b.lookLeft / b.lookDuration : 1
       counter.turn += (target - counter.turn) * speed
     } else this.inspection.update(dt, reduced)
-    this.rain.draw(this.motion.matches ? 0 : this.elapsed)
-    const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.inspection.pointers.size > 0)
+    const points = this.paint()
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
       else hud.positionMarkers(s, points)

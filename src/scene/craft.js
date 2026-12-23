@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { forget, keep } from './pictures.js'
 
 export const TAU = 2 * Math.PI
 export const radians = degrees => degrees * Math.PI / 180
@@ -97,14 +98,22 @@ export function batch(parent) {
   return parent
 }
 
+// The drawing can run again after a loss of graphics memory. Start any random
+// sequence inside it, so that every scratch lands where it was.
 export function painted(width, height, draw, color = true) {
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  draw(canvas.getContext('2d'), width, height)
   const texture = new T.CanvasTexture(canvas)
   if (color) texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
+  keep(canvas, () => {
+    canvas.width = width // Also resets what the last drawing left behind.
+    canvas.height = height
+    draw(canvas.getContext('2d'), width, height)
+    // Three.js converts a picture into reflections only once. Release what it
+    // made of this one, so that it starts over.
+    texture.dispose()
+    texture.needsUpdate = true
+  })
   return texture
 }
 
@@ -173,6 +182,8 @@ export function disposeObject(root) {
   })
   for (const resource of resources) {
     resource.dispose()
-    if (resource.isTexture && resource.image?.close) resource.image.close()
+    if (!resource.isTexture) continue
+    forget(resource.image)
+    resource.image?.close?.()
   }
 }

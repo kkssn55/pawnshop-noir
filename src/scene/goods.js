@@ -46,8 +46,8 @@ function imitation() {
 
 function iron() {
   const root = new T.Group()
-  const random = seeded(987)
   const grain = painted(256, 192, ctx => {
+    const random = seeded(987)
     ctx.fillStyle = '#838b94'
     ctx.fillRect(0, 0, 256, 192)
     for (let i = 0; i < 1100; i++) {

@@ -1,4 +1,5 @@
 import { seeded } from './craft.js'
+import { keep } from './pictures.js'
 
 // Short glints on the other side of the glass. The masonry and the shelves
 // mask the rain because this canvas is behind every foreground mesh.
@@ -12,6 +13,7 @@ export class Rain {
       length: 0.004 + rng() * 0.03, fade: 0.043 + rng() * 0.26
     }))
     this.resize()
+    keep(canvas, () => { this.lastDraw = null })
   }
 
   resize() {
