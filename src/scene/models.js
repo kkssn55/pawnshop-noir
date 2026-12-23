@@ -29,15 +29,18 @@ class Decoder extends DRACOLoader {
 
   // Silence proves nothing, a slow phone may still answer. Until it does, the
   // next models do not wait for it.
-  decodeGeometry(...task) {
-    if (this.overdue) return Promise.reject(new Error('Still no answer'))
+  async decodeGeometry(...task) {
+    if (this.overdue) throw new Error('Still no answer')
     const answer = super.decodeGeometry(...task)
     const late = () => {
       const over = () => { this.overdue = false }
       this.overdue = true
       answer.then(over, over)
     }
-    return Promise.race([this.failed, within(10, answer, late)])
+    // Race without the geometry. A decoder that never fails keeps its promise
+    // open, and older browsers would keep every result of a race along with it.
+    await Promise.race([this.failed, within(10, answer, late).then(() => {})])
+    return answer
   }
 }
 
