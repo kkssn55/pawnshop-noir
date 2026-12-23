@@ -5,6 +5,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
 import { harness, diagnostics } from './setup.mjs'
 
+// An iPhone has nine pixels for one of the page. The WebKit of this machine takes
+// up to 0.2 s to paint a line with them through its emulated graphics chip, and
+// that would count as a late subtitle. Its own painter keeps up.
+process.env.WEBKIT_SKIA_ENABLE_CPU_RENDERING = '1'
 const mobile = !!process.env.IPHONE
 const { browser, base, engine, close } = await harness(mobile ? 'webkit' : undefined)
 const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 }
@@ -20,11 +24,8 @@ async function run(name) {
   const failure = name === 'failure'
   const interrupted = name === 'interrupted'
   const ending = failure || interrupted || name === 'skip' ? 'marked' : name
-  // An iPhone has nine pixels for one of the page. Without a graphics chip, this
-  // machine takes up to 0.2 s to paint a line with them, and that would count as
-  // a late subtitle. One is enough here, as in layout.mjs.
   const context = await browser.newContext({
-    ...(mobile ? devices['iPhone 15'] : {}), deviceScaleFactor: 1, viewport, locale: mobile ? 'ko-KR' : 'en-US'
+    ...(mobile ? devices['iPhone 15'] : {}), viewport, locale: mobile ? 'ko-KR' : 'en-US'
   })
   // No response at all. In one run the player skips immediately, in
   // the other they wait for the poster to transition automatically.
@@ -66,7 +67,8 @@ async function run(name) {
       new MutationObserver(() => {
         const { film, state } = cinema.dataset
         if (film && state && window.cutscenes.transitions.at(-1)?.state !== state) {
-          window.cutscenes.transitions.push({ film, state, at: performance.now() })
+          const { videoWidth, videoHeight } = cinema.querySelector('video') || {}
+          window.cutscenes.transitions.push({ film, state, at: performance.now(), size: [videoWidth, videoHeight] })
         }
       }).observe(cinema, { attributes: true, attributeFilter: ['data-state'] })
     })
@@ -168,6 +170,10 @@ async function run(name) {
       await page.waitForSelector('#cinema[data-state=playing]', { timeout: 6500 })
       assert.equal(await video.evaluate(v => v.muted), initial)
       assert.equal(await audio.getAttribute('aria-pressed'), String(!initial))
+      // The WebKit of this machine can stop right after the first frame, and the
+      // player opens the clip once more. The page has noted the size before that.
+      const { size } = await page.evaluate(() => window.cutscenes.transitions.findLast(s => s.state === 'playing'))
+      assert.deepEqual(size, [1280, 720])
       if (name === 'hook' && id === 'teaser') {
         const firstTwo = await page.evaluate(() => window.cutscenes.plays.slice(0, 2).map(p => p.muted))
         assert.deepEqual(firstTwo, [false, true])
@@ -176,9 +182,6 @@ async function run(name) {
       assert.equal(await video.evaluate(v => v.muted), !initial)
       if (name !== 'hook' || id !== 'teaser') await click('film-sound')
       await page.waitForFunction(() => document.querySelector('#cinema video')?.currentTime > .75)
-      // The WebKit of this machine can stop within the first frames. The player
-      // then opens the clip once more, and has no picture at that moment.
-      assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight]), [1280, 720])
       await shot(id)
       if (name === 'marked' && id === 'marked') {
         await page.waitForFunction(() => document.querySelector('#cinema video')?.src.startsWith('blob:') &&
@@ -195,6 +198,11 @@ async function run(name) {
     const elapsed = Math.round(at('leaving') - at('loading'))
     assert.equal(ends.filter(event => event === id).length, Number(status === 'ended'))
     if (status === 'ended') {
+      // Nobody sees a film start twice, unless the test refuses its sound or
+      // stops it. The WebKit of this machine may do so once by itself.
+      const starts = plays.filter(play => play.film === id).length
+      const due = name === 'hook' && id === 'teaser' || name === 'marked' && id === 'marked' ? 2 : 1
+      assert.ok(starts === due || engine === 'webkit' && starts === due + 1, `${name} ${id} started ${starts} times`)
       const log = lines.filter(line => line.film === id)
       assert.deepEqual(log.map(line => line.text), subtitles[id].flatMap(cue => [spoken(cue), '']))
       const late = subtitles[id].flatMap(cue => [cue.in, cue.out]).map((due, i) => log[i].at - due)

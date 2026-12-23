@@ -7,6 +7,11 @@ import { bundle } from '../tools/build.mjs'
 import { diagnostics, harness } from './setup.mjs'
 import { inspect, night, phase, press, stage, turn, weighing } from './stage.mjs'
 
+// With an emulated graphics chip, WebKit has two ways to paint the gradients of a
+// card, and sometimes changes over when a 3D context comes back. They are a single
+// step of a colour apart. Its own painter has only one, and every pixel counts.
+process.env.WEBKIT_SKIA_ENABLE_CPU_RENDERING = '1'
+
 function prepare(engine) {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   const { getContext } = HTMLCanvasElement.prototype
