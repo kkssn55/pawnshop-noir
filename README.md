@@ -24,7 +24,7 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 
 ### v2.1에서 업데이트
 
-기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`를 교체하고 `assets/video/`에 MP4 4개와 JPG 4개를 추가합니다. 홈 화면용 `manifest.webmanifest`와 `assets/icons/`의 아이콘 3개를 포함해 15개 파일과 폴더 구조를 모두 유지하세요. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML에서 CSS와 JS 주소가 `?v=3.0.5`로 끝나는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`를 교체하고 `assets/video/`에 MP4 4개와 JPG 4개를 추가합니다. 홈 화면용 `manifest.webmanifest`와 `assets/icons/`의 아이콘 3개를 포함해 15개 파일과 폴더 구조를 모두 유지하세요. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML에서 CSS와 JS 주소가 `?v=3.0.6`로 끝나는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
 
 Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. GLB 파일과 메시, 단서 위치는 유지합니다.
 

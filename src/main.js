@@ -112,8 +112,20 @@ class Game {
       if (this.cinema.active) this.cinema.visibility?.()
       else this.sound.pause(document.hidden)
       this.lastClock = this.lastFrame = now()
+      // The phone may have been turned meanwhile, or the browser may have
+      // dropped the picture. Measure again and draw it anew.
+      if (document.hidden) return
+      this.size = null
+      this.display.sync()
     })
     window.addEventListener('blur', () => this.cancelDrag())
+    // The browser reports a new size between the frame and the refresh, even if
+    // a phone still had the old one at the last event about being turned. The
+    // canvases are empty now, so there is no time to wait for the next frame.
+    new ResizeObserver(() => {
+      this.display.sync()
+      this.refill()
+    }).observe(this.hud.game)
   }
 
   dismiss() {
@@ -169,7 +181,10 @@ class Game {
     this.loadScene(this.counter.showCase(session.index, session.current))
     this.inspection.reset(session.current.pose)
     this.arrival = 0
-    this.counter.enter = this.counter.lift = 0
+    // Without motion the visitor is there at once. A slow device keeps the
+    // first picture of the room, even one drawn behind the menu.
+    this.counter.enter = this.motion.matches || this.counter.economy ? 1 : 0
+    this.counter.lift = 0
     this.lastClock = this.lastFrame = now()
   }
 
@@ -701,14 +716,27 @@ class Game {
   }
 
   paint() {
-    const { counter, motion, elapsed } = this
+    const { counter, motion, elapsed, session: s, hud } = this
     // To paint everything again takes a while, on a fast device as well.
     if (counter.torn) this.slowFrames = 0
     const points = counter.render(motion.matches || counter.economy ? 0 : elapsed,
       this.balance, this.inspection.pointers.size > 0)
     // The rain comes second, because render() finds out when it was lost.
     this.rain.draw(motion.matches ? 0 : elapsed)
-    return points
+    if (!points) return
+    if (s.phase === 'inspect') {
+      if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
+      else hud.positionMarkers(s, points)
+    }
+    if (this.balance) this.scaleUI.position(counter.dishPoint)
+  }
+
+  // Nothing moves behind a window, or in a refresh that a fast screen skips.
+  // But a new size empties the canvases, and so does a loss of memory. Paint
+  // the counter once then, unless something else covers all of it.
+  refill() {
+    if (!this.counter?.stale || document.hidden || this.cinema.active || this.hud.busy) return
+    this.paint()
   }
 
   // Pace by the time that the browser passes, not by the moment of this call,
@@ -723,11 +751,9 @@ class Game {
         hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
       this.lastFrame = time
       this.lastClock = now()
-      // Frames rest behind a window, but a lost picture has to come back there.
-      if (counter?.torn && !document.hidden && !this.cinema.active && !hud.busy) this.paint()
-      return
+      return this.refill()
     }
-    if (dt < this.spacing) return
+    if (dt < this.spacing) return this.refill()
     this.lastFrame = time
     // A 90 Hz phone that cannot keep up jumps between 11 and 22 ms. If that
     // goes on for seconds, every second refresh looks steadier. This does not
@@ -766,12 +792,7 @@ class Game {
         ? 0.39 + 0.6 * b.lookLeft / b.lookDuration : 1
       counter.turn += (target - counter.turn) * speed
     } else this.inspection.update(dt, reduced)
-    const points = this.paint()
-    if (s.phase === 'inspect' && points) {
-      if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
-      else hud.positionMarkers(s, points)
-    }
-    if (this.balance && points) this.scaleUI.position(counter.dishPoint)
+    this.paint()
   }
 }
 

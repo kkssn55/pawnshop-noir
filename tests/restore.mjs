@@ -5,21 +5,13 @@
 import assert from 'node:assert/strict'
 import { bundle } from '../tools/build.mjs'
 import { diagnostics, harness } from './setup.mjs'
+import { inspect, night, phase, press, stage, turn, weighing } from './stage.mjs'
 
-function prepare({ phone }) {
-  // A fast graphics chip draws the room anew in every frame. The game takes the
-  // software renderer of this machine for a slow one and keeps a copy instead.
-  if (phone) {
-    const { getParameter } = WebGL2RenderingContext.prototype
-    WebGL2RenderingContext.prototype.getParameter = function (name) {
-      return name === this.RENDERER ? 'Phone GPU' : getParameter.call(this, name)
-    }
-  }
+function prepare() {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   const { getContext } = HTMLCanvasElement.prototype
   const papers = new Set(), context = canvas => getContext.call(canvas, '2d')
   // A picture starts with the size of its canvas, the first time and again.
-  window.paints = 0
   const size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width')
   Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
     ...size,
@@ -28,31 +20,6 @@ function prepare({ phone }) {
       size.set.call(this, width)
     }
   })
-  // A clock that ticks with the frames, however slow this machine is. There are
-  // only a few of them, to leave the renderer to the other pages. settle() can
-  // skip the seconds in which a visitor still moves. Painting takes a phone long.
-  const refresh = window.requestAnimationFrame.bind(window)
-  let time = 0, frames = 0, painted = 0
-  performance.now = () => time
-  window.requestAnimationFrame = callback => setTimeout(async () => {
-    while (document.hidden) await wait(20)
-    refresh(() => {
-      frames++
-      time += window.paints === painted ? 17 : 120
-      painted = window.paints
-      callback(time)
-    })
-  }, 80)
-  // Another app covers the browser. No frames until the player comes back.
-  window.cover = hidden => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
-    document.dispatchEvent(new Event('visibilitychange'))
-  }
-  window.settle = async (skip = 0) => {
-    time += skip
-    const enough = frames + 4
-    while (frames < enough) await wait(20)
-  }
   window.returned = 0
   const back = () => { window.returned++ }
   HTMLCanvasElement.prototype.getContext = function (type, ...options) {
@@ -141,21 +108,6 @@ function prepare({ phone }) {
   }
 }
 
-const press = (page, selector) => page.locator(selector).first().evaluate(element => element.click())
-const phase = (page, name) => page.waitForSelector(`#game[data-phase=${name}][aria-busy=false]`)
-
-async function inspect(page) {
-  await phase(page, 'intro')
-  await press(page, '[data-action=approach]')
-  await press(page, '[data-action=present]')
-  await phase(page, 'inspect')
-}
-// The back of the watch bears a crack and a number that only shows here.
-const turn = async page => {
-  await press(page, '[data-action=uv]')
-  await press(page, '[data-action=flip]')
-  await page.evaluate(() => window.settle())
-}
 const ultraviolet = async page => {
   await inspect(page)
   await turn(page)
@@ -171,24 +123,6 @@ const card = async page => {
   await page.evaluate(() => window.settle(2000))
   await press(page, '#ledger [data-action=note]')
   await page.waitForSelector('dialog.note[open] canvas')
-}
-const night = async page => {
-  for (const choice of ['refuse', 'refuse', 'confront']) {
-    await inspect(page)
-    await press(page, '[data-action=offer]')
-    await press(page, 'dialog.bargain[open] [data-action=argue]')
-    await press(page, '[data-action=proceed]')
-    await press(page, `dialog.offer[open] [data-choice=${choice}]`)
-    await phase(page, 'receipt')
-    await press(page, '[data-action=farewell]')
-    await page.evaluate(() => window.depart())
-    await press(page, '[data-action=next]')
-  }
-}
-const weighing = async page => {
-  await night(page)
-  await press(page, '[data-action=skip-film]')
-  await phase(page, 'secret')
 }
 // A film covers the room. What gets lost meanwhile comes back after it.
 const film = async page => {
@@ -257,7 +191,8 @@ async function open(test, { browser, base }) {
   const page = test.page = await context.newPage()
   test.errors = test.plain ? [] : diagnostics(page).errors
   page.on('pageerror', error => test.errors.push(error.message))
-  await page.addInitScript(prepare, test)
+  await page.addInitScript(stage, test)
+  await page.addInitScript(prepare)
   if (test.plain) await page.route('**/*.glb', route => route.abort())
   await page.goto(base + '?lots=' + (test.lots || 'watch,jewel_box,chalice'))
   await page.locator('[data-action=start]').evaluate(button => {
@@ -368,7 +303,8 @@ async function gallery() {
   const { engine, browser, base, close } = await harness()
   try {
     const page = await browser.newPage()
-    await page.addInitScript(prepare, {})
+    await page.addInitScript(stage, {})
+    await page.addInitScript(prepare)
     await page.route('**/game.min.js*', route => route.fulfill({ contentType: 'text/javascript', body: script.text }))
     await page.goto(base)
     const pictures = await page.evaluate(() => window.remember())

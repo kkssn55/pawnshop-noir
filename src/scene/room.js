@@ -81,13 +81,18 @@ export class Counter {
     this.cache.clear()
     this.lastFrame = null
     this.cachedLight = -1
+    this.outdated = true
+  }
+
+  get ready() {
+    return this.renderer.domElement.clientWidth > 0 && !this.renderer.getContext().isContextLost()
   }
 
   // The graphics memory was taken away, and the 3D context is back.
-  get torn() {
-    const canvas = this.renderer.domElement
-    return faded && canvas.clientWidth > 0 && !this.renderer.getContext().isContextLost()
-  }
+  get torn() { return faded && this.ready }
+
+  // The picture on the page is gone, or belongs to another size or visitor.
+  get stale() { return (this.outdated || faded) && this.ready }
 
   mend() {
     repaint()
@@ -301,6 +306,7 @@ export class Counter {
 
   render(t, balance, dragging) {
     if (this.torn) this.mend()
+    this.outdated = false
     // Behind the ending the scale stands as the deal left it.
     this.deal = balance ||= this.deal
     const act = this.reaction
