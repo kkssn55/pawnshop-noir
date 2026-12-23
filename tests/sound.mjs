@@ -7,12 +7,17 @@ const { browser, base, engine, close } = await harness()
 
 // ?refuse=2 turns down the first two starts. With ?late=250 each answer takes
 // that much longer than the one before. ?hold leaves the first context
-// waiting until the test calls free().
+// waiting until the test calls free(). ?quiet keeps the band silent. It plans
+// its next notes every 350 ms, and a slow machine would count them as well.
 function speaker() {
   const query = new URLSearchParams(location.search)
   const late = Number(query.get('late') || 0)
   let refusals = Number(query.get('refuse') || 0)
   let delay = 0
+  if (query.has('quiet')) {
+    const every = window.setInterval
+    window.setInterval = (work, ms) => ms === 350 ? 0 : every(work, ms)
+  }
   const freed = new Promise(resolve => { window.free = resolve })
   window.notes = 0
   window.contexts = []
@@ -158,7 +163,7 @@ try {
 
   // The clock of a context that is still starting or interrupted stands still.
   // Nothing may pile up on it, or it would all sound at once afterwards.
-  await visit('?hold', async ({ page, audible, menu }) => {
+  await visit('?hold&quiet', async ({ page, audible, menu }) => {
     await page.keyboard.press('x')
     assert.equal(await menu(20), 0)
     await page.waitForTimeout(2100)
