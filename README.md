@@ -2,7 +2,7 @@
 
 > 비가 그치면 빚쟁이가 온다. 자정 전까지 남은 손님은 셋. 그들의 거짓말에서 300달러를 벌어야 내일도 이 가게 문을 연다.
 
-**Tripothon S1.5 Game Jam · Chapter Zero v3.0 · 한국어 / English · 1인칭 3D 감정 게임**
+**Tripothon S1.5 Game Jam · Chapter Zero v3.1 · 한국어 / English · 1인칭 3D 감정 게임**
 
 《사기꾼의 저울》의 프롤로그입니다. 손님은 마피아 고양이 셋, 각자 물건 세 가지 중 하나를 들고 옵니다. 물건을 돌려 보고, 빛을 바꾸고, 손님의 말과 증거를 대조하세요. 돈이 모자라면 진품을 가짜라고 우겨도 됩니다. 비토가 마지막 서랍을 열면 전당포 주인이 황동 천칭을 꺼냅니다. 주인이 등을 돌린 틈에 마지막 거래까지 마쳐야 합니다.
 
@@ -10,9 +10,9 @@
 
 ## 바로 실행
 
-- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.0.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 영상과 포스터까지 전부 포함해 약 48.5MB입니다.
-- **Git 저장소**에는 빌드된 번들과 17개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
+- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.1.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.1-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 모델 45개와 영상·포스터 8개를 모두 포함합니다.
+- **Git 저장소**에는 빌드된 번들과 45개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
 
 ```sh
 node tools/serve.mjs
@@ -22,17 +22,27 @@ node tools/serve.mjs
 
 You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspection. Drag to rotate, scroll or pinch to zoom and tap glints under the lamp or UV. Try a magnet on rust and acid on flaking metal. Damaging an original costs time and money. Tap a statement, match a piece of evidence and choose **Call out** to lower the ask. Chain precise finds and call out a lie with 30 seconds left to earn a bonus. Identify a genuine part to unlock a risky lowball. After Vito’s visit, switch the goods on the brass scale when the owner looks away. This is the prologue to *Scales of the Swindler*.
 
-### v2.1에서 업데이트
+### 이번 빌드에서 먼저 볼 장면
 
-기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`를 교체하고 `assets/video/`에 MP4 4개와 JPG 4개를 추가합니다. 이 11개 파일과 폴더 구조를 모두 유지하세요. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML이 CSS와 JS를 `?v=3.0.0`으로 요청하는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
+- 시작 화면의 **3D 진열장**에서 Tripo 45종을 돌려 보세요. 카운터 위 루페 세트의 가느다란 두 도구는 감정 중 자석과 시약 검사에 쓰입니다.
+- 손님의 진술이나 기록된 증거를 누르면 실제 물건을 그 각도로 다시 보여줍니다. 반박을 준비하는 동안에는 인내심이 줄지 않고 물리 검사도 반복하지 않습니다.
+- 비토가 서랍을 열면 같은 전당포의 황동 저울로 카메라가 다가갑니다. 컷신에서 왼쪽 아래 **일시 정지**를 누르고, 시간 막대를 옮긴 뒤 화면을 드래그하세요. 왼쪽 위 **원본 영상**으로 바꾸면 같은 시각의 영상을 확인할 수 있습니다. **JPG**를 누르면 지금 구도의 3D 장면만 저장합니다.
 
-Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. GLB 파일과 메시, 단서 위치는 유지합니다.
+![비토와 젖은 유리 안쪽의 간판](docs/on-the-hook.jpg)
+
+**Explore the set** — Open the 3D collection from the title screen. Rotate and inspect the 45 Tripo scans. The teaser and three endings are filmed live on that same 3D set. Pause to inspect a shot, drag to orbit, or select **Film** to see the supplied clip at the same time. **CC** toggles the captions. While paused in 3D, pinch, scroll or tap the zoom factor. Use **JPG** to save a 1280×720 still without the interface. Replay the teaser or your ending from the final ledger.
+
+### 웹 v2.1 또는 v3.0에서 업데이트
+
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.1-update.zip`을 풉니다. 실행 파일 3개와 환경 GLB 28개, 영상·포스터 8개, 홈 화면용 매니페스트와 아이콘 4개, 첫 화면용 WebP 3개를 포함합니다. 기존 17개 GLB는 그대로 둡니다. HTML은 CSS와 JS를 `?v=3.1.0`으로 요청합니다. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
+
+Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. 기존 GLB 파일과 단서 위치를 유지합니다. 터치 기기의 환경 모델은 거리에 따라 색상 맵의 긴 변을 384·512·768px로 제한하고, 노멀 및 재질 맵에는 절반 크기를 사용합니다.
 
 ## 한밤의 플레이
 
 ![루카와 회중시계를 만나는 1인칭 카운터](docs/counter.jpg)
 
-시작 자금은 **$1,200**, 자정까지 갚아야 할 빚은 **$1,500**입니다. 손님 세 명과 저울 한 판까지 일반적인 진행은 **약 7~10분**입니다. 단서 없이 바로 협상할 수도 있습니다. 한국어 자동 플레이에서 세 물건의 증거 21개를 모두 모으고 아홉 진술을 반박한 경로는 영상 두 편과 결산까지 13분 29초가 걸렸습니다. 읽는 속도와 재시도 횟수에 따라 달라집니다. [측정 조건과 완주 기록](docs/QA.md)을 참고하세요.
+시작 자금은 **$1,200**, 자정까지 갚아야 할 빚은 **$1,500**입니다. 손님 세 명과 저울 한 판까지 일반적인 진행은 **약 7~10분**입니다. 단서 없이 바로 협상할 수도 있습니다. 읽는 속도, 선택한 질문, 단서 수, 기기 성능과 재시도 횟수에 따라 달라집니다. [측정 조건과 완주 기록](docs/QA.md)을 참고하세요.
 
 1. **감정할 물건을 받습니다.** 처음에는 손님에게 던질 질문을 고릅니다. 모델을 준비하고 ‘감정 시작’을 누른 뒤에 60초가 시작됩니다. 반짝임을 누르면 단서가 수첩에 기록됩니다. 미세한 흔적은 확대하고, 보이지 않는 잉크에는 UV를 비춰 보세요.
 2. **검사 도구는 부위부터 고릅니다.** 각 물건의 A·B·C 중 하나를 물체 위나 수첩에서 선택합니다. 붉은 녹이 보이는 철심에는 자석이 붙고, 들뜬 도금에는 시약이 초록 거품을 냅니다. 반응이 없으면 4초, 진품을 훼손하면 20초와 물건에 따라 $70~180을 잃습니다. 피해액은 거래를 거절해도 배상합니다. 도구를 내려놓으면 이전의 각도와 줌, 조명으로 돌아갑니다.
@@ -55,14 +65,37 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 | 물리 검사 | 자석 또는 시약 → 부위 선택 → 검사 버튼 | `3` / `4` · `A` / `B` / `C` · `Enter` · `Esc`로 내려놓기 |
 | 거짓말 반박 | 대사 → 증거 → 들이밀기 | `Tab` 이동 후 `Enter` |
 | 단서 · 협상 | 반짝임, 힌트, 수첩, 협상 버튼 | `Tab` 이동 후 `Enter` |
+| 컷신 | 드래그로 카메라 이동 · 정지 후 시간 막대로 탐색 · CC로 자막 전환 | `P` 일시 정지 / 계속 · `Esc` 건너뛰기 |
+| 컷신 정지 중 | 휠 · 두 손가락 · 배율 버튼으로 확대, 원형 화살표로 초기화, JPG로 장면 저장 | `Tab` 이동 후 `Enter` |
 | 설정 · 화면 | 오른쪽 위 소리, 전체화면, 설정 | `Esc` 취소 / 닫기 / 전체화면 종료 |
 | 비밀 거래 | 소품을 오른쪽 접시로 드래그하거나 선택 후 접시를 탭 | `1`~`3` 선택 · `Space` 놓기 · `Backspace` 하나 빼기 |
 
 모바일 세로 첫 방문에는 약 2초간 회전 안내가 뜹니다. 시작할 때 지원되는 기기에서 전체화면과 가로 잠금을 요청합니다. iPhone Safari나 임베드된 웹뷰가 제한하면 현재 기기 방향으로 플레이가 시작됩니다. 휴대폰을 돌리면 화면도 따라갑니다. 세로 잠금을 켜 둔 상태라면 오른쪽 위의 휴대폰 회전 버튼을 눌러 가로 보기로 전환하고, 다시 눌러 돌아오세요. 브라우저 주소창이나 시스템 표시줄은 남을 수 있습니다. 화면 확대와 길게 누르기, 텍스트 선택은 게임 안에서 제한합니다. 언어는 새로 열 때마다 `navigator.language`가 `ko`로 시작하면 한국어, 나머지는 영어입니다.
 
-### 전환 영상과 엔딩
+### 실시간 컷신과 엔딩
 
 비토의 마지막 대사를 듣고 서랍을 열면 저울 티저가 자동으로 시작됩니다. 비밀 거래의 결과를 받아들이거나 도전을 거절하면 결말에 맞는 영상이 재생되고 결산 카드가 열립니다. 저울에서 재도전하는 동안은 결말이 확정되지 않습니다.
+
+**3D가 기본입니다.** [카메라와 배우](src/scene/shots.js)는 원본의 시간을 읽어 같은 순간의 동작을 그립니다. 저울에 루비가 떨어지고, 비토가 몸을 기울이고, 빚을 갚으면 가게 문이 열립니다. 창밖에서 보는 장면은 같은 가게의 반대편에 카메라를 둡니다. 소리와 한·영 [자막](src/subtitles.json)은 어느 쪽으로 보든 같은 시각을 따릅니다.
+
+- 왼쪽 위의 **원본 영상 / 3D**, **CC** 선택은 기기에 저장됩니다. 실시간 컷신과 감정 장면은 하나의 WebGL 캔버스를 공유합니다. 3D 장면에 필요한 모델을 쓸 수 없으면 원본이 재생됩니다.
+- 탁자 위에 놓인 것들도 같은 스캔에서 나옵니다. 비토는 옷걸이의 모자를 씁니다. 접시의 금화는 루페 세트에서 떼어낸 다이얼입니다. 영수증의 종이를 펴서 지폐 묶음을 만들고, 열쇠판 가운데 열쇠를 장부에 올렸습니다. [어느 면을 떼어 썼는지](docs/Cinematic-Assets.md)를 정리했습니다.
+- **일시 정지** 상태에서 시간 막대를 옮기고 화면을 끌면 피사체 주위를 둘러볼 수 있습니다. 손을 떼면 원본 메시로 멈춥니다. 두 손가락과 휠 또는 배율 버튼으로 2.5배까지 확대하세요. 재생을 이어 가면 원래 구도로 돌아옵니다.
+- **JPG**를 누르면 멈춘 시각의 3D 장면을 1280×720으로 렌더링해 저장합니다. 자막과 버튼은 사진에 들어가지 않습니다. 모바일에서 저장 경로는 브라우저 설정에 따릅니다. 파일명에 장면과 초 단위 시각이 남아 `studio.html`에서 같은 순간을 찾을 수 있습니다.
+- 결산 화면 아래에서 **저울 예고편**과 이번 회차의 **결말 다시 보기**를 선택할 수 있습니다. 다시 보기로 빚을 또 내거나 도전 기록이 바뀌지 않습니다.
+
+<details>
+<summary>게임에서 직접 렌더링한 세 장면 보기 · 결말 스포일러 포함</summary>
+
+| 황동 접시를 때리는 원석과 금화 | 영수증이 남은 새벽의 카운터 | 빗속에서 바라본 전당포 |
+| --- | --- | --- |
+| ![저울의 왼쪽 접시](docs/stones.jpg) | ![열린 문 너머 상점](docs/dawn.jpg) | ![불 꺼진 골목](docs/alley.jpg) |
+
+위 화면은 영상과 HUD를 빼고 본편의 Three.js 카메라로 촬영했습니다. [촬영 시각과 주요 모델](tools/storyboard.json)을 바꾸고 아래 검수 도구를 실행하면 해당 시점의 이미지가 다시 만들어집니다.
+
+![빚을 청산한 날의 지폐 묶음과 가게 열쇠](docs/settled.jpg)
+
+</details>
 
 | 순서 | 영상 | 대체 포스터 |
 | --- | --- | --- |
@@ -86,7 +119,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 비토와 정산하고 서랍을 열면 전당포 주인이 황동 천칭을 내밉니다. 초록색으로 바뀌면 가짜 보석, 고장 난 시계, 쇳덩이를 오른쪽 접시로 옮기세요. 물건을 더하거나 빼서 수평을 잠시 유지하면 한 거래가 성사됩니다. 주인이 돌아오기 전 경고음이 들리면 손을 떼세요. 주인이 볼 때 물건을 만지거나 손에 들고 있으면 적발됩니다.
 
-60초 안에 세 거래를 끝내면 **Scales of the Swindler — Coming to Steam** 예고가 나옵니다. 저울에 도전하기 전 거래를 거절해도 결산할 수 있습니다. 실패한 판은 다시 도전하면 지워집니다. 적발된 상태로 결산하면 적발 횟수와 평판에 반영됩니다.
+60초 안에 왼쪽 붉은 원석의 무게에 맞춰 세 거래를 끝내면 **Scales of the Swindler — Coming to Steam** 예고가 나옵니다. 저울에 도전하기 전 거래를 거절해도 결산할 수 있습니다. 실패한 판은 다시 도전하면 지워집니다. 적발된 상태로 결산하면 적발 횟수와 평판에 반영됩니다.
 
 <details>
 <summary>세 결말과 자정 정산 조건 보기</summary>
@@ -99,7 +132,11 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 </details>
 
-## Tripo 모델 17종
+## Tripo 모델 45종
+
+[환경과 촬영용 28종](src/dressing.json)은 `assets/models/hd_*.glb`로 들어 있습니다. [컷별 에셋 가이드](docs/Cinematic-Assets.md)에 28개 파일명과 프롬프트, 촬영 시각, 다음 제작 우선순위를 정리했습니다. 실제 GLB를 같은 카메라 아래에서 비교하려면 아래의 **컷신 검수 도구**를 사용하세요.
+
+### 인물과 감정품, 저울 17종
 
 파일명은 [src/slots.json](src/slots.json)에 고정되어 있습니다. 대소문자를 지켜 **`assets/models/`**에 넣으세요. 새 모델로 교체해도 실시간 조명과 단서는 게임이 처리합니다. [Tripo 제작 수첩](docs/Tripo-Guide.md)에서 물건별 영문 프롬프트, 공통 네거티브 문구, 재질 설정 예시를 볼 수 있습니다.
 
@@ -133,7 +170,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 | ring | monogram, jade, glove, pass, ring_dye, ring_blood |
 | mask | ruby_seal, rouge, cord_end, ball_time, pass_dye, silk_cut |
 
-검사 도구의 부위와 반박의 근거는 [src/game/testimony.js](src/game/testimony.js)에 있습니다. 부위의 `x`, `y`는 정면을 기준으로 왼쪽 아래가 (0, 0), 오른쪽 위가 (1, 1)인 비율입니다. 이 위치에서 실제 표면으로 광선을 쏘므로 방향과 크기가 크게 다른 모델로 교체했다면 좌표도 확인하세요.
+검사 부위도 빈 노드 `site_magnet` 또는 `site_acid`로 지정할 수 있습니다. 검사 도구의 부위와 반박의 근거는 [src/game/testimony.js](src/game/testimony.js)에 있습니다. 부위의 `x`, `y`는 정면을 기준으로 왼쪽 아래가 (0, 0), 오른쪽 위가 (1, 1)인 비율입니다. 이 위치에서 실제 표면으로 광선을 쏘므로 방향과 크기가 크게 다른 모델로 교체했다면 좌표도 확인하세요.
 
 일반 플레이에서는 무작위로 하나씩 고릅니다. 다시하기를 누르면 각 손님은 직전 방문과 다른 물건을 가져옵니다. 특정 장면을 확인할 때는 주소 끝에 아래와 같이 `lots` 쿼리를 붙이세요.
 
@@ -160,34 +197,95 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v3.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 11개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.1.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.1-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v3.1-update.zip` | 웹 v2.1 또는 v3.0 폴더에 덮어쓰는 46개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
-`npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품만 미리 읽고 이후 방문의 모델은 앞선 거래를 정산할 때 불러옵니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
+`npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품에 우선권을 주고, 환경 GLB는 최대 3개씩 불러옵니다. 이후 방문 모델은 앞선 거래를 정산할 때 준비합니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
+
+### 컷신 검수 도구
+
+Chromium으로 본편의 렌더 코드를 실행해 네 장면을 각 세 시점에서 저장합니다. FFmpeg가 같은 시각의 원본 프레임을 추출합니다. 아래 산출물은 게임 ZIP과 분리되어 있습니다.
+
+```sh
+npx playwright install chromium
+node tests/dailies.mjs
+node tools/compare.mjs
+node tools/compare.mjs --studio
+node tests/studio.mjs
+```
+
+움직이는 영상을 비교할 때는 H.264 인코더를 갖춘 FFmpeg와 WebKit이 필요합니다. 게임과 동일한 코드로 네 장면을 1/24초 간격으로 렌더링한 뒤, 60초짜리 세로 비교 영상과 가로 3D 영상을 내보냅니다. 장면마다 제공된 원본의 같은 구간 소리만 사용합니다. 세로 영상에는 한국어와 영어를 함께 표시하고 가로 영상은 플레이어에서 자막 트랙을 고를 수 있습니다. 프레임을 하나씩 저장하는 제작 과정이므로 이 영상으로 기기 성능을 측정할 수는 없습니다.
+
+```sh
+npx playwright install webkit
+BROWSER=webkit SEQUENCE=1 CAPTURE=test-results/sequence node tests/dailies.mjs
+CAPTURE=test-results/sequence node tools/reel.mjs test-results/proof
+```
+
+- `test-results/dailies/comparison.html`에서 **나란히** 또는 **겹쳐 보기**로 원본 영상과 게임 캡처를 비교합니다. 이 파일은 GPU 없이도 열 수 있습니다.
+- `test-results/dailies/studio.html`의 **실시간 3D 열기**를 누르면 같은 조명과 카메라로 3D 화면을 다시 그립니다. **3D 재생** 또는 시간 막대를 누르면 원본 비교를 잠시 닫고 선택한 장면을 자막과 함께 살펴볼 수 있습니다. 이 검수 파일은 무음입니다. 드래그, 휠, **시점 초기화**, **프레임 저장**을 지원합니다.
+- `vito.glb`, `boss.glb`, `scale.glb`, `fake_gem.glb`와 환경 28종의 새 GLB를 끌어 놓아 교체합니다. **배포 모델 보기**와 **교체 모델 보기**로 같은 시점의 외형을 전환합니다. 파일 크기와 삼각형 수는 배포본부터 표시됩니다. **원본 복구**를 누르거나 창을 닫으면 교체가 해제됩니다. 파일은 외부에 전송되지 않습니다.
+
+### GLB를 바꾼 뒤 단서 옮기기
+
+`counter.html`은 게임과 같은 카메라, 조명, UV 단서, 물리 검사와 손님 반응을 사용합니다. 손님의 인내심과 돈은 줄지 않습니다. 검수 도구는 모델을 다른 서버에 보내지 않습니다.
+
+1. 제작 수첩의 **감정대** 링크를 열거나 `counter.html`의 목록에서 전당품을 고릅니다. 예를 들어 `watch.glb`와 `luca.glb`를 함께 끌어 놓으면 새 손님과 시계를 한자리에서 볼 수 있습니다. 새 모델은 표의 파일명으로 불러오세요.
+2. 단서를 누르면 그 면을 정면으로 돌리고 스탠드 또는 UV를 켭니다. 물건을 돌리거나 확대한 뒤 **표면에 찍기**를 누르고 원하는 점을 찍습니다. 자석·시약·진품 검사 지점은 게임과 같은 정면에서 잡습니다.
+3. **배포본 보기**와 **편집본 보기**로 교체 전후를 비교합니다. **한 번 되돌리기**는 지금 선택한 물건의 마지막 위치 변경만 취소합니다. **화면 저장**은 조명이 비친 장면을 JPG로 저장합니다.
+4. **GLB 사본 저장**을 눌러 전당품별로 파일을 받습니다. 수정본을 새 창에서 다시 연 다음, 원본을 보관하고 `assets/models/`에 같은 이름으로 놓으세요. 감정품의 단서·검사 지점만 내보냅니다. 인물과 저울은 연기와 배치를 확인하는 용도입니다.
+
+```sh
+node tools/fitting.mjs
+node tests/fitting.mjs
+BROWSER=webkit node tests/fitting.mjs
+```
+
+도구는 새 점의 좌표를 GLB 기본 장면에 기록합니다. 편집한 단서에는 바깥을 향하는 `clue_단서ID` 빈 노드를, 검사 위치에는 `site_magnet`, `site_acid`, `site_original` 노드를 씁니다. 외부 모델에 같은 이름의 노드가 있으면 사본에서 그 노드에 `previous_` 접두어와 번호를 붙여 보존합니다. 정점, UV, 텍스처, 압축 데이터는 그대로 둡니다. 다른 파일로 교체하거나 창을 닫기 전에 편집본을 저장하세요.
 
 ### 고화질 원본으로부터 웹 모델 다시 만들기
 
-일반 플레이에는 이 단계가 필요 없습니다. 아래는 같은 구조의 원본 Tripo GLB 17종을 다시 처리하려는 경우입니다. 입력 폴더와 출력 폴더를 분리합니다.
+일반 플레이에는 이 단계가 필요 없습니다. 아래 명령은 인물과 거래용 원본 17종, 가게와 거리의 원본 28종을 각각 변환합니다. 입력 폴더와 출력 폴더를 분리합니다.
 
 ```sh
 npm ci --prefix tools/optimize
 node tools/optimize/pack.mjs /path/to/originals/assets/models dist/converted
+node tools/optimize/dressing.mjs /path/to/hd-originals dist/set
 ```
 
-원본과 변환본의 SHA-256, 용량, 삼각형 수, 텍스처 폭을 `manifest.json`에 기록합니다. 잘못된 접선 속성만 제거하고 UV, 노멀, 금속성, 거칠기 맵을 유지합니다. 웹용은 Draco와 4:4:4 JPEG를 사용하며 모델 전체에 걸쳐 원본 삼각형 3,345,592개가 남습니다. 천칭과 접시 위 소품은 움직일 때, 저성능 환경에서, 또는 여러 개가 쌓일 때 같은 정점과 재질을 쓰는 별도의 간소화된 삼각형 목록을 사용합니다.
+원본과 변환본의 SHA-256, 용량, 삼각형 수, 텍스처 폭을 `manifest.json`에 기록합니다. 잘못된 접선 속성만 제거하고 UV, 노멀, 금속성, 거칠기 맵을 유지합니다. 웹용은 Draco와 4:4:4 JPEG를 사용하며 기존 17개 모델에는 원본 삼각형 3,345,592개가 남습니다. 천칭과 접시 위 소품은 움직일 때, 저성능 환경에서, 또는 여러 개가 쌓일 때 같은 정점과 재질을 쓰는 별도의 간소화된 삼각형 목록을 사용합니다.
 
-변환 결과를 검토한 뒤 `.glb`는 `assets/models/`, 명세는 `docs/model-manifest.json`에 넣습니다. 아래 도구로 소품 버튼과 참고 이미지도 다시 렌더링할 수 있습니다. 의존성 설치와 테스트 명령은 [검증 기록](docs/QA.md)에 정리했습니다.
+환경 28종은 원본 394,949,332바이트에서 10,207,848바이트로 줄였습니다. 촬영 거리와 재질에 맞춰 381,118개 삼각형을 남겼습니다. 변환 결과를 검토한 뒤 `.glb`는 `assets/models/`, 명세는 각각 `docs/model-manifest.json`과 `docs/dressing-manifest.json`에 넣습니다. 환경 세트는 원본 좌표와 1m 기준 축척을 사용합니다. 특정 키트의 일부를 분리하는 규칙은 이 버전의 원본에 맞춰져 있습니다.
+
+```sh
+node tools/optimize/motion.mjs
+npm run build
+node tools/covers.mjs
+```
+
+`src/motion.bin`은 카메라가 움직일 때 사용할 정점 번호 목록입니다. 납품된 GLB를 교체하는 것만으로는 이 파일을 다시 만들 필요가 없습니다. 새 모델에는 노드와 정점 수가 일치할 때만 적용합니다. 배포용 기준 모델을 다시 제작한다면 위 절차로 목록과 오프닝 WebP를 함께 갱신하세요.
+
+### Tripo 제작용 ZIP
+
+`dist/Tripo/index.html`에는 45개 GLB로 렌더링한 PNG 211장, 영문 프롬프트와 네거티브 문구, 성묘 인물 4명의 대체 디자인 제안이 들어갑니다. 기본 형태 195장에 인물 보정 후의 상반신 16장을 추가했습니다. **인게임 상반신**과 **원본 전신**을 전환해 같은 각도의 옷깃, 어깨와 눈높이를 비교할 수 있습니다. 모델 이름이나 파일명을 검색해 원하는 각도의 PNG를 여세요. 위에서 만든 검수 도구를 포함하면 **컷신에서 확인**이 있는 모델은 해당 시각의 3D 장면과 원본 영상 프레임을 직접 비교할 수 있습니다. 예를 들어 비토의 11.40초를 연 다음 새 `vito.glb`를 그 창에 놓으면 모자와 눈매에 드리우는 그림자를 확인할 수 있습니다.
 
 ```sh
 npx playwright install chromium
 SPRITES_ONLY=1 node tools/references.mjs
-MODELS=/path/to/originals/assets/models OUTPUT=dist/references node tools/references.mjs
+OUTPUT=dist/Tripo/references node tools/references.mjs
+DRESSING=1 OUTPUT=dist/Tripo/references node tools/references.mjs
+FITTED=1 OUTPUT=dist/Tripo/references node tools/references.mjs
+node tools/lookbook.mjs dist/Tripo test-results/dailies/studio.html test-results/dailies/counter.html
+python3 tools/package.py --tripo dist/Tripo
+node tests/lookbook.mjs dist/Tripo
 ```
+
+`studio.html`과 `counter.html` 인수를 모두 빼면 사진과 프롬프트만 담습니다. 게임 ZIP에는 제작용 파일이 들어가지 않습니다.
 
 ## 출처와 라이선스
 
 - [엔딩 영상 3종과 저울 티저, 포스터 4종](assets/video/)은 프로젝트에서 제공한 웹용 Omni 파일을 그대로 사용했습니다.
 - 고양이 4명, 감정품 9개, 천칭과 비밀 거래용 물건 3개는 이 프로젝트를 위해 제공된 Tripo GLB를 사용했습니다. [모델 명세](docs/model-manifest.json)에서 버전과 파일 해시를 확인할 수 있습니다.
-- `assets/rainy-district.png`와 `assets/night-shift.png`는 프로젝트용으로 이미지 생성 도구를 사용해 제작했습니다. 카운터, 스탠드, 단서, 저울의 봉인 주머니와 대체 모델은 코드로 렌더링합니다.
+- 가구와 카운터, 거리와 서류도 제공된 [Tripo 환경 28종](docs/dressing-manifest.json)에서 왔습니다. 비토의 모자는 옷걸이에서, 감정 도구는 루페 세트에서 분리했습니다. 네온 글자, 도장, 단서, 비, 연기와 빛은 렌더링 효과로 더했습니다. WebP 3개는 같은 세트를 게임에서 직접 렌더링한 로딩 화면입니다. 이전 버전의 생성 이미지 `rainy-district.png`와 `night-shift.png`는 이 배포본에 포함되지 않습니다.
 - [Three.js](assets/Three-LICENSE.txt)와 [meshoptimizer](assets/Meshoptimizer-LICENSE.txt)는 MIT, [Draco](assets/Draco-LICENSE.txt)는 Apache 2.0 라이선스를 따릅니다. [Cinzel](assets/fonts/Cinzel-OFL.txt), [Noto Sans KR](assets/fonts/NotoSansKR-OFL.txt), [Noto Serif KR](assets/fonts/NotoSerifKR-OFL.txt)은 SIL Open Font License 1.1로 제공됩니다. 해당 라이선스를 ZIP에 포함합니다.
