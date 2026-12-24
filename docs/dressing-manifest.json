@@ -1,0 +1,504 @@
+{
+  "hd_counter.glb": {
+    "original": {
+      "bytes": 15952264,
+      "sha256": "86d6b3a318150e1370cfb83e8d053b6dfbb48595c109b678d446c9bc49379991"
+    },
+    "web": {
+      "bytes": 859708,
+      "sha256": "0574bee626a37eced9f08ee4a9413fe0f2f793524fe9683ed2096c0589805b2e"
+    },
+    "sourceTriangles": 96130,
+    "error": 0.000585,
+    "triangles": 21998,
+    "mapWidths": [
+      1536,
+      768,
+      768
+    ]
+  },
+  "hd_window_rain.glb": {
+    "original": {
+      "bytes": 15486896,
+      "sha256": "dc2ba0895a20ce9a69f03d3bf389bd13fa322261b429ac0d0fabcdb54044a998"
+    },
+    "web": {
+      "bytes": 423520,
+      "sha256": "5e7531884ecd3200df07e0297f0df096cab1c36f118f2ea857e8ce33eb8e2645"
+    },
+    "sourceTriangles": 92116,
+    "error": 0.001194,
+    "triangles": 18758,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_desk_lamp.glb": {
+    "original": {
+      "bytes": 12251228,
+      "sha256": "6b176ee7e4c7d85ee3f1d5d95d578f69049e2725525ab77e8bda4da3c4c8c0e2"
+    },
+    "web": {
+      "bytes": 411728,
+      "sha256": "529c67024107176a2e4768b682f2dda075338d964002dac7281fb8bc0bc3024f"
+    },
+    "sourceTriangles": 99734,
+    "error": 0.000646,
+    "triangles": 21398,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_wall_panel.glb": {
+    "original": {
+      "bytes": 19477204,
+      "sha256": "5dd4098eaf6fef16de9f2b59af9af97d550de0a8b805c0f60dc72096a8347f90"
+    },
+    "web": {
+      "bytes": 304304,
+      "sha256": "1994f660deb7932df33afcab1a4fc2cb3b7ca3c674c330d297f3283c9c3588d1"
+    },
+    "sourceTriangles": 98280,
+    "error": 0.004657,
+    "triangles": 4478,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_shelf_goods_a.glb": {
+    "original": {
+      "bytes": 16734792,
+      "sha256": "dd3ac2e5bfcd857d4113a240f48a450735ab6ead2eb7e3d0ed11db695b6d09b9"
+    },
+    "web": {
+      "bytes": 529584,
+      "sha256": "d94b12f714a494583293ba3d7b17c9f812d0e44d1fef99c49506234601d13677"
+    },
+    "sourceTriangles": 98860,
+    "error": 0.002183,
+    "triangles": 18036,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_door.glb": {
+    "original": {
+      "bytes": 14603372,
+      "sha256": "9a9774c5a7e4597481c394c2d85bf17d2a34664390e1dcfb6dfb22205a7e8f4a"
+    },
+    "web": {
+      "bytes": 415596,
+      "sha256": "a4ef0bfb481e30bf06baa24fd0eadd5ce23c75d30cc60cf66e04f7620662ba20"
+    },
+    "sourceTriangles": 95244,
+    "error": 0.000597,
+    "triangles": 12096,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_ledger.glb": {
+    "original": {
+      "bytes": 15357220,
+      "sha256": "87b120d2520d506ebe275eab93db8bd9ebe79c705837c8405f55ee7279e0dcd9"
+    },
+    "web": {
+      "bytes": 744980,
+      "sha256": "c73b48e7b053c080bcf18fc070793cc0f8faff3b8280a2adb742bc4eb2d5cd9a"
+    },
+    "sourceTriangles": 99466,
+    "error": 0.000472,
+    "triangles": 25498,
+    "mapWidths": [
+      1536,
+      768,
+      768
+    ]
+  },
+  "hd_ashtray_cigar.glb": {
+    "original": {
+      "bytes": 17983240,
+      "sha256": "301388bf17d1f35e42b0caee1859373b0015b2372114529e23f5506045356b1a"
+    },
+    "web": {
+      "bytes": 548080,
+      "sha256": "3401d627b73d745175f421b67a5526841eff4900b9ff452cd6b50a785b5024e9"
+    },
+    "sourceTriangles": 97410,
+    "error": 0.00093,
+    "triangles": 19496,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_neon_sign.glb": {
+    "original": {
+      "bytes": 16271532,
+      "sha256": "24e59c1d8c66faffda45aef826afcc0c19316b38c2b1d33e5f6a966aa1a0223f"
+    },
+    "web": {
+      "bytes": 351556,
+      "sha256": "06c237fdf2248c02aa7d3a5f47c5aa950e13a726260ba1ea1ff14bd0a01e1295"
+    },
+    "sourceTriangles": 99096,
+    "error": 0.001036,
+    "triangles": 13082,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_floor.glb": {
+    "original": {
+      "bytes": 1236740,
+      "sha256": "d708322ee2470bb0e2e7447c4185eaf67a74d156471b4761d5026007e559ed01"
+    },
+    "web": {
+      "bytes": 316164,
+      "sha256": "e23344e0d1a2fb0d4641d96af874169ad73a58096e8bd5da8c598b29756b0f87"
+    },
+    "sourceTriangles": 4136,
+    "error": 0,
+    "triangles": 4136,
+    "mapWidths": [
+      1024
+    ]
+  },
+  "hd_shelf_goods_c.glb": {
+    "original": {
+      "bytes": 14282716,
+      "sha256": "0d2d15cc69bd7285f4ec7fa9ae0984be2e0bb6e47ba644ae8ccd1e43365d5a92"
+    },
+    "web": {
+      "bytes": 268264,
+      "sha256": "2b8e2a79d455e2d3f18a01674ca74e642a705a94eeb0536c34cbf4f7fc911bf7"
+    },
+    "sourceTriangles": 98720,
+    "error": 0.001922,
+    "triangles": 12490,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_telephone.glb": {
+    "original": {
+      "bytes": 12828824,
+      "sha256": "167f78702162ba52fb51b89e10f493f6a63394922251645d975784bdb85188b0"
+    },
+    "web": {
+      "bytes": 372736,
+      "sha256": "2df186e710267a9d365303adc1eecb93d845640f31cfc4332bd1723bd42bd358"
+    },
+    "sourceTriangles": 97212,
+    "error": 0.000646,
+    "triangles": 18394,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_cash_register.glb": {
+    "original": {
+      "bytes": 13897812,
+      "sha256": "d11b466d20869b507309e96630363426e006d11ed53d2dbf9aee41c2d0d2a1a3"
+    },
+    "web": {
+      "bytes": 412384,
+      "sha256": "15d6422922c16dbf77e3f380dc223b7b32e415b444eaebdaf4c6fb649c687464"
+    },
+    "sourceTriangles": 99096,
+    "error": 0.000828,
+    "triangles": 19796,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_uv_lamp.glb": {
+    "original": {
+      "bytes": 12426908,
+      "sha256": "eebcb86d8db74f57d0b44565e612cca682f9d25ba35753743c12b875a98bbb76"
+    },
+    "web": {
+      "bytes": 287796,
+      "sha256": "d8680401cd520a629f665c4bd8d7f5cf433344548ce6a5acae401887944bdbe2"
+    },
+    "sourceTriangles": 98684,
+    "error": 0.000711,
+    "triangles": 11998,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_ceiling_lamp.glb": {
+    "original": {
+      "bytes": 12026976,
+      "sha256": "d015865e27067786e9e2cd3fe68b164d1ca6b082797c687d92a8eb644ab8b40f"
+    },
+    "web": {
+      "bytes": 244776,
+      "sha256": "55b7b1e573c1eec97015355bff394d364fb6c53deb164a914bd7a0c4110fc130"
+    },
+    "sourceTriangles": 99768,
+    "error": 0.001422,
+    "triangles": 10500,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_back_shelf.glb": {
+    "original": {
+      "bytes": 13768684,
+      "sha256": "c6bd5487819b233e88741d8facd25de100d90568dd323889fad86a3f3bba767a"
+    },
+    "web": {
+      "bytes": 274556,
+      "sha256": "ec76e056529e75f34aa62eb159e33e56ffb803f12155b79ed2f2ae56be4473d3"
+    },
+    "sourceTriangles": 96550,
+    "error": 0.000732,
+    "triangles": 11080,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_loupe_tools.glb": {
+    "original": {
+      "bytes": 12309512,
+      "sha256": "8d921622aeaf70247118827fb9a82becd0bda9af38c33fb084e0c8e66f78d5ab"
+    },
+    "web": {
+      "bytes": 342196,
+      "sha256": "6ece200ea08ec996b9d8f8913a9367e4ff9bb16376dd04b95e899ac77fe9cf8e"
+    },
+    "sourceTriangles": 99664,
+    "error": 0.000366,
+    "triangles": 15700,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_cat_bed.glb": {
+    "original": {
+      "bytes": 15673948,
+      "sha256": "d3140e3ffd396f939f0da8ba143d6e5d719d6088beab470f08c508251945526f"
+    },
+    "web": {
+      "bytes": 330592,
+      "sha256": "0769d0fb93cb543f683eb90ae6d9fe45a2968b7b7787a6a7484d0a84c6e66055"
+    },
+    "sourceTriangles": 99550,
+    "error": 0.001855,
+    "triangles": 13382,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_key_board.glb": {
+    "original": {
+      "bytes": 16517412,
+      "sha256": "4e27adc644eddd57c397ef7f3ea53b251213030df9d4da032c58d6f4574f203b"
+    },
+    "web": {
+      "bytes": 300224,
+      "sha256": "e8ff43d811fdcf5c50ce3d90b58b43e78be987c9894e54f16e847cc9a91c9a92"
+    },
+    "sourceTriangles": 95962,
+    "error": 0.00138,
+    "triangles": 9792,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_armchair.glb": {
+    "original": {
+      "bytes": 13968052,
+      "sha256": "503cdb8ade7266aad15934f35ace9efb4eaed0911fd688e05a6a4e4f5fd20b7e"
+    },
+    "web": {
+      "bytes": 219040,
+      "sha256": "7e731c807b9016556a4022946cf65370ed13eb778f2ac1c3e12a5c1a024b1a2a"
+    },
+    "sourceTriangles": 99346,
+    "error": 0.001423,
+    "triangles": 10498,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_coat_rack.glb": {
+    "original": {
+      "bytes": 15538584,
+      "sha256": "1f48069433f4fd56fbfe5105feb2f6316579376f7679338771b981282405d3db"
+    },
+    "web": {
+      "bytes": 227816,
+      "sha256": "8ee3b48b94755aeafcc3355e5608b6c96d3941475c5d016ae79d310a5bd963e6"
+    },
+    "sourceTriangles": 97968,
+    "error": 0.001582,
+    "triangles": 10688,
+    "mapWidths": [
+      512,
+      256,
+      256
+    ]
+  },
+  "hd_shelf_goods_b.glb": {
+    "original": {
+      "bytes": 15655924,
+      "sha256": "9ca6711ba516e1d543d4afdb322cb6546437c36ed41c3d0b38a7a18c86bd69c2"
+    },
+    "web": {
+      "bytes": 344572,
+      "sha256": "3def6340799902a82bd26921d0ce15b0e7c8a97940fd528a5b5c4428fa95b181"
+    },
+    "sourceTriangles": 96964,
+    "error": 0.001826,
+    "triangles": 15856,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_fan.glb": {
+    "original": {
+      "bytes": 15451128,
+      "sha256": "6469251606ad27cf89b37818995c093e7ad180123b995ff1edee9177720900dc"
+    },
+    "web": {
+      "bytes": 263124,
+      "sha256": "629360c5768b4d031e3d3ae71234f033ca4190be1816ce707775e6d0fd387bec"
+    },
+    "sourceTriangles": 99486,
+    "error": 0.002536,
+    "triangles": 11276,
+    "mapWidths": [
+      640,
+      320,
+      320
+    ]
+  },
+  "hd_safe.glb": {
+    "original": {
+      "bytes": 11769672,
+      "sha256": "8d4c725a79b381344cd2f717fd1eadf98b474b1796dfd7582b7d35421b37a3ee"
+    },
+    "web": {
+      "bytes": 163928,
+      "sha256": "9b5e29a591c84ebdad6c48f68260ad073ec22ea50dbdd27b2dcf675626ecd62d"
+    },
+    "sourceTriangles": 96456,
+    "error": 0.001466,
+    "triangles": 7796,
+    "mapWidths": [
+      640,
+      320,
+      320
+    ]
+  },
+  "hd_rug.glb": {
+    "original": {
+      "bytes": 18517980,
+      "sha256": "067ae4f3793591c27ea197fad86095602fd6b8dab6151d7ac48539284080e3ff"
+    },
+    "web": {
+      "bytes": 333664,
+      "sha256": "f8521c81e8be92814497ffc37acd4250944f00b2d5094ce2c282d6c63e7dbac7"
+    },
+    "sourceTriangles": 95734,
+    "error": 0.00229,
+    "triangles": 3188,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_hand_closeup.glb": {
+    "original": {
+      "bytes": 12537756,
+      "sha256": "8ef2df19217766441995bb99d706c4e5c0358d5ffd6c7cc2f9cc847b80bc0171"
+    },
+    "web": {
+      "bytes": 377460,
+      "sha256": "876b2de93200783b82410e45b22604c8dcf288c5d228f79515a326c6f11b809f"
+    },
+    "sourceTriangles": 95622,
+    "error": 0.000412,
+    "triangles": 23500,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_street_exterior.glb": {
+    "original": {
+      "bytes": 15837180,
+      "sha256": "a5ff295eae099258608a899de5d7b0f1e1c5f25fc2bbbc4c6b2793b7392f7edc"
+    },
+    "web": {
+      "bytes": 274064,
+      "sha256": "7e8af990a4695af89bfd77c0a94ea49f8f1721e57d04683fb9cb741167b9bcd9"
+    },
+    "sourceTriangles": 99000,
+    "error": 0.001891,
+    "triangles": 8954,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  },
+  "hd_rain_props.glb": {
+    "original": {
+      "bytes": 6585776,
+      "sha256": "64d540ba36a66257b322dcd2befd88a5f0f06f2284c55432e944f57fff0837bb"
+    },
+    "web": {
+      "bytes": 265436,
+      "sha256": "c83a839288dff9e6d328f04b7584b6ecdeefe4e8b0d8bcb4b35335cce248bfec"
+    },
+    "sourceTriangles": 99000,
+    "error": 0.002535,
+    "triangles": 7254,
+    "mapWidths": [
+      768,
+      384,
+      384
+    ]
+  }
+}
