@@ -1,6 +1,7 @@
 // Browser-only test entry point, never included in the playable bundle.
 import * as T from 'three'
 import { Counter } from '../src/scene/room.js'
+import { expression } from '../src/scene/wardrobe.js'
 import { Balance, GOODS } from '../src/game/balance.js'
 import { pools } from '../src/game/catalog.js'
 
@@ -10,7 +11,10 @@ document.getElementById('game').dataset.phase = 'inspect'
 for (const el of document.querySelectorAll('#board > :not(#play, #district, .vignette, .shade)')) el.hidden = true
 const scene = document.getElementById('scene')
 if (getComputedStyle(scene).visibility !== 'visible' || !scene.clientWidth) throw Error('Hidden WebGL canvas')
-const counter = new Counter(scene, document.getElementById('room'))
+// The artist's original 17-file directory predates the Tripo room.
+// Normal release checks must use the same scenery and poses as the game.
+const venue = location.hash === '#original' ? null : document.getElementById('venue')
+const counter = new Counter(scene, document.getElementById('room'), undefined, venue)
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 const ms = () => performance.now()
 const describe = root => {
@@ -46,6 +50,8 @@ async function present(balance, drag = false) {
 }
 
 window.inspectScan = async slot => {
+  if (venue && (!await counter.venue.ready || scene.dataset.set !== 'tripo' ||
+      Object.keys(counter.venue.set.library).length !== 28)) throw Error('Incomplete Tripo room')
   const item = pools.flat().find(c => c.model === slot)
   const start = ms()
   const clues = []
@@ -64,6 +70,11 @@ window.inspectScan = async slot => {
   const loaded = ms()
   const slots = scene.dataset.models.split(' ')
   const models = slots.map(name => describe(counter.room.getObjectByName(name) || counter.evidence.getObjectByName(name)))
+  if (venue && (!counter.tripo || counter.alternate?.visible ||
+      !counter.performer.children[0].children[0].userData.tailored)) {
+    throw Error('Missing fitted Tripo actor or room in '+slot)
+  }
+  const probes = {}
   if (item) {
     counter.pivot.rotation.set(0, 0, 0)
     const pivot = counter.pivot
@@ -94,6 +105,15 @@ window.inspectScan = async slot => {
     counter.assayMode('magnet')
     await present(null)
     sites = counter.sitePoints
+    for (const name of ['Magnetic forceps','Acid probe']) {
+      const mesh=counter.kit.root.getObjectByName(name)
+      if (venue) {
+        const kit=counter.venue.set.library.loupe_tools.children[0]
+        if (!mesh || !mesh.geometry.index || mesh.material.map !== kit.material.map ||
+            mesh.geometry.index.count >= kit.geometry.index.count) throw Error('Non-Tripo tool in '+slot)
+        probes[name]=mesh.geometry.index.count/3
+      }
+    }
     if (sites.length !== 3 || counter.sites.some(c => !c.surface) ||
         sites.some(p => p.x <= 0 || p.x >= 1 || p.y <= 0 || p.y >= 1)) {
       throw Error('Invalid tool contacts on ' + slot)
@@ -103,22 +123,24 @@ window.inspectScan = async slot => {
     const head = visitor.getObjectByName('Head')
     const jacket = visitor.getObjectByName('Jacket')
     const eyes = visitor.getObjectByName('Gaze')
+    const face = expression(visitor)
     if (!head || !jacket || !eyes) throw Error('Missing expression rig')
     for (const kind of ['lie', 'wait', 'caught']) {
       counter.react(kind)
       counter.advanceFX(.47)
       counter.render(0, null, false)
       const drop = counter.visitor.getObjectByName('Sweat')
-      const bead = drop.getWorldPosition(new T.Vector3()).project(counter.camera)
+      const bead = drop.getWorldPosition(new T.Vector3()).project(counter.visitorCamera)
       if (!drop.parent.visible || Math.abs(bead.x) > 1 || Math.abs(bead.y) > 1) {
         throw Error('Sweat left the viewport for ' + slot + '/' + kind)
       }
       if (!head.rotation.y || !jacket.rotation.x || !eyes.position.x ||
           ((kind === 'lie') !== (counter.camera.zoom > 1))) throw Error('Missing reaction ' + kind)
+      if (venue && !(face?.x > 0 && face.y > 0)) throw Error('Static expression ' + slot + '/' + kind)
     }
     counter.advanceFX(3)
     counter.render(0, null, false)
-    if (head.rotation.y || jacket.rotation.x || eyes.position.x || counter.camera.zoom !== 1) {
+    if (head.rotation.y || jacket.rotation.x || eyes.position.x || face?.lengthSq() || counter.camera.zoom !== 1) {
       throw Error('Rig did not return to rest')
     }
   } else {
@@ -149,7 +171,8 @@ window.inspectScan = async slot => {
         top.getWorldPosition(new T.Vector3()).distanceTo(origin) > 1e-5 ||
         counter.scale.dish.children[0].children.length !== 3) throw Error('Scale or gaze failed to move')
   }
-  return { slot, models, clues, sites, decodeMs: Math.round(decoded - start), shownMs: Math.round(loaded - start) }
+  return { slot, models, clues, sites, probes, set:scene.dataset.set,
+    decodeMs: Math.round(decoded - start), shownMs: Math.round(loaded - start) }
 }
 
 // Benchmark the same physical scene with and without its secondary index

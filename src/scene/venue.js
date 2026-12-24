@@ -13,7 +13,9 @@ export class Venue {
   constructor(counter, canvas) {
     this.canvas = canvas
     this.counter = counter
-    this.set = new Pawnshop(counter.renderer, counter.env)
+    // A fitting session may supply its own local GLBs. Read the set and
+    // cast through the same loader so a rehearsal never needs a server.
+    this.set = new Pawnshop(counter.renderer, counter.env, counter.load)
     this.camera = new T.PerspectiveCamera()
     this.cache = new Map()
     this.sequence = 0

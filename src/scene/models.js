@@ -245,10 +245,15 @@ export async function readModel(slot, buffer) {
 export function locateClue(model, clue) {
   const socket = model.getObjectByName('clue_' + clue.id)
   if (socket) {
-    return {
-      point: socket.getWorldPosition(new T.Vector3()),
-      normal: socket.getWorldDirection(new T.Vector3()).normalize()
-    }
+    const point = socket.getWorldPosition(new T.Vector3())
+    const normal = socket.getWorldDirection(new T.Vector3()).normalize()
+    // Keep the artist's chosen centre and orientation. For a nearby
+    // indexed surface, wrap the ink over the scanned triangles as well.
+    const start = point.clone().addScaledVector(normal, .045)
+    const ray = new T.Raycaster(start, normal.clone().negate(), 0, .136)
+    const surface = ray.intersectObject(model, true).find(hit =>
+      hit.object.isMesh && hit.object.geometry.index && !hit.object.isSkinnedMesh)?.object
+    return { point, normal, surface }
   }
   const box = new T.Box3()
   if (model.userData.bounds) box.setFromArray(model.userData.bounds)

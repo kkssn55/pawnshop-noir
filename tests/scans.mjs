@@ -40,7 +40,7 @@ try {
   await page.route(/\/assets\/game\.min\.js(?:\?.*)?$/, route => route.fulfill({
     contentType: 'text/javascript', body: Buffer.from(data.outputFiles[0].contents)
   }))
-  await page.goto(base)
+  await page.goto(base + (original ? '#original' : ''))
   for (const slot of [...pools.flat().map(c => c.model), 'scale']) {
     const report = await page.evaluate(name => window.inspectScan(name), slot)
     for (const model of report.models) {
@@ -60,7 +60,11 @@ try {
       assets.add(file)
     }
     assert.equal(report.models.length, slot === 'scale' ? 5 : 2)
-    if (!original) assert.deepEqual(report.clues.map(c => c.contactTriangles), surfaces[slot], slot + ' projection')
+    if (!original) {
+      assert.equal(report.set, 'tripo')
+      assert.equal(Object.keys(report.probes).length, slot === 'scale' ? 0 : 2)
+      assert.deepEqual(report.clues.map(c => c.contactTriangles), surfaces[slot], slot + ' projection')
+    }
     stats.push(report)
     if (process.env.SCENE_SHOTS) await page.screenshot({ path: join(capture, slot + '.png') })
     console.log(slot, report.decodeMs, report.shownMs, report.clues.length, 'clues')
