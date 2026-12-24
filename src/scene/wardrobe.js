@@ -42,39 +42,57 @@ export function dressCaller(root) {
   const p = mesh.geometry.attributes.position
   for (let i=0;i<p.count;i++) {
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-    const shoulder=step(y,neck-.29,neck-.121)*(1-step(y,neck-.088,neck+.012))
+    const shoulder=step(y,neck-.46,neck-.238)*(1-step(y,neck-.082,neck+.002))
     const face=step(y,neck-.033,neck+.051)
-    const width = 1+shoulder*((mara ? .19 : .127)+.25*step(Math.abs(x),.05,.18))-
-      face*(mara ? .312 : .188)
+    const sleeve=step(Math.abs(x),.05,.173)
+    const width = 1+shoulder*((mara ? .178 : .089)+sleeve*(.147+.235*step(y,neck-.19,neck-.07)))-
+      face*(mara ? .398 : .288)
     const dx=x-(x<0 ? left : right)
     const dy=y-eyeY
     const eye=step(z,.089,.139)*(1-step(Math.hypot(dx,dy)/radius,.72,1.63))
-    const lift = (mara ? .073 : .044)*step(y,neck-.198,neck+.014)
-    const slant = Math.sign(x)*dx*(mara ? .091 : .13)
-    const height = y+lift-(mara ? .288 : .182)*Math.max(0,y-neck)
+    const lift = (mara ? .081 : .039)*step(y,neck-.198,neck+.014)
+    const slant = Math.sign(x)*dx*(mara ? .156 : .173)
+    const height = y+lift-(mara ? .296 : .164)*Math.max(0,y-neck)
     const muzzle = (1-step(Math.abs(x),.034,.14))*step(z,.091,.183)*
       (1-step(Math.abs(y-eyeY+.064),.017,.067))
-    p.setXYZ(i,(x-dx*eye*.222)*width,height+eye*(slant-(mara ? .167 : .306)*dy),
-      z*(1-face*(mara ? .221 : .111))+.014*muzzle-.009*eye)
+    p.setXYZ(i,(x-dx*eye*.363)*width,
+      height+eye*(slant-(mara ? .343 : .446)*dy)+.045*shoulder*sleeve,
+      z*(1-face*(mara ? .307 : .231))+.026*muzzle-.009*eye)
   }
   p.needsUpdate=true
   mesh.geometry.computeBoundingBox()
   mesh.geometry.computeBoundingSphere()
   const m = mesh.material
+  const face = new T.Vector2()
+  delivery.set(m,face)
   m.customProgramCacheKey = () => root.name + '_suit'
   m.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 seam;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nseam=position;')
-    shader.fragmentShader = 'varying vec3 seam;\n' + shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.delivery = {value:face}
+    const profile = `
+      varying vec3 seam;
+      uniform vec2 delivery;
       const bool darkCoat = ${mara ? 'true' : 'false'};
-      float eyeLine = darkCoat ? .687 : .775;
+      const float eyeLine = darkCoat ? .692 : .770;
+      const float pitchEye = darkCoat ? .071 : .058;
+      const float lipLine = darkCoat ? .609 : .682;
+    `
+    shader.vertexShader = profile + shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      seam=position;
+      vec2 socket = vec2(abs(position.x)-pitchEye,position.y-eyeLine);
+      float blink = (1.-smoothstep(.022,.047,length(socket)))*smoothstep(.063,.101,seam.z);
+      transformed.y -= blink*delivery.y*socket.y*.76;
+      float jaw = (1.-smoothstep(lipLine-.014,lipLine+.006,seam.y))*smoothstep(lipLine-.046,lipLine-.024,seam.y);
+      transformed.y -= .013*jaw*delivery.x*smoothstep(.074,.129,seam.z);
+    `)
+    shader.fragmentShader = profile + shader.fragmentShader.replace('#include <opaque_fragment>',`
       float chin = darkCoat ? .545 : .648;
       float brow = smoothstep(eyeLine-.047,eyeLine+.059,seam.y);
       float face = smoothstep(chin-.018,chin+.018,seam.y);
       float brim = darkCoat ? 1. : 1.-smoothstep(.824,.853,seam.y);
-      vec2 iris = vec2(abs(seam.x)-(darkCoat ? .081 : .066),seam.y-eyeLine);
-      iris.y = (iris.y-iris.x*.14)*(darkCoat ? 1.26 : 1.43);
-      float eye = (1.-smoothstep(.034,.059,length(iris)))*smoothstep(.1,.135,seam.z);
+      vec2 iris = vec2(abs(seam.x)-pitchEye,seam.y-eyeLine);
+      iris.y = (iris.y-iris.x*.19)*(darkCoat ? 1.67 : 1.76);
+      float eye = (1.-smoothstep(.025,.043,length(iris)))*smoothstep(.067,.102,seam.z);
       float shadow = 1.-brow*brim*(darkCoat ? .53 : .82);
       vec3 viewDir = normalize(vViewPosition);
       vec3 reflected = reflect(-viewDir,normal);
@@ -87,8 +105,30 @@ export function dressCaller(root) {
       outgoingLight += vec3(1.24,1.05,.74)*eye*catchlight;
       outgoingLight += (darkCoat ? vec3(.018,.019,.026) : vec3(.005)) * cheek;
       outgoingLight += vec3(.012,.026,.032)*edge*face*brim;
+      // Keep the catchlight against a darker socket. Fine lines follow
+      // the cheek on both sides of the scan, including during a head turn.
+      vec2 pad=vec2(abs(seam.x),seam.y-lipLine-.017);
+      float fore=smoothstep(.06,.117,seam.z);
+      float hair=atan(pad.y,pad.x+.029);
+      float tip=fract(sin(dot(floor(vec2(hair*106.,length(pad)*79.)),vec2(.591,19.044)))*416.41);
+      float streak=sin(127.*pad.y+371.*pad.x*pad.x+1.84*tip);
+      float temple=smoothstep(.053,.104,pad.x)*smoothstep(-.015,.063,pad.y);
+      outgoingLight *= 1.+face*brim*(1.-eye)*(.32*(tip-.52)-.39*temple*smoothstep(.13,.88,streak));
+      float bridge = (1.-smoothstep(.027,.067,pad.x))*smoothstep(.014,.064,pad.y);
+      outgoingLight *= 1.-.39*bridge*brim*fore;
+      float dotMask=1.-smoothstep(.021,.078,length(vec2(pad.x-.024,pad.y*1.7)));
+      vec2 whiskers=pad*vec2(124.,192.);
+      whiskers.x+=.5*mod(floor(whiskers.y),2.);
+      float pore=1.-smoothstep(.034,.34,length(fract(whiskers)-.5));
+      outgoingLight *= 1.-.56*pore*dotMask*fore;
+      vec2 lips=vec2(pad.x,pad.y+.017+.13*pad.x);
+      float part=length(lips/vec2(.029,.0024+.006*delivery.x));
+      float gap=(1.-smoothstep(.63,1.25,part))*fore;
+      outgoingLight=mix(outgoingLight,vec3(.009,.001,.002),gap*(.18+.74*delivery.x));
       float fabric = (1.-face)*smoothstep(.059,.144,abs(seam.x));
-      float thread = pow(.5+.5*sin(411.*(seam.x+seam.y*seam.x*.58)),9.);
+      float thread = pow(.5+.5*sin(393.*(seam.x+seam.y*seam.x*.31)),9.);
+      float roll = sin(92.*seam.y-28.*seam.x+2.*sin(seam.x*78.));
+      outgoingLight *= 1.+fabric*(.21*roll+.23*(tip-.5));
       outgoingLight += (darkCoat ? vec3(.006,.008,.013) : vec3(.012,.014,.018)) *
         fabric*(.56+thread);
       #include <opaque_fragment>
@@ -294,7 +334,14 @@ export function dressVito(vito,rack) {
       outgoingLight += vec3(.006,.008,.012)*pale*fur*(.68+.61*hairs);
       outgoingLight += fur*(1.-brim)*vec3(.017,.021,.024)*(.13+1.174*chin+rim+hairs);
       float nose=1.-smoothstep(.315,1.,length(vec2(cheek.x-(.009),cheek.y-.025)*vec2(36.,64.)));
-      outgoingLight *= 1.-.58*nose;
+      outgoingLight *= 1.-.58*nose*smoothstep(.11,.18,cut.z);
+      // The original albedo loses its comb direction behind the ears.
+      // Carry the same fine grain around the nape in local, unposed space.
+      float nape=(1.-smoothstep(.034,.113,cut.z))*smoothstep(.55,.602,cut.y);
+      float comb=cut.y+pow(abs(cut.x+.035),2.)*.99+.12*cut.z;
+      float fiberLine=sin(comb*272.+1.2*strand+.49*sin(cut.x*92.));
+      outgoingLight *= 1.+nape*(.67*hairs+.13*fiberLine);
+      outgoingLight += nape*vec3(.021,.022,.027)*(.5+.75*hairs+.15*fiberLine);
       float keyFalloff=smoothstep(-.067,.143,cut.x);
       outgoingLight *= 1.-.32*keyFalloff;
       outgoingLight += vec3(.007,.018,.019)*fur*rim;
@@ -361,12 +408,19 @@ export function dressOwner(boss) {
   body.userData.tailored = true
   const step = T.MathUtils.smoothstep
   const p = body.geometry.attributes.position
+  const joints = body.geometry.attributes.skinIndex
   for (let i=0;i<p.count;i++) {
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i)
-    const head=step(y,.372,.458)
-    const shoulder=step(y,.106,.275)*(1-step(y,.34,.422))
-    p.setXYZ(i,x*(1+.52*shoulder-.193*head),
-      y+.066*step(y,.25,.412)-.177*Math.max(0,y-.407),z*(1-.106*head))
+    const head=joints.getX(i)===1 ? step(y,.383,.446) : 0
+    const shoulder=step(y,.06,.249)*(1-step(y,.32,.417))
+    // Preserve the loupe island and a clean gap beside the spectacles.
+    const lapel=step(Math.abs(x),.044,.212)
+    const grip=step(-x,.081,.177)*step(z,.017,.148)
+    const chest=step(y,.136,.261)*(1-step(y,.31,.407))
+    const muzzle=(1-step(Math.abs(x),.039,.147))*step(z,.16,.27)*(1-step(y,.54,.61))*head
+    p.setXYZ(i,x*(1+(.298+.177*lapel)*shoulder*(1-grip)-.344*head),
+      y+.081*step(y,.162,.387)-.166*Math.max(0,y-.407)+.046*lapel*chest*(1-grip),
+      z*(1-.277*head)+.032*muzzle)
   }
   p.needsUpdate = true
   body.geometry.computeBoundingBox()
@@ -385,7 +439,7 @@ export function dressOwner(boss) {
       }
 ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
       float lightFur = smoothstep(.16,.43,diffuseColor.g);
-      float face = smoothstep(.371,.414,coat.y) * (1.-smoothstep(.694,.758,coat.y));
+      float face = smoothstep(.455,.512,coat.y) * (1.-smoothstep(.713,.758,coat.y));
       vec2 p = coat.xy - vec2(-.01,.507);
       float jaw = atan(p.y,abs(p.x)+.03);
       float arc = jaw * (.81+length(p)) + .22*coat.z;
@@ -394,17 +448,24 @@ export function dressOwner(boss) {
       float collar = smoothstep(.019,.126,p.y - abs(p.x)*.34);
       float stripe = smoothstep(.48,1.,sin(arc*14. + 8.*p.x + 2.1*tuft));
       float tip = smoothstep(.128,.207,abs(coat.x)) * (.55+.45*stripe);
-      float silver = mix(.96,.38,clamp(collar+.76*tip,.0,1.)) * (.71+.45*grain+.14*tuft);
-      float shadow = 1.-.51*smoothstep(.554,.695,coat.y);
+      float silver = mix(.88,.33,clamp(collar+.76*tip,.0,1.)) * (.47+.61*grain+.33*tuft);
+      float shadow = 1.-.64*smoothstep(.537,.682,coat.y);
       outgoingLight *= mix(vec3(1.),vec3(.92,1.02,1.13)*silver,face*lightFur);
+      float fold=sin(266.*arc+1.87*grain+4.*length(p)+1.33*tuft);
+      outgoingLight *= 1.+face*lightFur*(.2*fold-.36*tip*stripe);
       outgoingLight *= mix(1.,shadow,face);
       vec3 v = normalize(vViewPosition);
       float shine = pow(max(.0, dot(reflect(-v,normal),normalize(vec3(-.42,.56,.72)))),54.);
       float reflection = pow(max(.0, dot(reflect(-v,normal),normalize(vec3(.29,.51,.76)))),160.);
       outgoingLight += face*(1.-lightFur)*(vec3(.21,.39,.45)*shine+vec3(1.,.84,.54)*reflection);
-      float cloth = (1.-lightFur)*(1.-face);
-      outgoingLight *= mix(vec3(1.),vec3(.47,.69,.91)*(.91+.18*fleck(floor(coat.xy*416.))),cloth);
-      outgoingLight += vec3(.008,.011,.015)*cloth;
+      float cloth = (1.-lightFur)*(1.-smoothstep(.404,.498,coat.y));
+      float bowler=smoothstep(.706,.807,coat.y);
+      outgoingLight *= mix(vec3(1.),vec3(.32,.51,.67)*(.69+.45*grain),bowler);
+      float fibers=fleck(floor(coat.xy*416.));
+      float rib=pow(.5+.5*sin(434.*(p.x-.4*p.x*p.y)),10.);
+      float pleat=sin(157.*p.y+7.*sin(51.*p.x)+.56*fibers);
+      outgoingLight *= mix(vec3(1.),vec3(.31,.47,.69)*(.76+.47*fibers+.18*pleat),cloth);
+      outgoingLight += vec3(.009,.012,.016)*cloth*(.87+rib);
       #include <opaque_fragment>
     `)
   }

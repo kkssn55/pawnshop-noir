@@ -392,7 +392,7 @@ export class Counter {
     } else this.visitor.rotation.y = 0
     const light = review ? Number(!!review.clue?.uv) : this.uv
     const visit = this.tripo ? this.venue.index : 0
-    if (visit === 2) {
+    if (visit < 3) {
       const moving = weight && !act?.reduced ? weight : 0
       expression(this.performer)?.set(moving*(.4-.4*Math.cos(pose*41)), moving*.54)
     }
