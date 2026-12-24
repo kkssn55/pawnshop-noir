@@ -489,6 +489,10 @@ export class HUD {
       <div class="ending-actions">
         ${primary('restart', l('다시하기', 'Play again'), 'retry')}
       </div>
+      <div class="ending-reels">
+        <button class="text-btn" data-action="replay" data-film="teaser">${icon('play')}${l('저울 예고편','Replay teaser')}</button>
+        <button class="text-btn" data-action="replay" data-film="${session.ending}">${icon('play')}${l('결말 다시 보기','Replay ending')}</button>
+      </div>
     </div>`
   }
 }

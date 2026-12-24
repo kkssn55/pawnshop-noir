@@ -40,12 +40,20 @@ export class Cinema {
       <button data-action="captions" aria-label="${l('자막', 'Captions')}">CC</button>
       <button data-action="hold-frame" hidden></button>
       <input type="range" step=".04" min="0" max="14.8" hidden
-        aria-label="${l('장면 탐색','Scrub scene')}">`
+        aria-label="${l('장면 탐색','Scrub scene')}">
+      <div class="film-lens" hidden>
+        <time></time>
+        <button data-action="lens" title="${l('확대 배율','Zoom')}"></button>
+        <button data-action="reframe" title="${l('시점 초기화','Reset camera')}">${icon('retry')}</button>
+        <button data-action="photo" title="${l('사진 저장','Save photo')}">${icon('camera')} JPG</button>
+      </div>`
     const video = root.querySelector('video')
     const status = root.querySelector('[role=status]')
     const sub = root.querySelector('.film-sub')
     const cues = subtitles[id] || []
-    const [volume, skip, mode, cc, hold] = root.querySelectorAll('button')
+    const [volume, skip, mode, cc, hold, zoom, reset, save] = root.querySelectorAll('button')
+    const tools = root.querySelector('.film-lens')
+    const clock = tools.querySelector('time')
     const seek = root.querySelector('input')
     const projection = this.project?.(id)
     let captions = preference('captions') !== 'false'
@@ -61,6 +69,47 @@ export class Cinema {
 
     let done = false, still = false, held = false, watchdog, attempt = 0, position = 0
     let recovery, retryTimer, localURL, shown = null
+    let feedback
+    const markTime = () => { clock.textContent = video.currentTime.toFixed(2).padStart(5,'0')+'s' }
+    const magnification = value => {
+      zoom.textContent = Number(value.toFixed(2))+'×'
+      zoom.setAttribute('aria-label',zoom.title+' '+zoom.textContent)
+    }
+    const lens = () => {
+      tools.hidden = !live || !held || still
+      if (!live) return
+      projection.inspect(held)
+      if (!held) return
+      projection.onZoom = magnification
+      magnification(projection.orbit.zoom)
+      markTime()
+    }
+    reset.setAttribute('aria-label',reset.title)
+    save.setAttribute('aria-label',save.title)
+    zoom.onclick = () => {
+      const n = projection.orbit.zoom
+      projection.magnify([1.5,2,2.5].find(x=>x>n+.01) || 1)
+    }
+    reset.onclick = () => {
+      projection.orbit.x = projection.orbit.y = 0
+      projection.magnify(1)
+    }
+    save.onclick = () => {
+      if (!held || !live || done || still) return
+      try {
+        const a = document.createElement('a')
+        const src = projection.photo(video.currentTime)
+        if (!src?.startsWith('data:image/jpeg')) throw Error()
+        a.download = 'pawnshop-'+id+'-'+video.currentTime.toFixed(2)+'.jpg'
+        a.href = src
+        a.click()
+        save.innerHTML = icon('tick')+' JPG'
+      } catch {
+        save.textContent = l('저장 실패','Failed')
+      }
+      clearTimeout(feedback)
+      feedback = setTimeout(()=>{save.innerHTML = icon('camera')+' JPG'},1350)
+    }
     const caption = () => {
       const t = video.currentTime
       const cue = captions && cues.find(c => t >= c.in && t < c.out) || null
@@ -82,6 +131,7 @@ export class Cinema {
       hold.title = label + ' (P)'
       seek.hidden = !held
       root.toggleAttribute('data-held',held)
+      lens()
     }
     displayHold()
     hold.onclick = () => {
@@ -104,12 +154,14 @@ export class Cinema {
       if (!held || done || still) return
       if (projection) projection.moved = performance.now()
       position = video.currentTime = seek.valueAsNumber
+      markTime()
       caption()
     }
     const original = () => {
       live = false
       root.dataset.mode = 'film'
       mode.hidden = true
+      tools.hidden = true
       projection?.close()
     }
     const show = useSet => {
@@ -121,11 +173,12 @@ export class Cinema {
       if (live) {
         try {
           projection.attach(sub)
+          lens()
           // Let the media clock and controls paint first. Compiling the
           // first skinned shader can otherwise stall play() on software GL.
           if (video.currentTime > .2 && video.readyState >= 2) projection.draw(video.currentTime,reduce,true,held)
         } catch { original() }
-      }
+      } else lens()
     }
     mode.onclick = () => {
       if (!done && !still) {
@@ -153,6 +206,7 @@ export class Cinema {
     animation = requestAnimationFrame(frame)
     const stop = () => {
       cancelAnimationFrame(animation)
+      clearTimeout(feedback)
       clearTimeout(watchdog)
       clearTimeout(retryTimer)
       recovery?.abort()
@@ -302,7 +356,7 @@ export class Cinema {
     if (e.key === 'Escape') this.root.querySelector('[data-action=skip-film]').click()
     else if (e.key.toLowerCase() === 'p' && !e.repeat) this.root.querySelector('[data-action=hold-frame]').click()
     else if (e.key === 'Tab') {
-      const buttons = [...this.root.querySelectorAll('button:not([hidden]),input:not([hidden])')]
+      const buttons = [...this.root.querySelectorAll('button,input')].filter(el=>el.offsetWidth)
       const i = buttons.indexOf(document.activeElement)
       buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus({ preventScroll: true })
     }

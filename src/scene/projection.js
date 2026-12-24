@@ -23,31 +23,69 @@ export class Projection {
     if (this.counter.touch) this.shots.reduceDetail()
     this.time = this.at = -1
     this.count = 0
-    this.orbit = {x:0,y:0}
+    this.orbit = {x:0,y:0,zoom:1}
     this.listeners = new AbortController()
     const on = (name,method) => this.canvas.addEventListener(name,method,{signal:this.listeners.signal})
     const point = e => this.counter.venue.point(e)
+    const touches = new Map()
+    const pinch = () => {
+      const [a,b] = touches.values()
+      return Math.max(1, Math.hypot(b.x-a.x,b.y-a.y))
+    }
     on('pointerdown',e => {
-      if (e.button !== 0 || this.pointer) return
-      this.pointer = { id:e.pointerId, ...point(e) }
+      if (e.button !== 0 || touches.size >= (this.orbit.inspect ? 2 : 1)) return
+      touches.set(e.pointerId,point(e))
+      this.pointer = true
       this.canvas.setPointerCapture(e.pointerId)
     })
     on('pointermove',e => {
-      if (e.pointerId !== this.pointer?.id) return
-      const p=point(e)
+      const from = touches.get(e.pointerId)
+      if (!from) return
+      const p=point(e), start=touches.size===2 ? pinch() : 0
+      touches.set(e.pointerId,p)
+      if (start) return this.magnify(this.orbit.zoom*pinch()/start)
       const distance=this.canvas.clientHeight*.38
       const bound = value => Math.max(-1,Math.min(1,value))
-      this.orbit.x=bound(this.orbit.x+(p.x-this.pointer.x)/distance)
-      this.orbit.y=bound(this.orbit.y+(p.y-this.pointer.y)/distance)
+      this.orbit.x=bound(this.orbit.x+(p.x-from.x)/distance)
+      this.orbit.y=bound(this.orbit.y+(p.y-from.y)/distance)
       this.moved = performance.now()
-      Object.assign(this.pointer,p)
     })
-    on('lostpointercapture',() => { this.pointer=null })
+    on('lostpointercapture',e => {
+      touches.delete(e.pointerId)
+      this.pointer = touches.size > 0
+    })
+    on('wheel',e => {
+      if (!this.orbit.inspect) return
+      e.preventDefault()
+      this.magnify(this.orbit.zoom * Math.exp(-.0016*e.deltaY))
+    })
     this.renderer.shadowMap.autoUpdate = !this.counter.economy
     this.renderer.shadowMap.needsUpdate = !this.counter.economy
   }
 
-  draw(time, reduce, force = false, held = false) {
+  inspect(held) {
+    if (!this.orbit) return
+    this.orbit.inspect = held
+    if (!held) this.orbit.zoom = 1
+    this.moved = performance.now()
+  }
+
+  magnify(value) {
+    if (!this.orbit?.inspect) return
+    this.orbit.zoom = Math.min(2.5,Math.max(1,value))
+    this.moved = performance.now()
+    this.onZoom?.(this.orbit.zoom)
+  }
+
+  // Render and read in the same user gesture. The normal WebGL buffer is
+  // discarded after presenting. Avoid preserveDrawingBuffer on mobile.
+  photo(time) {
+    if (!this.home || !this.orbit.inspect || this.closed) return
+    this.draw(time,false,true,true,true)
+    return this.canvas.toDataURL('image/jpeg',.965)
+  }
+
+  draw(time, reduce, force = false, held = false, photo = false) {
     if (!this.home) return
     const now = performance.now()
     const r = this.renderer
@@ -55,8 +93,8 @@ export class Projection {
     if (gl.isContextLost()) throw Error('WebGL context unavailable')
     // Never queue up dozens of expensive frames behind an older handset.
     // The soundtrack, controls and accessible captions run independently.
-    const still = held && !this.pointer && now-(this.moved || 0)>260
-    const wide = Math.min(still ? 1280 : this.quality,this.canvas.clientWidth*devicePixelRatio)
+    const still = photo || held && !this.pointer && now-(this.moved || 0)>260
+    const wide = photo ? 1280 : Math.min(still ? 1280 : this.quality,this.canvas.clientWidth*devicePixelRatio)
     const size = Math.max(1,Math.round(wide/16))
     const changed = this.at<this.moved || still !== this.still || this.canvas.width!==16*size
     if (!force && !changed && Math.abs(time-this.time) < 1/30) return

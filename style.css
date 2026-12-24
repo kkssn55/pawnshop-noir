@@ -1639,3 +1639,39 @@ dialog.pairing { width: min(92%, 39em) }
 @container game (min-aspect-ratio: 11/10) and (min-height: 506px) {
   .film-drag { left: calc(var(--margin) + 58px) }
 }
+
+/* Pause for a still. Exports use only the game's WebGL surface. */
+.film-lens {
+  position: absolute; left: 50%; transform: translateX(-50%); display: flex;
+  gap: 6px; align-items: center; top: max(var(--top),env(safe-area-inset-top));
+}
+#cinema .film-lens button {
+  position: static; padding: .46em .68em; font-size: 13px; font-variant-numeric: tabular-nums;
+  gap: .45em; height: 44px; min-width: 44px;
+}
+#cinema .film-lens [data-action=lens] { min-width: 61px }
+.film-lens time {
+  font: 13px ui-monospace, monospace; text-shadow: 0 1px 4px #000;
+  color: var(--cream); margin-right: 5px; padding: .56em; background: #080e10cd; border-radius: 3px;
+}
+.ending-reels {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  margin: .63em auto 0; gap: 0 1.35em;
+}
+.ending-reels button { min-height: 44px; font-size: max(.91em,12px); padding: 3px }
+.ending-reels .icon { width: 1.04em; height: 1.04em }
+@container game (max-aspect-ratio: 11/10) {
+  .film-lens { top: max(calc(var(--top) + 52px), calc(50cqh - 28.125cqw - 62px)) }
+}
+@container game (max-width: 655px) and (min-aspect-ratio: 11/10) {
+  .film-lens { left: 53% }
+  .film-lens time { display: none }
+}
+@container game (max-width: 554px) and (min-aspect-ratio: 11/10) {
+  .film-lens { left: 50%; top: calc(var(--top) + 51px) }
+}
+@container game (max-height: 760px) {
+  .ending-content img { margin-bottom: .48em; width: min(8.5cqh,5em) }
+  .ending-content h3 { margin-block: .75em }
+  .ending-reels { margin-top: .28em }
+}

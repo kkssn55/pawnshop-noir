@@ -417,6 +417,12 @@ class Game {
     if (this.bench?.applying && action !== 'sound') return
     if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
     switch (action) {
+      case 'replay':
+        if (s.phase === 'ending' && (data.film === 'teaser' || data.film === s.ending)) {
+          // Settlement has already run. Only repaint the existing ledger.
+          this.cinema.play(data.film, () => this.draw())
+        }
+        return
       case 'vault':
         if (s.phase !== 'opening') return
         this.vault ??= new Vault(hud,this.counter,this.display.point)

@@ -69,6 +69,14 @@ export async function cast(counter, id) {
   const set = counter.venue?.set
   if (!set?.available || !requiredFor[id]?.every(key => set.library[key])) return null
   if (id === 'teaser') {
+    // The ledger can replay the handoff after the scale has been unpacked.
+    // Borrow only the matching Tripo models, never the fallback or a stack
+    // of goods left on the pan by the player's last deal.
+    if (counter.scale) {
+      const boss = counter.performer, jewel = counter.goods?.fake_gem, scale = counter.scale.root
+      return boss?.name === 'boss' && jewel?.name === 'fake_gem' && scale?.name === 'scale'
+        ? { scale, jewel, boss } : null
+    }
     const [scale, jewel, boss] = await Promise.all(['scale','fake_gem','boss'].map(preparedModel))
     dressOwner(boss)
     return scale && jewel && boss ? { scale, jewel, boss } : null
@@ -156,6 +164,8 @@ export class Reels {
 
   close() {
     this.delivery?.set(0,0)
+    this.set.camera.zoom = 1
+    this.set.camera.updateProjectionMatrix()
     this.fullDetail()
     this.unlight?.()
     this.set.props.traverse(n => n.skeleton?.dispose())
@@ -181,7 +191,7 @@ export class Reels {
     }
     const options = this[this.id](reduce ? freeze[this.id] : t)
     options.time = reduce ? 0 : t
-    options.fade = 1-ramp(t,0,.37)+ramp(t,14.55,15)
+    options.fade = orbit?.inspect ? 0 : 1-ramp(t,0,.37)+ramp(t,14.55,15)
     if (orbit && (Math.abs(orbit.x)+Math.abs(orbit.y) > .002)) {
       // Arc around the current subject at the director's focus distance.
       // The fixed shot is rebuilt above each frame, so the player can
@@ -193,8 +203,7 @@ export class Reels {
       c.rotateX(orbit.y * .102)
       c.translateZ(distance)
     }
-    // The standalone artist viewer can inspect a crop without altering
-    // the saved focal lengths of the in-game cameras.
+    // Inspect a crop without altering the saved focal lengths.
     const camera=this.set.camera
     if (camera.zoom !== (orbit?.zoom || 1)) {
       camera.zoom=orbit?.zoom || 1

@@ -1,7 +1,7 @@
 // Exercise real transitions through the game. Only the named failure runs
 // replace a media response, or reject one audible autoplay attempt.
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
 import { harness, diagnostics } from './setup.mjs'
 
@@ -86,6 +86,63 @@ async function run(name) {
   const shot = label => page.screenshot({ path: `${capture}/${name}-${label}.png`, scale: 'css' })
   const phase = state => page.waitForSelector(`#game[data-phase="${state}"]`)
   const watched = []
+  const photos = []
+  const replays = []
+  const layouts = []
+  const checkLens = async () => {
+    for (const [width,height] of [[320,568],[390,844],[394,652],[568,320],[652,394],[844,390],[1024,768],[1280,720]]) {
+      await page.setViewportSize({width,height})
+      const controls = await page.evaluate(async()=>{
+        await document.fonts.ready
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        return [...document.querySelectorAll('#cinema button,#cinema input')].map(b=>{
+          const {x,y,width:w,height:h}=b.getBoundingClientRect()
+          const front=b.contains(document.elementFromPoint(x+w/2,y+h/2))
+          return {action:b.dataset.action||'seek',x,y,w,h,front}
+        })
+      })
+      const overlaps=controls.filter(({x,y,w,h,front},i)=>
+        !front || x<-.5 || y<-.5 || x+w>width+.5 || y+h>height+.5 || w<43.9 || h<43.9 ||
+        controls.slice(i+1).some(b=>Math.min(x+w,b.x+b.w)-Math.max(x,b.x)>.5 &&
+          Math.min(y+h,b.y+b.h)-Math.max(y,b.y)>.5))
+      if(overlaps.length) await shot('controls-'+width+'x'+height)
+      assert.deepEqual(overlaps,[],width+'×'+height+' paused camera controls')
+      layouts.push({width,height,controls:controls.length})
+    }
+    await page.setViewportSize(viewport)
+  }
+  const photograph = async id => {
+    const lens = el('[data-action=lens]')
+    assert.equal(await lens.innerText(),'1×')
+    await click('lens')
+    assert.equal(await lens.innerText(),'1.5×')
+    if (!mobile) {
+      await el('#cinema #scene').hover()
+      await page.mouse.wheel(0,-130)
+      await page.waitForFunction(()=>document.querySelector('[data-action=lens]').textContent!=='1.5×')
+    }
+    await click('reframe')
+    assert.equal(await lens.innerText(),'1×')
+    await click('lens')
+    const [download] = await Promise.all([page.waitForEvent('download'),click('photo')])
+    const file = download.suggestedFilename()
+    assert.ok(file.startsWith('pawnshop-'+id+'-'))
+    await download.saveAs(capture+'/'+file)
+    const bytes=await readFile(capture+'/'+file)
+    assert.equal(bytes.readUInt16BE(),0xffd8)
+    assert.ok(bytes.length>28000,'full-resolution photo contains a scene')
+    const report=await page.evaluate(async src=>{
+      const frame=new Image()
+      frame.src=src
+      await frame.decode()
+      return [frame.naturalWidth,frame.naturalHeight]
+    },'data:image/jpeg;base64,'+bytes.toString('base64'))
+    assert.deepEqual(report,[1280,720])
+    photos.push({file,bytes:bytes.length})
+    await shot(id+'-photo')
+    assert.ok(await el('#cinema video').evaluate(v=>v.paused))
+    await click('reframe')
+  }
   const clip = async (id, skip = false) => {
     const slug = films[id]
     const video = el('#cinema video')
@@ -211,6 +268,7 @@ async function run(name) {
         const time=await video.evaluate(v=>v.currentTime)
         await click('film-mode')
         assert.equal(await el('#cinema').getAttribute('data-mode'),'film')
+        assert.ok(await el('.film-lens').isHidden())
         assert.ok(await video.isVisible())
         await shot(id+'-original')
         await click('film-mode')
@@ -223,6 +281,7 @@ async function run(name) {
         await page.waitForFunction(id=>window.cutscenes.frames[id]>=2,id)
         await shot(id+'-arc')
         await page.mouse.up()
+        await photograph(id)
         // A deliberate freeze must outlive the silent decoder watchdog.
         if (id==='teaser') await page.waitForTimeout(Math.max(0,4950-(Date.now()-stopped)))
         assert.equal(await el('#cinema').getAttribute('data-state'),'playing')
@@ -230,6 +289,7 @@ async function run(name) {
         else await page.keyboard.press('p')
         await page.waitForFunction(t=>document.querySelector('#cinema video')?.currentTime>t+.04,time)
         assert.ok(await seek.isHidden())
+        assert.ok(await el('.film-lens').isHidden())
       }
       await shot(id)
       if (skip) await click('skip-film')
@@ -312,13 +372,34 @@ async function run(name) {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('#board')).opacity === '1')
     await page.waitForTimeout(470)
     await shot('result')
+    if (name==='compare') {
+      const total=()=>el('#ending dl').innerText()
+      const settled=await total()
+      for (const id of [ending,'teaser']) {
+        await press(`#ending [data-action=replay][data-film="${id}"]`)
+        await page.waitForSelector(`#cinema[data-film="${id}"][data-state=playing][data-mode="3d"] #scene`)
+        await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>.9)
+        await click('hold-frame')
+        await page.waitForSelector('#cinema[data-held] .film-lens')
+        await el('#cinema input').fill(id==='teaser'?'7.8':'6.84')
+        await page.waitForFunction(()=>!document.querySelector('#cinema video').seeking)
+        await page.waitForTimeout(550)
+        await shot(id+'-replay')
+        if (id==='teaser' && process.env.CINEMA_LAYOUT) await checkLens()
+        await click('skip-film')
+        await phase('ending')
+        assert.equal(await total(),settled,'a replay cannot charge debt a second time')
+        assert.equal(await page.locator('#play #scene').count(),1)
+        replays.push(id)
+      }
+    }
     await click('restart')
     await phase('opening')
     assert.equal(await el('#cinema').isVisible(), false)
     assert.deepEqual([...seen].sort(), [films.teaser, films[ending]].flatMap(slug =>
       [slug + '-poster.jpg', slug + '.mp4']).sort())
     assert.deepEqual(errors, [])
-    results.push({ engine, viewport, name, watched, errors, warnings: [...warnings], requests: [...seen] })
+    results.push({ engine, viewport, name, watched, photos, replays, layouts, errors, warnings: [...warnings], requests: [...seen] })
   } catch (error) {
     await page.waitForTimeout(620).catch(() => {})
     await shot('failure').catch(() => {})
