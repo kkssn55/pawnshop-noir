@@ -7,7 +7,7 @@ import dracoWasm from 'decoder:draco_decoder.wasm'
 import { disposeObject, vec } from './craft.js'
 import slots from '../slots.json'
 import { GOODS } from '../game/balance.js'
-import { calibrate, calibratedProbe, repairTangents } from './tripo.js'
+import { calibrate, calibratedProbe, repairTangents, visitorFit } from './tripo.js'
 import { useAppleTextures, hasScanColors } from './apple-textures.js'
 
 let draco
@@ -102,8 +102,9 @@ function fit(scene, slot) {
     scale = scan.height
     center.y = scan.crop
   } else if (['luca', 'mara', 'vito', 'boss'].includes(slot)) {
-    scale = Math.min(4.56 / size.y, 5.18 / size.x, 3.4 / size.z)
-    center.y = bounds.min.y + 0.25 / scale
+    const portrait = visitorFit(size)
+    scale = portrait.scale
+    center.y = bounds.max.y - portrait.visible
   } else if (slot === 'scale') {
     scale = Math.min(4.1 / size.x, 2.93 / size.y)
   } else if (GOODS.includes(slot)) {

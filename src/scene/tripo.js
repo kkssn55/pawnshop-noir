@@ -40,6 +40,14 @@ export function alignScan(scene, slot) {
   return scan
 }
 
+// A new full-body export sits behind the counter. Measure down from the
+// hat so a different origin or unit system cannot put its feet on the desk.
+// Broad busts keep enough of their jacket above the counter.
+export function visitorFit(size) {
+  const scale = Math.min(7.36 / size.y, 5.18 / size.x, 4.45 / size.z)
+  return { scale, visible: Math.min(4.11 / scale, .72 * size.y) }
+}
+
 // Keep each source mesh, its surface detail and all UV seams intact.
 // The scale and proprietor were both supplied as single static meshes.
 function bone(parent, name, x = 0, y = 0, z = 0) {

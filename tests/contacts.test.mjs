@@ -3,6 +3,21 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { actor } from '../src/scene/acting.js'
 import { contacts } from '../src/scene/assay.js'
+import { visitorFit } from '../src/scene/tripo.js'
+
+test('replacement visitors sit below the desk and frame their hats at any export scale', () => {
+  for (const unit of [.001, 1, 100]) {
+    for (const width of [.49, .65, .77]) {
+      const size = new T.Vector3(width, 1, width * .95).multiplyScalar(unit)
+      const {scale, visible} = visitorFit(size)
+      assert.ok(Math.abs(visible * scale - 4.11) < .001)
+      assert.ok((size.y - visible) * scale > 1.8)
+    }
+    const bust = new T.Vector3(1.3, 1, .93).multiplyScalar(unit)
+    const {scale, visible} = visitorFit(bust)
+    assert.ok(bust.x * scale < 5.19 && visible >= .71 * bust.y)
+  }
+})
 
 test('artist sites use the fitted model surface, with a safe fallback on misses', () => {
   const model = new T.Group()
