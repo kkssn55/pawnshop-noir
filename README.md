@@ -28,7 +28,11 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 - 손님의 진술이나 기록된 증거를 누르면 실제 물건을 그 각도로 다시 보여줍니다. 반박을 준비하는 동안에는 인내심이 줄지 않고 물리 검사도 반복하지 않습니다.
 - 비토가 서랍을 열면 같은 전당포의 황동 저울로 카메라가 다가갑니다. 컷신에서 왼쪽 아래 **일시 정지**를 누르고, 시간 막대를 옮긴 뒤 화면을 드래그하세요. 왼쪽 위 **원본 영상**으로 바꾸면 같은 시각의 영상을 확인할 수 있습니다. **JPG**를 누르면 지금 구도의 3D 장면만 저장합니다.
 
-![비토와 젖은 유리 안쪽의 간판](docs/on-the-hook.jpg)
+| 제공 영상 · 2.28초 | 게임 속 3D · 2.28초 |
+| --- | --- |
+| ![원본 영상 속 비토와 황동 천칭](docs/film-vito.jpg) | ![같은 시각에 게임 카메라로 본 비토와 황동 천칭](docs/on-the-hook.jpg) |
+
+**보스의 거래**에서 카메라는 장부 너머 비토를 향합니다. 위 두 사진은 검수 도구의 같은 시점에서 각각 **JPG ↓**를 눌러 받은 파일입니다. 우측 장면에서 모자의 챙은 가게 옷걸이에서, 앞발은 비토의 기존 전신 모델에서 가져왔습니다. 수염 아래의 털과 앞발의 발가락은 영상보다 단순합니다. [다음 인물 시트](docs/Cinematic-Assets.md)에서 이 부분을 먼저 다룹니다.
 
 **Explore the set** — Open the 3D collection from the title screen. Rotate and inspect the 45 Tripo scans. The teaser and three endings are filmed live on that same 3D set. Pause to inspect a shot, drag to orbit, or select **Film** to see the supplied clip at the same time. **CC** toggles the captions. While paused in 3D, pinch, scroll or tap the zoom factor. Use **JPG** to save a 1280×720 still without the interface. Replay the teaser or your ending from the final ledger.
 
