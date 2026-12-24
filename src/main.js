@@ -773,6 +773,11 @@ class Game {
   }
 }
 
+// The manifest is useful on a web origin. WebKit rejects a file: manifest
+// as a cross-origin request even when index.html sits right beside it.
+const manifest = $('app-manifest')
+if (manifest && /^https?:$/.test(location.protocol)) manifest.href = manifest.dataset.href
+
 if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
   alpha: true, antialias: true, powerPreference: 'high-performance'
 })) {

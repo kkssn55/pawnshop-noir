@@ -39,6 +39,9 @@ try {
     const first = new URL(base)
     assert.ok(requests.every(url => new URL(url).origin === first.origin))
     const offline = first.protocol === 'file:'
+    const manifest = page.locator('link[rel=manifest]')
+    assert.equal(await manifest.getAttribute('href'), offline ? null : './manifest.webmanifest')
+    if (offline) assert.ok(requests.every(url=>!url.includes('manifest.webmanifest')))
     const models = requests.map(url => new URL(url).pathname)
       .filter(path => /\/assets\/(?:models\/.+\.glb|offline\/.+\.js)$/.test(path))
       .map(path => path.split('/').pop().split('.')[0])
