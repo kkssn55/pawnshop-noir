@@ -15,6 +15,7 @@ const times = Object.fromEntries(Object.entries(storyboard)
 const {browser,base,close} = await harness()
 const results = []
 const sequence = {}
+let grip
 
 // Optional frame-by-frame proof at the source clips' 24 fps. A readback
 // blocks for each image here. This is intentionally NOT an FPS benchmark.
@@ -81,9 +82,22 @@ try {
     // offsets. The unedited view should be reproducible down to its pixels.
     const again=await page.evaluate(options=>window.frame(options),{id,time:times[id][0],economy})
     assert.ok(first===again.image,'First pose changed after seek in '+id)
+    if(id==='hook') {
+      grip=await page.evaluate(()=>window.grip())
+      const pushing=grip.filter(p=>p.moving)
+      for(const row of grip) {
+        for(const contact of [row.left,row.right]) {
+          assert.ok(contact.hits>0 && Math.abs(contact.clearance)<(economy ? .006 : .001),
+            'Paw lost contact at '+row.time+'s, distance '+contact.clearance)
+        }
+      }
+      for (const {right} of pushing) {
+        assert.ok(right.local.every((p,i)=>Math.abs(p-pushing[0].right.local[i])<1e-5),'Grip slipped')
+      }
+    }
     if(process.env.SEQUENCE) await sample(page,id,errors)
   }
   await page.evaluate(()=>window.strike())
   assert.deepEqual(errors,[])
-  await writeFile(capture+'/results.json',JSON.stringify({width,height,economy,sequence,results,errors,warnings:[...warnings]},null,2))
+  await writeFile(capture+'/results.json',JSON.stringify({width,height,economy,sequence,grip,results,errors,warnings:[...warnings]},null,2))
 } finally { await close() }

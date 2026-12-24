@@ -137,6 +137,60 @@ export function dressCaller(root) {
   m.needsUpdate = true
 }
 
+// Reuse the rounded end of Vito's scanned paw as the distal pad of
+// each digit. The smaller copies curl down into short horn tips. UVs
+// travel with their original triangles, including across atlas seams.
+function articulatePaw(points,faces,uv) {
+  const cs=Math.cos(1.175),sn=Math.sin(1.175)
+  const src=points.slice(), base=faces.slice()
+  const part=Array(src.length/3).fill(0)
+  const basis=(i)=>[cs*src[i]-sn*src[i+1],sn*src[i]+cs*src[i+1],src[i+2]]
+  const write=(i,x,y,z)=>{
+    points[i]=cs*x+sn*y
+    points[i+1]=-sn*x+cs*y
+    points[i+2]=z
+  }
+  const step=T.MathUtils.smoothstep
+  for(let i=0;i<src.length;i+=3) {
+    const [x,y,z]=basis(i)
+    const palm=step(z,.218,.294)
+    const fold=.062*Math.sin(175*z+x*16)*(1.-palm)
+    write(i,x*(1.43+fold)+palm*.005,
+      Math.max(-.029+y*.081,y*(1.15+fold)-palm*.003),
+      z-.613*Math.max(0,z-.271))
+  }
+  for (let j=0;j<4;j++) {
+    const offset=j-1.5
+    const reach=[-.006,.01,.012,-.008][j]
+    for (const nail of [false,true]) {
+      const start=nail ? .326 : .308
+      const lookup=new Map()
+      for (let i=0;i<src.length;i+=3) {
+        if(src[i+2]<start)continue
+        const [x,y,z]=basis(i)
+        const t=(z-start)/(.348-start)
+        const across=offset*(.033+.006*t)+.001*Math.cos(21*j)
+        lookup.set(i/3,part.length)
+        uv.push(uv[i/3*2],uv[i/3*2+1])
+        if(nail) {
+          const point=1.-.63*t
+          write(points.length,offset*.039+(x+.002)*.274*point-.001*t,
+            -.009+(y+.009)*.438*point-.017*t*t,.316+reach+.035*t)
+        } else {
+          write(points.length,across+(x+.004)*.539,
+            (y+.006)*.795+.009-.012*t*t-.0024*offset*offset,.267+reach*t+.071*t)
+        }
+        part.push(nail?2:1)
+      }
+      for(let i=0;i<base.length;i+=3) {
+        const a=lookup.get(base[i]),b=lookup.get(base[i+1]),c=lookup.get(base[i+2])
+        if(a!==undefined && b!==undefined && c!==undefined)faces.push(a,b,c)
+      }
+    }
+  }
+  return new T.Float32BufferAttribute(part,1)
+}
+
 // Vito was scanned standing up, with his paws at his sides. For the
 // seated angle, take the sleeve, cuff and paw from the unobstructed side
 // of the same scan. The open seam is buried in the shoulder. Mirroring it
@@ -166,9 +220,10 @@ function sleeves(vito, body) {
   }
   if (triangles.length<300) return
   const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   const uv=[]
   for (const i of index.keys()) uv.push(g.attributes.uv.getX(i),g.attributes.uv.getY(i))
+  geo.setAttribute('part',articulatePaw(vertices,triangles,uv))
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(triangles)
   geo.computeVertexNormals()
@@ -176,18 +231,26 @@ function sleeves(vito, body) {
   cloth.userData.sharedMaps=true
   cloth.customProgramCacheKey=()=>'sleeve'
   cloth.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 seam;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nseam=position;')
-    shader.fragmentShader='varying vec3 seam;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    const pose='varying vec3 seam; varying float digit;\n'
+    shader.vertexShader=pose+'attribute float part;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nseam=position;digit=part;')
+    shader.fragmentShader=pose+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),.0,1.),3.);
       float stripe=pow(.5+.5*sin(seam.x*580.),6.);
       float fibers=fract(sin(dot(floor(seam.xy*1549.),vec2(.7112,4.819)))*7166.);
       outgoingLight *= mix(.94,.156,smoothstep(.261,.277,seam.z))*(.78+.386*fibers);
-      float pad = smoothstep(.278,.322,seam.z);
-      float toes = seam.y-.34*seam.x+.072*(seam.z-.304);
-      float separation=pow(.5+.5*cos(toes*193.+1.56),3.5);
-      outgoingLight*=1.-.64*pad*separation;
-      outgoingLight += vec3(.006,.009,.016)*(.74+edge+stripe*(1.-smoothstep(.21,.24,seam.z)));
+      float pad = smoothstep(.257,.296,seam.z);
+      outgoingLight += vec3(.009,.011,.015)*(.85+edge+stripe*(1.-smoothstep(.21,.24,seam.z)));
+      if (digit>.5) {
+        vec3 eye=normalize(vViewPosition);
+        float key=max(0.,dot(normal,normalize(vec3(-.43,.65,.73))));
+        float side=.394*seam.x-.919*seam.y;
+        float strand=pow(.5+.5*sin(side*1567.+71.*seam.z+.75*fibers),3.);
+        float glow=pow(max(.0,dot(reflect(-eye,normal),normalize(vec3(-.46,.772,.55)))),22.);
+        outgoingLight=vec3(.048,.042,.036)*(.146+key*2.013)*(.43+.565*fibers+.177*strand)*pad;
+        outgoingLight+=vec3(.011,.013,.015)*edge*key;
+        if(digit>1.5)outgoingLight=vec3(.0032,.0037,.0041)+vec3(.328,.277,.217)*glow+vec3(.023,.032,.036)*edge;
+      }
       #include <opaque_fragment>
     `)
   }
@@ -232,19 +295,25 @@ export function dressVito(vito,rack) {
   felt.metalness = 0
   felt.customProgramCacheKey = () => 'hat'
   felt.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)),0.,1.), 3.);
-      outgoingLight = mix(outgoingLight,vec3(dot(outgoingLight,vec3(.3,.48,.22))),.52);
-      outgoingLight += vec3(.011,.018,.024)*rim;
+    shader.vertexShader='varying vec3 shell;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nshell=position;')
+    shader.fragmentShader = 'varying vec3 shell;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float rim = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.), 3.);
+      float grain=fract(sin(dot(floor(shell.xy*1987.),vec2(.7112,4.819)))*7166.);
+      float band=smoothstep(.006,.011,shell.y)*(1.-smoothstep(.024,.027,shell.y));
+      float felt=max(0.,dot(normal,normalize(vec3(-.87,.432,.36))));
+      outgoingLight*=.529;
+      outgoingLight+=vec3(.01,.013,.015)*(.51+2.35*felt+rim)*(.71+.57*grain);
+      outgoingLight*=1.-.67*band;
       #include <opaque_fragment>
     `)
   }
   felt.userData.sharedMaps = true
   const hat = new T.Mesh(geo,felt)
   hat.name = stock.name + '_fedora'
-  hat.position.set(-.034,.295,.065)
-  hat.scale.set(1.365,1.396,1.502)
-  hat.rotation.set(.193,-.191,.047)
+  hat.position.set(-.034,.254,.074)
+  hat.scale.set(1.318,1.273,1.432)
+  hat.rotation.set(.225,-.181,.037)
   head.add(hat)
 
   // Tailor the worn suit on the live copy. Source vertices, UVs, rig
@@ -257,7 +326,7 @@ export function dressVito(vito,rack) {
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
     const shoulders=step(y,.127,.313)*(1-step(y,.459,.528))
     const face=step(y,.478,.55)
-    const tuck=step(y,.802,.941)
+    const tuck=step(y,.764,.912)
     const side=x<-.032 ? -.131 : .065
     const eye=step(z,.132,.18)*step(y,.646,.676)*(1-step(Math.hypot(x-side,y-.709),.036,.097))
     const height=y+.055*step(y,.312,.515)-.245*Math.max(0,y-.514)
@@ -286,31 +355,36 @@ export function dressVito(vito,rack) {
       float eyelid = (1.-smoothstep(.033,.064,length(eyePt)))*smoothstep(.119,.161,cut.z)*smoothstep(.664,.695,cut.y);
       float jaw = (1.-smoothstep(.626,.645,cut.y))*smoothstep(.562,.593,cut.y)*
         smoothstep(.116,.196,cut.z)*(1.-smoothstep(.031,.078,abs(cut.x+.023)));
-      transformed.y += eyelid*(.18*eyePt.x-(.216+.754*delivery.y)*eyePt.y);
-      transformed.y -= .017*delivery.x*jaw;
+      transformed.y += eyelid*(.18*eyePt.x-(.283+.681*delivery.y)*eyePt.y);
+      transformed.y -= .018*delivery.x*jaw;
       transformed.z -= .006*delivery.x*jaw;
       float head = smoothstep(.535,.592,cut.y);
       float cheekbone = 1.-smoothstep(.642,.71,cut.y);
       float longFace = head*cheekbone;
       float muzzle = longFace * smoothstep(.101,.205,cut.z);
-      transformed.x -= (cut.x+.034)*head*(.123+.031*cheekbone);
-      transformed.y -= longFace*.005;
+      transformed.x -= (cut.x+.034)*head*(.146+.043*cheekbone);
+      transformed.y -= longFace*.008;
+      float beard = smoothstep(.542,.582,cut.y)*(1.-smoothstep(.594,.632,cut.y))*smoothstep(.088,.138,cut.z);
+      transformed.y -= beard*(.006+.009*(1.-smoothstep(.009,.049,abs(cut.x+.023))));
+      transformed.z += beard*.025;
       float side=abs(cut.x+.034);
       float coatFront=smoothstep(.23,.343,cut.y)*(1.-smoothstep(.529,.563,cut.y))*
         smoothstep(.0,.108,cut.z)*(1.-smoothstep(.101,.23,side));
       transformed.y -= max(0.,.546-cut.y)*.454*coatFront;
       transformed.y += .038*(1.-smoothstep(.0,.112,abs(cut.y-.476)))*smoothstep(.076,.19,side);
-      transformed.x += (cut.x+.038)*coatFront*.118;
+      transformed.x += (cut.x+.038)*(coatFront*.117+.171*(1.-smoothstep(.487,.542,cut.y))*smoothstep(.095,.228,side));
       transformed.z += muzzle*.018;
     `)
     shader.fragmentShader = stage + shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float brim = smoothstep(.642,.733,cut.y+.06*cut.x);
+      float brim = smoothstep(.633,.717,cut.y+.115*cut.x);
       vec2 iris = vec2((abs(cut.x+.033)-.068), (cut.y-.716)*1.14);
       float eyes = (1.-smoothstep(.024,.041,length(iris)))*smoothstep(.151,.187,cut.z);
       float pupil = eyes*(1.-smoothstep(.704,.724,cut.y));
-      outgoingLight *= (1. - brim*.901) * mix(vec3(1.),vec3(.217,.179,.107),eyes);
+      outgoingLight *= (1. - brim*.881) * mix(vec3(1.),vec3(.103,.071,.055),eyes);
       outgoingLight += vec3(.573,.483,.327)*pupil*smoothstep(.68,.702,cut.y)*pow(max(.0,
         dot(reflect(-normalize(vViewPosition),normal),normalize(vec3(-.52,.53,.68)))),41.);
+      vec2 catchlight = vec2((abs(cut.x+.031)-.062),cut.y-.718);
+      outgoingLight += vec3(.402,.281,.108)*(1.-smoothstep(.0007,.0046,length(catchlight)))*(1.-delivery.y);
       outgoingLight *= mix(vec3(1.),vec3(.68,.95,1.23),smoothstep(.535,.609,cut.y));
       vec2 cheek = vec2(abs(cut.x+.034),cut.y-.645);
       float chin = 1.-smoothstep(.026,.135,length(cheek));
@@ -342,23 +416,27 @@ export function dressVito(vito,rack) {
       float fiberLine=sin(comb*272.+1.2*strand+.49*sin(cut.x*92.));
       outgoingLight *= 1.+nape*(.67*hairs+.13*fiberLine);
       outgoingLight += nape*vec3(.021,.022,.027)*(.5+.75*hairs+.15*fiberLine);
-      float keyFalloff=smoothstep(-.067,.143,cut.x);
-      outgoingLight *= 1.-.32*keyFalloff;
+      float keyFalloff=smoothstep(-.143,.098,cut.x);
+      outgoingLight *= 1.-.44*keyFalloff;
+      outgoingLight += vec3(.157,.079,.057)*fur*(1.-smoothstep(-.188,-.126,cut.x))*rim;
+      outgoingLight *= 1.-.443*fur*smoothstep(.017,.046,cheek.x)*(1.-smoothstep(.056,.089,cheek.x));
       outgoingLight += vec3(.007,.018,.019)*fur*rim;
-      vec2 lip = vec2(cut.x+.0235,cut.y-.635);
-      lip.y += .202*abs(lip.x);
-      float part = .0027+.0074*delivery.x;
-      float gap = length(lip/vec2(.038+delivery.x*.014,part));
-      float mouth = (1.-smoothstep(.48,1.4,gap))*smoothstep(.183,.203,cut.z);
-      outgoingLight = mix(outgoingLight,vec3(.012,.0015,.002),mouth*(.42+.57*delivery.x));
+      vec2 lip = vec2(cut.x+.0235,cut.y-.623);
+      lip.y -= .058*abs(lip.x);
+      float part = .0026+.006*delivery.x;
+      float gap = length(lip/vec2(.032+delivery.x*.011,part));
+      float mouth = (1.-smoothstep(.66,1.31,gap))*smoothstep(.132,.169,cut.z);
+      outgoingLight = mix(outgoingLight,vec3(.004,.002,.0018),mouth*(.73+.27*delivery.x));
       vec2 muzzle = vec2(abs(lip.x),cut.y-.657);
       vec2 dots = muzzle*vec2(116.,166.);
       dots.x += .5*mod(floor(dots.y),2.);
       float pore = 1.-smoothstep(.045,.282,length(fract(dots)-.5));
       float pad = 1.-smoothstep(.31,1.,length((muzzle-vec2(.034,.0))*vec2(36.,65.)));
       outgoingLight *= 1.-.44*pore*pad*fur;
-      float beard=(1.-smoothstep(.578,.629,cut.y))*smoothstep(.546,.59,cut.y);
-      outgoingLight+=vec3(.024,.021,.017)*beard*(1.-smoothstep(.025,.068,cheek.x))*(1.+hairs);
+      float beard=(1.-smoothstep(.593,.627,cut.y))*smoothstep(.558,.585,cut.y)*smoothstep(.064,.135,cut.z);
+      float combed=(cut.x+.024)*(1.+3.4*(.602-cut.y))-.022*sin(cut.y*26.);
+      float tufts=.5+.376*sin(1034.*combed+strand)+.33*sin(657.*combed+sin(cut.y*67.)+hairs);
+      outgoingLight+=vec3(.082,.073,.057)*beard*(1.-smoothstep(.021,.083,cheek.x))*(.22+1.27*tufts+.51*hairs);
       outgoingLight *= mix(.59,1.,smoothstep(.57,.619,cut.y));
       float coat = 1.-smoothstep(.488,.547,cut.y);
       float wool = coat*smoothstep(.069,.193,abs(cut.x+.035));
@@ -386,7 +464,23 @@ export function dressVito(vito,rack) {
       outgoingLight+=vec3(.14,.053,.046)*rim*smoothstep(.134,.28,-cut.x);
       float panel=smoothstep(.11,.164,cut.z);
       float inset=1.-smoothstep(.043,.066,abs(cut.x+.034));
-      outgoingLight *= mix(vec3(1.),vec3(.785,.82,.733),coat);
+      outgoingLight *= mix(vec3(1.),vec3(.926,.966,.86),coat);
+      float seamX=abs(cut.x+.037);
+      float shirt=front*coat*(1.-smoothstep(.078,.099,seamX));
+      float satinBand=(1.-smoothstep(.018,.026,seamX-.179*max(.472-cut.y,.0)))*smoothstep(.3,.397,cut.y);
+      float pleat=pow(max(.0,cos(seamX*168.-.83*cos(27.*cut.y))),2.);
+      outgoingLight+=shirt*satinBand*vec3(.064,.058,.047)*(.05+pleat)*(.86-.47*sheen);
+      outgoingLight*=1.+shirt*(1.-satinBand)*smoothstep(.019,.118,outgoingLight.g)*1.26;
+      // A folded burgundy handkerchief at the breast pocket.
+      vec2 square=vec2(cut.x-.143,cut.y-.41);
+      float pocket=smoothstep(.066,.115,cut.z)*(1.-smoothstep(.044,.053,abs(square.x)));
+      float welt=square.y+.217*square.x;
+      outgoingLight *= 1.-.72*pocket*(1.-smoothstep(.002,.009,abs(welt+.004)));
+      float silk=max(0.,.031-abs(square.x+.01)*1.16);
+      silk=max(silk,.022-abs(square.x-.014)*1.16);
+      float hem=smoothstep(.0,.002,welt)*(1.-smoothstep(silk,silk+.003,welt));
+      float tuck=pow(.5+.5*sin(274.*(square.x+.435*welt)),3.);
+      outgoingLight=mix(outgoingLight,vec3(.08,.019,.018)*(.316+1.31*tuck),pocket*hem);
       float under=smoothstep(.202,.269,cut.y)*(1.-smoothstep(.313,.38,cut.y));
       outgoingLight+=under*panel*vec3(.011,.012,.013)*inset;
       float btn=length(vec2(cut.x+.036,mod(cut.y-.054,.091)-.0455));

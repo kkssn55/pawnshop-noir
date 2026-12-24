@@ -30,6 +30,13 @@ window.stage = (async () => {
   dressOwner(castForTeaser.boss)
   counter.performer = castForTeaser.boss
   counter.scale = {root:castForTeaser.scale}
+  counter.goods = {fake_gem:castForTeaser.jewel}
+  // Replaying from the ledger must reuse precisely the models from the
+  // first handoff, including the stone before its red finish is applied.
+  const replay = await cast(counter,'teaser')
+  for (const key of ['boss','scale','jewel']) {
+    if (replay?.[key] !== castForTeaser[key]) throw Error('Replay changed '+key)
+  }
   ranges = new Map()
   for (const root of Object.values(castForTeaser)) root.traverse(n => {
     if (n.geometry) ranges.set(n.geometry,{ ...n.geometry.drawRange })
@@ -75,4 +82,41 @@ window.frame = async ({id,time,orbit,economy}) => {
   const ledger = set.nodes.ledger.position.toArray()
   return {id,time,ms,triangles,calls,meshes:meshes.length,stones,coins,notes,latch,signed,paws,ledger,
     shadow:renderer.shadowMap.autoUpdate, eye:set.camera.position.toArray(), image}
+}
+
+// Check the real cover, not its projected rectangle. A hand can appear
+// over the ledger in a still while passing behind it in world space.
+window.grip=()=>{
+  const ray=new T.Raycaster()
+  const down=new T.Vector3(0,-1,0)
+  const {counter,ledger}=set.nodes
+  const contact=(paw,surface)=>{
+    const {part,position}=paw.geometry.attributes
+    const tips=[]
+    for(let i=0;i<position.count;i++) {
+      if(part.getX(i)===2) tips.push(new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(paw.matrixWorld))
+    }
+    tips.sort((a,b)=>a.y-b.y)
+    const local=surface.worldToLocal(tips[0].clone()).toArray()
+    let clearance=Infinity,hits=0
+    // Use the lowest point plus a sample across the other three claws.
+    for(let i=0;i<tips.length;i+=9) {
+      const point=tips[i]
+      ray.set(new T.Vector3(point.x,1.25,point.z),down)
+      const face=ray.intersectObject(surface,true)[0]
+      if(!face) continue
+      hits++
+      clearance=Math.min(clearance,point.y-face.point.y)
+    }
+    return {hits,clearance,local}
+  }
+  return [2.28,7.78,8.06,8.4,8.74,9,9.25,11.4].map(time=>{
+    reels.hook(time)
+    set.scene.updateMatrixWorld(true)
+    const moving=time>=7.78 && time<=9.25
+    return {
+      time, moving, right:contact(reels.paws[0],moving?ledger:counter),
+      left:contact(reels.paws[1],counter)
+    }
+  })
 }

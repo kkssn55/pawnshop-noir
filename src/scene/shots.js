@@ -12,6 +12,7 @@ const mix = T.MathUtils.lerp
 const ramp = (t,a,b) => T.MathUtils.smoothstep(t,a,b)
 const line = (a,b,f) => a.map((x,i) => mix(x,b[i],f))
 const aspect = 16/9
+const vertical = new T.Vector3(0,1,0)
 
 // Play the performance in media time. Leave a breath at the end of each
 // line and let the jaw close completely between words or after a seek.
@@ -370,7 +371,7 @@ export class Reels {
     const reach = ramp(t,6.12,7.61)-ramp(t,9.4,10.77)
     lower(n.ledger,.521-.067*sign,-.003,-.109+.256*sign,.74,-.075-.094*sign)
     lower(n.ashtray_cigar,.991,-.006,.643,.46,-.75)
-    lower(this.vito,.488,.162,-1.221,.303,-.248)
+    lower(this.vito,.482,.158,-1.221,.306,-.248)
     lower(this.scale,-.423,.387,-.266,.265,.037)
     this.balance.update({angle:-.038*Math.cos(t*3.21)})
     s.foot.value.set(-.423,-.266,.254)
@@ -381,13 +382,24 @@ export class Reels {
     look(this.vito,-.128-.172*nod+.151*press,.048+.261*nod-.091*press,.106*press+.012*Math.sin(t*1.93),.19-.68*nod)
     if (this.paws) {
       const [right,left] = this.paws
-      lower(right,1.137-.08*reach,.073+.027*reach,-1.146+.213*sign,2.36,-.285-.248*reach-.278*sign)
+      // Curl the paw onto the cover before the book starts to move.
+      // The wrist follows the book's translation and yaw about its pivot.
+      const lift=.084*Math.sin(Math.PI*reach)
+      const push=sign*reach, yaw=-.094*push
+      lower(right,1.202-.126*reach,.049+.029*reach+lift,-1.146,2.36,-.285-.155*reach)
+      right.scale.z*=1+.304*reach
       right.rotation.z=1.19
-      right.rotation.x=-.094*reach*Math.sin(sign*Math.PI)
-      lower(left,-.18,.086,-1.171+.116*press,2.44,.287)
+      right.rotation.x=-.12*reach
+      right.position.x-=.521
+      right.position.z+=.109
+      right.position.applyAxisAngle(vertical,yaw)
+      right.position.x+=.521-.067*push
+      right.position.z+=-.109+.256*push
+      right.rotateOnWorldAxis(vertical,yaw)
+      lower(left,-.224,.051,-1.171+.116*press,2.44,.287)
       left.rotation.z=-1.16
       left.scale.x*=-1
-      n.wrists.value.set(1.003-.184*sign-.211*reach,-.591+.21*sign,-.017,-.592+.098*press)
+      n.wrists.value.set(.982-(.306+.074*sign)*reach,-.435+(.134+.217*sign)*reach,-.012,-.406+.104*press)
     }
     s.key.position.set(-.345,.836,-.4)
     s.key.intensity = 1.31
@@ -405,7 +417,7 @@ export class Reels {
     const threat=ramp(t,10.48,14.76)
     focus=s.aim([-.32+.37*f,.583-.024*f,2.71-.317*f-.176*threat],
       [.019+.066*f+.076*threat,.479+.054*f+.062*threat,-.93],31.-3.08*f-1.3*threat,aspect,-.014)
-    return {focus,iris:.008+.006*f,dust:.24,warmth:-.249,lift:.96}
+    return {focus:focus-.395*reach,iris:.008+.006*f-.005*reach,dust:.24,warmth:-.249,lift:.96}
   }
 
   // A reverse angle through the scanned shopfront. The two enforcers are
