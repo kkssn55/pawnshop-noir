@@ -64,3 +64,14 @@ with ZipFile(update) as patch:
     for name in patch.namelist():
         assert patch.read(name) == (root / name).read_bytes()
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
+    # A development checkout usually has no historical archives. When
+    # they are present, check the actual overlay, including unchanged files.
+    for previous in ("2.1", "3.0"):
+        baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
+        if not baseline.exists():
+            continue
+        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v3.1-web.zip") as web:
+            for name in web.namelist():
+                source = patch if name in patch.namelist() else old
+                assert source.read(name) == web.read(name), (previous, name)
+            print(f"v{previous} + update matches all {len(web.namelist())} web files")

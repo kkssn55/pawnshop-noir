@@ -6,7 +6,7 @@ import { join, basename } from 'node:path'
 import { GOODS } from '../src/game/balance.js'
 
 const dir = process.env.OUTPUT || 'dist/references'
-const names = Object.keys(JSON.parse(await readFile('src/slots.json')))
+const names = Object.keys(JSON.parse(await readFile(process.env.DRESSING ? 'src/dressing.json' : 'src/slots.json')))
 const script = await build({ entryPoints: ['tools/studio.js'], write: false, bundle: true, format: 'iife' })
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_BIN || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : chromium.executablePath()),
@@ -30,25 +30,32 @@ try {
     const png = await page.evaluate(params => window.still(...params), parameters)
     await writeFile(path, Buffer.from(png, 'base64'))
   }
-  for (const id of [...GOODS, ...names.filter(id => !GOODS.includes(id))]) {
+  for (const id of process.env.DRESSING ? names : [...GOODS, ...names.filter(id => !GOODS.includes(id))]) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) continue
     const path = join(directory, id + '.glb')
     const glb = !process.env.FALLBACK && existsSync(path) ? id + '.glb' : null
-    await page.evaluate(args => window.install(...args), [id, glb])
+    if (!glb && process.env.DRESSING) throw Error("Missing Tripo scan: " + id)
+    const fitted = !!process.env.FITTED
+    if (fitted && !['luca', 'mara', 'vito', 'boss'].includes(id)) continue
+    if (fitted && !glb) throw Error('Need the supplied GLB for ' + id)
+    await page.evaluate(args => window.install(...args), [id, glb, fitted])
     if (GOODS.includes(id) && process.env.SPRITES_ONLY) {
       await mkdir('assets/props', { recursive: true })
       await save(`assets/props/${id}.png`, id === 'fake_gem' ? 0.14 : 0.54, -0.58, 224, true)
     }
     if (process.env.SPRITES_ONLY) continue
-    const folder = join(dir, id)
+    const folder = fitted ? join(dir, id, 'fitted') : join(dir, id)
     await mkdir(folder, { recursive: true })
     const half = Math.PI / 2
-    const front = GOODS.includes(id) ? 0.38 : 0
-    const poses = { front: [front, 0], quarter: [front + 0.17, -0.57], back: [front, Math.PI], side: [0, -half] }
+    const top = ['hd_hand_closeup','hd_cat_bed','hd_loupe_tools','hd_ledger','hd_ashtray_cigar'].includes(id)
+    const front = GOODS.includes(id) ? .38 : top ? .86 : 0
+    const turn = id === 'hd_back_shelf' ? -half : 0
+    const poses = { front: [front, turn], quarter: [fitted ? 0 : front+.17,turn-.57], back:[front,turn+Math.PI], side:[0,turn-half] }
+    if (top) poses.lid=[half,0]
     if (['jewel_box', 'camera', 'perfume', 'ring', 'lighter'].includes(id)) poses.lid = [half, 0]
     if (['chalice', 'lighter', 'perfume', 'ring', 'jewel_box'].includes(id)) poses.base = [-half, 0]
     for (const [view, angles] of Object.entries(poses)) {
-      await save(join(folder, view + '.png'), ...angles, Number(process.env.SIZE || 1024))
+      await save(join(folder, view + '.png'), ...angles, Number(process.env.SIZE || 1024), false, fitted)
     }
     console.log(id, Object.keys(poses).length, 'views')
   }

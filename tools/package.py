@@ -57,7 +57,12 @@ def package_tripo(folder):
             if angle not in {"front", "quarter", "side", "back", "lid", "base"}:
                 raise ValueError("Unknown view")
             images.append(f"references/{card['slot']}/{angle}.png")
-    if len(images) != len(set(images)) or len(images) != pages["images"]:
+    for card in pages["cards"]:
+        if card["slot"] in {"luca", "mara", "vito", "boss"}:
+            if set(card["fitted"]) != {"front", "quarter", "side", "back"}:
+                raise ValueError("Missing fitted portrait")
+            images.extend(f"references/{card['slot']}/fitted/{view}.png" for view in card["fitted"])
+    if len(images) != len(set(images)) or len(images) != pages["images"] + pages["closeups"]:
         raise ValueError("Check the reference sheet")
     DIST.mkdir(exist_ok=True)
     destination = DIST / "Pawnshop-Noir-v3.1-Tripo.zip"
@@ -65,6 +70,8 @@ def package_tripo(folder):
                "docs/model-manifest.json", "docs/dressing-manifest.json"]
     if pages.get("studio"):
         include.append("studio.html")
+    if pages.get("counter"):
+        include.append("counter.html")
     with ZipFile(destination, "w") as archive:
         for name in include + images:
             write(archive, name, (folder / name).read_bytes())

@@ -8,7 +8,8 @@ import { makeCustomer } from '../src/scene/customer.js'
 import { makeScale } from '../src/scene/scale.js'
 import { pieces } from '../src/scene/collection.js'
 import { makeGood } from '../src/scene/goods.js'
-import { alignScan, repairTangents } from '../src/scene/tripo.js'
+import { alignScan, calibrate, repairTangents } from '../src/scene/tripo.js'
+import { dressCaller, dressOwner, dressVito } from '../src/scene/wardrobe.js'
 
 const studio = new T.Scene()
 const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader()).setMeshoptDecoder(MeshoptDecoder)
@@ -31,13 +32,26 @@ const figures = ['luca', 'mara', 'vito', 'boss']
 const pivot = new T.Group()
 studio.add(pivot)
 
-window.install = async (id, glb) => {
+window.install = async (id, glb, fitted = false) => {
   for (const child of [...pivot.children]) disposeObject(child)
   let object
   if (glb) {
     object = (await loader.loadAsync(glb)).scene
     repairTangents(object)
-    alignScan(object, id)
+    if (fitted) {
+      const root = new T.Group()
+      root.name = id
+      if (!figures.includes(id) || !calibrate(object, id)) throw Error('Cannot fit ' + id)
+      root.userData.calibrated = true
+      root.add(object)
+      if (id === 'vito') {
+        const rack = (await loader.loadAsync('hd_coat_rack.glb')).scene
+        repairTangents(rack)
+        if (!dressVito(root, rack)) throw Error('Missing felt hat')
+      } else if (id === 'boss') dressOwner(root)
+      else dressCaller(root)
+      object = root
+    } else alignScan(object, id)
   } else if (figures.includes(id)) {
     object = makeCustomer(figures.indexOf(id)).root
     // Omit the contact shadow intended for the counter, keep facial details.
@@ -52,7 +66,7 @@ window.install = async (id, glb) => {
   pivot.add(object)
 }
 
-window.still = (x, y, pixels, transparent = false) => {
+window.still = (x, y, pixels, transparent = false, closeup = false) => {
   renderer.setSize(pixels, pixels)
   studio.background = transparent ? null : background
   pivot.rotation.set(x, y, 0)
@@ -63,12 +77,23 @@ window.still = (x, y, pixels, transparent = false) => {
   pivot.traverseVisible(node => {
     const p = node.geometry?.attributes.position
     if (!p) return
-    for (let i = 0; i < p.count; i++) bounds.expandByPoint(point.fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld))
+    // The felt hat shares a buffer with the coat stand. Ignore vertices
+    // outside the visible index range when measuring the actor's height.
+    const indices = closeup && node.geometry.index?.array
+    for (let i = 0; i < (indices ? indices.length : p.count); i++) {
+      bounds.expandByPoint(point.fromBufferAttribute(p, indices ? indices[i] : i).applyMatrix4(node.matrixWorld))
+    }
   })
   const center = bounds.getCenter(new T.Vector3())
   const size = bounds.getSize(new T.Vector3())
   pivot.position.copy(center).negate()
-  camera.zoom = (transparent ? 1.88 : 1.71) / Math.max(size.x, size.y)
+  if (closeup) {
+    // Keep eye level, crop and scale stable through the full turn.
+    const actor = pivot.children[0]
+    const width = { luca: .59, mara: .69, vito: .79, boss: .83 }[actor.name]
+    pivot.position.y = width * .424 - bounds.max.y
+    camera.zoom = 2 / width
+  } else camera.zoom = (transparent ? 1.88 : 1.71) / Math.max(size.x, size.y)
   camera.updateProjectionMatrix()
   renderer.render(studio, camera)
   return renderer.domElement.toDataURL('image/png').split(',')[1]

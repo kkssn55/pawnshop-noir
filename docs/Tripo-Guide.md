@@ -1,8 +1,8 @@
-# Pawnshop Noir v3.0 · Tripo 제작 가이드
+# Pawnshop Noir v3.1 · Tripo 제작 가이드
 
-v3.0에는 **기존 Tripo 모델 17종**이 모두 들어 있습니다. 이 가이드는 다른 색상이나 재질로 다시 제작할 때 쓰세요. 감정품 9개, 인물 4명, 천칭과 위장용 소품 3개로 구성했습니다. 배경, 비, HUD, 단서 잉크, 왼쪽 봉인 주머니는 게임에서 처리합니다.
+v3.1의 시작 화면에서 **3D 진열장**을 누르면 45종의 실제 배포 모델을 회전하고 확대할 수 있습니다. 이 문서는 인물 4명, 감정품 9개, 천칭과 바꿔치기 소품 3개의 제작용 프롬프트입니다. 가게 공간과 촬영 소품 28종, 컷신별 재제작 우선순위는 [촬영용 Tripo 에셋 가이드](Cinematic-Assets.md)에 정리했습니다. 왼쪽 접시에 놓이는 루비는 `fake_gem.glb`의 형태와 UV를 공유합니다. 광학 재질과 수량이 다릅니다.
 
-참고 이미지 ZIP에 실린 78장은 제공받은 원본 GLB를 여러 각도에서 렌더링한 것입니다. 정면과 회전축을 정리해 게임 안 물건과 방향을 맞췄습니다. 영문 문장은 같은 분위기로 새 에셋을 만들 수 있도록 작성한 제안입니다.
+참고 이미지 ZIP은 PNG 211장입니다. 제공받은 인물과 소품 17종에서 78장, 공간과 촬영 소품 28종에서 117장을 렌더링했습니다. 나머지 16장은 루카, 마라, 비토, 주인에게 실제 게임의 보정을 적용해 정면·사선·측면·후면으로 촬영한 상반신입니다. `references/캐릭터명/fitted` 폴더에서 열 수 있습니다. 전신의 균형은 `front.png`로 잡고, 털결과 모자·안경·옷감은 `fitted/front.png`를 참고하세요. 정면과 회전축을 정리해 게임 안 물건과 방향을 맞췄습니다. 영문 문장은 같은 분위기로 새 에셋을 만들 수 있도록 작성한 제안입니다.
 
 ## 이미지부터 GLB까지
 
@@ -12,6 +12,8 @@ v3.0에는 **기존 Tripo 모델 17종**이 모두 들어 있습니다. 이 가�
 4. 텍스처가 포함된 GLB 2.0으로 내보내고 `+Y`를 위, `+Z`를 정면으로 맞추세요. 아래의 소문자 파일명으로 `assets/models/`에 저장한 뒤 HTTP 실행 화면을 새로고침하세요. 직접 열기용 ZIP은 모델을 넣고 다시 패키징합니다.
 5. Tripo의 출력에 노드 분리나 특정 이름이 보장되지는 않습니다. 천칭은 가능하면 편집기에서 `Beam`과 그 아래의 `Pan_L`, `Pan_R`을 분리하세요. 접시 안쪽에 `CargoAnchor`와 `WeightAnchor`를 두면 배치가 정확합니다. 주인은 목 회전축에 `Head` 노드를 두세요. 새 모델에 동작 노드가 없으면 전체 모델이 기울거나 회전합니다. 제공된 주인과 천칭은 게임이 런타임에 관절을 붙입니다.
 6. 새 감정품에 `clue_단서ID` 빈 노드를 두면 단서 위치를 지정할 수 있습니다. 로컬 `+Z`가 표면 밖을 향하게 두세요. 노드가 없으면 표면을 자동으로 찾습니다. 원본 17종을 임의로 회전하거나 노드 이름을 바꾸면 전용 보정 결과가 달라질 수 있습니다.
+
+교체용 인물은 신발까지 있는 전신, 양팔을 몸 가까이 내린 자세가 좋습니다. 원본과 크기나 원점이 달라도 모자 끝에서 아래로 재서 허리가 카운터 아래로 들어갑니다. 캐릭터 위에 따로 떠 있는 물체나 바닥판은 제거하세요. 파일을 배포하기 전 `counter.html`의 카운터와 `studio.html`의 해당 컷을 모두 확인하세요.
 
 ## 찰흙 느낌을 줄이는 방법
 
@@ -33,7 +35,7 @@ clay, claymation, plasticine, putty, Play-Doh, wax, rubber, vinyl figure, toy, c
 
 ## 감정품을 다시 만들 때
 
-v3.0의 자석과 시약병, 초록 거품과 연기는 Three.js로 그립니다. 별도 GLB는 필요 없습니다. 도구가 닿을 곳이 정면에서 보이도록 아래 표를 확인하세요. 같은 물건에 철심과 도금, 손상시키면 안 되는 진품 부위가 하나씩 있습니다.
+v3.1은 `hd_loupe_tools.glb`에서 두 금속 도구의 면을 분리해 자석과 시약 검사에 씁니다. 초록 거품과 연기는 실시간 효과입니다. 도구가 닿을 곳이 정면에서 보이도록 아래 표를 확인하세요. 같은 물건에 철심과 도금, 손상시키면 안 되는 진품 부위가 하나씩 있습니다.
 
 <details>
 <summary>감정 도구가 닿는 27곳 확인하기 · 게임 단서 포함</summary>
@@ -50,7 +52,7 @@ v3.0의 자석과 시약병, 초록 거품과 연기는 Three.js로 그립니다
 | `ring` | 왼쪽 밴드 | 오른쪽 밴드 | 인장 |
 | `mask` | 오른쪽 고리 | 왼쪽 테 | 야회 문장 |
 
-형태가 바뀌면 [testimony.js](../src/game/testimony.js)의 해당 `sites` 좌표도 확인하세요. 정면에서 물체 왼쪽 아래는 (0, 0), 오른쪽 위는 (1, 1)입니다. `clue_` 노드는 일반·UV 단서를 배치할 때 사용합니다. 자석과 시약의 접점은 이와 따로 계산합니다.
+형태가 바뀌면 `src/game/testimony.js`의 해당 `sites` 좌표도 확인하세요. 정면에서 물체 왼쪽 아래는 (0, 0), 오른쪽 위는 (1, 1)입니다. `clue_` 노드는 일반·UV 단서를 배치할 때 사용합니다. 검사 위치는 빈 노드 `site_magnet`(자석), `site_acid`(시약), `site_original`(진품)으로 따로 지정합니다. 게임이 정면에서 이 노드의 X, Y를 표면에 투영합니다. 해당 노드가 없거나 표면을 맞히지 못하면 기존 좌표를 사용합니다. `review.html`이 있는 검수용 ZIP에서는 자유 회전 → 위치 조정으로 이 위치를 직접 지정할 수도 있습니다.
 
 </details>
 
@@ -58,10 +60,10 @@ v3.0의 자석과 시약병, 초록 거품과 연기는 Three.js로 그립니다
 
 ### 01 · 금빛 회중시계 — `watch.glb`
 
-12시가 위로 오게 두고 문자판은 10시 10분, 뒷판은 평평하게 둡니다. 균열과 일련번호는 게임이 입힙니다.
+12시가 위로 오게 두고 문자판은 10시 10분, 뒷판은 평평하게 둡니다. 케이스 우측 상단 이음새에는 미세한 갈색 녹, 6시 방향 금테에는 들뜬 금박, 초침 축에는 푸른 강철 나사를 남기세요. 균열과 일련번호는 게임이 입힙니다.
 
 ```text
-Front elevation of a single upright antique pocket watch with a round mirror-polished yellow gold case, thin raised concentric bezels, ivory enamel dial, black Roman indices and two fine blued steel hands set to 10:10. Fluted crown at twelve, a short loop of chunky linked gold chain draped to the right edge. Smooth solid gold back plate with no digits or cracks. Hairline scratches, narrow brushed grooves and crisp rim reflections. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+Front elevation of a single upright antique pocket watch with a round mirror-polished yellow gold case, thin raised concentric bezels, ivory enamel dial, black Roman indices and two fine blued steel hands set to 10:10. Fluted crown at twelve, a short loop of chunky linked gold chain draped to the right edge. Flat gold-plated back plate with no digits or cracks. A tiny patch of red rust in the case seam at two o’clock, a fine lifted edge of gold leaf at six, and one blued steel screw at the hand pivot. Hairline scratches, narrow brushed grooves and crisp rim reflections. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 02 · 황동 라이터 — `lighter.glb`
@@ -69,7 +71,7 @@ Front elevation of a single upright antique pocket watch with a round mirror-pol
 왼쪽으로 열린 뚜껑과 오른쪽 휠을 구분하세요. 보석처럼 보이는 장식과 기포는 게임 속 단서로 따로 붙습니다.
 
 ```text
-One highly detailed vintage engraved brass petrol lighter, upright front elevation. The hinged rectangular lid opens 125 degrees toward the left. Hollow metal chimney with two rows of small round vent holes, flint wheel on the right. Flat wide body covered in crisp floral relief with a reserved center area, very thin beveled edges, aged brass with dark recesses and bright clean relief ridges. No flame, initials or gems. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One highly detailed vintage engraved brass petrol lighter, upright front elevation. The hinged rectangular lid opens 125 degrees toward the left. Hollow metal chimney with two rows of small round vent holes, flint wheel on the right. Flat wide body covered in crisp floral relief with a reserved center area, very thin beveled edges, aged brass with dark recesses and bright clean relief ridges. No flame, initials or gems. Use a dusting of brown rust around the exposed hinge pin, slightly peeling gold leaf on the lid relief and a deep, wordless maker’s punch in the solid brass body. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 03 · 거리계 카메라 — `camera.glb`
@@ -77,7 +79,7 @@ One highly detailed vintage engraved brass petrol lighter, upright front elevati
 렌즈, 다이얼, 뒷면 메모판을 각각 구분하세요. 카메라 본체만 만들고 스트랩과 플래시는 빼세요.
 
 ```text
-One classic 35 mm rangefinder camera, viewed straight on. Brushed silver steel top and bottom, narrow black leatherette body, one large offset circular collapsible lens with knurled focus rings, blue-violet optical reflections, rectangular rangefinder windows and small rewind dials. Plain rear door with inset rectangular film memo holder. No lens cap, strap, flash attachment, lettering or brand. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One classic 35 mm rangefinder camera, viewed straight on. Brushed silver steel top and bottom, narrow black leatherette body, one large offset circular collapsible lens with knurled focus rings, blue-violet optical reflections, rectangular rangefinder windows and small rewind dials. Plain rear door with inset rectangular film memo holder. No lens cap, strap, flash attachment, lettering or brand. The left corner of the top plate carries a pinhead of red oxide. Lift a hairline strip of silver finish at the right end of the lower trim. Leave a narrow clean machined rim around the real glass lens. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 04 · 골동품 보석함 — `jewel_box.glb`
@@ -85,7 +87,7 @@ One classic 35 mm rangefinder camera, viewed straight on. Brushed silver steel t
 열린 뚜껑의 붉은 안감과 앞 잠금쇠가 동시에 보여야 합니다. 왕관이나 장물 표식은 비워 두세요.
 
 ```text
-One open rectangular antique jewelry box facing straight forward. Glossy dark walnut with visible grain, thin gold corner protectors, four chunky gilded feet and a centered front latch. Hinged lid stands almost vertical. Deep crimson crushed velvet lining with a plain center. A few inset jewel accents inside the lower compartment, no loose objects. True hard edges, visible seams, separate brass hinge pins. No insignia. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One open rectangular antique jewelry box facing straight forward. Glossy dark walnut with visible grain, thin gold corner protectors, four chunky gilded feet and a centered front latch. Hinged lid stands almost vertical. Deep crimson crushed velvet lining with a plain center. A few inset jewel accents inside the lower compartment, no loose objects. True hard edges, visible seams, separate brass hinge pins. No insignia. Set hand-cut brass inlay into the central lock, leave one edge of the gilding loose on the left front foot and tint the right corner nail with dark red rust. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 05 · 의전용 단검 — `dagger.glb`
@@ -93,7 +95,7 @@ One open rectangular antique jewelry box facing straight forward. Glossy dark wa
 칼끝이 위, 자루가 아래입니다. 양쪽 면을 비교하므로 칼집을 빼고 날과 손막이를 분리해 보이게 합니다.
 
 ```text
-One symmetrical ceremonial dagger standing vertical, POINT UP. Straight double-edged silver blade with a central ridge, light directional honing scratches and narrow reflective bevels. Short gilt crossguard with engraved metal scrolls, a turned reddish walnut grip with fine grooves and a small ornate brass pommel. Clean continuous silhouette, no sheath, stand, blood, damage, engraved text or crest. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One symmetrical ceremonial dagger standing vertical, POINT UP. Straight double-edged silver blade with a central ridge, light directional honing scratches and narrow reflective bevels. Short gilt crossguard with engraved metal scrolls, a turned reddish rosewood grip with fine grooves and a small ornate brass pommel. Clean continuous silhouette, no sheath, stand, blood, chips, engraved text or crest. Keep the edge intact. Use only a fine lifting silver film beside the central ridge and a small rust spot where the steel tang meets the guard. Retain the grip’s dense natural rosewood grain. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 06 · 밀봉 향수병 — `perfume.glb`
@@ -101,7 +103,7 @@ One symmetrical ceremonial dagger standing vertical, POINT UP. Straight double-e
 평평한 앞뒷면과 두꺼운 밑면, 컷이 분명한 마개가 중요합니다. 잉크와 번호는 미리 그리지 마세요.
 
 ```text
-One rectangular Art Deco perfume flacon in front view. Thick clear glass with narrow bevels, a heavy flat crystal base and a rich honey amber liquid core. Flat blank front and back panels. A short mirror gold neck, precise black collar line and wide colorless faceted crystal stopper. Hard specular highlights along edges, realistic variations in glass thickness. No pump, bow, label, text or logo. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One rectangular Art Deco perfume flacon in front view. Thick clear glass with narrow bevels, a heavy flat crystal base and a rich honey amber liquid core. Flat blank front and back panels. A short mirror gold neck, precise black collar line and wide colorless faceted crystal stopper. Hard specular highlights along edges, realistic variations in glass thickness. No pump, bow, label, text or logo. Add a trace of rust at the tiny metal pin inside the stopper and subtle creases in the gilded neck band. Keep a thick clear polished heel below the liquid for the authentic maker’s mark. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 07 · 대부의 성배 — `chalice.glb`
@@ -109,7 +111,7 @@ One rectangular Art Deco perfume flacon in front view. Thick clear glass with na
 잔 안쪽까지 파인 구조가 필요합니다. 정면과 양옆의 붉은 보석, 원형 받침 아래를 확인하세요.
 
 ```text
-One upright ceremonial chalice with no handles. Rich polished yellow gold, rolled lip, open hollow bowl with a visible interior. Ornate crisp raised vegetal filigree framing one large oval faceted crimson ruby in front, smaller red stones at the sides. Slender turned stem with two narrow collars, circular flared foot with a flat plain underside. Deep red transparent reflections, dark etched recesses. No liquid, blood, initials or stamps. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One upright ceremonial chalice with no handles. Rich polished yellow gold, rolled lip, open hollow bowl with a visible interior. Ornate crisp raised vegetal filigree framing one large oval faceted crimson ruby in front, smaller red stones at the sides. Slender turned stem with two narrow collars, circular flared foot with a flat plain underside. Deep red transparent reflections, dark etched recesses. No liquid, blood, initials or stamps. Show an almost invisible lifted edge of gold foil at the front left lip, a single rusted fastening screw on the stem and a crisp small cast crown on the top of the foot. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 08 · 황금 인장 반지 — `ring.glb`
@@ -117,7 +119,7 @@ One upright ceremonial chalice with no handles. Rich polished yellow gold, rolle
 인장면이 카메라 쪽을 향하고 고리 안쪽이 뚫려 있어야 합니다. 윗면 참고 이미지에서 고리 두께를 확인하세요.
 
 ```text
-One solid antique gold signet ring, presented with its circular seal facing the camera and the hollow band curving back horizontally. Thick rounded shoulders, small round raised seal face bordered by a finely engraved heraldic ornament. Reserve space in its center. Broad smooth gold band with fine hand polishing scratches, bright gold edges and precise reflections. Real circular opening through the band, no hand, gems, monogram or lettering. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One solid antique gold signet ring, presented with its circular seal facing the camera and the hollow band curving back horizontally. Thick rounded shoulders, small round raised seal face bordered by a finely engraved heraldic ornament. Reserve space in its center. Broad smooth gold band with fine hand polishing scratches, bright gold edges and precise reflections. Real circular opening through the band, no hand, gems, monogram or lettering. Use one tiny dark rust spot on the left shoulder, a shallow gold flake on the right and a fine, genuine repair cut on the polished outer rim of the seal. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 09 · 야회 가면 — `mask.glb`
@@ -125,7 +127,7 @@ One solid antique gold signet ring, presented with its circular seal facing the 
 눈 구멍 두 곳을 뚫고 속을 비워 주세요. 뒤쪽을 막으면 안쪽 화장 자국 단서를 읽기 어렵습니다.
 
 ```text
-One rigid black Venetian half mask facing straight forward. Two fully open almond-shaped eye holes and a narrow sculpted nose bridge, raised pointed outer edges. Thin curved black lacquered shell with delicate raised gold scrollwork outlining both eyes, a small gold fleur-de-lis over the brow. Two narrow black satin ties curve downward at the temples. Empty hollow reverse. No face, eyes, feathers, makeup or words. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+One rigid black Venetian half mask facing straight forward. Two fully open almond-shaped eye holes and a narrow sculpted nose bridge, raised pointed outer edges. Thin curved black lacquered shell with delicate raised gold scrollwork outlining both eyes, a five-point gold crest over the brow. Two narrow black satin ties curve downward at the temples. Empty hollow reverse. No face, eyes, feathers, makeup or words. Leave a five-point gilded crest above the bridge. Interrupt the left rim with a tiny lifted metal leaf. Show the rusted join in the right tie loop against black lacquer. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 10 · 루카 — `luca.glb`
@@ -146,7 +148,7 @@ Mara, a watchful black shorthair harbor smuggler with large dark eyes, fine blac
 
 ### 12 · 비토 — `vito.glb`
 
-루카보다 넓은 얼굴, 짙은 회색 털과 낮게 깔린 눈썹, 작은 금색 장식이 특징입니다.
+루카보다 넓은 얼굴, 짙은 회색 털과 낮게 깔린 눈썹, 작은 금색 장식이 특징입니다. 기존 비토는 게임에서 옷걸이의 모자를 씁니다. 새 캐릭터에 중절모까지 포함하려면 [성묘 전신 프롬프트](Cinematic-Assets.md)를 쓰세요.
 
 ```text
 Vito, a stern charcoal-grey shorthair mafia captain with a broad whiskered muzzle, narrowed amber eyes and sharply downturned brows. Crisp tailored black three-piece suit and waistcoat, white shirt, black tie, tiny gold signet on one paw, grey tail to the side. Upright dominant posture, no hat, eyewear or cigar. One adult anthropomorphic cat in a full-body standing pose facing straight forward. Slightly enlarged expressive feline head, natural muzzle, deep reflective eyes, separate whiskers and triangular ears, real directional guard hairs over short fine fur. Art-directed game character with tailored woven cloth, clean lapel seams, silk tie and subtle variation in roughness. No human skin, no counter. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
@@ -162,7 +164,7 @@ The pawnshop owner, a suspicious cream-white cat in a fitted chestnut brown thre
 
 ### 14 · 천칭 저울 — `scale.glb`
 
-수평 막대와 양쪽 접시를 따로 움직여야 합니다. 봉인 주머니와 위조품은 게임에서 올리므로 접시는 비워 둡니다.
+수평 막대와 양쪽 접시를 따로 움직여야 합니다. 루비와 위조품은 게임에서 올리므로 접시는 비워 둡니다.
 
 ```text
 Exact front elevation of a symmetrical antique brass balance scale. A dark polished stepped walnut base supports a turned slender brass pillar with an ornate pointed finial, central pivot and a single gently bowed balance beam at rest. Two equal shallow brass pans at exactly the same height, suspended from three separate taut fine gold chains per pan. Clear air gaps, crisp machined joints and controlled patina. Empty pans, no weights, cargo, objects or numbers. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.

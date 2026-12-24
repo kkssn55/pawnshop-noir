@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1011">
+<title>Pawnshop Noir · Chapter Zero · 3D</title>
+<style>
+:root{color-scheme:dark;--honey:#eac586;--type:#f2e7d4;--muted:#a6aeac;--line:#373b37;--position:50%}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top left,#1b2826,transparent 63vw),#0a0e10;color:var(--type);font:15px/1.55 system-ui,sans-serif;word-break:keep-all}
+main{margin:auto;max-width:1620px;padding:clamp(14px,3.5vw,55px)}
+header,#bar,nav,.modes,#strip,footer{display:flex;align-items:center;gap:10px}
+header,#bar,footer{justify-content:space-between}
+h1{font:normal clamp(22px,3vw,45px)/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.04em;margin:0}
+h1 em{font-style:normal;color:#ed775a}
+header p{color:var(--honey);letter-spacing:.33em;text-transform:uppercase;margin:9px 0 0;font:12px Georgia,serif}
+button{font:600 14px/1.3 system-ui,sans-serif;color:var(--type);background:#121918;border:1px solid var(--line);border-radius:4px;min-height:44px;padding:8px 16px;cursor:pointer}
+button:hover{background:#21312e}
+button:focus-visible,input:focus-visible{outline:3px solid #82d8bd;outline-offset:2px}
+button[aria-pressed=true]{border-color:var(--honey);color:#1a1913;background:var(--honey)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);margin:26px 0 20px}
+nav button{width:100%;min-width:0;text-align:left;padding-inline:clamp(8px,1.45vw,20px);font-size:clamp(13px,1.24vw,17px);height:100%}
+nav small{margin-right:10px;font:11px ui-monospace,monospace;opacity:.73}
+#bar{margin:16px 0 10px;flex-wrap:wrap}
+.modes{gap:4px}
+.modes button{font-size:13px;padding:6px 13px;min-height:37px}
+#stamp{font:13px ui-monospace,monospace;color:var(--honey);letter-spacing:.07em}
+#stage{margin:auto;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#stage figure{margin:0;position:relative;overflow:hidden;border-radius:3px;background:#010101;aspect-ratio:16/9;width:100%;min-width:0}
+img{display:block;width:100%;height:100%;object-fit:contain}
+figcaption{position:absolute;left:8px;top:8px;color:#fbebce;background:#091011db;font:600 12px/1.25 system-ui,sans-serif;padding:6px 10px;border-radius:2px;letter-spacing:.06em}
+#render figcaption{right:8px;left:auto}
+#stage:not([data-mode=pair]){display:block;width:min(100%,1080px)}
+#stage[data-mode=solo] #original,#stage:not([data-mode=wipe]) :is(input,i){display:none}
+#stage[data-mode=wipe] #render{position:absolute;top:0;clip-path:inset(0 0 0 var(--position))}
+#stage input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#stage i{display:block;border-left:1px solid var(--honey);position:absolute;top:0;bottom:0;left:var(--position);pointer-events:none}
+#stage i:before{content:"↔";font:24px system-ui;position:absolute;left:-20px;top:calc(50% - 20px);border-radius:50%;width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--honey);background:#0b1414dd}
+#stage:has(input:focus-visible){outline:2px solid #82d8bd}
+#dialogue{text-align:center;font:600 clamp(16px,1.4vw,22px)/1.5 Georgia,serif;margin:22px auto 14px;min-height:1.5em}
+#strip{justify-content:center;max-width:610px;margin:auto}
+#strip button{position:relative;flex:1;min-width:0;padding:3px;background:transparent;border-color:transparent}
+#strip img{aspect-ratio:16/9;border-radius:1px;opacity:.67}
+#strip [aria-pressed=true]{border-color:var(--honey)}
+#strip button:hover img,#strip [aria-pressed=true] img{opacity:1}
+#strip span{position:absolute;bottom:5px;right:5px;padding:2px 6px;font:11px ui-monospace,monospace;background:#090e10c9;color:#eee}
+footer{border-top:1px solid var(--line);margin-top:23px;padding-top:14px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+footer strong{color:var(--honey);font-weight:500}
+@media(max-width:730px){
+nav{grid-template-columns:1fr 1fr;gap:6px;margin:20px 0 10px}
+#stage{grid-template-columns:1fr}
+.modes button{padding:6px 12px}
+#strip{gap:3px}
+#dialogue{font-size:15px;margin:14px 0}
+header p{font-size:10px}footer{font-size:12px}
+}
+#render canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#render canvas:active{cursor:grabbing}
+#render figcaption{pointer-events:none}
+#studio{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0 0}
+#studio button{font-size:13px;min-height:41px;padding-inline:13px}
+#studio button:disabled{opacity:.48;cursor:default}
+#timeline{flex:1 1 330px;min-width:0;display:flex;align-items:center;gap:10px}
+#animate{min-width:86px}
+/* Keep the controls below a complete 16:9 shot on short laptop screens.
+   Switching to live playback must not put Pause off screen. */
+@media(min-width:731px) {
+  main:has(#studio) #stage:not([data-mode=pair]){width:min(100%,1080px,max(480px,calc((100dvh - 323px) * 16 / 9)))}
+}
+#timeline[hidden]{display:none}#timeline input{flex:1;min-width:50px;accent-color:var(--honey);height:39px;cursor:ew-resize;touch-action:none}
+#timeline small{font:13px ui-monospace,monospace;min-width:60px;color:var(--honey)}
+#studio output{color:var(--muted);font-size:13px;flex-basis:100%;overflow-wrap:anywhere}
+#sizes{flex-basis:100%;color:var(--honey);font:13px/1.6 ui-monospace,monospace;white-space:pre-line;overflow-wrap:anywhere}
+body[data-drag] #stage{outline:2px dashed var(--honey)}
+@media(min-width:731px) and (max-height:800px){
+main{padding:19px 34px}h1{font-size:28px}header p{font-size:10px;margin-top:5px}nav{margin:14px 0 11px}
+#bar{margin:8px 0}#dialogue{margin:12px auto 7px;font-size:17px}
+#strip{max-width:445px}footer{margin-top:12px;padding-top:8px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Pawnshop <em>Noir</em></h1><p>Chapter Zero &nbsp; • &nbsp; 3.1</p></div>
+<button id="lang"></button>
+</header>
+<nav></nav>
+<section id="bar"><strong id="stamp"></strong><div class="modes"></div></section>
+<section id="stage">
+<figure id="original"><img alt=""><figcaption></figcaption></figure>
+<figure id="render"><img alt=""><figcaption></figcaption></figure>
+<i></i><input type="range" min="1" max="99" value="50">
+</section>
+<!-- workbench -->
+<p aria-live="polite" id="dialogue"></p>
+<div id="strip"></div>
+<footer><strong></strong><span></span></footer>
+</main>
+<script>
+const data = /* captures */
+const $ = id=>document.querySelector(id)
+const photos = data.views
+let ko=navigator.language.startsWith('ko'), current='hook', index=0, mode='pair'
+// Open a specific model's reference angle directly from its Tripo sheet.
+const mark=/^#(hook|teaser|clean|marked)-([012])-(ko|en)$/.exec(location.hash)
+if(mark){
+ current=mark[1]
+ index=Number(mark[2])
+ ko=mark[3]==='ko'
+}
+const labels={
+  hook:['보스의 거래','On the Hook'],teaser:['사기꾼의 저울','Scales of the Swindler'],
+  clean:['빚 청산','Clean Exit'],marked:['낙인','Marked'],
+  solo:['3D만','3D only'],wipe:['겹쳐 보기','Wipe'],pair:['나란히','Side by side']
+}
+const l=(k,e)=>ko?k:e
+const label=i=>l(...labels[i])
+const path=jpg=>'data:image/jpeg;base64,'+jpg
+const time=t=>'00:'+t.toFixed(2).padStart(5,'0')
+const buttons=(target,keys,activate,content)=>{
+  for(const [i,key] of keys.entries()){
+    const button=document.createElement('button')
+    button.onclick=()=>{activate(key);refresh()}
+    button.dataset.value=key
+    button.innerHTML=content(i)
+    $(target).appendChild(button)
+  }
+}
+buttons('nav',Object.keys(photos),value=>{current=value;index=0},i=>'<small>0'+(i+1)+'</small><span></span>')
+buttons('.modes',['pair','wipe','solo'],value=>mode=value,()=>'<span></span>')
+buttons('#strip',[0,1,2],value=>index=value,()=>'<img alt=""><span></span>')
+function refresh(){
+ document.documentElement.lang=l('ko','en')
+ const shot=photos[current][index]
+ $('#stage').dataset.mode=mode
+ for(const [name,active] of [['nav',current],['.modes',mode],['#strip',String(index)]]){
+   for(const btn of $(name).children){
+     const key=btn.dataset.value
+     btn.setAttribute('aria-pressed',String(key===active))
+     if(name==='#strip'){
+       const pose=photos[current][+key]
+       btn.querySelector('img').src=path(pose.render)
+       btn.querySelector('span').textContent=time(pose.time)
+     }else btn.querySelector('span').textContent=label(key)
+   }
+ }
+ $('#lang').textContent=l('EN','한국어')
+ $('#stamp').textContent=time(shot.time)+' / 00:15'
+ $('#original img').src=path(shot.original)
+ $('#render img').src=path(shot.render)
+ $('#original figcaption').textContent=l('원본 영상','Film')
+ $('#render figcaption').textContent=l('게임 3D','In-game 3D')
+ $('#stage input').setAttribute('aria-label',l('비교선 이동','Move the divider'))
+ $('#dialogue').textContent=shot.cue ? shot.cue[l('ko','en')] : '◆'
+ $('footer strong').textContent='WebGL · Three.js · '+data.width+' × '+data.height
+ $('footer span').textContent=l('같은 시각의 정지 화면입니다. 숫자 1–4로 장면을, 방향키로 컷을 바꿀 수 있습니다.',
+   'These are stills at matching times. Use 1–4 for scenes and ← → for shots.')
+ window.studio?.({current,index,time:shot.time,ko,mode,cues:data.lines[current]})
+}
+$('#stage input').oninput=e=>$('#stage').style.setProperty('--position',e.target.value+'%')
+$('#lang').onclick=()=>{ko=!ko;refresh()}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='INPUT')return
+ if(/^[1-4]$/.test(e.key)){current=Object.keys(photos)[+e.key-1];index=0}
+ else if(e.key==='ArrowRight'||e.key==='ArrowLeft')index=(index+(e.key==='ArrowLeft'?2:1))%3
+ else return
+ e.preventDefault()
+ refresh()
+})
+</script>
+<!-- studio -->
+<script>refresh()</script>
+</body>
+</html>
