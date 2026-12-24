@@ -32,8 +32,20 @@ try {
   })
   try {
     assert.equal(await page.locator('[data-model]').count(),32)
+    for(const label of ['original','render']){
+      const [file]=await Promise.all([page.waitForEvent('download'),click('#'+label+' a')])
+      assert.equal(file.suggestedFilename(),'pawnshop-hook-2.28-'+label+'.jpg')
+      const dest=out+'/'+file.suggestedFilename()
+      await file.saveAs(dest)
+      const content=await readFile(dest)
+      assert.ok(content.length>25000)
+      assert.equal(content.readUInt16BE(),0xffd8)
+      const src=await page.locator('#'+label+' img').getAttribute('src')
+      assert.ok(content.equals(Buffer.from(src.split(',')[1],'base64')))
+    }
     await click('#live')
     await wait('hook-0')
+    assert.ok(await page.locator('#render a').isHidden())
     assert.deepEqual(errors,[])
     assert.equal(await canvas.evaluate(c=>c.width),1280)
     const original=await hash()

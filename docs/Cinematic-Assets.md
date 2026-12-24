@@ -5,7 +5,7 @@
 ## 장면을 깎는 순서
 
 1. 제작 수첩에서 아래 장면의 핵심 모델을 찾아 **컷신** 링크로 이동한다. `studio.html`을 직접 열어도 된다.
-2. 원본과 게임을 나란히 놓고 얼굴 높이, 어깨와 모자 폭, 물건이 바닥에 닿는 곳을 먼저 비교한다. 같은 시점에서 **실시간 3D 열기**를 누르고 옆으로 돌려 원본 카메라에서 가려진 부분도 확인한다.
+2. 원본과 게임을 나란히 놓고 얼굴 높이, 어깨와 모자 폭, 물건이 바닥에 닿는 곳을 먼저 비교한다. **JPG ↓**로 같은 시각의 원본과 게임 화면을 각각 받는다. 영상은 재질과 자세의 참고 자료다. Tripo에는 수첩에서 받은 단일 물체 이미지를 넣어 배경과 인물이 한 덩어리가 되는 것을 피한다. **실시간 3D 열기**를 누르고 옆으로 돌려 카메라에서 가려진 부분도 확인한다.
 3. 새 GLB에 같은 파일명을 붙여 **GLB 교체**로 넣는다. 교체본과 배포본을 번갈아 보며 소재의 반사와 눈높이를 맞춘다. 크기와 삼각형 수 변화가 화면 아래에 표시된다. 고해상도 결과를 **프레임 저장**으로 남긴다.
 4. 게임에 넣기 전, 원본 파일과 작업 파일을 별도 보관한다. 검수 창을 닫으면 교체 기록은 사라진다. 아래 분리 기준과 관절 좌표를 새 모델에 맞춰 검토한다.
 
@@ -20,7 +20,7 @@
 
 | 우선순위 | 컷과 시각 | 현 빌드에서 보이는 것 | 다음 Tripo 작업에서 집중할 부분 |
 | --- | --- | --- | --- |
-| 1 | 보스의 거래 0–15 | 장부와 천칭에서 비토의 얼굴로 다가간다. 6.12초에 소매가 움직이고 7.79–9.25초에 장부를 내민다 | 성묘의 작은 동공과 짧고 거친 회색 털, 코 옆 털 방향, 모직 수트의 어깨와 옷깃. 영상과 기존 캐릭터의 체형 차이가 가장 잘 보이는 컷이다. |
+| 1 | 보스의 거래 0–15 | 장부와 천칭에서 비토의 얼굴로 다가간다. 6.12초에 소매가 움직이고 7.79–9.25초에 장부를 내민다 | 성묘의 작은 동공과 짧고 거친 회색 털, 코 옆 털 방향, 소매에서 드러난 앞발의 발가락과 발톱, 모직 수트의 어깨와 옷깃. 영상과 기존 캐릭터의 체형 차이가 가장 잘 보이는 컷이다. |
 | 2 | 빚 청산 0–4.8, 9.7–15 | 손이 $1,500 영수증을 걷어 간 뒤 지폐 묶음, 열쇠와 사본이 남는다. 초점이 장부에서 열리는 문으로 옮겨간다 | 가죽 바느질, 종이의 얇은 가장자리와 손가락 사이 여백. 종이와 손목을 별도 노드로 내보내면 다음 버전에서 서명과 놓기 동작을 분리할 수 있다. |
 | 3 | 사기꾼의 저울 4.8–15 | 러그를 깔아 놓은 카운터에서 원석 세 알과 금화 네 닢이 왼쪽 접시에 떨어진다 | 더 얇은 접시 테두리, 끊어지지 않은 체인, 깎아 낸 보석의 큰 평면. 루비 전용 원본을 만들려면 현재의 유리 원석과 같은 축에 놓는다. |
 | 4 | 낙인 0–15 | 창문 너머 두 고양이의 대화에서 네온이 비치는 젖은 골목까지 물러난다 | 외벽과 창문 프레임, 비에 젖는 벽돌, 양쪽에서 보이는 창틀. 골목의 PAWN 글자는 벽 패널 위에 비춘다. 창틀의 아래 면까지 막아 낮은 시점에서 빈틈이 없도록 한다. |
@@ -29,7 +29,7 @@
 
 아래 문단들은 새로운 성묘 전신 모델을 요청할 때 쓴다. 현재는 17개 GLB 원본 파일을 유지한 채 게임에서 어깨와 두상, 눈 주위와 의상을 조정한다. 비토의 모자는 옷걸이에서 분리했으므로 새 비토에 모자가 있으면 중복 부착하지 않는다.
 
-> A single adult anthropomorphic grey tabby crime boss standing in a relaxed neutral pose, full body visible, front three-quarter view. Adult feline anatomy, proportionate skull, deep-set amber eyes under a heavy brow, narrow pupils, coarse short directional fur around the muzzle, thin whisker roots, a scar interrupting the fur on one cheek. Broad humanlike shoulders beneath a charcoal worsted wool double-breasted suit, restrained pinstripes following the garment panels, tailored lapels, ivory cotton collar and dark woven tie. A low charcoal felt fedora with a thin grosgrain band and clean curved brim. Arms slightly clear of the torso, gloved paws at the sides. Real fabric seams and fine directional fibers, muted period crime-drama palette, neutral grey studio background, soft white key light, crisp silhouette, no ground shadow or lettering.
+> A single adult anthropomorphic grey tabby crime boss standing in a relaxed neutral pose, full body visible, front three-quarter view. Adult feline anatomy, proportionate skull, deep-set amber eyes under a heavy brow, narrow pupils, coarse short directional fur around the muzzle, thin whisker roots, a scar interrupting the fur on one cheek. Broad humanlike shoulders beneath a charcoal worsted wool double-breasted suit, restrained pinstripes following the garment panels, tailored lapels, ivory cotton collar and dark woven tie. A low charcoal felt fedora with a thin grosgrain band and clean curved brim. Arms slightly clear of the torso, broad charcoal-furred paws extending below ivory cuffs. Four distinct padded toes with short pale claw tips on each forepaw. Thin seams of shadow separate the toes, with fine silver guard hairs following their contours. Real fabric seams and fine directional fibers, muted period crime-drama palette, neutral grey studio background, soft white key light, crisp silhouette, no ground shadow or lettering.
 
 ### 루카의 다음 인물 시트
 

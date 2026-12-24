@@ -32,6 +32,9 @@ nav small{margin-right:10px;font:11px ui-monospace,monospace;opacity:.73}
 img{display:block;width:100%;height:100%;object-fit:contain}
 figcaption{position:absolute;left:8px;top:8px;color:#fbebce;background:#091011db;font:600 12px/1.25 system-ui,sans-serif;padding:6px 10px;border-radius:2px;letter-spacing:.06em}
 #render figcaption{right:8px;left:auto}
+#stage a{display:flex;align-items:center;justify-content:center;gap:5px;min-width:60px;min-height:42px;padding:6px 10px;color:#ffdfa8;text-decoration:none;font:600 12px system-ui;background:#0a1010d6;border-radius:3px;border:1px solid #bd965752;position:absolute;right:8px;bottom:8px}
+#stage a:hover,#stage a:focus-visible{border-color:var(--honey)}
+#stage[data-mode=wipe] a,#render:has(canvas) a{display:none}
 #stage:not([data-mode=pair]){display:block;width:min(100%,1080px)}
 #stage[data-mode=solo] #original,#stage:not([data-mode=wipe]) :is(input,i){display:none}
 #stage[data-mode=wipe] #render{position:absolute;top:0;clip-path:inset(0 0 0 var(--position))}
@@ -89,8 +92,8 @@ main{padding:19px 34px}h1{font-size:28px}header p{font-size:10px;margin-top:5px}
 <nav></nav>
 <section id="bar"><strong id="stamp"></strong><div class="modes"></div></section>
 <section id="stage">
-<figure id="original"><img alt=""><figcaption></figcaption></figure>
-<figure id="render"><img alt=""><figcaption></figcaption></figure>
+<figure id="original"><img alt=""><figcaption></figcaption><a download>JPG ↓</a></figure>
+<figure id="render"><img alt=""><figcaption></figcaption><a download>JPG ↓</a></figure>
 <i></i><input type="range" min="1" max="99" value="50">
 </section>
 <!-- workbench -->
@@ -152,6 +155,12 @@ function refresh(){
  $('#render img').src=path(shot.render)
  $('#original figcaption').textContent=l('원본 영상','Film')
  $('#render figcaption').textContent=l('게임 3D','In-game 3D')
+ for(const key of ['original','render']){
+   const figure=$('#'+key),link=figure.querySelector('a')
+   link.href=figure.querySelector('img').src
+   link.download='pawnshop-'+current+'-'+shot.time.toFixed(2)+'-'+key+'.jpg'
+   link.setAttribute('aria-label',figure.querySelector('figcaption').textContent+l(' 스틸 저장',' · Save still'))
+ }
  $('#stage input').setAttribute('aria-label',l('비교선 이동','Move the divider'))
  $('#dialogue').textContent=shot.cue ? shot.cue[l('ko','en')] : '◆'
  $('footer strong').textContent='WebGL · Three.js · '+data.width+' × '+data.height
