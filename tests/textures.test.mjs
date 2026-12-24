@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DataTexture } from 'three'
-import { hasScanColors } from '../src/scene/apple-textures.js'
+import { hasScanColors, mobileSide } from '../src/scene/apple-textures.js'
 
 const pixel = (...rgb) => new DataTexture(new Uint8Array([...rgb, 255]), 1, 1)
 
@@ -16,4 +16,20 @@ test('a black normal, colour or packed metal map invalidates a calibrated scan e
     assert.equal(hasScanColors({ ...scan, [slot]: pixel(0, 0, 0) }), false)
     assert.equal(hasScanColors({ ...scan, [slot]: null }), false)
   }
+})
+
+test('touch profile preserves inspection resolution and bounds the resident shop texture data', async () => {
+  assert.equal(mobileSide('watch'),1536)
+  assert.equal(mobileSide('luca'),1024)
+  assert.equal(mobileSide('scale'),1024)
+  assert.equal(mobileSide('scrap_iron'),512)
+  const { readFile } = await import('node:fs/promises')
+  const scans = JSON.parse(await readFile(new URL('../docs/dressing-manifest.json',import.meta.url)))
+  let bytes=0
+  for (const [name,{mapWidths}] of Object.entries(scans)) {
+    mapWidths.forEach((source,i) => {
+      bytes += 4*Math.min(source,mobileSide(name.slice(0,-4),i===0))**2
+    })
+  }
+  assert.ok(bytes < 56*1024**2)
 })

@@ -42,13 +42,16 @@ try {
     const models = requests.map(url => new URL(url).pathname)
       .filter(path => /\/assets\/(?:models\/.+\.glb|offline\/.+\.js)$/.test(path))
       .map(path => path.split('/').pop().split('.')[0])
-    assert.deepEqual([...new Set(models)].sort(), ['luca', 'watch'])
+    const ids = [...new Set(models)]
+    assert.deepEqual(ids.filter(id => !id.startsWith('hd_')).sort(), ['luca','watch'])
+    assert.equal(ids.filter(id => id.startsWith('hd_')).length,28)
+    assert.equal(await page.locator('#scene').getAttribute('data-set'),'tripo')
     assert.ok(requests.every(url => !url.includes('assets/video/')), 'No movie or poster at startup')
     if (!offline) assert.ok(requests.every(url => !url.includes('assets/offline')))
     assert.deepEqual(errors, [])
     const stat = { engine, offline, titleMs, warmupMs, counterMs, models, errors, warnings: [...warnings] }
     stats.push(stat)
-    console.log({ titleMs, warmupMs, counterMs, models })
+    console.log({ titleMs, warmupMs, counterMs, scans:ids.length })
     await context.close()
   }
 } finally {

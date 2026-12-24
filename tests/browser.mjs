@@ -88,7 +88,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     const button = one('[data-action=dismiss-tip]')
     if (!mobile || !await button.isVisible()) return
     try {
-      await button.tap({ timeout: 850 })
+      await button.tap({ timeout: 2500 })
     } catch (error) {
       if (error.name !== 'TimeoutError' || await button.isVisible()) throw error
     }

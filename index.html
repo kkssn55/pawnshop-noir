@@ -12,15 +12,17 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/emblem.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
-  <link rel="preload" href="./assets/night-shift.png" as="image">
-  <link rel="stylesheet" href="./style.css?v=3.0.1">
-  <script defer src="./assets/game.min.js?v=3.0.1"></script>
+  <link rel="preload" href="./assets/lobby.webp" as="image" media="(aspect-ratio > 11/10)">
+  <link rel="preload" href="./assets/lobby-tall.webp" as="image" media="(aspect-ratio <= 11/10)">
+  <link rel="stylesheet" href="./style.css?v=3.1.0">
+  <script defer src="./assets/game.min.js?v=3.1.0"></script>
 </head>
 <body>
   <main id="game" data-phase="opening">
     <div id="surface">
       <div id="board">
         <div id="district" aria-hidden="true"></div>
+        <canvas id="venue" hidden aria-hidden="true"></canvas>
         <canvas id="rain" aria-hidden="true"></canvas>
         <div id="play">
           <canvas id="room" hidden aria-hidden="true"></canvas>

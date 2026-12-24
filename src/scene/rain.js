@@ -20,12 +20,63 @@ export class Rain {
     this.lastDraw = null
   }
 
-  draw(seconds) {
-    if (this.lastDraw === seconds) return
+  draw(seconds, weather) {
+    if (this.lastDraw === seconds && this.weather === weather) return
+    this.weather = weather
     this.lastDraw = seconds
     const { width, height } = this.canvas
     const ctx = this.ctx
     ctx.clearRect(0, 0, width, height)
+    if (weather) {
+      for (const [i,pane] of weather.panes.entries()) {
+        const w=pane.w*width, h=pane.h*height
+        ctx.save()
+        ctx.translate(pane.x*width,pane.y*height)
+        ctx.beginPath()
+        ctx.rect(0,0,w,h)
+        ctx.clip()
+        ctx.lineWidth = .9
+        for (const d of this.drops) {
+          const f = (d.y+seconds*d.speed*.83)%1
+          const x = (d.x-.151)/.678*w-f*9
+          const y = f*h
+          ctx.globalAlpha = d.fade*(i ? .37 : .88)
+          ctx.strokeStyle = Math.abs(x+pane.x*width-weather.neon.x*width)<height*.093 ? '#ffa477':'#a5eaff'
+          ctx.beginPath()
+          ctx.moveTo(x,y)
+          ctx.lineTo(x-.65,y+d.length*h)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
+      // Cigar smoke is the only moving foreground part of the counter.
+      // Anchor it to the actual glass tray after every camera change.
+      ctx.save()
+      ctx.translate(weather.ember.x*width,weather.ember.y*height)
+      ctx.globalCompositeOperation='lighter'
+      ctx.strokeStyle='#a6c9e5'
+      const t=seconds*.96
+      for (let k=0;k<10;k++) {
+        ctx.beginPath()
+        for (let j=0;j<27;j++) {
+          const f=j/27
+          const x=(Math.sin(10*f-t-.034*k)*.028+Math.sin(16*f+t*2)*.013+(.5-k/10)*.087)*f
+          ctx.lineTo(x*height,-f*.267*height)
+        }
+        ctx.globalAlpha=.016
+        ctx.lineWidth=.0054*height
+        ctx.stroke()
+      }
+      const ember=ctx.createRadialGradient(0,0,0,0,0,height*.018)
+      ember.addColorStop(0,'#ffc881')
+      ember.addColorStop(.22,'#fb3d12')
+      ember.addColorStop(1,'#ae230000')
+      ctx.fillStyle=ember
+      ctx.globalAlpha=.48+.15*Math.sin(t*4.41)
+      ctx.fillRect(-.02*height,-.02*height,.04*height,.04*height)
+      ctx.restore()
+      return
+    }
     const compact = width <= height * 1.1
     const h = height * (compact ? 0.422 : 0.579)
     const w = compact ? Math.max(width, h * 2.598) : width

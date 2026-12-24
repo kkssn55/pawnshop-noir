@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 export const bundle = options => build({
   bundle: true,
+  loader: { '.bin': 'binary' },
   plugins: [{
     name: "embedded-draco",
     setup(builder) {

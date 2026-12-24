@@ -43,27 +43,41 @@ async function decode(url, maxSide) {
   }
 }
 
+// The shop remains resident across four scenes. Limit its staging textures
+// on touch devices while preserving the original 17 inspection budgets.
+// Keep colour sharpest on the physical objects seen in extreme close-up.
+const foreground = new Set(['hd_counter','hd_ledger','hd_hand_closeup','hd_ashtray_cigar','hd_desk_lamp',
+  'hd_window_rain','hd_key_board','hd_telephone','hd_loupe_tools'])
+const distant = new Set(['hd_wall_panel','hd_floor','hd_rug','hd_fan','hd_back_shelf',
+  'hd_safe','hd_street_exterior','hd_rain_props'])
+
+export function mobileSide(slot, albedo = true) {
+  if (slot.startsWith('hd_')) {
+    const size = foreground.has(slot) ? 768 : distant.has(slot) ? 384 : 512
+    return albedo ? size : size/2
+  }
+  return GOODS.includes(slot) ? 512 : ['luca','mara','vito','boss','scale'].includes(slot) ? 1024 : 1536
+}
+
 export function useAppleTextures(loader, slot) {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
-  if (!ios && !navigator.vendor?.startsWith('Apple')) return
   const touch = ios || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
-  const prop = GOODS.includes(slot)
-  const fixed = ['luca', 'mara', 'vito', 'boss', 'scale'].includes(slot)
-  const maxSide = !touch ? Infinity : prop ? 512 : fixed ? 1024 : 1536
-  const pixelLoader = {
+  if (!ios && !navigator.vendor?.startsWith('Apple') && !(touch && slot.startsWith('hd_'))) return
+  const pixelLoader = maxSide => ({
     load(url, done, progress, fail) {
       // The five-model scene can request fifteen JPEG decodes at once.
       const image = decoded.then(() => decode(url, maxSide))
       decoded = image.then(done, fail)
     }
-  }
+  })
   loader.register(parser => ({
     name: 'PawnshopPixelTextures',
     loadTexture(index) {
       const source = parser.json.textures[index].source
       const image = parser.json.images?.[source]
       if (image?.bufferView === undefined || !['image/jpeg', 'image/png'].includes(image.mimeType)) return null
-      return parser.loadTextureImage(index, source, pixelLoader)
+      const base = parser.json.materials?.some(m => m.pbrMetallicRoughness?.baseColorTexture?.index === index)
+      return parser.loadTextureImage(index, source, pixelLoader(touch ? mobileSide(slot,base) : Infinity))
     }
   }))
 }

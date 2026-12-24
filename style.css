@@ -58,7 +58,7 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
   position: absolute; inset: 0; width: 100%; height: 100%
 }
 #district {
-  height: 61%; background: url("./assets/rainy-district.png") center 60% / 100% 100% no-repeat;
+  height: 61%; background: url("./assets/counter.webp") center top / 100% 172% no-repeat;
   transition: filter .5s;
 }
 #rain, #marks, .vignette, .shade, #balance { pointer-events: none }
@@ -541,7 +541,7 @@ html, body, #game, #board { overflow: clip }
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/night-shift.png") 66% center / cover no-repeat;
+  background: #070f10 url("./assets/lobby.webp") 75% center / cover no-repeat;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
@@ -593,7 +593,7 @@ html, body, #game, #board { overflow: clip }
 html[lang="en"] .title-block .primary { font-size: .95em; text-transform: uppercase; letter-spacing: .103em }
 @keyframes titleEnter { from { opacity: 0; translate: 0 8px } to { opacity: 1; translate: 0 } }
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background-size: auto 61%; background-position: 88% 0 }
+  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp") center 32% / cover no-repeat }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
@@ -1277,3 +1277,365 @@ dialog.pairing { width: min(92%, 39em) }
 }
 #cinema .film-sub:empty { display: none }
 .turned #cinema .film-sub { bottom: calc(max(var(--top), env(safe-area-inset-left)) + max(3.4em, 44px) + .6em) }
+
+/* A claim, the actual lot, and its record share a single view. Keep the
+   controls underneath inert and sized for an exact return to inspection. */
+#surface:has(.pairing[open]) :is(.top, .bottom-ui, #marks, #incident, #effects, #pulse) { visibility: hidden }
+#surface:has(.pairing[open]) .shade { opacity: .34 }
+#scrim:has(.pairing[open]) {
+  backdrop-filter: none;
+  background: linear-gradient(180deg,#030708e6,transparent 14%,transparent 54%,#040808b8 96%),
+              radial-gradient(ellipse at 34% 41%,transparent 30%,#03060936 66%,#02040596);
+}
+#overlay.pairing[open] {
+  display: grid; width: 100%; height: 100%; max-width: none; max-height: none;
+  grid-template-columns: 30.5% minmax(0,1fr) 32.5%; grid-template-rows: 44px minmax(0,1fr);
+  gap: 1.1cqh 1.2cqw; position: absolute; inset: 0; margin: 0;
+  padding: max(1.9cqh,var(--top)) var(--margin) var(--bottom); text-align: left;
+  border: 0; background: transparent; box-shadow: none; overflow: hidden;
+}
+#overlay.pairing::before, #overlay.pairing::after { display: none }
+#overlay.pairing .close {
+  right: var(--margin); top: max(1.9cqh,var(--top)); width: 44px; height: 44px;
+  z-index: 1; border: 1px solid #ddbe7d75; background-color: #091111ae;
+}
+.challenge-head {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 1.3em; margin-right: 60px;
+  text-shadow: 0 2px 6px #020202; color: #ffedcb;
+}
+.challenge-head h2 { font-size: 1.55em; line-height: 1.1; margin: 0 }
+.challenge-head span { display: flex; gap: .56em; align-items: center; color: #ebcc94; font-size: .96em }
+.challenge-head::after {
+  content: ""; flex: 1; border-top: 1px solid #bd995766; box-shadow: 0 1px 5px #000;
+}
+.pairing .testimony {
+  grid-area: 2 / 1; align-self: end; min-width: 0; margin-bottom: 2cqh;
+  max-height: 53cqh; overflow-y: auto; text-shadow: 0 2px 4px #000; scrollbar-width: thin;
+}
+.pairing .speaker { gap: .63em; margin: 0 0 .8em }
+.pairing .speaker h2 { margin: 0; color: #ffdfaa; line-height: 1.3 }
+.pairing .speaker::after { flex: 1 }
+.pairing .quotes { gap: .43em }
+.pairing .quotes button {
+  font-size: 1.08em; line-height: 1.42; background-color: #091112e0;
+  min-height: max(44px,3.12em); padding: .54em .86em; border-color: #c3ac7852;
+}
+.pairing .quotes button[aria-pressed=true] {
+  color: #ffdc90; background: linear-gradient(110deg,#483219ee,#191817f2);
+  border-color: #e5b86b; box-shadow: inset 3px 0 #f3ca80;
+}
+.pairing .quotes button:focus-visible, .pairing .proofs button:focus-visible { outline-offset: -3px }
+.pairing .examine { grid-area: 2 / 2; position: relative; min-height: 0; pointer-events: none }
+.pairing .examine i {
+  position: absolute; translate: -50% -50%; border: 1px solid #ffdfa0;
+  width: clamp(44px,min(7.6cqw,10.3cqh),120px); aspect-ratio: 1;
+  border-radius: 50%; box-shadow: inset 0 0 8px #ffa45875,0 0 2px 1px #190c01;
+  outline: 1px dashed #ffefd284; outline-offset: 4px;
+}
+.pairing .examine[data-light=uv] i {
+  border-color: #aaf5ed; outline-color: #88fffcb3;
+  box-shadow: inset 0 0 10px #70ffd74d, 0 0 5px #050719;
+}
+.pairing .docket {
+  grid-area: 2 / 3; position: relative; min-width: 0; align-self: center;
+  display: flex; flex-direction: column; max-height: 100%; overflow: auto; scrollbar-width: thin;
+  padding: clamp(16px,1.74cqw,34px); box-shadow: 0 .9em 2.6em #02020394, inset 0 0 1.6em #06080363;
+  background: linear-gradient(135deg,#192526fb,#101a1afa 45%,#0a1212fb);
+}
+.docket .sale-line { display: flex; align-items: baseline; justify-content: space-between; gap: .6em }
+.docket .sale-line h3 { font-size: 1.36em; line-height: 1.32; text-wrap: balance }
+.docket .sale-line span { color: #e3cfaa; font-size: .95em; white-space: nowrap }
+.docket .sale-line b { margin-left: .24em; color: #f9cc77; font: 600 1.38em/1 var(--display) }
+.docket .link-line { gap: .6em; margin: 1.38em 0 .86em; font-size: .94em }
+.docket .link-line b { font: 600 1em/1 var(--display); color: #d4bb8b }
+.docket .proofs {
+  grid-template-columns: repeat(2,minmax(0,1fr)); font-size: .96em;
+  overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain;
+  scrollbar-color: var(--brass) transparent; min-height: min(46px,15cqh);
+}
+.docket .proofs button { font-weight: 500; min-height: max(44px,3.36em); padding: .55em .72em; text-wrap: pretty }
+.docket .proofs button:only-child { grid-column: span 2 }
+.docket .proofs button[aria-pressed=true] {
+  background: linear-gradient(135deg,#284d43,#153c34); border-color: #9ee7cb;
+  color: #e0ffeb; box-shadow: inset 3px 0 #9ee7cb;
+}
+.docket .proofs button[aria-pressed=true] .icon { color: #b8fedd }
+.docket #comparison {
+  margin: 1.25em 0 1.35em; padding: .99em 0 .12em; line-height: 1.65; text-wrap: pretty;
+  background: none; font-size: 1em; color: #ebdfc6; border-top: 1px solid #d4bc8354;
+}
+.docket .primary { min-height: 44px; width: 100%; padding-inline: .5em }
+.docket .risk { font-size: .9em; line-height: 1.46; text-wrap: balance }
+@container game (min-aspect-ratio: 11/10) and (max-width: 1100px) {
+  #overlay.pairing[open] { grid-template-columns: 30% minmax(0,1fr) 35%; padding-inline: max(2.2cqw,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  .pairing .quotes button { font-size: .97em; padding: .49em .55em; gap: .5em }
+  .docket .sale-line h3 { font-size: 1.17em }
+  .docket .proofs button { font-size: .92em; padding-inline: .46em }
+}
+@container game (min-aspect-ratio: 11/10) and (max-height: 580px) {
+  #overlay.pairing[open] {
+    padding-top: max(6px,env(safe-area-inset-top)); padding-bottom: max(9px,env(safe-area-inset-bottom));
+    grid-template-rows: 44px minmax(0,1fr); row-gap: .5cqh;
+  }
+  #overlay.pairing .close { top: max(6px,env(safe-area-inset-top)) }
+  .challenge-head h2 { font-size: 1.31em }
+  .pairing .docket { padding: 13px; font-size: .916em }
+  .docket #comparison { margin: .51em 0 .65em; padding: .43em 0 0; line-height: 1.42 }
+  .docket .link-line { margin: .53em 0 }
+  .docket .risk { margin-top: .45em }
+  .docket .primary { min-height: 39px }
+  .pairing .testimony { margin-bottom: 0; max-height: 55cqh }
+  .pairing .quotes { gap: 3px }
+  .pairing .speaker { margin-bottom: .35em; font-size: .82em }
+  .pairing .quotes button { min-height: 40px; font-size: .93em; padding-block: .4em; line-height: 1.32 }
+  .docket .proofs { min-height: 43px }
+  .docket .proofs button { padding: .36em; min-height: 41px }
+}
+@container game (max-aspect-ratio: 11/10) {
+  #overlay.pairing[open] {
+    padding: max(8px,env(safe-area-inset-top)) max(12px,4cqw) max(13px,env(safe-area-inset-bottom));
+    grid-template-columns: 1fr 1fr; grid-template-rows: 44px auto minmax(0,1fr) auto;
+    gap: .78cqh 2cqw;
+  }
+  #overlay.pairing .close { top: max(8px,env(safe-area-inset-top)); right: max(12px,4cqw) }
+  .challenge-head { gap: .96em; margin-right: 53px }
+  .challenge-head h2 { font-size: 1.29em }
+  .challenge-head span { font-size: .89em; gap: .37em }
+  .pairing .testimony { grid-area: 2 / 2; align-self: start; margin: 0; max-height: 30cqh }
+  .pairing .speaker { margin-bottom: .47em; font-size: .88em; gap: .5em }
+  .pairing .quotes { gap: .23em }
+  .pairing .quotes button { font-size: .93em; line-height: 1.35; padding: .46em; gap: .42em; min-height: 44px }
+  .pairing .quotes i { font-size: 1.47em }
+  .pairing .examine { grid-area: 3 / 1 / 4 / -1; margin-inline: 6cqw }
+  .pairing .docket { grid-area: 4 / 1 / 5 / -1; max-height: 42cqh; padding: 1.06em 1.17em 1.04em }
+  .docket .link-line { font-size: .91em; margin: .69em 0 .55em }
+  .docket .sale-line h3 { font-size: 1.21em }
+  .docket .sale-line b { font-size: 1.32em }
+  .docket .proofs { font-size: .92em; min-height: 46px }
+  .docket .proofs button { padding: .4em .56em }
+  .docket #comparison { margin: .77em 0 .91em; padding: .62em 0 0; font-size: .944em; line-height: 1.47 }
+  .docket .risk { font-size: .85em; margin-top: .56em }
+}
+@container game (max-aspect-ratio: 11/10) and (max-height: 730px) {
+  .pairing .testimony { max-height: 30.5cqh }
+  .pairing .quotes button { min-height: 38px; padding: .36em; font-size: .89em }
+  .pairing .speaker { margin-bottom: .28em }
+  .pairing .docket { padding: .88em; max-height: 44cqh }
+  .docket .sale-line h3 { font-size: 1.09em }
+  .docket #comparison { margin: .53em 0 .58em; padding-top: .39em; font-size: .9em; line-height: 1.38 }
+  .docket .link-line { margin: .41em 0 }
+  .docket .proofs button { min-height: 40px }
+  .docket .primary { min-height: 40px; padding-block: .59em }
+  .docket .risk { margin-top: .43em }
+}
+.exhibits { display: flex; min-height: min(46px,15cqh); flex: 0 1 auto }
+.exhibits .proofs { flex: 1; position: relative; min-width: 0 }
+.exhibits .proof-step { display: none; min-width: 40px; color: var(--gold); background: #162324; border: 1px solid var(--line) }
+.proof-step[data-step="-1"] .icon { rotate: 180deg }
+@container game (max-aspect-ratio: 11/10) or (max-height: 580px) {
+  .exhibits[data-many="true"] { gap: .32em; flex-shrink: 0 }
+  .exhibits[data-many="true"] .proof-step { display: inline-flex }
+  .exhibits[data-many="true"] .proofs { display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x mandatory }
+  .exhibits[data-many="true"] .proofs button { flex: 0 0 calc(50% - .21em); scroll-snap-align: start; padding: .4em; line-height: 1.26 }
+  .exhibits .proofs::-webkit-scrollbar { display:none }
+}
+@container game (max-width: 375px) or ((min-aspect-ratio: 11/10) and (max-height: 580px)) {
+  .exhibits[data-many="true"] .proofs button { flex-basis: 100%; justify-content:center }
+}
+@container game (max-aspect-ratio: 11/10) and (max-height: 625px) {
+  .pairing .examine { grid-area: 2 / 1 / 4 / 2; align-self: end; height: 22cqh; margin: 0 }
+  .pairing .docket { max-height: 48cqh }
+  .docket .link-line { display:none }
+  .docket .sale-line { margin-bottom: .43em }
+  .docket .proofs { font-size: .86em }
+  .docket #comparison { max-height: 5.5em; overflow-y: auto }
+  .pairing .testimony { max-height: 34cqh }
+  .pairing .quotes button { font-size: .86em; line-height: 1.25 }
+}
+
+/* A single perspective set behind the orbit controls. The cover is only
+   needed until the first live exposure of the visitor arrives. */
+#venue { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+#board:has(#venue:not([hidden])) #district { display: none }
+#board:has(#venue:not([hidden]),#play #scene[data-lobby]) #opening { background: none }
+[data-phase="opening"] #play #scene[data-lobby] { visibility: visible; pointer-events: none }
+#board #opening::before {
+  background: linear-gradient(90deg,#03080be6,#04090cba 36%,#06090c51 54%,transparent 72%),
+    linear-gradient(180deg,#02060a69,transparent 21%,transparent 75%,#020607db);
+}
+#game[data-phase="opening"] #rain { opacity: 0 }
+@container game (max-aspect-ratio: 11/10) {
+  #board #opening::before {
+    background: linear-gradient(180deg,#03070b80,transparent 19%,transparent 31%,#060d10db 52%,#060d10 68%);
+  }
+}
+
+
+#cinema #scene {
+  inset: auto; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
+  pointer-events: none;
+}
+#cinema[data-mode="film"] #scene { visibility: hidden }
+#cinema :is([data-action="film-mode"],[data-action="captions"]) {
+  left: var(--margin); top: max(var(--top), env(safe-area-inset-top)); right: auto;
+}
+#cinema [data-action="captions"] {
+  left: calc(var(--margin) + max(8.1em, 92px)); width: 44px; padding: .5em; font-weight: bold;
+}
+#cinema [data-action="captions"][aria-pressed="true"] { color: #201408; background: #f5d7a4 }
+#cinema .film-sub { width: max-content; bottom: max(calc(50cqh - 23cqw), 11cqh, 66px); font-size: clamp(14px,1.5cqw,19px) }
+@container game (max-aspect-ratio: 11/10) {
+  #cinema .film-sub {
+    top: calc(50cqh + 28.125cqw + 1.6em); bottom: auto; max-width: 91cqw; line-height: 1.56;
+    font-size: clamp(14px,3.9cqw,18px);
+  }
+}
+@container game (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  #cinema .film-sub { width: max-content; max-width: 61cqw; font-size: clamp(12px,2cqw,15px); bottom: 8cqh }
+}
+
+/* The night collection, a second look at the same Tripo scans. */
+.vault-open {
+  position: absolute; top: max(var(--top),env(safe-area-inset-top)); left: var(--margin);
+  min-height: max(42px,2.6em); padding: .56em .92em; font-size: max(12px,.91em);
+  color: var(--cream); gap: .68em; border: 1px solid #ebc98c59; background-color: #080e10b8;
+  border-radius: 2em; letter-spacing: .03em;
+}
+.vault-open .icon { color: var(--gold) }
+.vault-open:hover { background-color: #422a18 }
+#overlay.vault[open] {
+  display: grid; grid-template-areas: 'head head' 'shelves shelves' 'index stage';
+  grid-template-columns: minmax(13em,24%) minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr);
+  width: 100%; height: 100%; max-width: none; max-height: none; inset: 0;
+  padding: max(var(--top),env(safe-area-inset-top)) var(--margin) max(var(--top),env(safe-area-inset-bottom));
+  margin: 0; border: none; border-radius: 0; transform: none; overflow: hidden;
+  font-size: var(--unit); background: radial-gradient(ellipse at 63% 47%,#183639,#091314 54%,#050809);
+}
+#overlay.vault::before, #overlay.vault::after { display: none }
+#overlay.vault .close {
+  z-index: 2; border: 1px solid var(--line); width: 44px; height: 44px;
+  top: max(var(--top),env(safe-area-inset-top)); right: var(--margin);
+}
+.vault-head { grid-area: head; display: flex; align-items: center; gap: 1.2em; min-height: 44px; padding-right: 50px }
+.vault-head h2 { margin: 0; font-size: 1.75em; color: var(--cream) }
+.vault-head b, .vault-caption b { color: var(--gold); font: 600 .84em/1.6 var(--display); letter-spacing: .11em }
+.vault-head b { padding-left: 1.52em; border-left: 1px solid var(--line) }
+.vault-shelves {
+  grid-area: shelves; display: flex; justify-content: flex-start; margin-top: .91em;
+  border-block: 1px solid var(--line); background: #03090a49;
+}
+.vault-shelves button {
+  flex: 1; padding: .95em .2em; font-size: max(.98em,13px); color: #d3c2a3; position: relative;
+}
+.vault-shelves button[aria-pressed="true"] {
+  color: #ffdfa2; background: linear-gradient(transparent 22%,#deb06d17); box-shadow: 0 2px #e5ba76;
+}
+.vault-stage { grid-area: stage; display: grid; grid-template-rows: minmax(0,1fr) auto; position: relative }
+.vault-caption {
+  display: flex; align-items: center; justify-content: space-between; gap: 1em;
+  width: min(41em,96%); margin: .34em auto .47em; font-size: 1.03em;
+}
+.vault-caption h3 { font-size: 1.75em; color: var(--cream); margin-top: .11em }
+.vault-caption b { font-family: var(--ui); font-size: max(12px,.85em); font-variant-numeric: tabular-nums }
+.vault-caption p {
+  line-height: 1.63; margin: .24em 0 0; text-wrap: balance; min-height: 3.26em;
+  font-size: max(.97em,13px); color: #d9cbb5;
+}
+.vault-caption .round, .vault-tools .round { width: 44px; height: 44px; color: var(--gold) }
+.vault-caption button:first-child .icon { transform: rotate(180deg) }
+.vault-index {
+  grid-area: index; margin: 1.26em 0; padding-right: 1.42em; border-right: 1px solid #dcc1993b;
+  overflow: auto; scrollbar-width: thin; scrollbar-color: #986f3f50 transparent; touch-action: pan-y;
+}
+.vault-index button {
+  width: 100%; padding: .8em .91em; min-height: 44px; gap: 1.16em; justify-content: flex-start;
+  color: #e3d4bb; border-bottom: 1px solid #dab9851c; text-align: left;
+}
+.vault-index button i { color: #c99f63; font: 600 1em/1 var(--display); font-variant-numeric: tabular-nums }
+.vault-index button[aria-pressed="true"] {
+  color: #fff6e5; box-shadow: inset 2px 0 var(--gold); background: linear-gradient(90deg,#c9843c38,#c9843c07);
+}
+.vault-index button:hover,.vault-shelves button:hover { background-color: #efbe6f11 }
+.turntable { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; isolation: isolate }
+.turntable small { color: var(--gold); font: 1.24em/1.5 var(--serif) }
+.turntable #scene { touch-action: none; cursor: grab; object-fit: contain }
+.turntable #scene:active { cursor: grabbing }
+.turntable[aria-busy="true"] #scene, .turntable[data-slot=""] #scene { visibility: hidden }
+.turntable::before {
+  content: ''; position: absolute; bottom: 5%; left: 22%; right: 22%; height: 10%;
+  background: radial-gradient(ellipse,#040809bb,transparent 68%); z-index: -1;
+}
+.vault-tools { position: absolute; right: 0; top: 50%; translate: 0 -50%; display: grid; gap: .53em }
+.vault-tools .round { background-color: #040c0ea6; font-size: max(1.2em,17px) }
+.orbit-note { position: absolute; display: flex; align-items: center; gap: .53em; left: 3.5%; top: 6%; color: #e4d2afac; pointer-events: none }
+@container game (max-aspect-ratio: 11/10) {
+  #overlay.vault[open] {
+    grid-template-areas: 'head' 'shelves' 'stage' 'index'; grid-template-columns: 100%;
+    grid-template-rows: auto auto minmax(0,1fr) auto; padding-bottom: max(1.35em,env(safe-area-inset-bottom));
+  }
+  .vault-head h2 { font-size: clamp(15px,4.59cqw,24px) }
+  .vault-head { gap: .72em }
+  .vault-head b { font-size: clamp(10px,2.53cqw,13px); padding-left: .89em }
+  .vault-shelves { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .vault-shelves button { min-height: 37px; padding: .31em }
+  .vault-index { display: flex; touch-action: pan-x; padding: .55em 0 0; margin: 0; border: 0; gap: .15em }
+  .vault-index button { white-space: nowrap; width: auto; gap: .4em; font-size: 13px }
+  .vault-caption { width: 100%; gap: .26em }
+  .vault-caption h3 { font-size: 1.4em }
+  .vault-caption b { font-size: 11px; letter-spacing: .018em }
+  .vault-caption p { font-size: max(12px,.95em); line-height: 1.5; min-height: 4.5em }
+  .vault-tools .round, .vault-caption .round { width: 40px; height: 40px }
+  .orbit-note { left: 0; top: .82em; font-size: 12px }
+}
+@container game (max-height: 505px) and (min-aspect-ratio: 11/10) {
+  #overlay.vault[open] { padding-block: max(6px,1.8cqh); grid-template-columns: minmax(12em,23%) minmax(0,1fr) }
+  .vault-head h2 { font-size: max(1.28em,16px) }
+  .vault-shelves { margin-top: .4em }
+  .vault-shelves button { min-height: 34px; padding: .36em }
+  .vault-index { padding-right: .45em; margin: .6em 0 0 }
+  .vault-index button { gap: .58em; padding: .35em .43em; min-height: 38px; font-size: 12px }
+  .vault-caption { margin: 0 auto; line-height: 1.12 }
+  .vault-caption h3 { display: inline; font-size: 1.36em }
+  .vault-caption b { letter-spacing: .023em; margin-right: .8em; font-size: 10px }
+  .vault-caption p { line-height: 1.33; font-size: 12px; min-height: 2.66em }
+  .vault-tools .round, .vault-caption .round { width: 36px; height: 36px }
+  .vault-tools { gap: .31em }
+}
+
+#cinema[data-mode="3d"] #scene { pointer-events: auto; touch-action: none; cursor: grab }
+#cinema[data-mode="3d"] #scene:active { cursor: grabbing }
+#cinema:not([data-mode="3d"][data-state="playing"]) .film-drag { display: none }
+.film-drag {
+  position: absolute; bottom: max(var(--top),env(safe-area-inset-bottom)); left: var(--margin);
+  min-height: 44px; display: flex; align-items: center; gap: .61em; pointer-events: none;
+  font-size: max(.95em,12px); color: var(--cream); text-shadow: 0 1px 4px #000,0 0 12px #000;
+  animation: show-orbit 3.6s both;
+}
+@keyframes show-orbit { 0%,100% { opacity: 0 } 10%,73% { opacity: .96 } }
+@container game (max-aspect-ratio: 11/10) {
+  .film-drag { left: 0; right: 0; justify-content: center; bottom: calc(50cqh + 28.125cqw + .3em) }
+}
+@container game (max-height: 505px) and (min-aspect-ratio: 11/10) {
+  .film-drag { top: var(--top); left: 0; right: 0; justify-content: center; bottom: auto; font-size: 11px }
+}
+
+/* Hold the frame for a close look at the fitted GLB. The seek bar stays
+   out of the film and the skip target, even on a narrow portrait phone. */
+#cinema [data-action="hold-frame"] {
+  left: var(--margin); right: auto; bottom: max(var(--top),env(safe-area-inset-bottom));
+  width: 44px; height: 44px; padding: 0;
+}
+#cinema [type="range"] {
+  position: absolute; height: 44px; display: block; margin: 0;
+  left: calc(var(--margin) + 56px);
+  width: calc(100% - var(--margin) * 2 - 197px);
+  bottom: max(var(--top),env(safe-area-inset-bottom));
+  accent-color: #edc37b; cursor: ew-resize; touch-action: none;
+}
+.turned #cinema :is([data-action="hold-frame"],[type="range"]) {
+  bottom: max(var(--top),env(safe-area-inset-left))
+}
+#cinema[data-held] .film-drag { display: none }
+@container game (min-aspect-ratio: 11/10) and (min-height: 506px) {
+  .film-drag { left: calc(var(--margin) + 58px) }
+}

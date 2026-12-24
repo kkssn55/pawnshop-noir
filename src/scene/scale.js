@@ -117,7 +117,31 @@ export function makeScale(empty = false) {
   }
 }
 
-export function externalScale(root) {
+export function externalScale(root, empty = false) {
+  if (root.userData.calibrated) root.traverse(mesh => {
+    if (!mesh.isMesh || !mesh.name.startsWith('tripo_node_c744e225')) return
+    const mat=mesh.material
+    mat.customProgramCacheKey=()=>'engraved_balance'
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 die;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\ndie=position;')
+      shader.fragmentShader='varying vec3 die;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+        // Bands are cut into the post in the original rest space. They
+        // never crawl across the metal as the beam or a pan moves.
+        float angle = atan(die.x,die.z+.00001);
+        float post = 1.-smoothstep(.05,.126,abs(die.x));
+        float band = smoothstep(.071,.096,die.y)*(1.-smoothstep(.174,.209,die.y));
+        float leaf = sin(72.*die.y + sin(angle*13.)*2.);
+        float groove = abs(sin(269.*die.y + leaf));
+        float line = pow(1.-abs(sin(angle*18.+leaf)),4.);
+        float tarnish = post*band*(.56*(1.-groove)+.296*line);
+        vec3 brass = outgoingLight * mix(vec3(1.),vec3(1.,.891,.68),post*band);
+        outgoingLight = brass*(1.-tarnish) + post*band*vec3(.174,.093,.022)*line;
+        #include <opaque_fragment>
+      `)
+    }
+    mat.needsUpdate=true
+  })
   const beam = root.getObjectByName('Beam') || root
   const dishes = ['Pan_L', 'Pan_R'].map(name => root.getObjectByName(name)).filter(Boolean)
   const rest = [beam, ...dishes].map(node => node.rotation.z)
@@ -147,9 +171,9 @@ export function externalScale(root) {
   }
   const cargo = anchor(-1)
   const dish = anchor(1)
-  if (cargo) bag(cargo, metal(0xfad079, 0.256))
+  if (cargo && !empty) bag(cargo, metal(0xfad079, 0.256))
   return {
-    root, dish,
+    root, dish, cargo,
     update(state) {
       beam.rotation.z = rest[0] + state.angle
       dishes.forEach((dish, i) => { dish.rotation.z = rest[i + 1] - state.angle })

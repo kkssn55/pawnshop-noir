@@ -14,7 +14,8 @@ export async function harness(engine = process.env.BROWSER || 'chromium', modelD
   let server, base = process.env.GAME_URL
   // file:// tests run with no HTTP server at all.
   if (!base) {
-    server = serve(modelDirectory).listen(0, '127.0.0.1')
+    // An extracted release must run without borrowing any source files.
+    server = serve(modelDirectory, process.env.GAME_ROOT).listen(0, '127.0.0.1')
     await once(server, 'listening')
     base = 'http://127.0.0.1:' + server.address().port + '/'
   }

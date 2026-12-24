@@ -9,12 +9,18 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
+DRESSING = json.loads((ROOT / "src/dressing.json").read_text(encoding="utf-8"))
+SLOTS.update({slot: [] for slot in DRESSING})
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
+ADDITIONS = [
+    *MEDIA, "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+    "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"
+]
 FILES = [
-    *MEDIA,
+    *ADDITIONS,
     "index.html", "style.css", "assets/game.min.js", "assets/model-worker.js",
-    "assets/rainy-district.png", "assets/night-shift.png", "assets/emblem.svg",
+    "assets/emblem.svg",
     "assets/props/fake_gem.png", "assets/props/broken_watch.png", "assets/props/scrap_iron.png",
     "assets/Three-LICENSE.txt", "assets/Draco-LICENSE.txt", "assets/Meshoptimizer-LICENSE.txt",
     *[f"assets/fonts/{face}{suffix}" for face in ("Cinzel", "NotoSansKR", "NotoSerifKR")
@@ -30,19 +36,48 @@ def write(archive, name, data):
 
 
 def package_update():
-    """Changed runtime code plus the four new films and their posters."""
+    """Web host update with the Tripo set, app manifest and optional original films."""
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v3.0-update.zip"
+    destination = DIST / "Pawnshop-Noir-v3.1-update.zip"
     with ZipFile(destination, "w") as archive:
-        for name in ("assets/game.min.js", "index.html", "style.css", *MEDIA):
+        models = [f"assets/models/{slot}.glb" for slot in DRESSING]
+        for name in ("assets/game.min.js", "index.html", "style.css", *ADDITIONS, *models):
             write(archive, name, (ROOT / name).read_bytes())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, requires Chapter Zero v2.1)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1 or v3.0)")
+
+
+def package_tripo(folder):
+    """The artist book can carry the local 3D review page alongside its PNGs."""
+    pages = json.loads((folder / "prompts.json").read_text(encoding="utf-8"))
+    if {card["slot"] for card in pages["cards"]} != set(SLOTS):
+        raise ValueError("Lookbook must include every slot")
+    images = []
+    for card in pages["cards"]:
+        for angle in card["views"]:
+            if angle not in {"front", "quarter", "side", "back", "lid", "base"}:
+                raise ValueError("Unknown view")
+            images.append(f"references/{card['slot']}/{angle}.png")
+    if len(images) != len(set(images)) or len(images) != pages["images"]:
+        raise ValueError("Check the reference sheet")
+    DIST.mkdir(exist_ok=True)
+    destination = DIST / "Pawnshop-Noir-v3.1-Tripo.zip"
+    include = ["index.html", "prompts.json", "docs/Tripo-Guide.md", "docs/Cinematic-Assets.md",
+               "docs/model-manifest.json", "docs/dressing-manifest.json"]
+    if pages.get("studio"):
+        include.append("studio.html")
+    with ZipFile(destination, "w") as archive:
+        for name in include + images:
+            write(archive, name, (folder / name).read_bytes())
+    with ZipFile(destination) as archive:
+        if archive.testzip():
+            raise RuntimeError("Invalid reference book")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, {len(images)} PNGs)")
 
 
 def package(http_only=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.0{suffix}.zip"
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.1{suffix}.zip"
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in FILES:
@@ -70,16 +105,21 @@ def package(http_only=False):
         broken = archive.testzip()
         if broken or "index.html" not in archive.namelist():
             raise RuntimeError(f"Invalid game archive: {broken}")
-    print(f"{destination} ({destination.stat().st_size:,} bytes, {len(embedded)} embedded GLBs)")
+    with ZipFile(destination) as archive:
+        count = sum(name.endswith(".glb") for name in archive.namelist())
+    print(f"{destination} ({destination.stat().st_size:,} bytes, {count} GLBs, {len(embedded)} offline copies)")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help="Build the v3.0 code and video update for existing v2.1 games")
+    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1 or v3.0 distribution to v3.1")
+    mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:
         package_update()
+    elif args.tripo:
+        package_tripo(args.tripo)
     else:
         package(args.http_only)

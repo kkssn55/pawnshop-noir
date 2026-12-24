@@ -1,5 +1,9 @@
 import * as T from 'three'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
+import { consignment } from './props.js'
+import { motionDetail } from './motion.js'
+import { Venue } from './venue.js'
+import { dressCaller, dressOwner, dressVito, expression } from './wardrobe.js'
 import { makeDesk } from './desk.js'
 import { makeLamp } from './lamp.js'
 import { makeCustomer } from './customer.js'
@@ -26,17 +30,22 @@ function light(scene, color, intensity, x, y, z) {
 }
 
 export class Counter {
-  constructor(canvas, background) {
+  constructor(canvas, background, load = loadModel, venue = null) {
+    this.load = load
     this.renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
     this.renderer.setClearColor(0x000000, 0)
     this.background = background
     this.cache = new Map()
+    this.touch = navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches
     const gl = this.renderer.getContext()
     const label = gl.getParameter(gl.RENDERER)
     const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
     this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
-    canvas.addEventListener('webglcontextrestored', () => this.invalidate())
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.venue?.invalidate()
+      this.invalidate()
+    })
     this.env = reflectionMap()
     this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
     this.camera.position.z = 24
@@ -45,11 +54,11 @@ export class Counter {
     this.room.environmentIntensity = 0.36
     this.room.add(new T.HemisphereLight(0xc2d6ff, 0x814932, 0.28))
     this.key = light(this.room, 0xffc480, 2.1, 5, 4, 3)
-    light(this.room, 0x59deed, 2.8, -4, 2, -3)
-    light(this.room, 0xff622f, 1.4, 4, 3, -4)
-    this.desk = makeDesk(this.room)
-    this.lamp = makeLamp(this.room)
-    this.visitor = group(this.room)
+    this.fill = light(this.room, 0x59deed, 2.8, -4, 2, -3)
+    this.edge = light(this.room, 0xff622f, 1.4, 4, 3, -4)
+    this.company = group(this.room)
+    this.visitor = group(this.company)
+    this.venue = venue ? new Venue(this, venue) : null
     this.evidence = new T.Scene()
     this.evidence.environment = this.env
     this.evidence.environmentIntensity = 1.48
@@ -69,6 +78,7 @@ export class Counter {
     this.zoom = 1
     this.lift = 1
     this.enter = 1
+    this.shadow = halo(this.evidence,0,0,-3,4.1,.51,0x090408,.84)
     this.resize()
   }
 
@@ -81,8 +91,10 @@ export class Counter {
   clear() {
     this.invalidate()
     this.version++
+    if (this.enforcer) disposeObject(this.enforcer)
+    this.enforcer = this.performer = null
     this.updatePile?.([], this.goods)
-    this.updatePile = this.goods = this.dishPoint = this.bossHead = null
+    this.cargo = this.updatePile = this.goods = this.dishPoint = this.bossHead = null
     this.panDetail = null
     this.turn = 0
     this.reveal = 1
@@ -107,17 +119,39 @@ export class Counter {
   // from the boss's dialogue) can neither change a clue nor start a clock.
   async install(slots, show) {
     const version = this.version
-    const models = await Promise.all(slots.map(loadModel))
+    const [models, ready] = await Promise.all([
+      Promise.all(slots.map(slot => this.load(slot))), this.venue?.entrance
+    ])
     if (version !== this.version) {
       for (const model of models) if (model) disposeObject(model)
       return
     }
+    this.tripo = !!(ready || this.venue?.set.available)
+    if (!this.tripo && !this.alternate) {
+      this.alternate = group(this.room)
+      this.desk = makeDesk(this.alternate)
+      this.lamp = makeLamp(this.alternate)
+      this.resize()
+    }
+    if (this.alternate) this.alternate.visible = !this.tripo
     show(...models)
+    if (this.venue && !this.tripo) this.venue.ready.then(ok => {
+      if (!ok || version !== this.version) return
+      this.tripo = true
+      this.alternate.visible = false
+      if (this.venue.index === 2) dressVito(this.performer,this.venue.set.library.coat_rack)
+      if (this.venue.index === 3) dressOwner(this.performer)
+      this.invalidate()
+    })
     this.invalidate()
     this.renderer.domElement.dataset.models = slots.filter((_, i) => models[i]).join(' ')
   }
 
   addCustomer(index, model) {
+    if (index < 2) dressCaller(model)
+    if (index === 2 && this.tripo) dressVito(model, this.venue.set.library.coat_rack)
+    if (index === 3 && this.tripo) dressOwner(model)
+    this.performer = model
     if (model) this.visitor.add(model)
     else {
       this.cat = makeCustomer(index)
@@ -128,6 +162,7 @@ export class Counter {
 
   showCase(index, current = cases[index]) {
     this.clear()
+    this.venue?.visit(index)
     this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
     this.renderer.domElement.dataset.item = current.model
     return this.install([current.character, current.model], (visitor, item) => {
@@ -166,7 +201,7 @@ export class Counter {
       this.sites = contacts(this.subject, this.siteSpecs)
       this.pivot.add(this.subject)
     }
-    this.kit ??= instruments(this.pivot)
+    this.kit ??= instruments(this.pivot, this.venue?.set.library.loupe_tools)
     this.kit.root.visible = index >= 0
   }
 
@@ -182,7 +217,13 @@ export class Counter {
   }
 
   showScale() {
+    // Vito stays on set for the final reverse angle. Retain this single
+    // actor, not his lot, desk, reaction geometry or inspection textures.
+    const vito = this.tripo && this.performer?.name === 'vito' ? this.performer : null
+    vito?.removeFromParent()
     this.clear()
+    this.enforcer = vito
+    this.venue?.visit(3)
     this.renderer.domElement.dataset.item = 'scale'
     return this.install(['boss', 'scale', ...GOODS], (boss, scale, ...goods) => {
       this.addCustomer(3, boss)
@@ -199,7 +240,8 @@ export class Counter {
         this.goods[id] = goods[i] || makeGood(id)
         library.add(this.goods[id])
       }
-      this.scale = scale ? externalScale(scale) : makeScale()
+      this.scale = scale ? externalScale(scale, !!goods[0]) : makeScale()
+      if (scale && goods[0]) this.cargo = consignment(this.scale.cargo, goods[0])
       if (scale?.userData.calibrated) this.pivot.rotation.x = 0.153
       halo(this.focus, 0, scale ? -1.472 : -1.29, -0.9, 2.61, 0.48, 0x040304, 0.97)
       this.updatePile = pile(this.scale.dish)
@@ -209,9 +251,11 @@ export class Counter {
   }
 
   resize() {
+    if (this.projecting) return
     const { clientWidth: width, clientHeight: height } = this.renderer.domElement
     if (!width || !height) return
     this.invalidate()
+    this.venue?.invalidate()
     this.w = width * 10 / height
     const w = this.w
     this.compact = w <= 11
@@ -225,8 +269,8 @@ export class Counter {
     this.camera.left = -w / 2
     this.camera.right = w / 2
     this.camera.updateProjectionMatrix()
-    this.desk.layout(w, y, center, factor, compact)
-    this.lamp.layout(w, factor, compact)
+    this.desk?.layout(w, y, center, factor, compact)
+    this.lamp?.layout(w, factor, compact)
     this.home = new T.Vector3((compact ? -0.237 : -0.252) * w, y + 0.27, -1.48)
     this.visitor.scale.setScalar(factor * 1.041)
     const deskCenter = 0.085 + clamp((height - 555) / 270, 0, 1) * (w >= 6.5 ? 0.238 : 0.399)
@@ -250,18 +294,25 @@ export class Counter {
     this.renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio)
   }
 
+  drawVisitor(moving) {
+    const restore = moving && this.tripo && (this.touch || this.economy)
+      ? motionDetail(this.visitor) : null
+    try { this.renderer.render(this.room, this.visitorCamera) }
+    finally { restore?.() }
+  }
+
   // On software WebGL, keep a real render of each light setting behind
   // the canvas. Only the manipulated object needs to be drawn while dragging.
-  drawRoom(motion) {
-    const key = this.uv + '/' + this.turn + '/' + motion
+  drawRoom(motion, light) {
+    const key = light + '/' + this.turn + '/' + motion
     if (this.cachedLight === key) return
     const canvas = this.renderer.domElement
     let layer = this.cache.get(key)
     if (!layer) {
-      const ratio = motion ? this.motionRatio : this.fullRatio
+      const ratio = motion && motion !== 'review' ? this.motionRatio : this.fullRatio
       if (this.renderer.getPixelRatio() !== ratio) this.setResolution(ratio)
       this.renderer.clear()
-      this.renderer.render(this.room, this.camera)
+      this.drawVisitor(motion && motion !== 'review')
       layer = document.createElement('canvas')
       layer.width = canvas.width
       layer.height = canvas.height
@@ -277,17 +328,35 @@ export class Counter {
     this.cachedLight = key
   }
 
-  render(t, balance, dragging) {
-    const act = this.reaction
+  // Re-stage a recorded exhibit in the free space between the two controls.
+  // The player's inspection target, orbit, zoom and lamp setting stay intact.
+  review(t, view, region) {
+    const { clue, test, pose } = view
+    const mark = this.marks.find(m => m.id === clue?.id)
+    const original = this.pivot.rotation.clone()
+    if (mark) {
+      const [x, y, z] = mark.normal
+      this.pivot.rotation.set(Math.asin(clamp(y, -1, 1)), Math.atan2(-x, z), 0)
+    } else if (test) this.pivot.rotation.set(0, 0, 0)
+    else this.pivot.rotation.set(...pose)
+    if (this.kit) this.kit.root.visible = !!test
+    const points = this.render(t, null, false, { ...view, ...region, mark })
+    this.pivot.rotation.copy(original)
+    if (this.kit) this.kit.root.visible = false
+    return points?.[this.marks.indexOf(mark)]
+  }
+
+  render(t, balance, dragging, review = null) {
+    const act = review ? null : this.reaction
     const age = act ? act.time / act.duration : 0
     const pose = act && this.economy ? age < .58 ? .23 : .81 : age
     const reveal = this.economy ? Math.floor(this.reveal * 6) / 6 : this.reveal
     // The owner looks down as he puts the scale on the mat. Hold one
     // transient nod on slower GPUs, then restore the normal gaze exactly.
     const nod = reveal < 1 ? (this.economy ? .19 : .27 * Math.sin(Math.PI * reveal)) : 0
-    const motion = act ? act.kind + pose : nod ? 'nod' : ''
-    const test = this.assay
-    const moving = dragging || !!act || !!test?.result || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
+    const motion = review ? 'review' : act ? act.kind + pose : nod ? 'nod' : ''
+    const test = review ? review.test : this.assay
+    const moving = dragging || !!act || (!review && !!test?.result) || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
     const reducePan = balance && (this.economy || moving || balance.goods.length > 3)
     const resolution = moving ? this.motionRatio : this.fullRatio
     if (this.economy) {
@@ -295,10 +364,11 @@ export class Counter {
       const signature = balance
         ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
         : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress].join('/')
-      if (this.lastFrame === signature) return null
+      if (!review && this.lastFrame === signature) return null
       this.lastFrame = signature
     }
     this.visitor.position.copy(this.home)
+    if (review && !this.compact) this.visitor.position.x = -.312 * this.w
     this.visitor.position.y -= (1 - this.enter) * 0.48
     this.visitor.position.x -= (1 - this.enter) * 1.9
     this.cat?.update(t, this.mood, this.turn)
@@ -320,13 +390,27 @@ export class Counter {
       this.visitor.rotation.y = Math.sin(t * 0.67) * 0.034 + (this.bossHead ? 0 : 0.079)
       this.visitor.position.y += Math.sin(t * 1.69) * 0.016 + this.mood * 0.048
     } else this.visitor.rotation.y = 0
-    this.key.color.set(0xffc480).lerp(violet, this.uv)
-    this.key.intensity = 2.42 - this.uv * 1.36
-    this.desk.update(this.uv, this.lift)
-    this.lamp.update(t, this.uv)
+    const light = review ? Number(!!review.clue?.uv) : this.uv
+    const visit = this.tripo ? this.venue.index : 0
+    if (visit === 2) {
+      const moving = weight && !act?.reduced ? weight : 0
+      expression(this.performer)?.set(moving*(.4-.4*Math.cos(pose*41)), moving*.54)
+    }
+    this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, light)
+    this.fill.color.set([0x59deed,0x81c2ff,0x46bace,0x72ded9][visit])
+    this.fill.intensity = visit === 1 ? 3.4 : 2.8
+    this.edge.color.set(visit === 2 ? 0xff2716 : 0xff622f)
+    this.edge.intensity = visit === 2 ? 4.19 : 1.4
+    this.key.intensity = (visit === 2 ? 2.12 : 2.42) - light * 1.36
+    this.visitorCamera = this.tripo ? this.venue.block(light,push) : this.camera
+    if (!this.tripo) {
+      this.desk.update(light, this.lift)
+      this.lamp.update(t, light)
+    }
     if (this.scale) {
       this.panDetail(reducePan)
       this.scale.update(balance)
+      this.cargo?.(balance.round)
       this.updatePile(balance.goods, this.goods)
       this.focus.position.set(this.compact ? 0 : this.w * 0.068, this.compact ? -0.36 : -0.09, 0)
       this.focus.scale.setScalar(this.compact ? Math.min(this.w * 0.212, 1.33) : Math.min(this.w * 0.128, 1.69))
@@ -343,29 +427,53 @@ export class Counter {
       this.focus.scale.setScalar(this.baseSize * this.itemScale * this.zoom * (0.48 + this.lift * 0.52))
       const minY = this.ledgerFloor + this.clearance * this.focus.scale.y
       this.focus.position.y = Math.max(this.focus.position.y, minY)
+      if (review) {
+        let size = review.size * this.itemScale
+        let offset = 0
+        if (test) {
+          // A dropper over the chalice lip or a magnet above the perfume
+          // stopper also needs to fit beneath the dialogue on small phones.
+          const top = this.sites[test.index].position.y + (test.tool === 'magnet' ? .88 : 1.37)
+          const bottom = this.subject.userData.bounds?.[1] ?? -1.11
+          size = Math.min(size, review.roomHeight / (top - bottom + .17))
+          offset = Math.min(0, review.roomHeight / 2 - (top + .08) * size)
+        }
+        this.focus.position.set(review.x, review.y + offset, 0)
+        this.focus.scale.setScalar(size)
+      }
       this.focus.visible = this.lift > 0
       if (test?.index >= 0) this.kit.place(this.sites[test.index].position, test.tool, test.result, test.progress)
     }
-    this.itemKey.color.set(0xffdfb6).lerp(uvLamp, this.uv)
-    this.itemKey.intensity = 2.53 - 0.66 * this.uv
-    this.evidence.environmentIntensity = 1.47 - 1.07 * this.uv
+    this.shadow.visible = !!(this.tripo && !review && !this.scale && this.lift > 0)
+    if (this.shadow.visible) {
+      const y = this.focus.position.y-this.focus.scale.y*1.12
+      this.shadow.position.set(this.focus.position.x, Math.max(y,this.ledgerFloor-.04), -3)
+      this.shadow.scale.setScalar(this.baseSize*.65)
+    }
+    this.itemKey.color.set(0xffdfb6).lerp(uvLamp, light)
+    this.itemKey.intensity = 2.53 - 0.66 * light
+    this.evidence.environmentIntensity = 1.47 - 1.07 * light
     this.evidence.updateMatrixWorld(true)
     if (this.scale) {
       const pt = this.scale.dish.getWorldPosition(new T.Vector3()).project(this.camera)
       this.dishPoint = { x: (pt.x + 1) / 2, y: (1 - pt.y) / 2, width: this.focus.scale.x * 1.38 / this.w }
     }
-    const marks = this.marks.map(mark => mark.update(this.camera, this.uv, t))
+    const marks = this.marks.map(mark => {
+      const point = mark.update(this.camera, light, t)
+      if (review && mark !== review.mark) mark.ink.visible = false
+      return point
+    })
     if (test) {
       for (const mark of this.marks) mark.ink.visible = false
       this.sitePoints = this.kit.points(this.sites, this.camera)
     }
     if (this.economy) {
-      this.drawRoom(motion)
+      this.drawRoom(motion, light)
       if (resolution !== this.renderer.getPixelRatio()) this.setResolution(resolution)
       this.renderer.clear()
     } else {
       this.renderer.clear()
-      this.renderer.render(this.room, this.camera)
+      this.drawVisitor(moving || this.enter<1)
       this.renderer.clearDepth()
     }
     this.renderer.render(this.evidence, this.camera)

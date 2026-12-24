@@ -167,6 +167,7 @@ export function disposeObject(root) {
     for (const m of materials) {
       if (!m) continue
       resources.add(m)
+      if (m.userData.sharedMaps) continue
       for (const p of Object.values(m)) if (p?.isTexture) resources.add(p)
     }
     if (node.skeleton) resources.add(node.skeleton)

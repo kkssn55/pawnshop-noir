@@ -4,19 +4,19 @@ import { clamp, group, lathe, oval, surface, unlit } from './craft.js'
 // rotation about X lowers the muzzle. Each visitor has their own tempo.
 const performances = [
   { // Luca looks to the door and recoils.
-    tempo: 18, eye: 2.22, temple: 1.21,
+    tempo: 18, eye: 2.31, temple: 1.02,
     lie: [-0.54, -0.14, 0.17, -0.15, -1, 3],
     wait: [-0.72, 0.06, -0.12, -0.13, -1, 2],
     caught: [0.28, 0.16, -0.19, 0.27, 1, 1]
   },
   { // Mara tilts her chin, looking past the appraiser.
-    tempo: 12, eye: 2.12, temple: 1.52,
+    tempo: 12, eye: 2.16, temple: 1.11,
     lie: [0.41, 0.18, -0.24, -0.10, -1, 2],
     wait: [0.64, -0.16, 0.14, 0.08, 1, 1],
     caught: [-0.28, -0.19, 0.25, 0.17, 1, 2]
   },
   { // Vito lowers his head, then leans into a threat.
-    tempo: 7, eye: 2.07, temple: 1.26,
+    tempo: 7, eye: 2.07, temple: 1.1,
     lie: [-0.25, 0.24, -0.09, -0.06, 1, 1],
     wait: [0.26, 0.23, 0.07, 0.15, -1, 1],
     caught: [0.13, 0.27, -0.16, 0.32, -1, 3]
@@ -25,7 +25,7 @@ const performances = [
 
 function drops(parent) {
   const water = surface(0x9ce5ec, 0.11, 0.18, {
-    transparent: true, opacity: 0.93, emissive: 0x236779, depthWrite: false
+    transparent: true, opacity: 0.75, emissive: 0x236779, depthWrite: false
   })
   const shine = unlit(0xedffff)
   return [0, 1, 2].map(() => {
@@ -41,9 +41,17 @@ function drops(parent) {
 export function actor(index, parent, scan, fallback) {
   const spec = performances[index]
   const root = scan || fallback.root
-  const head = fallback || scan?.userData.calibrated ? root.getObjectByName('Head') : null
-  const jacket = scan?.userData.calibrated ? root.getObjectByName('Jacket') : null
-  const eyes = scan?.userData.calibrated ? root.getObjectByName('Gaze') : null
+  // An artist can opt in by exporting a neck pivot, an upper body and
+  // a pupil group. Restore authored rest transforms before every reaction.
+  const head = root.getObjectByName('Head')
+  const jacket = scan?.getObjectByName('Jacket')
+  const eyes = scan?.getObjectByName('Gaze')
+  const headRest = head?.rotation.clone()
+  const jacketRest = jacket?.rotation.clone()
+  const restX = eyes?.position.x
+  const glanceX = eyes && !scan.userData.calibrated
+    ? .052 / Math.max(.00001, eyes.parent.getWorldScale(root.position.clone()).x)
+    : .009
   const beads = drops(parent)
   const original = root.rotation.clone()
   // The fallback cat has its own breathing/blinking pose every frame.
@@ -53,16 +61,16 @@ export function actor(index, parent, scan, fallback) {
     const recoil = Math.sin(t * spec.tempo) * (1 - t) ** 2 * pose
     const glance = Math.min(1, t * 16, (1 - t) * 6)
     const weight = jacket || root
-    if (!jacket) root.rotation.copy(original)
-    weight.rotation.x = (jacket ? 0 : original.x) + lean * (pose + recoil * 0.4)
-    weight.rotation.z = (jacket ? 0 : original.z) + tilt * (pose * 0.38 - recoil * 0.65)
+    root.rotation.copy(original)
+    weight.rotation.x = (jacket ? jacketRest.x : original.x) + lean * (pose + recoil * 0.4)
+    weight.rotation.z = (jacket ? jacketRest.z : original.z) + tilt * (pose * 0.38 - recoil * 0.65)
     if (head) {
-      if (!fallback) head.rotation.set(0, 0, 0)
+      if (!fallback) head.rotation.copy(headRest)
       head.rotation.y += yaw * (pose + recoil * 0.42)
       head.rotation.x += pitch * pose - Math.abs(tilt) * recoil * 0.61
       head.rotation.z += tilt * (pose + recoil * 0.73)
     } else root.rotation.y += yaw * pose
-    if (eyes) eyes.position.x = gaze * 0.009 * glance
+    if (eyes) eyes.position.x = restX + gaze * glanceX * glance
     if (fallback) fallback.eyes.forEach(eye => { eye.children[0].position.x = gaze * 0.043 * glance })
     beads.forEach((drop, i) => {
       const life = clamp((t - i * 0.115) / 0.74, 0, 1)
@@ -72,7 +80,7 @@ export function actor(index, parent, scan, fallback) {
       const y = (fallback ? 2.88 : spec.eye) + 0.36 - life ** 2 * 1.18
       drop.position.set((i === 1 ? -1 : 1) * x - tilt * pose * 1.6, y, 2.21)
       drop.rotation.z = i === 1 ? -0.23 : 0.18
-      drop.scale.setScalar(Math.sin(life * Math.PI) ** 0.46 * (1.62 - 0.27 * i))
+      drop.scale.setScalar(Math.sin(life * Math.PI) ** 0.46 * (1.19 - 0.17 * i))
     })
     return pose
   }

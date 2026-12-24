@@ -1,3 +1,4 @@
+import { preference } from './display.js'
 import movies from '../movies.json'
 import subtitles from '../subtitles.json'
 import { icon } from './icons.js'
@@ -10,9 +11,9 @@ const FADE_GUARD_MS = 2500
 // A fresh element per clip prevents late play promises and decoder events
 // from touching a later ending. No media requests before the first handoff.
 export class Cinema {
-  constructor(hud, sound, mute) {
+  constructor(hud, sound, mute, project) {
     this.root = $('cinema')
-    Object.assign(this, { hud, sound, mute })
+    Object.assign(this, { hud, sound, mute, project })
   }
 
   get active() { return !this.root.hidden }
@@ -31,14 +32,26 @@ export class Cinema {
     root.innerHTML = `
       <video playsinline webkit-playsinline preload="metadata" poster="${poster}" disablepictureinpicture></video>
       <div class="film-sub"></div>
+      <div class="film-drag">${icon('rotate')}${l('드래그로 시점 이동','Drag to move the camera')}</div>
       <span role="status"></span>
       <button data-action="film-sound"></button>
-      <button data-action="skip-film">${l('건너뛰기', 'Skip')}${icon('skip')}</button>`
+      <button data-action="skip-film">${l('건너뛰기', 'Skip')}${icon('skip')}</button>
+      <button data-action="film-mode" hidden></button>
+      <button data-action="captions" aria-label="${l('자막', 'Captions')}">CC</button>
+      <button data-action="hold-frame" hidden></button>
+      <input type="range" step=".04" min="0" max="14.8" hidden
+        aria-label="${l('장면 탐색','Scrub scene')}">`
     const video = root.querySelector('video')
     const status = root.querySelector('[role=status]')
     const sub = root.querySelector('.film-sub')
     const cues = subtitles[id] || []
-    const [volume, skip] = root.querySelectorAll('button')
+    const [volume, skip, mode, cc, hold] = root.querySelectorAll('button')
+    const seek = root.querySelector('input')
+    const projection = this.project?.(id)
+    let captions = preference('captions') !== 'false'
+    let live = false, animation
+    root.dataset.mode = 'film'
+    cc.setAttribute('aria-pressed',String(captions))
     const board = $('board')
     board.inert = true
     hud.game.dataset.phase = 'cinema'
@@ -46,16 +59,100 @@ export class Cinema {
     sound.pause(true)
     skip.focus({ preventScroll: true })
 
-    let done = false, still = false, watchdog, attempt = 0, position = 0
+    let done = false, still = false, held = false, watchdog, attempt = 0, position = 0
     let recovery, retryTimer, localURL, shown = null
     const caption = () => {
       const t = video.currentTime
-      const cue = cues.find(c => t >= c.in && t < c.out) || null
+      const cue = captions && cues.find(c => t >= c.in && t < c.out) || null
       if (cue === shown) return
       shown = cue
       sub.textContent = cue ? hud.pick(cue.ko, cue.en) : ''
     }
+    cc.onclick = () => {
+      if (done || still) return
+      captions = !captions
+      cc.setAttribute('aria-pressed',String(captions))
+      preference('captions', String(captions))
+      caption()
+    }
+    const displayHold = () => {
+      hold.innerHTML = icon(held ? 'play' : 'pause')
+      const label = held ? l('계속 재생','Resume') : l('일시 정지 및 장면 탐색','Pause and inspect')
+      hold.setAttribute('aria-label',label)
+      hold.title = label + ' (P)'
+      seek.hidden = !held
+      root.toggleAttribute('data-held',held)
+    }
+    displayHold()
+    hold.onclick = () => {
+      if (done || still || hold.hidden) return
+      held = !held
+      displayHold()
+      if (held) {
+        ++attempt
+        video.pause()
+        clearTimeout(watchdog)
+        clearTimeout(retryTimer)
+        seek.value = video.currentTime
+      } else {
+        position = video.currentTime
+        watch()
+        start()
+      }
+    }
+    seek.oninput = () => {
+      if (!held || done || still) return
+      if (projection) projection.moved = performance.now()
+      position = video.currentTime = seek.valueAsNumber
+      caption()
+    }
+    const original = () => {
+      live = false
+      root.dataset.mode = 'film'
+      mode.hidden = true
+      projection?.close()
+    }
+    const show = useSet => {
+      live = useSet
+      root.dataset.mode = live ? '3d' : 'film'
+      mode.setAttribute('aria-pressed',String(live))
+      mode.textContent = live ? l('원본 영상','Film') : '3D'
+      mode.setAttribute('aria-label',live ? l('원본 영상 보기','Show original film') : l('실시간 3D 보기','Show live 3D'))
+      if (live) {
+        try {
+          projection.attach(sub)
+          // Let the media clock and controls paint first. Compiling the
+          // first skinned shader can otherwise stall play() on software GL.
+          if (video.currentTime > .2 && video.readyState >= 2) projection.draw(video.currentTime,reduce,true,held)
+        } catch { original() }
+      }
+    }
+    mode.onclick = () => {
+      if (!done && !still) {
+        show(!live)
+        preference('projection',root.dataset.mode)
+      }
+    }
+    // The video supplies the artist's original soundtrack and media clock.
+    // Both views share exactly the same captions, sound policy and Skip.
+    const frame = () => {
+      if (still || done) return
+      animation = requestAnimationFrame(frame)
+      if (document.hidden || video.readyState < 2) return
+      caption()
+      if (live && (held || video.currentTime > .16) && root.dataset.state === 'playing') {
+        try { projection.draw(video.currentTime,reduce,false,held) }
+        catch { original() }
+      }
+    }
+    projection?.ready.then(ok => {
+      if (done || still || !ok) return
+      mode.hidden = false
+      show(preference('projection') !== 'film')
+    }).catch(original)
+    animation = requestAnimationFrame(frame)
     const stop = () => {
+      cancelAnimationFrame(animation)
       clearTimeout(watchdog)
       clearTimeout(retryTimer)
       recovery?.abort()
@@ -69,8 +166,11 @@ export class Cinema {
       const release = () => {
         clearTimeout(watchdog)
         root.onanimationend = this.visibility = null
+        projection?.close()
         root.hidden = true
         root.replaceChildren()
+        delete root.dataset.held
+        delete root.dataset.mode
         delete root.dataset.film
         delete root.dataset.state
         video.onwaiting = video.onstalled = video.onloadedmetadata = null
@@ -96,6 +196,8 @@ export class Cinema {
       still = true
       sub.textContent = ''
       stop()
+      original()
+      cc.hidden = hold.hidden = seek.hidden = true
       root.dataset.state = 'poster'
       status.textContent = l('잠시 후 계속됩니다', 'Continuing shortly')
       const image = new Image()
@@ -108,7 +210,7 @@ export class Cinema {
 
     const watch = () => {
       clearTimeout(watchdog)
-      if (!document.hidden) watchdog = setTimeout(fallback, STALL_MS)
+      if (!document.hidden && !held) watchdog = setTimeout(fallback, STALL_MS)
     }
     const showVolume = () => {
       const on = !video.muted
@@ -136,16 +238,17 @@ export class Cinema {
     video.ontimeupdate = () => {
       if (done || still) return
       caption()
-      if (video.currentTime <= position) return
+      if (held || video.readyState < 2 || !video.videoWidth || video.currentTime <= position) return
       position = video.currentTime
       root.dataset.state = 'playing'
+      hold.hidden = false
       watch()
     }
     // Some WebKit media pipelines can stop at the first frames even
     // with the entire MP4 buffered. Retry a fully downloaded clip once as
     // a local Blob. A slow network still gets the original 4.5s deadline.
     video.onwaiting = video.onstalled = () => {
-      if (done || still || recovery || !/^https?:$/.test(location.protocol)) return
+      if (done || still || held || recovery || !/^https?:$/.test(location.protocol)) return
       const at = video.currentTime
       if (!at || video.ended || !Number.isFinite(video.duration)) return
       clearTimeout(retryTimer)
@@ -158,9 +261,14 @@ export class Cinema {
           const response = await fetch(base + '.mp4', { signal: recovery.signal })
           if (!response.ok) return fallback()
           const bytes = await response.blob()
-          if (done || still || video.currentTime > at + .04) return
+          if (done || still || held || video.currentTime > at + .04) return
           localURL = URL.createObjectURL(bytes)
           ++attempt
+          hold.hidden = true
+          root.dataset.state = 'loading'
+          // The replacement source briefly has zero dimensions. Do not
+          // advertise playback again until this decoder advances the clock.
+          position = 0
           video.onloadedmetadata = () => { if (at > .5) video.currentTime = at }
           video.src = localURL
           if (!document.hidden) start()
@@ -174,13 +282,13 @@ export class Cinema {
       video.muted = !video.muted
       this.mute(video.muted)
       showVolume()
-      if (!still && video.paused) start()
+      if (!still && !held && video.paused) start()
     }
     skip.onclick = finish
     this.visibility = () => {
       if (done || still) return
       watch()
-      if (document.hidden) video.pause()
+      if (document.hidden || held) video.pause()
       else start()
     }
     video.muted = sound.muted
@@ -191,9 +299,13 @@ export class Cinema {
   }
 
   key(e) {
-    const [volume, skip] = this.root.querySelectorAll('button')
-    if (e.key === 'Escape') skip.click()
-    else if (e.key === 'Tab') (document.activeElement === skip ? volume : skip).focus({ preventScroll: true })
+    if (e.key === 'Escape') this.root.querySelector('[data-action=skip-film]').click()
+    else if (e.key.toLowerCase() === 'p' && !e.repeat) this.root.querySelector('[data-action=hold-frame]').click()
+    else if (e.key === 'Tab') {
+      const buttons = [...this.root.querySelectorAll('button:not([hidden]),input:not([hidden])')]
+      const i = buttons.indexOf(document.activeElement)
+      buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus({ preventScroll: true })
+    }
     else return
     e.preventDefault()
   }

@@ -1,0 +1,66 @@
+import * as T from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import streams from '../motion.bin'
+
+// The compact camera mesh refers only to vertices of the original decoded
+// Tripo scan. Copy the fitted positions, skin weights and UVs on first use.
+// Compacting referenced vertices also keeps software GL from transforming
+// hundreds of thousands of unreferenced vertices for each moving shot.
+const length = new DataView(streams.buffer,streams.byteOffset).getUint32(0,true)
+const records = JSON.parse(new TextDecoder().decode(streams.subarray(4,4+length)))
+const loaded = new WeakMap()
+let ready = false
+if (MeshoptDecoder.supported) MeshoptDecoder.ready.then(()=>{ready=true},()=>{})
+
+function compact(mesh) {
+  const src = mesh.geometry
+  const entry = records[mesh.name.slice(0,19)]
+  if (!ready || !entry || !src.index) return
+  const [vertices,full,count,start,size] = entry
+  if (vertices!==src.attributes.position.count || full!==(src.userData.pan?.full ?? src.index.count)) return
+  if (loaded.has(src)) return loaded.get(src)
+  const bytes = streams.subarray(4+length+start,4+length+start+size)
+  const indices = new Uint32Array(count)
+  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer),count,4,bytes)
+  if (indices.some(v=>v>=vertices)) return
+  const used = new Uint32Array(vertices)
+  let next = 0
+  for (let i=0;i<count;i++) {
+    const v = indices[i]
+    if (!used[v]) used[v] = ++next
+    indices[i] = used[v]-1
+  }
+  const copy = new T.BufferGeometry()
+  for (const [name,attr] of Object.entries(src.attributes)) {
+    const n = attr.itemSize
+    const array = new attr.array.constructor(n*next)
+    for (let i=0;i<vertices;i++) if (used[i]) {
+      const dest = (used[i]-1)*n
+      for (let j=0;j<n;j++) array[dest+j] = attr.array[i*n+j]
+    }
+    copy.setAttribute(name,new T.BufferAttribute(array,n,attr.normalized))
+  }
+  copy.setIndex(new T.BufferAttribute(next<65535 ? new Uint16Array(indices) : indices,1))
+  copy.userData.source = src.uuid
+  loaded.set(src,copy)
+  src.addEventListener('dispose',()=>{
+    copy.dispose()
+    loaded.delete(src)
+  })
+  return copy
+}
+
+export function motionDetail(root) {
+  const rest = new Map()
+  root.traverse(mesh=>{
+    if (!mesh.isMesh) return
+    const lite = compact(mesh)
+    if (!lite) return
+    rest.set(mesh,mesh.geometry)
+    mesh.geometry = lite
+  })
+  return () => {
+    for (const [mesh,geo] of rest) mesh.geometry = geo
+    rest.clear()
+  }
+}

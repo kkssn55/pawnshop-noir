@@ -111,7 +111,9 @@ export class HUD {
 
   openScene() {
     const l = this.pick
-    this.opening.innerHTML = `<div class="title-block">
+    this.opening.innerHTML = `<button class="vault-open" data-action="vault">
+      ${icon('rotate')}${l('3D 진열장', '3D collection')}</button>
+      <div class="title-block">
       <div class="chapter"><span></span><img src="./assets/emblem.svg" alt=""><span></span></div>
       <h1>Pawnshop <strong>Noir</strong></h1>
       <div class="chapter-name">Chapter Zero</div>

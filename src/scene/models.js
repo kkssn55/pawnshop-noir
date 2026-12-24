@@ -38,9 +38,13 @@ function decoder() {
   return draco
 }
 
+// Keep one worker per active transfer and reuse it for the next prop.
+// Starting a fresh worker for every GLB costs 30 script loads at the
+// counter and races WebKit's document teardown on a quick reload.
+const idle = []
 let offlineSlots
-async function requestSlot(slot) {
-  const names = [slot, ...slots[slot]]
+export async function requestSlot(slot) {
+  const names = [slot, ...(slots[slot] || [])]
   if (location.protocol === 'file:') {
     // Skip the potentially large embedded data on ordinary HTTP hosts.
     offlineSlots ??= new Promise(resolve => {
@@ -68,15 +72,20 @@ async function requestSlot(slot) {
     return data.buffer
   }
   if (!/^https?:$/.test(location.protocol) || !window.Worker) return null
+  // A visibility change or a cancelled decode can resolve a pending
+  // Promise before pagehide. Only advance the queue on a living page.
+  if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = new Worker('./assets/model-worker.js')
+    const worker = idle.pop() || new Worker('./assets/model-worker.js')
     const deadline = setTimeout(() => finish(null), 15000)
-    function finish(data) {
+    function finish(data, reuse = false) {
       clearTimeout(deadline)
-      worker.terminate()
+      worker.onmessage = worker.onerror = null
+      if (reuse && idle.length < 3) idle.push(worker)
+      else worker.terminate()
       resolve(data)
     }
-    worker.onmessage = event => finish(event.data)
+    worker.onmessage = event => finish(event.data, true)
     worker.onerror = () => finish(null)
     worker.postMessage(names)
   })
@@ -139,6 +148,12 @@ export function loadModel(slot) {
   return pending || readModel(slot)
 }
 
+// The title and the scale reveal may temporarily stage the next visitor
+// before install() takes ownership. Never dispose or alter the borrowed GLB.
+export function preparedModel(slot) {
+  return upcoming.get(slot)
+}
+
 // The optional second index stream addresses the same vertices and materials.
 // Keeping both ranges in one GPU buffer makes a detail change allocation-free,
 // including when multiple copies of the same prop share a single geometry.
@@ -177,9 +192,9 @@ export function panDetail(roots) {
   }
 }
 
-async function readModel(slot) {
+export async function readModel(slot, buffer) {
   try {
-    const data = await requestSlot(slot)
+    const data = buffer ?? await requestSlot(slot)
     if (!data) return null
     const view = new DataView(data)
     if (data.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
@@ -198,6 +213,17 @@ async function readModel(slot) {
     const lights = []
     scene.traverse(child => { if (child.isLight) lights.push(child) })
     lights.forEach(l => l.removeFromParent())
+    if (slot.startsWith('hd_')) {
+      // Set dressing uses the common Tripo metre and bottom pivot. It must
+      // not inherit the orbit centre, skeleton or scale of an inspection lot.
+      const bounds = new T.Box3().setFromObject(scene)
+      if (bounds.isEmpty() || !Number.isFinite(bounds.max.lengthSq())) {
+        disposeObject(scene)
+        return null
+      }
+      scene.name = slot
+      return scene
+    }
     const extra = scene.children[0]?.userData
     const pan = extra?.noirPan
     if (pan) delete extra.noirPan

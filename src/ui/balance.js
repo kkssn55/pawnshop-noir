@@ -16,8 +16,8 @@ export class BalanceView {
       this.root.innerHTML = `<div class="brief">
         <div class="speaker"><h2>${brief ? l('전당포 주인', 'The boss') : l('나', 'Me')}</h2>
           <i></i><span>${l('사기꾼의 저울', 'Scales of the Swindler')}</span></div>
-        <p>${brief ? l('비토가 자넬 시험해 보라더군. 이 황동 저울에 내 몫 세 주머니를 달겠네. 오른쪽에 같은 무게로 진짜 보석을 쌓아 봐.',
-          'Vito says I should test you. My three bags go on the left of this brass scale. Match each weight with real gems on the right.')
+        <p>${brief ? l('비토가 자넬 시험해 보라더군. 황동 저울 왼쪽에 루비를 세 번 나눠 올리겠네. 오른쪽에 같은 무게로 진짜 보석을 쌓아 봐.',
+          'Vito says I should test you. Three lots of rubies, on the left of this brass scale. Match each weight with real gems on the right.')
           : l('진짜 보석은 내 소매로. 초록불에만 가짜를 오른쪽 접시로 끌자. 무거우면 하나 빼고, 경고음이 울리면 손을 뗀다.',
             'The real gems go up my sleeve. Move fakes to the right pan on green. Too heavy? Take one back. Hands off at the warning.')}</p>
         ${brief ? primary('talk', l('어디 한번 재 보시죠.', 'Let’s weigh them.'), 'bubble') :
@@ -129,8 +129,8 @@ export class BalanceView {
     this.root.dataset.status = state.status
     const title = won ? l('거래 성사', 'Deal sealed') : caught ? l('현장 적발', 'Caught red-handed') : l('시간 초과', 'Time’s up')
     this.hud.open('result', `${this.hud.title(l('비밀 거래', 'Secret deal'), title)}
-      <p>${won ? l('“세 주머니 모두 정확하군.” 주인이 금고를 여는 사이, 나는 진짜 보석을 쥐고 빗속으로 사라졌다.',
-        '“All three bags, perfectly matched.” As the boss opens his safe, I slip into the rain with the real gems.')
+      <p>${won ? l('“세 번 다 무게가 딱 맞는군.” 주인이 금고를 여는 사이, 나는 진짜 보석을 쥐고 빗속으로 사라졌다.',
+        '“All three lots, perfectly matched.” As the boss opens his safe, I slip into the rain with the real gems.')
         : caught ? l('“내 눈앞에서 바꿔치기를 해?” 주인이 고개를 돌리기 전에 손을 떼야 한다.',
           '“Switching goods right under my nose?” Take your hands off before the boss looks back.')
           : l('종이 울렸다. 주인이 저울을 치운다. 다음에는 가벼운 보석으로 마지막 무게를 맞추자.',

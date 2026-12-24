@@ -1,3 +1,5 @@
+import { Vault } from './ui/vault.js'
+import { Projection } from './scene/projection.js'
 import { Counter } from './scene/room.js'
 import { prepareModels } from './scene/models.js'
 import { Rain } from './scene/rain.js'
@@ -21,7 +23,8 @@ class Game {
     this.hud = new HUD(initialLanguage(navigator.language))
     this.scaleUI = new BalanceView(this.hud)
     this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
-    this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
+    this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted),
+      id => new Projection(this.counter,id))
     this.display = new Display(() => this.resize())
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.lastClock = this.lastFrame = now()
@@ -35,7 +38,8 @@ class Game {
 
   layoutCounter() {
     if (this.counter) return
-    this.counter = new Counter($('scene'), $('room'))
+    this.counter = new Counter($('scene'), $('room'), undefined, $('venue'))
+    this.counter.venue.point = this.display.point
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
     const ledger = this.hud.ledger
@@ -56,6 +60,7 @@ class Game {
     this.size = size
     this.cancelDrag()
     this.inspection?.pointers.clear()
+    this.lastExhibit = null
     this.counter?.resize()
     this.fitLedger?.()
     this.rain?.resize()
@@ -79,8 +84,13 @@ class Game {
       this.action(button.dataset.action, button.dataset)
     })
     document.addEventListener('keydown', e => this.key(e))
+    this.hud.game.addEventListener('pointermove', e => {
+      if (this.session.phase === 'opening' && !this.hud.active && e.pointerType === 'mouse') {
+        this.counter.venue.target = 2*this.display.point(e).x/this.hud.game.clientWidth - 1
+      }
+    })
     $('scrim').addEventListener('click', e => {
-      if (e.target === $('scrim')) this.dismiss()
+      if (e.target === $('scrim') || (this.hud.active === 'pairing' && e.target === this.hud.modal)) this.dismiss()
     })
     const area = this.hud.balance
     area.addEventListener('touchstart', e => {
@@ -122,6 +132,8 @@ class Game {
     const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
     this.session = new Session(drawCases(previous, preset))
     this.prepareVisit(0)
+    this.layoutCounter()
+    this.counter.venue.lobby()
     this.hud.close()
     this.hud.setLight(false)
     this.hud.tip.hidden = true
@@ -152,7 +164,7 @@ class Game {
     this.uv = false
     hud.setLight(false)
     this.draw()
-    this.layoutCounter()
+    this.counter.venue.leaveLobby()
     this.loadScene(this.counter.showCase(session.index, session.current))
     this.inspection.reset(session.current.pose)
     this.arrival = 0
@@ -403,7 +415,13 @@ class Game {
     this.tick()
     if (hud.active && !modal) return
     if (this.bench?.applying && action !== 'sound') return
+    if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
     switch (action) {
+      case 'vault':
+        if (s.phase !== 'opening') return
+        this.vault ??= new Vault(hud,this.counter,this.display.point)
+        this.vault.open()
+        return
       case 'start':
         if (s.phase !== 'opening') return
         if (this.display.mobile) this.display.enter({ automatic: true })
@@ -454,6 +472,7 @@ class Game {
         hud.menu(!!this.balance)
         return
       case 'close':
+        if (hud.active === 'vault') this.vault.close()
         s.takeBack()
         hud.close()
         hud.game.dataset.phase = s.phase
@@ -557,6 +576,7 @@ class Game {
       case 'claim': hud.inquiry.open(s, Number(data.index)); break
       case 'use-proof': hud.inquiry.open(s, -1, data.proof); break
       case 'choose-claim': hud.inquiry.select(s, Number(data.index)); break
+      case 'proof-step': hud.inquiry.step(s, Number(data.step)); break
       case 'choose-proof': hud.inquiry.select(s, undefined, data.proof); break
       case 'call-out': this.callOut(); break
       case 'ask':
@@ -630,8 +650,12 @@ class Game {
       return
     }
     if (this.hud.active) {
+      if (this.hud.active === 'vault') {
+        const action = {arrowleft:'earlier',arrowright:'later','+':'larger','-':'smaller',r:'recenter'}[key]
+        if (action) { e.preventDefault(); this.vault.action(action); return }
+      }
       if (key === 'tab') {
-        const list = [...this.hud.modal.querySelectorAll('button:not([disabled])')]
+        const list = [...this.hud.modal.querySelectorAll('button:not([disabled])')].filter(b => b.offsetWidth)
         const at = list.indexOf(document.activeElement)
         e.preventDefault()
         list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
@@ -682,6 +706,26 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastFrame) / 1000
     const { counter, session: s, hud } = this
+    if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
+      // Inspecting a recorded test must never repeat it or consume patience.
+      this.lastClock = clock
+      const reduced = counter.economy || this.motion.matches
+      const changed = this.lastExhibit !== hud.inquiry.preview || counter.lastFrame === null && counter.economy
+      if (!changed && (reduced || dt < 1 / 30)) return
+      this.lastFrame = clock
+      if (changed) {
+        this.lastExhibit = hud.inquiry.preview
+        hud.inquiry.fit()
+      }
+      if (!reduced) this.elapsed += Math.min(dt, .1)
+      this.rain.draw(reduced ? 0 : this.elapsed, counter.venue.weather)
+      hud.inquiry.point(counter.review(reduced ? 0 : this.elapsed, this.lastExhibit, hud.inquiry.region))
+      return
+    }
+    this.lastExhibit = null
+    if (s.phase === 'opening' && !document.hidden && !hud.active) {
+      counter.venue.title(clock, this.motion.matches)
+    }
     if (document.hidden || this.cinema.active ||
         hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
       this.lastClock = this.lastFrame = clock
@@ -719,8 +763,8 @@ class Game {
         ? 0.39 + 0.6 * b.lookLeft / b.lookDuration : 1
       counter.turn += (target - counter.turn) * speed
     } else this.inspection.update(dt, reduced)
-    this.rain.draw(this.motion.matches ? 0 : this.elapsed)
     const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.inspection.pointers.size > 0)
+    this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
       else hud.positionMarkers(s, points)

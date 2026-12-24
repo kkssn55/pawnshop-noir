@@ -1,5 +1,15 @@
 import * as T from 'three'
+import { probe } from './props.js'
 import { box, clamp, cylinder, group, halo, lathe, metal, oval, ring, surface, thread, unlit, vec } from './craft.js'
+
+// The shipped cases have a wider chain, base trim or glass floor than
+// the generic front elevation. Never apply these offsets to a new export.
+const scanSites = {
+  watch: { acid: [.41, .052], magnet: [.707, .641] },
+  camera: { acid: [.812, .048] },
+  perfume: { original: [.49, .068] },
+  chalice: { acid: [.296, .972] }
+}
 
 // Align sites on the fitted object, not the viewport. The front view is
 // locked only while an instrument is out. A narrow replacement may have a
@@ -9,8 +19,21 @@ export function contacts(model, sites) {
   const box = model.userData.bounds ? new T.Box3().setFromArray(model.userData.bounds) : new T.Box3().setFromObject(model)
   const ray = new T.Raycaster()
   const forward = vec(0, 0, -1)
-  return sites.map(({ x, y }) => {
+  return sites.map(({ x, y, kind }) => {
     const start = vec(0, 0, 0)
+    // Optional artist control for replacements. Project the named empty
+    // onto the actual front face. A missing or misplaced empty falls
+    // through to the same calibrated ray as the original Tripo files.
+    const socket = model.getObjectByName('site_' + kind)
+    if (socket) {
+      socket.getWorldPosition(start)
+      start.z = box.max.z + 1
+      ray.set(start, forward)
+      const hit = ray.intersectObject(model, true)[0]
+      if (hit) return { position: hit.point.add(vec(0, 0, .025)), surface: true, socket: socket.name }
+    }
+    const offset = model.userData.calibrated && scanSites[model.name]?.[kind]
+    if (offset) [x, y] = offset
     for (const k of [1, 0.94, 0.86, 0.72, 0.45, 0]) {
       start.lerpVectors(box.min, box.max, .5 + (x - .5) * k)
       start.y = box.min.y + (.5 + (y - .5) * k) * (box.max.y - box.min.y)
@@ -55,10 +78,10 @@ function pipette(parent) {
   return root
 }
 
-export function instruments(parent) {
+export function instruments(parent, kit) {
   const root = group(parent)
-  const irons = magnet(root)
-  const glass = pipette(root)
+  const irons = probe(kit,root,true) || magnet(root)
+  const glass = probe(kit,root,false) || pipette(root)
   const green = surface(0x96ff42, .18, .13, { emissive: 0x3c8a18 })
   const drop = oval(root, green, 0, 0, .06, .05)
   const foam = group(root)
@@ -87,10 +110,10 @@ export function instruments(parent) {
       const gap = applied && !hit ? .19 * (1 - Math.exp(-7 * t)) : 0
       irons.position.set(side * gap, .22 * (1 - approach ** 2) + gap, .14 + .34 * (1 - approach))
       irons.rotation.set(.41, side < 0 ? .42 : -.24, -side * (.63 - .32 * approach))
-      glass.position.set(.095 * side, .36 + .09 * (1 - approach), .21)
+      glass.position.set(0, .36 + .09 * (1 - approach), .21)
       glass.rotation.z = -.46 * side
       drop.visible = glass.visible && t < .222
-      drop.position.set(.095 * side, .34 - .31 * (t / .222) ** 2, .211)
+      drop.position.set(0, .34 - .31 * (t / .222) ** 2, .211)
       drop.scale.set(.041, .071, .041)
       foam.visible = glass.visible && hit && t >= .2
       const u = clamp((t - .2) / .8, 0, 1)
@@ -98,7 +121,7 @@ export function instruments(parent) {
         bubbles.forEach((bubble, i) => {
           const life = (u * 2.1 + i * .131) % 1
           const r = (.036 + .046 * (i % 5) / 4) * Math.sin(life * Math.PI)
-          bubble.position.set(.083 * side + Math.cos(i * 2.24) * (.12 + life * .15),
+          bubble.position.set(Math.cos(i * 2.24) * (.12 + life * .15),
             .045 + life ** 2 * (.13 + (i % 6) * .068), .18 + .07 * Math.sin(i))
           bubble.scale.setScalar(r)
         })

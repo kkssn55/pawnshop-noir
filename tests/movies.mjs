@@ -16,13 +16,15 @@ const films = { teaser: 'teaser-scales', clean: 'ending-clean-exit', hook: 'endi
 async function run(name) {
   const failure = name === 'failure'
   const interrupted = name === 'interrupted'
-  const ending = failure || interrupted || name === 'skip' ? 'marked' : name
+  const damaged = name === 'missing-prop'
+  const ending = failure || interrupted || name === 'skip' ? 'marked' : name === 'compare' || damaged ? 'hook' : name
   const context = await browser.newContext({
     ...(mobile ? devices['iPhone 15'] : {}), viewport, locale: mobile ? 'ko-KR' : 'en-US'
   })
   // No response at all. In one run the player skips immediately, in
   // the other they wait for the poster to transition automatically.
   if (failure || name === 'skip') await context.route('**/teaser-scales.mp4', () => {})
+  if (damaged) await context.route('**/hd_coat_rack.glb',route=>route.fulfill({status:204}))
   const broken = Promise.withResolvers()
   if (failure || interrupted) {
     await context.route('**/ending-marked.mp4', async route => {
@@ -42,7 +44,19 @@ async function run(name) {
     if (url.pathname.includes('/assets/video/')) seen.add(url.pathname.split('/').pop())
   })
   await page.addInitScript(deny => {
-    window.cutscenes = { plays: [], ends: [], fades: [], transitions: [] }
+    window.cutscenes = { plays: [], ends: [], fades: [], transitions: [], frames: {}, cues: {} }
+    const fence = WebGL2RenderingContext.prototype.fenceSync
+    WebGL2RenderingContext.prototype.fenceSync = function (...args) {
+      const root = this.canvas.closest('#cinema[data-mode="3d"]')
+      if (root) {
+        const id = root.dataset.film
+        const { frames, cues } = window.cutscenes
+        frames[id] = (frames[id] || 0) + 1
+        const cue = root.querySelector('.film-sub').textContent
+        if (cue) cues[id] = cue
+      }
+      return fence.apply(this,args)
+    }
     document.addEventListener('animationstart', e => {
       if (e.animationName === 'film-out') window.cutscenes.fades.push(e.target.dataset.film)
     })
@@ -104,11 +118,21 @@ async function run(name) {
     assert.ok(toggle.front && exit.front && toggle.height >= 44 && exit.height >= 44)
     assert.ok(toggle.y < 65 && exit.y > screen.height - 120)
     assert.ok([toggle, exit].every(rect => rect.x > screen.width / 2 && rect.x + rect.width <= screen.width))
-    let status
+    let status, frozenAt
     if (name === 'skip' && id === 'teaser') {
       assert.equal(await el('#cinema').getAttribute('data-state'), 'loading')
       await click('skip-film')
       status = 'skipped while loading'
+    } else if (damaged && id === 'hook') {
+      // With no felt hat scan, the comparison button must not promise an
+      // incomplete 3D portrait. The other clip still uses the full set.
+      await page.waitForSelector('#cinema[data-state=playing][data-mode=film]')
+      await page.waitForFunction(()=>document.querySelector('.film-sub')?.textContent.length)
+      assert.ok(await video.isVisible())
+      assert.ok(await el('[data-action=film-mode]').isHidden())
+      assert.equal(await page.locator('#cinema #scene').count(),0)
+      await shot(id+'-film')
+      status='original'
     } else if (interrupted && id === 'marked') {
       broken.resolve()
       status = 'card'
@@ -128,7 +152,7 @@ async function run(name) {
         assert.ok(before.paused)
         await background(false)
         await page.waitForFunction(at => document.querySelector('#cinema video').currentTime > at + .2, before.at)
-        await video.evaluate(v => v.pause())
+        frozenAt = await video.evaluate(v => { v.pause(); return performance.now() })
       }
       await page.waitForSelector('#cinema[data-state=poster] img')
       await page.waitForFunction(() => document.querySelector('#cinema img')?.naturalWidth > 0)
@@ -141,7 +165,11 @@ async function run(name) {
       await page.waitForSelector('#cinema[data-state=playing]', { timeout: 6500 })
       assert.equal(await video.evaluate(v => v.muted), initial)
       assert.equal(await audio.getAttribute('aria-pressed'), String(!initial))
-      assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight]), [1280, 720])
+      const size = await page.waitForFunction(() => {
+        const v = document.querySelector('#cinema video')
+        return v?.readyState >= 2 && v.videoWidth && [v.videoWidth,v.videoHeight]
+      },null,{ timeout:4500 })
+      assert.deepEqual(await size.jsonValue(), [1280, 720])
       if (name === 'hook' && id === 'teaser') {
         const firstTwo = await page.evaluate(() => window.cutscenes.plays.slice(0, 2).map(p => p.muted))
         assert.deepEqual(firstTwo, [false, true])
@@ -150,27 +178,87 @@ async function run(name) {
       assert.equal(await video.evaluate(v => v.muted), !initial)
       if (name !== 'hook' || id !== 'teaser') await click('film-sound')
       await page.waitForFunction(() => document.querySelector('#cinema video')?.currentTime > .75)
+      const live = page.locator('#cinema[data-mode="3d"] #scene')
+      await live.waitFor({state:'visible'})
+      const area = await live.boundingBox()
+      assert.ok(Math.abs(area.width/area.height - 16/9) < .001)
+      assert.ok(Math.abs(area.x-projection.x)<1 && Math.abs(area.y-projection.y)<1)
+      if (name === 'compare') {
+        const cueAt = id === 'teaser' ? 2.8 : 2.28
+        await click('hold-frame')
+        const stopped = Date.now()
+        await page.waitForSelector('#cinema[data-held]')
+        assert.ok(await video.evaluate(v=>v.paused))
+        const seek = page.locator('#cinema input[type=range]')
+        const rail = await seek.boundingBox()
+        assert.ok(rail.height>=44 && rail.width>=111 && rail.x+rail.width<exit.x)
+        await seek.fill(String(cueAt))
+        await page.waitForFunction(t=>{
+          const v=document.querySelector('#cinema video')
+          return v && !v.seeking && Math.abs(v.currentTime-t)<.13
+        },cueAt)
+        await click('film-sound')
+        assert.ok(await video.evaluate(v=>v.paused))
+        await click('film-sound')
+        await page.waitForFunction(() => document.querySelector('.film-sub')?.textContent.length)
+        const cue = await page.locator('.film-sub').innerText()
+        assert.equal(/[가-힣]/.test(cue),mobile)
+        const sub=await page.locator('.film-sub').boundingBox()
+        assert.ok(sub.x>=0 && sub.x+sub.width<=viewport.width+.5 && sub.y+sub.height<=viewport.height)
+        await click('captions')
+        assert.equal(await page.locator('.film-sub').innerText(),'')
+        await click('captions')
+        const time=await video.evaluate(v=>v.currentTime)
+        await click('film-mode')
+        assert.equal(await el('#cinema').getAttribute('data-mode'),'film')
+        assert.ok(await video.isVisible())
+        await shot(id+'-original')
+        await click('film-mode')
+        await live.waitFor({state:'visible'})
+        assert.ok(Math.abs(await video.evaluate(v=>v.currentTime) - time) < .1)
+        const x=area.x+area.width*.5, y=area.y+area.height*.5
+        await page.mouse.move(x,y)
+        await page.mouse.down()
+        await page.mouse.move(x+area.width*.19,y-16,{steps:3})
+        await page.waitForFunction(id=>window.cutscenes.frames[id]>=2,id)
+        await shot(id+'-arc')
+        await page.mouse.up()
+        // A deliberate freeze must outlive the silent decoder watchdog.
+        if (id==='teaser') await page.waitForTimeout(Math.max(0,4950-(Date.now()-stopped)))
+        assert.equal(await el('#cinema').getAttribute('data-state'),'playing')
+        if (mobile) await click('hold-frame')
+        else await page.keyboard.press('p')
+        await page.waitForFunction(t=>document.querySelector('#cinema video')?.currentTime>t+.04,time)
+        assert.ok(await seek.isHidden())
+      }
       await shot(id)
       if (skip) await click('skip-film')
       status = skip ? 'skipped' : 'ended'
     }
     await page.waitForSelector('#cinema', { state: 'hidden', timeout: 22500 })
-    const { ends, transitions, fades, plays } = await page.evaluate(() => window.cutscenes)
+    const { ends, transitions, fades, plays, frames, cues } = await page.evaluate(() => window.cutscenes)
+    assert.equal(await page.locator('#play #scene').count(),1,'one WebGL canvas returns to the counter')
+    if (status === 'ended') {
+      assert.ok(frames[id] >= 3, 'expected live 3D throughout '+id)
+      assert.ok(cues[id] && /[가-힣]/.test(cues[id]) === mobile, 'caption over 3D in the active language')
+    }
     assert.equal(fades.filter(film => film === id).length, 1, 'One fade for each transition')
     const states = transitions.filter(s => s.film === id)
     const at = state => states.find(s => s.state === state)?.at
     const elapsed = Math.round(at('leaving') - at('loading'))
-    assert.equal(ends.filter(event => event === id).length, Number(status === 'ended'))
+    assert.equal(ends.filter(event => event === id).length, Number(status === 'ended' || status === 'original'))
     if (status === 'poster') {
-      // Measure the media timeout before WebGL draws the next scene.
-      assert.ok(elapsed < 9300 && (id !== 'teaser' || elapsed >= 4400), JSON.stringify(states))
+      // A simulated stall starts at pause(), after background/resume and
+      // deliberate playback. Count only the stalled interval plus poster.
+      const wait = at('poster') - (frozenAt ?? at('loading'))
+      assert.ok(wait < 7000 && (id !== 'teaser' || wait >= 4100),JSON.stringify({states,frozenAt}))
       assert.ok(at('leaving') - at('poster') >= 1900)
     }
     if (status === 'card') assert.ok(at('leaving') - at('poster') < 1900, 'bad poster goes straight to ledger')
     assert.equal(await page.locator('#cinema video').count(), 0)
     assert.equal(await el('#board').evaluate(node => node.inert), false)
     console.log(engine, name, id, status, elapsed, 'ms')
-    watched.push({ id, status, projection, elapsed, states, plays: plays.filter(p => p.film === id) })
+    watched.push({ id, status, projection, elapsed, frames:frames[id], caption:cues[id], states, plays: plays.filter(p => p.film === id) })
   }
 
   page.setDefaultTimeout(17000)
@@ -244,7 +332,7 @@ async function run(name) {
   }
 }
 try {
-  for (const name of (process.env.RUNS || 'clean,hook,marked,failure,skip,interrupted').split(',')) await run(name)
+  for (const name of (process.env.RUNS || 'clean,hook,marked,failure,skip,interrupted,compare,missing-prop').split(',')) await run(name)
 } finally {
   await writeFile(capture + '/results.json', JSON.stringify(results, null, 2))
   await close()

@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, money, primary } from './markup.js'
+import { $, money, primary, count } from './markup.js'
 import { DAMAGE_TIME, MISS_COST } from '../game/session.js'
 
 const letter = index => String.fromCharCode(65 + index)
@@ -74,14 +74,32 @@ export class Inquiry {
     const rows = evidence.map(entry =>
       `<button data-action="choose-proof" data-proof="${entry.id}" aria-pressed="${entry.id === id}">
         ${icon(s.tests.has(entry.id) ? entry.id : 'book')}${entry.title}</button>`).join('')
-    const penalty = l(`틀리면 −${MISS_COST}초 · 평판 −1`, `Wrong match · −${MISS_COST}s and −1 star`)
-    this.hud.open('pairing', `${this.hud.title(t(s.current.name) + ' · ' + money(s.price), l('말과 증거', 'Call out a lie'))}
-      <div class="pair-options quotes">${words}</div>
-      <div class="link-line">${icon('link')}<span>${l('반박할 증거를 고르세요', 'Choose a piece of evidence')}</span></div>
-      <div class="pair-options proofs">${rows}</div>
-      <p id="comparison" aria-live="polite"></p>
-      ${rows ? `<button class="primary" data-action="call-out">${icon('stamp')}${l('들이밀기', 'Call out')}</button>
-        <small class="risk">${s.comboReward ? `<b>${l('성공 시 콤보', 'Combo on success')} +${money(s.comboReward)}</b> · ` : ''}${penalty}</small>` : primary('close', l('증거 찾기', 'Find evidence'), 'zoom')}`)
+    const penalty = l(`실패 −${MISS_COST}초 · 평판 −1`, `Miss −${MISS_COST}s · −1 star`)
+    this.hud.open('pairing', `
+      <header class="challenge-head">
+        <h2 id="modal-title">${l('말과 증거', 'Call out a lie')}</h2>
+        <span>${icon('time')}${l('시간 정지', 'Paused')} · ${Math.ceil(s.patience)}${l('초','s')}</span>
+      </header>
+      <section class="testimony">
+        <div class="speaker"><h2>${t(s.current.name)}</h2><i></i><span>${l('반박할 말', 'Choose a claim')}</span></div>
+        <div class="pair-options quotes">${words}</div>
+      </section>
+      <div class="examine" aria-hidden="true"><i hidden></i></div>
+      <aside class="docket paper">
+        <div class="sale-line"><h3>${t(s.current.item)}</h3>
+          <span>${l('요구가','Ask')} <b>${money(s.price)}</b></span></div>
+        ${rows ? `<div class="link-line">${icon('link')}<span>${l('반박할 증거', 'Choose evidence')}</span><b>${count(evidence.length)}</b></div>
+        <div class="exhibits" data-many="${evidence.length > 2}">
+          <button class="proof-step" data-action="proof-step" data-step="-1" aria-label="${l('이전 증거', 'Previous evidence')}">${icon('chevron')}</button>
+          <div class="pair-options proofs">${rows}</div>
+          <button class="proof-step" data-action="proof-step" data-step="1" aria-label="${l('다음 증거', 'Next evidence')}">${icon('chevron')}</button>
+        </div>` : ''}
+        <p id="comparison" aria-live="polite"></p>
+        ${rows ? `<button class="primary" data-action="call-out">${icon('stamp')}${l('들이밀기', 'Call out')}</button>
+          <small class="risk">${s.comboReward ? `<b>${l('콤보', 'Combo')} +${money(s.comboReward)}</b> · ` : ''}${penalty}</small>` :
+          primary('close', l('증거 찾기', 'Find evidence'), 'zoom')}
+      </aside>`)
+    this.stage = this.hud.modal.querySelector('.examine')
     this.select(s, index, id)
   }
 
@@ -90,16 +108,68 @@ export class Inquiry {
     this.index = index
     this.id = id
     const proof = this.evidence.find(row => row.id === id)
+    // Only recorded evidence may be previewed. Camera framing uses the empty
+    // space between the testimony and the ledger, even in rotated fullscreen.
+    const clue = s.current.clues.find(c => c.id === proof?.id)
+    const tool = s.tests.has(proof?.id) ? id : null
+    this.preview = {
+      clue, pose: s.current.pose,
+      test: tool && { tool, index: s.file.sites.findIndex(site => site.kind === tool), result: { hit: true }, progress: .41 }
+    }
+    this.stage.dataset.light = clue?.uv ? 'uv' : 'lamp'
+    this.stage.firstElementChild.hidden = true
     for (const b of modal.querySelectorAll('[data-action=choose-claim]')) {
       b.setAttribute('aria-pressed', String(Number(b.dataset.index) === index))
     }
     for (const b of modal.querySelectorAll('[data-proof]')) b.setAttribute('aria-pressed', String(b.dataset.proof === id))
+    const position = modal.querySelector('.link-line b')
+    if (position) {
+      const chosen = this.evidence.indexOf(proof)
+      position.textContent = (chosen >= 0 ? count(chosen + 1) + ' / ' : '') + count(this.evidence.length)
+    }
     const confirm = modal.querySelector('[data-action=call-out]')
     if (confirm) confirm.disabled = !proof || !s.file.claims[index] || s.called.has(index)
     $('comparison').textContent = !this.evidence.length
-      ? l('물건의 반짝임을 누르거나 자석과 시약으로 검사해 보세요.', 'Tap a glint on the item or use a physical test first.')
-      : index < 0 ? l('위에서 손님의 거짓말을 선택하세요.', 'Pick the customer’s lie above.')
-        : proof?.description || l('수첩에 적힌 단서와 대조하세요.', 'Check their words against your notes.')
+      ? l('아직 증거가 없습니다. 물건을 돌려 빛나는 곳을 찾거나 자석과 시약을 써 보세요.', 'No evidence yet. Turn the item to find a glint or try the magnet or acid.')
+      : index < 0 ? l('이 증거로 반박할 말을 고르세요.', 'Choose the claim this evidence contradicts.')
+        : proof?.description || l('손님의 말과 맞지 않는 증거를 고르세요.', 'Which piece of evidence contradicts that claim?')
+  }
+
+  step(s, direction) {
+    if (this.evidence.length < 2) return
+    const index = this.evidence.findIndex(row => row.id === this.id)
+    const start = index < 0 && direction < 0 ? 0 : index
+    const next = (start + direction + this.evidence.length) % this.evidence.length
+    this.select(s, this.index, this.evidence[next].id)
+  }
+
+  fit() {
+    const row = this.hud.modal.querySelector('.proofs')
+    const selected = row?.querySelector('[aria-pressed=true]')
+    if (selected) {
+      row.scrollLeft = selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2
+      row.scrollTop = selected.offsetTop - (row.clientHeight - selected.offsetHeight) / 2
+    }
+    // offset* stays in the game's coordinates in CSS-rotated fullscreen.
+    const { game } = this.hud
+    const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = this.stage
+    const unit = game.clientHeight / 10
+    this.region = {
+      x: (left + (width - game.clientWidth) / 2) / unit,
+      y: (game.clientHeight / 2 - top - height / 2) / unit,
+      size: Math.min(width, height) / (unit * (this.preview.test ? 2.83 : 2.52)),
+      roomHeight: height / unit, left, top, w: game.clientWidth, h: game.clientHeight
+    }
+  }
+
+  point(position) {
+    const ring = this.stage.firstElementChild
+    ring.hidden = !position
+    if (position) {
+      const { w, h, left, top } = this.region
+      ring.style.left = (position.x * w - left) + 'px'
+      ring.style.top = (position.y * h - top) + 'px'
+    }
   }
 
   reports(s) {

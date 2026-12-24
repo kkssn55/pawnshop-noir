@@ -1,4 +1,4 @@
-"""Verify the distribution archives and the v2.1 → 3.0 update against the checked-in files."""
+"""Verify the distribution archives and the v2.1 → 3.1 update against the checked-in files."""
 
 import base64
 import hashlib
@@ -10,11 +10,19 @@ root = Path(__file__).resolve().parents[1]
 manifest = json.loads((root / "docs/model-manifest.json").read_text(encoding="utf-8"))
 slots = json.loads((root / "src/slots.json").read_text(encoding="utf-8"))
 assert len(slots) == 17 and set(manifest) == {key + ".glb" for key in slots}
+dressing = json.loads((root / "src/dressing.json").read_text(encoding="utf-8"))
+extra = json.loads((root / "docs/dressing-manifest.json").read_text(encoding="utf-8"))
+assert len(dressing) == 28 and set(extra) == {key + ".glb" for key in dressing}
+assert not manifest.keys() & extra.keys()
+slots.update(dressing)
+manifest.update(extra)
+app = {"manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+       "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
 media = {f"assets/video/{slug}{ext}" for slug in (
     "ending-clean-exit", "ending-on-the-hook", "ending-marked", "teaser-scales"
 ) for ext in (".mp4", "-poster.jpg")}
 for offline, suffix in [(True, ""), (False, "-web")]:
-    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.0" + suffix + ".zip")
+    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.1" + suffix + ".zip")
     with ZipFile(path) as archive:
         files = set(archive.namelist())
         assert len(archive.namelist()) == len(files)
@@ -24,7 +32,8 @@ for offline, suffix in [(True, ""), (False, "-web")]:
         for asset in ("style.css", "assets/game.min.js"):
             assert f'./{asset}?v={version}"'.encode() in archive.read("index.html")
         assert {n for n in files if n.endswith(".glb")} == {"assets/models/" + n for n in manifest}
-        assert all(n.startswith("assets/") or n in {"index.html", "style.css"} for n in files)
+        assert all(n.startswith("assets/") or n in {"index.html", "style.css", "manifest.webmanifest"} for n in files)
+        assert app <= files
         assert not any(".." in Path(n).parts for n in files)
         assert len([n for n in files if n.endswith(("LICENSE.txt", "OFL.txt"))]) == 6
         embedded = json.loads(archive.read("assets/offline-models.js").split(b"=", 1)[1])
@@ -47,10 +56,11 @@ for offline, suffix in [(True, ""), (False, "-web")]:
                 assert base64.b64decode(script[len(prefix):-2], validate=True) == data
         print(path.name, len(files), "entries", hashlib.sha256(path.read_bytes()).hexdigest())
 
-update = root / "dist/Pawnshop-Noir-v3.0-update.zip"
+update = root / "dist/Pawnshop-Noir-v3.1-update.zip"
 with ZipFile(update) as patch:
-    assert len(patch.namelist()) == 11
-    assert set(patch.namelist()) == media | {"assets/game.min.js", "index.html", "style.css"}
+    additions = app | media | {"assets/models/" + n for n in extra}
+    assert len(patch.namelist()) == len(additions) + 3
+    assert set(patch.namelist()) == additions | {"assets/game.min.js", "index.html", "style.css"}
     for name in patch.namelist():
         assert patch.read(name) == (root / name).read_bytes()
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
