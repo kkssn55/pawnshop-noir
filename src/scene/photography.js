@@ -18,7 +18,7 @@ export class Lens {
       optics: new T.Vector4(), viewport: new T.Vector2(),
       heightRay: new T.Vector4(), curb: new T.Vector2(),
       sun: new T.Vector3(), time: 0, lift: 1, wet: 0, dawn: 0, fade: 0, warmth: 0, dust: 0,
-      practical: new T.Vector3(), neon: new T.Vector3(), ember: new T.Vector3()
+      bank: new T.Vector3(), practical: new T.Vector3(), neon: new T.Vector3(), ember: new T.Vector3()
     }
     this.u = Object.fromEntries(Object.entries(uniforms).map(([id, value]) => [id, { value }]))
     this.pass = new FullScreenQuad(new T.ShaderMaterial({
@@ -36,7 +36,7 @@ export class Lens {
         uniform vec2 viewport;
         uniform vec4 heightRay;
         uniform vec2 curb;
-        uniform vec3 practical, neon, ember, sun;
+        uniform vec3 bank, practical, neon, ember, sun;
         uniform float time, lift, wet, dawn, fade, warmth, dust;
         float hash(vec2 p) {
           vec3 h = fract(p.xyx * vec3(.1031, .1030, .0973));
@@ -92,6 +92,7 @@ export class Lens {
             col = mix(col, sum/weight, smoothstep(.42, 1.75, coc*viewport.y));
           }
           vec3 lamp = mix(vec3(1.,.58,.19),vec3(.36,.22,1.),step(lift,.79));
+          if (wet > .0) lamp = vec3(.44,.86,1.);
           col += lamp * (.039*radial(practical, ar*7.) + .22*radial(practical,ar*31.));
           col += vec3(1.,.07,.03)*(.096*radial(neon,ar*8.) + .016*radial(neon,ar*4.));
           if (ember.z > 0.) {
@@ -101,10 +102,22 @@ export class Lens {
               + sin(58.*height + 1.7*time)*.052*height - height*height*.23;
             float w = .0017 + height*.068;
             float smoke = exp(-path*path/(w*w)) + .54*exp(-pow(abs(path/w+1.7),2.));
+            if(ember.z>.95){
+              // Backwash from the swinging door catches the cigar smoke.
+              float phase=s.y*48.-time*1.41;
+              float bend=.71*height*sin(phase*.46);
+              float curl=s.x+.11*height+(.16*sin(phase)+.31*cos(.037+phase*.45))*height;
+              float spread=.003+.076*height;
+              float swirl=abs(curl)+.18*bend*sin(phase+cos(phase));
+              float sheet=exp(-pow(abs(swirl/spread),2.));
+              float rim=exp(-pow(abs(swirl/spread-.93)*4.,2.));
+              smoke=.56*smoke+.89*sheet+.528*rim;
+            }
             col += vec3(.40,.51,.6)*ember.z*smoke*smoothstep(0.,.04,s.y)*(1.-smoothstep(.05,.58,s.y))*.20;
             col += vec3(1.,.18,.022) * ember.z * (.72+.18*sin(time*4.)) * radial(ember,ar*235.);
           }
           if (wet > 0.) {
+            col += vec3(.47,1.,.483)*(.37*radial(bank,ar*34.)+.091*radial(bank,ar*16.));
             // Intersect only pixels on the lower surface of the Tripo
             // pavement. The displaced reflection follows the actual sill,
             // character and neon as the camera backs into the alley.
@@ -115,7 +128,7 @@ export class Lens {
               float ripple = hash(floor(uv*vec2(93.,416.))+floor(time*4.))-.5;
               vec2 reflected = vec2(uv.x+.024*ripple, seam+d*(1.47+.23*ripple));
               vec3 glint = textureLod(plate,reflected,2.+d*5.).rgb;
-              col += min(glint,vec3(1.8)) * (.19+.22*ripple) *
+              col += min(glint,vec3(1.8)) * (.33+.26*ripple) *
                 (1.-smoothstep(.63,1.,reflected.y))*smoothstep(.0,.047,d);
             }
             vec2 q = p * vec2(168.,8.);
@@ -176,7 +189,7 @@ export class Lens {
       const slope = (b.y-a.y)/(b.x-a.x)
       u.curb.value.set(slope,(a.y+1-slope*(a.x+1))*.5)
     }
-    for (const id of ['practical', 'neon', 'ember']) {
+    for (const id of ['bank', 'practical', 'neon', 'ember']) {
       const p = u[id].value
       const light = options[id]
       if (!light) p.set(-2, -2, 0)

@@ -3,7 +3,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { externalScale } from './scale.js'
 import { dressOwner, expression } from './wardrobe.js'
 import dialogue from '../subtitles.json'
-import { ruby, token } from './props.js'
+import { ruby, token, payment, latchKey } from './props.js'
 import { vertexFill } from './fill.js'
 import { motionDetail } from './motion.js'
 import { preparedModel } from './models.js'
@@ -98,6 +98,12 @@ export class Reels {
       const copy = this[name] = double(model)
       set.props.add(copy)
     }
+    if (id==='clean') {
+      this.cash=payment(set.library.hand_closeup)
+      this.key=latchKey(set.library.key_board)
+      if (this.cash) set.props.add(this.cash)
+      if (this.key) set.props.add(this.key)
+    }
     if (id==='hook') {
       const cuffs = this.vito.getObjectByName('SeatedPaws')
       if (cuffs) {
@@ -154,6 +160,11 @@ export class Reels {
     this.unlight?.()
     this.set.props.traverse(n => n.skeleton?.dispose())
     this.tokens[0]?.geometry.dispose()
+    for (const prop of [this.cash,this.key]) {
+      prop?.geometry.dispose()
+      prop?.material.dispose()
+      prop?.dispose?.()
+    }
     this.materials.forEach(m => m.dispose())
     this.set.reset()
     this.set.lighting()
@@ -201,41 +212,47 @@ export class Reels {
     s.nodes.neon_sign.visible=false
     s.nodes.armchair.visible=false
     s.nodes.lettering.value=1
-    s.nodes.window_rain.position.set(-.42,-2.226,-3.66)
+    // Lay the scanned runner across the counter with fringe on both sides.
+    const cloth = s.nodes.rug
+    cloth.scale.set(1.68,1.66,.297)
+    cloth.position.set(.851,.014,-.101)
+    cloth.rotation.set(-Math.PI/2,0,Math.PI/2+.027)
+    s.nodes.window_rain.position.set(-1.031,-1.769,-3.267)
+    s.nodes.window_rain.rotation.y=.087
     s.nodes.desk_lamp.visible=false
-    lower(s.nodes.ceiling_lamp,-.678,1.049,-1.36,.72,.17)
-    s.pool.position.set(-.42,1.51,.31)
-    s.pool.intensity = 1.86
-    s.key.position.set(.6,.72,-.46)
-    s.key.intensity = 1.63
-    s.top.intensity = 8.1
-    s.rim.intensity = .92
-    s.red.intensity = 2.05
+    lower(s.nodes.ceiling_lamp,-.787,1.044,-1.556,.769,.17)
+    s.pool.position.set(-.463,1.32,.008)
+    s.pool.intensity = 2.723
+    s.key.position.set(.326,.587,-.473)
+    s.key.intensity = 2.077
+    s.top.intensity = 7.3
+    s.rim.intensity = .793
+    s.red.intensity = 1.78
     s.wash.intensity = .16
     s.scene.environmentIntensity = .38
-    lower(this.boss,.959+.71*ramp(t,2.4,7.15),-.025,-1.43,.31,-.45)
+    lower(this.boss,1.272+.884*ramp(t,1.47,5.338),-.023,-2.461,.291,-.54)
     look(this.boss,-.36+.23*ramp(t,10.,13.),.24-.26*ramp(t,10.,13.),.026)
     const settle = Math.max(0,t-1.63)
     const landing = Math.max(0,1-t/1.63)**1.38 * .94 +
       Math.abs(Math.sin(settle*14)) * Math.exp(-settle*7)*.075
-    lower(this.scale,0,.553+landing,-.093,.379,.12*(1-ramp(t,0,1.72)))
+    lower(this.scale,0,.566+landing,-.093,.379,.12*(1-ramp(t,0,1.72)))
     let angle = .015+.104*Math.sin(settle*7.5)*Math.exp(-settle*1.21)
     this.tokens.forEach((seal,i)=>{
       const since=t-1.82-i*1.558
       const f=Math.min(1,Math.max(0,since/.38))
       const at=Math.max(0,since-.38)
-      const a=i*2.094+1.168
-      const r=i<3 ? .343 : 0
+      const a=i*2.094+1.814
+      const r=i<3 ? .338 : 0
       const height=(1.-f*f)*2.2+Math.abs(Math.sin(at*16))*.080*Math.exp(-at*4)
       seal.visible=since>0
       const spin=.71*Math.sin(at*20)*Math.exp(-at*6)
       if (i===3) {
         // The last token lands against the front two stones.
-        seal.position.set(.065,height+.143,.239)
-        seal.rotation.set(.747+(1-f)*3.96,.129,-.11+spin)
+        seal.position.set(.027,height+.123,.229)
+        seal.rotation.set(.477+(1-f)*3.96,-.151,-.071+spin)
       } else {
-        seal.position.set(Math.cos(a)*r,height+.042,Math.sin(a)*r)
-        seal.rotation.set((1-f)*3.64-.17*Math.sin(a),a,.20*Math.cos(a)+spin)
+        seal.position.set(Math.cos(a)*r,height+(i===0 ? .064 : .105),Math.sin(a)*r)
+        seal.rotation.set((1-f)*3.64-.257*Math.sin(a),a,.267*Math.cos(a)+spin)
       }
       if (at) angle+=.012*(1-Math.cos(at*13)*Math.exp(-at*3.1))
     })
@@ -243,11 +260,11 @@ export class Reels {
       const since = t-3.046-i*1.482
       const fall = Math.min(1,Math.max(0,since/.55))
       const ago = Math.max(0,since-.55)
-      const a = i*2.094 + .12
+      const a = i*2.094 + .514
       const y = (1-fall*fall)*2.92 + .29*Math.abs(Math.sin(ago*12))*Math.exp(-ago*5)
       gem.visible = since > 0
-      gem.scale.copy(this.stoneScale).multiplyScalar(.684)
-      gem.position.set(Math.cos(a)*.309,y+.004,Math.sin(a)*.309)
+      gem.scale.copy(this.stoneScale).multiplyScalar(.571)
+      gem.position.set(Math.cos(a)*.308,y+.004,Math.sin(a)*.308)
       gem.rotation.set((1-fall)*3.89,2.65*fall+i*1.68,Math.sin(ago*11)*Math.exp(-ago*4)*.48)
       if (ago) angle += .033*(1-Math.cos(ago*10)*Math.exp(-ago*2.66))
     })
@@ -256,13 +273,14 @@ export class Reels {
     let focus
     if (t<4.8) {
       const f = ramp(t,0,5.81)
-      focus = s.aim(line([-.584,.56,2.26],[.092,.363,1.71],f),[0,.503+.24*landing,-.115],32.,aspect)
+      focus = s.aim(line([-.584,.56,2.26],[.181,.376,1.54],f),[0,.503+.24*landing,-.115],32.,aspect)
     } else {
       const f = ramp(t,3.8,16.1)
-      focus = s.aim(line([-.434,.436,1.047],[-.209,.393,.93],f),
-        line([-.314,.298,-.09],[-.297,.235,-.129],f),29.5-1.92*f,aspect,-.014)
+      focus = s.aim(line([-.317,.524,1.083],[-.113,.486,.88],f),
+        line([-.274,.282,-.09],[-.317,.326,-.101],f),29.-1.86*f,aspect,-.014)
     }
-    return { focus:focus-.018, iris:.034, dust:.84, warmth:.26, lift:.94,
+    return { focus:focus-.018, iris:.031, dust:.67, warmth:.163, lift:.931,
+      dawn:.028, sun:new T.Vector3(-.52,.751,-1.201),
       practical:[s.nodes.ceiling_lamp.localToWorld(new T.Vector3(0,.117,0)),1.74] }
   }
 
@@ -273,45 +291,54 @@ export class Reels {
     const n = s.nodes
     n.coat_rack.visible=n.loupe_tools.visible=n.uv_lamp.visible=false
     n.armchair.visible=n.neon_sign.visible=n.cash_register.visible=false
-    lower(n.ledger,-.529,-.002,.598,1.12,-.081)
-    lower(n.ashtray_cigar,.259,-.007,.807,.478,.08)
-    lower(n.telephone,-1.026,-.007,-.227,.592,.32)
-    lower(n.desk_lamp,-1.37,-.004,.552,.857,.59)
+    lower(n.ledger,-.383,-.003,.54,1.084,-.087)
+    if (this.cash) lower(this.cash,-.872,.006,.961,.986,.408)
+    if (this.key) {
+      lower(this.key,-.359,.14,.789,1.921,1.34)
+      this.key.rotation.x=.064
+      this.key.rotation.z=.079
+    }
+    lower(n.ashtray_cigar,.229,-.003,.759,.401,.101)
+    lower(n.telephone,-1.046,-.006,-.282,.57,.35)
+    lower(n.desk_lamp,-1.496,-.002,.386,.728,.494)
     lower(n.key_board,-2.756,.576,-2.251,1.07,.214)
     n.crossing.visible=true
     const pull = ramp(t,1.641,4.75)
     // The cashier takes back the signed half. The duplicate stays on
     // the ledger, using the paper area of this very same scan.
     n.hand_closeup.visible=t<4.81
-    lower(n.hand_closeup,-.131+3.41*pull,.221+.573*pull,.414-.17*pull,1.148,-.069-.33*pull)
-    n.hand_closeup.rotation.x=.051-.411*pull
+    lower(n.hand_closeup,-.096+2.87*pull,.237+.661*pull,.342-.202*pull,1.113,-.128-.39*pull)
+    n.hand_closeup.rotation.x=.017-.362*pull+.037*Math.sin(t*3.116)
     n.duplicate.visible=!!n.duplicate.children[0]?.name.startsWith('tripo_node_856431a2')
-    lower(n.duplicate,-.203,.159,.415,.946,-.066)
+    lower(n.duplicate,-.072,.159,.226,.956,-.139)
     n.duplicate.rotation.x=-.013
     n.lettering.value=-1
-    n.opposite.position.x=1.016
-    n.nextDoor.position.x=4.92
-    n.post.position.set(1.022,-1.18,-6.91)
+    n.opposite.position.set(2.119,-.914,-10.32)
+    n.opposite.scale.x=5.766
+    n.across.position.y=-1.01
+    n.nextDoor.position.set(4.92,-1.03,-10.62)
+    lower(n.post,2.656,-1.02,-7.276,1.354,.733)
     n.box.visible=false
-    const retreat=ramp(t,-.59,10.38)
+    const retreat=ramp(t,-.156,10.194)
     const final=ramp(t,8.14,15.71)
     const sun=ramp(t,10.426,14.946)
     s.key.position.set(-1.324,.641,.41)
-    s.key.intensity=1.74
+    s.key.intensity=1.47
     s.pool.position.set(-.352,1.306,.416)
-    s.pool.intensity=2.047+sun*.76
+    s.pool.intensity=1.747+sun*.51
     s.red.intensity=.147
-    s.wash.intensity=2.61
-    s.hinge.rotation.y=1.48*ramp(t,9.691,12.806)
+    s.wash.intensity=1.366
+    s.hinge.rotation.y=1.17*ramp(t,9.691,12.806)
     s.scene.background.setRGB(.068+sun*.75,.178+sun*.538,.21+sun*.298)
     s.dawn.position.set(.866,.949,-4.761)
-    s.dawn.intensity=6.16*sun
-    const eye=line([-.475,.592,1.724],[.297,.781,3.146],retreat)
-    const target=line([-.348,.134,.682],[.037,.528,-1.583],retreat)
-    const range=s.aim(line(eye,[.478,.766,2.879],final),line(target,[.332,.601,-1.961],final),33.42+2.1*retreat,aspect)
-    const focus=range-.179-1.078*retreat+2.829*ramp(t,6.11,11.891)
-    return {focus,iris:.022-.016*retreat,dust:.34,warmth:.017+sun*.332,dawn:sun*.212,lift:1.11,
-      neon:null, sun:new T.Vector3(1.247,.934,-4.42)}
+    s.dawn.intensity=8.86*sun
+    const eye=line([-.624,.671,2.216],[.21,.734,3.637],retreat)
+    const target=line([-.433,.134,.688],[-.241,.396,-1.207],retreat)
+    const range=s.aim(line(eye,[-.122,.806,3.272],final),line(target,[.023,.38,-1.221],final),33.42+2.1*retreat,aspect)
+    const focus=range-.179-1.253*retreat+1.559*ramp(t,7.48,11.673)
+    return {focus,iris:.019-.016*retreat,dust:.34,warmth:.012+sun*.231,dawn:sun*.236,lift:1.124,
+      neon:null, sun:new T.Vector3(1.553,1.216,-4.23),
+      ember:[n.ashtray_cigar.localToWorld(new T.Vector3(.114,.244,-.076)),1.02]}
   }
 
   // Vito holds the stare until the contract changes hands.
@@ -320,49 +347,55 @@ export class Reels {
     n.coat_rack.visible=n.loupe_tools.visible=n.uv_lamp.visible=n.armchair.visible=false
     n.neon_sign.position.set(-1.31,1.,-3.03)
     n.neon_sign.visible = false
-    n.lettering.value = 1
+    n.lettering.value = 2
+    n.window_rain.rotation.y=.234
+    n.window_rain.position.set(-1.18,-1.46,-3.39)
+    n.window_rain.scale.y=5.13
     lower(n.shelf_goods_a,1.526,-1.166,-2.596,3.51,-.071)
     lower(n.shelf_goods_c,3.757,-1.168,-2.37,3.36,-.192)
     lower(n.telephone,-1.092,-.004,-.467,.571,.207)
     n.key_board.visible = false
     n.desk_lamp.visible = false
-    lower(n.ledger,.487,-.003,.204,.89,-.123)
+    // The sleeve reaches the binding before the ledger slides across the desk.
+    const sign = ramp(t,7.79,9.25)
+    const reach = ramp(t,6.12,7.61)-ramp(t,9.4,10.77)
+    lower(n.ledger,.521-.067*sign,-.003,-.109+.256*sign,.74,-.075-.094*sign)
     lower(n.ashtray_cigar,.991,-.006,.643,.46,-.75)
-    lower(this.vito,.466,.118,-1.225,.299,-.266)
-    lower(this.scale,-.417,.363,-.372,.249,.075)
+    lower(this.vito,.488,.162,-1.221,.303,-.248)
+    lower(this.scale,-.423,.387,-.266,.265,.037)
     this.balance.update({angle:-.038*Math.cos(t*3.21)})
-    s.foot.value.set(-.417,-.372,.224)
-    const nod = ramp(t,3.14,4.15)-ramp(t,6.77,8.48)
-    const press = ramp(t,8.34,12.16)
+    s.foot.value.set(-.423,-.266,.254)
+    const nod = ramp(t,3.29,4.36)-ramp(t,4.591,6.417)
+    const press = ramp(t,8.34,10.94)
     const blink = Math.max(...[3.76,7.87,11.73].map(at=>1-ramp(Math.abs(t-at),.014,.138)))
-    speak(this.delivery,t,dialogue.hook,blink,.32*press)
-    look(this.vito,.113-.312*nod+.063*press,.045+.242*nod-.128*press,.177*press+.017*Math.sin(t*1.6),.21-.68*nod)
-    const sign = ramp(t,4.37,6.1)
+    speak(this.delivery,t,dialogue.hook,blink,.16*press)
+    look(this.vito,-.128-.172*nod+.151*press,.048+.261*nod-.091*press,.106*press+.012*Math.sin(t*1.93),.19-.68*nod)
     if (this.paws) {
       const [right,left] = this.paws
-      lower(right,.926,.108,-1.109+.162*sign,2.58,-.017-.137*sign)
+      lower(right,1.137-.08*reach,.073+.027*reach,-1.146+.213*sign,2.36,-.285-.248*reach-.278*sign)
       right.rotation.z=1.19
-      right.rotation.x=-.062*Math.sin(sign*Math.PI)
-      lower(left,-.091,.103,-1.062+.072*press,2.51,.059)
+      right.rotation.x=-.094*reach*Math.sin(sign*Math.PI)
+      lower(left,-.18,.086,-1.171+.116*press,2.44,.287)
       left.rotation.z=-1.16
       left.scale.x*=-1
+      n.wrists.value.set(1.003-.184*sign-.211*reach,-.591+.21*sign,-.017,-.592+.098*press)
     }
-    s.key.position.set(-.52,.74,-.2)
-    s.key.intensity = 1.28
+    s.key.position.set(-.345,.836,-.4)
+    s.key.intensity = 1.31
     s.red.position.set(-1.36,1.19,-2.61)
-    s.red.intensity=2.29
+    s.red.intensity=3.36
     s.rim.color.set(0xafd3ff)
-    s.rim.intensity=5.14
-    s.pool.intensity=1.28
-    s.top.intensity=4.28
-    s.wash.intensity=1.24
+    s.rim.intensity=4.83
+    s.pool.intensity=1.047
+    s.top.intensity=3.4
+    s.wash.intensity=.64
     let focus
     // Keep the contract, scales and hands on the same axis as the
     // original dolly-in. The last clause brings the brim down over us.
     const f=ramp(t,.37,7.91)
     const threat=ramp(t,10.48,14.76)
-    focus=s.aim([-.32+.37*f,.598+.073*f,2.74-.86*f-.58*threat],
-      [.021+.134*f+.169*threat,.515+.074*f+.102*threat,-.93],31.-3.9*f-1.7*threat,aspect,-.014)
+    focus=s.aim([-.32+.37*f,.583-.024*f,2.71-.317*f-.176*threat],
+      [.019+.066*f+.076*threat,.479+.054*f+.062*threat,-.93],31.-3.08*f-1.3*threat,aspect,-.014)
     return {focus,iris:.008+.006*f,dust:.24,warmth:-.249,lift:.96}
   }
 
@@ -371,43 +404,54 @@ export class Reels {
   marked(t) {
     const s = this.set, n=s.nodes
     s.lighting(false,true)
+    n.lettering.value=3
     n.armchair.visible=n.coat_rack.visible=n.loupe_tools.visible=n.uv_lamp.visible=false
-    lower(n.desk_lamp,-.143,-.211,-3.078,.716,-3.22)
-    lower(n.telephone,-1.863,-.23,-2.954,.473,-2.75)
+    lower(n.desk_lamp,-.378,-.222,-3.144,.692,-3.22)
+    lower(n.telephone,-1.933,-.23,-2.993,.479,-2.75)
     lower(n.ledger,-1.299,-.228,-3.14,.647,2.95)
     n.ashtray_cigar.visible=false
     const command=ramp(t,1.05,3.05)-ramp(t,4.46,6.24)
     speak(this.delivery,t,dialogue.marked.slice(0,2),0,.33*command)
     const walk=ramp(t,5.15,9.27)
-    lower(this.vito,-1.94+.076*command-.273*walk,.134,-1.636,.308,1.67+.97*walk)
-    lower(this.boss,-.774+1.52*walk,.066,-2.073-.41*walk,.23,-1.811-1.27*walk)
-    look(this.vito,.42*command,.12+command*.046,.098*command)
+    lower(this.vito,-2.114+.061*command-.132*walk,.106,-1.864,.315,1.91+1.07*walk)
+    lower(this.boss,-.768+1.626*walk,-.047,-1.927-.401*walk,.269,-1.972-1.206*walk)
+    this.boss.scale.x *= .906
+    this.boss.scale.z *= .793
+    look(this.vito,.21*command,.08+command*.068,.097*command)
     look(this.boss,-.73*ramp(t,3.45,5.81),.036+.21*command,.064)
-    s.key.position.set(-.028,.097,-2.91)
-    s.key.intensity=1.72
-    s.pool.position.set(-1.013,1.71,-4.623)
-    s.pool.color.set(0xb1f4ff)
-    s.pool.intensity=1.54
-    s.wash.intensity=.47
-    s.top.intensity=1.26
+    s.key.position.set(-.371,.194,-3.136)
+    s.key.color.set(0xffda9a)
+    s.key.intensity=.761
+    s.pool.position.set(-1.026,1.69,-4.413)
+    s.pool.color.set(0x86dce3)
+    s.pool.intensity=2.21
+    s.wash.intensity=.16
+    s.top.intensity=.54
     n.streetNeon.position.set(-4.59,.162,-4.29)
     n.streetNeon.visible=false
     s.dawn.color.set(0x59c1d6)
     s.dawn.position.set(4.043,.97,-5.4)
-    s.dawn.intensity=10.57
-    s.rim.position.set(-1.141,1.27,-.664)
-    s.rim.intensity=6.38
+    s.dawn.intensity=19.26
+    s.rim.position.set(-.914,.989,-.984)
+    s.rim.intensity=11.46
+    s.rim.color.set(0x72e9df)
     n.crate.position.set(2.956,-1.24,-3.8)
     n.letterbox.position.set(-3.43,-1.24,-4.49)
     s.red.position.set(-3.12,1.23,-4.892)
-    s.red.intensity=2.37
-    s.scene.environmentIntensity=.28
+    s.red.intensity=4.39
+    s.scene.environmentIntensity=.154
+    s.scene.fog.color.set(0x0c2022)
+    s.scene.fog.density=.057
     const f = ramp(t,-1.62,17.72)
-    const eye=line([-1.783,.603,-5.158],[5.424,1.467,-13.975],f)
-    const target=line([-.897,.339,-2.167],[-.461,.524,-3.28],f)
+    n.brickAlley.position.x=7.953
+    n.brickLeft.position.set(-5.51,-1.24,-8.37)
+    const eye=line([-1.017,.531,-5.336],[7.82,1.49,-12.737],f)
+    eye[0] -= 1.24*Math.sin(f*Math.PI)
+    const target=line([-1.193,.316,-2.552],[-.602,.561,-3.526],f)
     const focus=s.aim(eye,target,37.+3.*f,aspect,-.011)
-    return {focus,iris:.011,wet:.61,lift:1.27,warmth:-.62,
-      neon:[n.marquee.localToWorld(new T.Vector3(0,.5,0)),.69],
+    return {focus,iris:.004,wet:.5,lift:1.24,warmth:-.526,
+      bank:[n.desk_lamp.localToWorld(new T.Vector3(-.067,.761,.085)),.645*(1.-ramp(t,6.41,9.72))],
+      neon:[n.marquee.localToWorld(new T.Vector3(0,.5,0)),.52],
       practical:[n.fixture.localToWorld(new T.Vector3(0,.093,0)),.71]}
   }
 }

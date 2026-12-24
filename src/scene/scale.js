@@ -137,6 +137,30 @@ export function externalScale(root, empty = false) {
         float tarnish = post*band*(.56*(1.-groove)+.296*line);
         vec3 brass = outgoingLight * mix(vec3(1.),vec3(1.,.891,.68),post*band);
         outgoingLight = brass*(1.-tarnish) + post*band*vec3(.174,.093,.022)*line;
+        // Chase the pedestal and leave the moving chains untouched.
+        vec3 lamp = normalize(vec3(-.49,.62,.58));
+        vec3 polish = reflect(-normalize(vViewPosition),normal);
+        float gleam = pow(max(.0,dot(polish,lamp)),16.);
+        float highlight = max(.0,dot(normal,lamp));
+        float rim = pow(1.-clamp(dot(normal,normalize(vViewPosition)),.0,1.),3.);
+        if (die.y<.191) {
+          float foot = 1.-smoothstep(.064,.137,die.y);
+          float radius = length(die.xz*vec2(.751,1.));
+          float petal = cos(16.*angle+sin(79.*die.y));
+          float feather = 1.-abs(sin(radius*152.+petal*2.67));
+          float lip = .5+.5*sin(die.y*363.+.65*petal);
+          float stamped = mix(lip,pow(feather,2.),smoothstep(.056,.074,die.y));
+          float bead = smoothstep(.42,.97,cos(47.*angle))*smoothstep(.054,.071,die.y);
+          float glint = gleam*(.31+lip*.6)+stamped*.154+bead*.047;
+          vec3 lit = vec3(.624,.263,.051)*(.056*highlight+.008+glint);
+          float inlay = 1.-smoothstep(.112,.146,radius);
+          lit += vec3(.88,.641,.272)*gleam*(.72+.92*stamped);
+          outgoingLight = mix(outgoingLight,lit+outgoingLight*vec3(.756,.845,.873),foot*(.184+.816*inlay));
+          outgoingLight += (gleam+.044*rim+.21*stamped)*vec3(.49,.32,.141)*band;
+        }
+        float metal = dot(outgoingLight,vec3(.211,.716,.073));
+        outgoingLight = mix(outgoingLight,vec3(metal),.161);
+        outgoingLight += vec3(.029,.019,.009)*rim + vec3(.021,.012,.004)*highlight;
         #include <opaque_fragment>
       `)
     }

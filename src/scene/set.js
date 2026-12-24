@@ -25,10 +25,26 @@ function receipt(paid) {
     ctx.strokeRect(26,25,332,335)
     ctx.fillStyle = '#311510'
     ctx.textAlign = 'center'
-    ctx.font = 'bold 52px Georgia'
+    // Use the die's serial and diamond so both localizations read alike.
+    ctx.lineWidth=2
+    for (const radius of [15,21]) {
+      ctx.save()
+      ctx.translate(194,111)
+      ctx.scale(.81,1)
+      ctx.rotate(Math.PI/4)
+      ctx.strokeRect(-radius,-radius,radius*2,radius*2)
+      ctx.restore()
+    }
+    ctx.font = 'bold 13px Georgia'
+    ctx.fillText('Nº  0045',293,129)
+    for (const x of [43,339]) {
+      ctx.strokeRect(x-6,52,13,10)
+      ctx.strokeRect(x-6,334,13,10)
+    }
+    ctx.font = 'bold 54px Georgia'
     ctx.fillText('$1,500',191,235)
     for (const y of [147,158,169,255,303,315,327]) ctx.fillRect(60,y,264,2)
-    ctx.translate(295,286)
+    ctx.translate(295,279)
     ctx.rotate(-.23)
     ctx.lineWidth=8
     ctx.strokeStyle=paid ? '#078970' : '#ac180e'
@@ -116,6 +132,8 @@ function goldLeaf() {
 const finish = {
   hand_closeup: `
     vec2 paper = vec2((local.x+.391)/.339, (.507-local.z)/.433);
+    float glove=smoothstep(.071,.135,local.y);
+    outgoingLight *= mix(vec3(1.),vec3(.081,.16,.237),glove);
     if (local.y < .102 && all(greaterThan(paper,vec2(.0))) && all(lessThan(paper,vec2(1.)))) {
       outgoingLight *= texture2D(slip,paper).rgb;
     }
@@ -131,6 +149,13 @@ const finish = {
     float shadeLight = exp(-max(.0,local.y-.78)*8.);
     outgoingLight += vec3(.039,.62,.132)*green*shadeLight*shade*bulb;
     outgoingLight += vec3(1.6,.76,.19)*shade*(1.-green)*shadeLight*bulb*(1.-smoothstep(.23,.28,abs(local.x)));
+  `,
+  rug: `
+    if(foot.z>.001 && lettering>0.5 && lettering<1.5) {
+      vec2 st=local.xy-vec2(.0,.51);
+      float contactShadow=spot(st,vec2(.0),vec2(.147,.221))*min(1.,foot.z*4.);
+      outgoingLight*=vec3(.157,.25,.29)*max(.041,1.-contactShadow*1.91);
+    }
   `,
   ceiling_lamp: `
     outgoingLight += vec3(1.3,.72,.28) * (1.-smoothstep(.03,.16,local.y)) * bulb;
@@ -159,13 +184,21 @@ const finish = {
       outgoingLight = mix(outgoingLight*vec3(1.,.82,.63)+morning,
         vec3(.67,.379,.109)*patina, .86*leaf);
     } else if (lettering > .5) {
+      bool contract = lettering>1.5;
       vec2 a = (local.xy-vec2(-.025,.542))*vec2(-2.93,8.5)+.5;
+      if(contract) {
+        a = (local.xy-vec2(.016,.521))*vec2(-3.043,7.71)+.5;
+        a.y -= (a.x-.5)*.18;
+        outgoingLight = outgoingLight*vec3(.39,.218,.165)+vec3(.017,.011,.012);
+      } else {
+        outgoingLight = outgoingLight*vec3(.78,.469,.352)+vec3(.037,.022,.019);
+      }
       a.y += (a.x-.5)*.052;
       vec2 box = max(abs(a-.5)-.5,0.);
       vec3 sign = texture2D(pawn,a).rgb;
-      vec3 lit = sign * vec3(5.8,3.3,2.1);
+      vec3 lit = sign * (contract ? vec3(2.97,2.33,1.88) : vec3(5.8,3.3,2.1));
       outgoingLight = mix(outgoingLight, lit, 1. - smoothstep(.001,.009,length(box)));
-      outgoingLight += vec3(.29,.024,.014)*exp(-dot(box,box)*28.);
+      outgoingLight += vec3(.183,.022,.012)*exp(-dot(box,box)*28.);
     }
     if(inGlass>.0 && rainTime>.0) {
       vec2 grid=local.xy*vec2(158.,42.);
@@ -176,7 +209,7 @@ const finish = {
       float line=1.-smoothstep(.014,.14,abs(bead.x));
       float falloff=1.-smoothstep(.02,.40,abs(bead.y));
       float spark=(1.-smoothstep(.016,.059,length(bead*vec2(.24,1.))));
-      outgoingLight+=vec3(.198,.276,.302)*inGlass*step(.63,seed)*(spark+line*falloff*.54);
+      outgoingLight+=vec3(.176,.249,.271)*inGlass*step(.63,seed)*(spark+line*falloff*.54);
     }
   `,
   opposite: `
@@ -203,9 +236,9 @@ const finish = {
     vec2 stone = smoothstep(vec2(.0),vec2(.028),.5-abs(fract(p)-.5));
     float glitter = (.49+.21*glint+.254*ripple)*(.77+.31*light)*(.24+grain*.6);
     outgoingLight = vec3(.002,.009,.011)*(.54+.62*grain) + glitter*
-      (vec3(.008,.039,.052)*exp(-pow(abs(local.x+.069)*6.,2.))+
-       vec3(.246,.019,.003)*exp(-pow(abs(local.x+.174)*13.,2.)));
-    outgoingLight *= (.34+.66*stone.x*stone.y)*(1.-smoothstep(.22,.72,local.y));
+      (vec3(.013,.056,.063)*exp(-pow(abs(local.x+.069)*6.,2.))+
+       vec3(.183,.026,.01)*exp(-pow(abs(local.x+.174)*13.,2.)));
+    outgoingLight *= (.34+.66*stone.x*stone.y)*(1.-smoothstep(.246,.736,local.y));
   `,
   masonry: `
     // Mortar follows the original relief of the moulded wall section.
@@ -218,11 +251,11 @@ const finish = {
     vec2 joint=fract(p+grain*.017);
     vec2 edge=smoothstep(vec2(.005),vec2(.045,.092),.5-abs(joint-.5));
     float shine=smoothstep(.857,.961,joint.y)*(1.-smoothstep(.961,.99,joint.y));
-    vec3 glaze=vec3(.19,.36,.44)*(.41+grain*.49+variance*.22);
+    vec3 glaze=vec3(.216,.417,.484)*(.456+grain*.49+variance*.34);
     outgoingLight*=(.65+.66*variance)*(glaze+.18)*(.34+.66*edge.x*edge.y);
     float wash = exp(-pow(abs(local.y-.606)*2.93,2.));
-    float wetBrick=(.011+.084*shine*edge.x)*(.32+variance*1.19)*(.05+.95*edge.x*edge.y);
-    outgoingLight+=glaze*wetBrick*(.43+wash*2.36);
+    float wetBrick=(.014+.143*shine*edge.x)*(.32+variance*1.19)*(.05+.95*edge.x*edge.y);
+    outgoingLight+=glaze*wetBrick*(.43+wash*2.73);
     outgoingLight+=vec3(.002,.006,.009)*wash*edge.x*edge.y;
     outgoingLight*=.34+.66*smoothstep(.0,.22,local.y);
   `,
@@ -233,14 +266,39 @@ const finish = {
       outgoingLight+=texture2D(pawn,panel).rgb*vec3(5.1,3.1,2.6);
     }
   `,
+  upstairs: `
+    float shade = smoothstep(.146,.27,local.y)*(1.-smoothstep(.539,.633,local.y));
+    float paneGlow = (1.-smoothstep(.29,.318,abs(local.x)))*shade;
+    float frame = smoothstep(.009,.018,abs(local.x+.133));
+    float blind = .74+.24*sin(151.*local.y);
+    outgoingLight = outgoingLight*.37+vec3(.42,.29,.118)*frame*paneGlow*blind;
+  `,
   fixture: `
     float bulbEdge=1.-smoothstep(.025,.166,local.y);
     outgoingLight+=vec3(1.29,2.8,2.9)*bulbEdge;
   `,
   streetGlass: `
     if (abs(local.x)<.301 && local.y>.213 && local.y<.62 &&
-      abs(local.x+.135)>.016 && local.z<.078) discard;
-    outgoingLight = outgoingLight*vec3(.31,.68,.73) + diffuseColor.rgb*vec3(.046,.142,.194);
+        abs(local.x+.265)>.008 && local.z<.078) {
+      // Keep the drops in the shop glass when the camera crosses the alley.
+      vec2 tile = local.xy*vec2(137.,43.);
+      float cell = fract(sin(17.436*floor(tile.x))*758.13);
+      tile.y += rainTime*(.097+cell*1.36);
+      float seed = fract(sin(dot(floor(tile),vec2(73.18,2.797)))*5367.44);
+      vec2 uv = fract(tile)-vec2(.53,.27);
+      uv.x += cell*.197-.082;
+      float run = (1.-smoothstep(.027,.11,abs(uv.x)))*
+        (1.-smoothstep(.014,.68,uv.y))*smoothstep(-.042,.0,uv.y);
+      float bead = (1.-smoothstep(.016,.124,length(uv*vec2(1.,2.38))));
+      float drop = (run*.16+bead)*smoothstep(.43,.69,seed);
+      float edge = smoothstep(.197,.316,abs(local.x));
+      float reflected = smoothstep(.44,.61,local.y+.29*local.x);
+      outgoingLight = vec3(.002,.013,.014)*(.41+.83*reflected) +
+        vec3(.167,.226,.249)*drop + edge*vec3(.014,.041,.035);
+      diffuseColor.a = .142+.241*edge+.086*reflected+.461*drop;
+    } else {
+      outgoingLight = outgoingLight*vec3(.31,.68,.73) + diffuseColor.rgb*vec3(.043,.091,.131);
+    }
   `,
   door: `
     float pane = smoothstep(.075,.32,min(diffuseColor.r,diffuseColor.b));
@@ -248,6 +306,13 @@ const finish = {
     if (lettering<-.5 && pane>.51) discard;
     float paneFalloff = .36+smoothstep(.42,.81,local.y)*.48;
     outgoingLight = mix(outgoingLight, paneFalloff*vec3(.026,.098,.146),pane);
+    if(lettering>2.5){
+      float frost = fract(sin(dot(floor(local.xy*377.),vec2(11.149,53.62)))*1573.146);
+      float lamp = exp(-24.*length(local.xy-vec2(.043,.656)));
+      float vertical = .57+.17*sin(local.x*108.)+.26*frost;
+      outgoingLight = mix(outgoingLight,
+        (vec3(.012,.047,.052)+lamp*vec3(.121,.301,.284))*vertical,pane);
+    }
   `,
   counter: `
     if (local.y>.62) {
@@ -259,6 +324,22 @@ const finish = {
         .76*spot(q,ashtray_cigar.xz,vec2(.245,.215)) +
         .94*spot(q,uv_lamp.xz,vec2(.19,.22));
       if (foot.z>.001) ao += 1.48*spot(q,foot.xy,vec2(foot.z,foot.z*.79));
+      if (wrists.x > .0) {
+        ao += .978*spot(q,wrists.xy,vec2(.204,.414)) +
+              .946*spot(q,wrists.zw,vec2(.193,.323));
+        // Fine wear on the lacquer, revealed by the grazing light.
+        float scratch = sin(q.y*669.+5.7*sin(13.*q.x-q.y)+7.*diffuseColor.r);
+        float glint = pow(max(.0,scratch),14.);
+        float rough = fract(sin(dot(floor(q*581.),vec2(13.131,17.13)))*3465.);
+        float key = spot(q, vec2(-.34,-.24),vec2(.57,.89));
+        outgoingLight += vec3(.056,.047,.035)*key*(.28+.68*rough+.71*glint);
+        outgoingLight += vec3(.12,.017,.009)*spot(q, vec2(-1.3,.13),vec2(.28,.83))*
+          (.58+.42*sin(319.*q.y+4.*rough));
+      }
+      if (lettering<-.5) {
+        ao += 1.291*spot(q,vec2(-.875,.964),vec2(.273,.331));
+        ao += .791*spot(q,vec2(-.425,.54),vec2(.51,.468));
+      }
       float shade = spot(q,vec2(.02,.32),vec2(.78,.47));
       outgoingLight *= max(.017,1.-ao*1.38) * (1.-.37*shade);
       float venetian = smoothstep(-.94,-.49,sin(q.y*27.-q.x*7.));
@@ -272,11 +353,14 @@ function lightSurface(root, id, bulb, nodes) {
   root.traverse(node => {
     if (!node.isMesh) return
     const m = node.material = node.material.clone()
+    if (id === 'streetGlass') m.transparent = true
     m.customProgramCacheKey = () => 'pawnshop_' + id
     m.onBeforeCompile = shader => {
       shader.uniforms.bulb = bulb
       if (id === 'hand_closeup' || id === 'duplicate') shader.uniforms.slip = nodes.slip
-      if (id === 'door') shader.uniforms.lettering = nodes.lettering
+      if (id === 'streetGlass') shader.uniforms.rainTime = nodes.rainTime
+      if (id === 'rug') shader.uniforms.foot = nodes.foot
+      if (id === 'door' || id === 'rug' || id === 'counter') shader.uniforms.lettering = nodes.lettering
       if (id === 'window_rain' || id === 'marquee') {
         shader.uniforms.pawn = nodes.pawn
         shader.uniforms.gilding = nodes.gilding
@@ -285,6 +369,7 @@ function lightSurface(root, id, bulb, nodes) {
       }
       if (id === 'counter') {
         shader.uniforms.foot = nodes.foot
+        shader.uniforms.wrists = nodes.wrists
         for (const key of ['ledger','ashtray_cigar','desk_lamp','uv_lamp','telephone']) {
           shader.uniforms[key] = { value: nodes[key].position }
         }
@@ -295,6 +380,7 @@ function lightSurface(root, id, bulb, nodes) {
         uniform float bulb;
         uniform sampler2D slip, pawn, gilding;
         uniform float lettering, rainTime;
+        uniform vec4 wrists;
         uniform vec3 ledger, ashtray_cigar, desk_lamp, uv_lamp, telephone, foot;
         float spot(vec2 p, vec2 c, vec2 size) {
           vec2 d = (p-c)/size;
@@ -477,7 +563,8 @@ export class Pawnshop {
     place('window_rain',2.692,-1.246,-1.63,[3.51,3.97,1.86],quarter,'sideBay',street)
     place('window_rain',-4.72,-1.22,-3.88,[3.1,3.28,1.61],PI,'otherShop',street)
     place('ceiling_lamp',-.94,1.806,-4.641,[.68,1.91,.68],0,'fixture',street)
-    place('wall_panel',-3.96,1.121,-4.677,[1.77,.653,.46],PI-.31,'marquee',street)
+    place('window_rain',-1.622,2.066,-4.168,[1.578,1.58,1.27],PI,'upstairs',street)
+    place('wall_panel',-3.728,1.121,-4.664,[1.77,.653,.46],PI-.31,'marquee',street)
     interiors.traverse(n => {
       if (n.isMesh) n.receiveShadow = n.castShadow = true
     })
@@ -504,8 +591,11 @@ export class Pawnshop {
     nodes.slip = { value:this.receipts[0] }
     nodes.pawn = { value:typeOnGlass() }
     nodes.gilding = { value:goldLeaf() }
+    // Glass treatments: plain (0), dawn (-1), interior neon (1),
+    // the contract angle (2), and the street side of the door (3).
     nodes.lettering = { value:0 }
     nodes.rainTime = { value:0 }
+    nodes.wrists = { value:new T.Vector4() }
     nodes.foot = this.foot = { value:point(0,0,0) }
     const invisible = new T.MeshBasicMaterial({ colorWrite: false })
     this.mask.traverse(n => { if (n.isMesh) { n.material = invisible; n.renderOrder = -5 } })
@@ -531,6 +621,7 @@ export class Pawnshop {
     nodes.duplicate.visible = false
     nodes.lettering.value = 0
     nodes.foot.value.z = 0
+    nodes.wrists.value.x = 0
     this.hinge.rotation.y = 0
     this.nodes.crossing.visible = false
     this.bulb.value = uv ? 0 : 1
