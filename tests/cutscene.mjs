@@ -90,8 +90,16 @@ try {
 
   await page.click('[data-action=uv]')
   await page.locator('[data-clue=powder]').waitFor({ state: 'visible' })
-  await page.waitForTimeout(350)
+  await page.mouse.move(640, 390)
+  await page.mouse.wheel(0, -210)
+  await page.waitForTimeout(420)
   await shot('5-uv-appraisal', 'cutscene-5-uv-appraisal')
+
+  // Verify UV surface clue rotates cleanly with the 3D relic when flipped to the back engraving.
+  await page.keyboard.press('f')
+  await page.locator('[data-clue=serial]').waitFor({ state: 'visible' })
+  await page.waitForTimeout(300)
+  await shot('6-uv-flipped-serial')
 
   const recorded = await page.evaluate(() => window.__cameraStages)
   stages.push(...recorded)
@@ -104,6 +112,28 @@ try {
     `Unexpected cutscene order: ${JSON.stringify(recorded)}`)
   assert.deepEqual(errors, [])
   await context.close()
+
+  // 2. True Mobile Portrait (390x844 touch) framing & grounding check.
+  const mobContext = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ko-KR'
+  })
+  const mobPage = await mobContext.newPage()
+  const mobDiag = diagnostics(mobPage)
+  await mobPage.goto(base + '?lots=watch,jewel_box,chalice', { waitUntil: 'load' })
+  await mobPage.waitForSelector('#orientation')
+  await mobPage.click('[data-action=dismiss-guide]')
+  await mobPage.click('[data-action=start]')
+  await mobPage.waitForSelector('#game[data-phase=intro][aria-busy=false]')
+  await mobPage.waitForTimeout(1800)
+  await mobPage.screenshot({ path: `${capture}/mobile-portrait-counter.png` })
+  await mobPage.click('[data-action=approach]')
+  await mobPage.locator('[data-action=present]').evaluate(b => b.click())
+  await mobPage.waitForSelector('#game[data-phase=inspect]', { timeout: 20000 })
+  await mobPage.click('[data-action=uv]')
+  await mobPage.waitForTimeout(350)
+  await mobPage.screenshot({ path: `${capture}/mobile-portrait-uv-anchor.png` })
+  assert.deepEqual(mobDiag.errors, [])
+  await mobContext.close()
 
   // 2. Fallback check: if interior GLBs are unavailable (HTTP 204), procedural fallback still plays cleanly.
   const fbContext = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' })

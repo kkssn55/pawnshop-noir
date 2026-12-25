@@ -66,11 +66,11 @@ export class Counter {
     this.camera = this.rig.camera
     this.room = new T.Scene()
     this.room.environment = this.env
-    this.room.environmentIntensity = 0.42
-    this.room.add(new T.HemisphereLight(0xc2d6ff, 0x814932, 0.34))
-    this.key = light(this.room, 0xffc480, 2.15, 5, 5, 4)
-    light(this.room, 0x59deed, 2.4, -5, 3, -3)
-    light(this.room, 0xff622f, 1.35, 4, 3, -4)
+    this.room.environmentIntensity = 0.44
+    this.room.add(new T.HemisphereLight(0x9ee8dc, 0x7a462f, 0.42))
+    this.key = light(this.room, 0xffc682, 2.08, 4.6, 5.2, 4.2)
+    this.windowRim = light(this.room, 0x3cf0d0, 2.65, 2.2, 2.4, -6.4)
+    light(this.room, 0xff7a3d, 1.18, -4.8, 3.2, 2.4)
     this.desk = makeDesk(this.room)
     this.lamp = makeLamp(this.room)
     this.interior = makeInterior(this.room, this.desk, this.lamp)
@@ -78,16 +78,19 @@ export class Counter {
     this.evidence = new T.Scene()
     this.evidence.environment = this.env
     this.evidence.environmentIntensity = 1.48
-    this.evidence.add(new T.HemisphereLight(0xffebda, 0x916754, 0.53))
+    this.evidenceHemi = new T.HemisphereLight(0xffebda, 0x916754, 0.53)
+    this.evidence.add(this.evidenceHemi)
     this.itemKey = light(this.evidence, 0xffdd9f, 2.53, 3, 6, 5)
-    light(this.evidence, 0x94e1e6, 1.24, -4, 1, 1)
-    light(this.evidence, 0xffc877, 2.14, 3, 2, -5)
+    this.itemFill = light(this.evidence, 0x94e1e6, 1.24, -4, 1, 1)
+    this.itemRim = light(this.evidence, 0xffc877, 2.14, 3, 2, -5)
     this.focus = group(this.evidence)
     this.pivot = group(this.focus)
     this.version = 0
     this.marks = []
     this.baseHome = new T.Vector3()
     this.home = new T.Vector3()
+    this.localBoxCenter = new T.Vector3()
+    this.localBoxHalf = new T.Vector3(0.8, 0.8, 0.4)
     this.visitorBaseScale = 1
     this.ledgerFloor = -Infinity
     this.clearance = 0
@@ -182,7 +185,10 @@ export class Counter {
   showCase(index, current = cases[index]) {
     this.clear()
     this.interior.setSecret(false)
-    this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
+    this.itemScale = ({
+      ring: 0.78, watch: 0.86, lighter: 0.85, perfume: 0.89,
+      dagger: 0.92, mask: 0.94, camera: 0.95, chalice: 0.98, jewel_box: 0.98
+    })[current.model] || 0.94
     this.renderer.domElement.dataset.item = current.model
     return this.install([current.character, current.model], (visitor, item) => {
       this.addCustomer(index, visitor)
@@ -190,8 +196,35 @@ export class Counter {
       this.subject = model
       this.siteSpecs = testimony[current.model].sites
       this.marks = current.clues.map(c => makeMark(this.pivot, model, c, !!item))
-      const bottom = model.userData.bounds?.[1] ?? 0
-      this.clearance = Math.max(1.1, -bottom, ...this.marks.map(mark => mark.ink.position.length()))
+      const rawBox = new T.Box3()
+      if (model.userData.bounds) rawBox.setFromArray(model.userData.bounds)
+      else rawBox.setFromObject(model)
+      if (!rawBox.isEmpty()) {
+        rawBox.getCenter(this.localBoxCenter)
+        rawBox.getSize(this.localBoxHalf).multiplyScalar(0.5)
+      } else {
+        this.localBoxCenter.set(0, 0, 0)
+        this.localBoxHalf.set(0.8, 0.8, 0.4)
+      }
+      // Subsample actual mesh vertices in model space so curved round items (pocket watch, ring, chalice)
+      // touch the velvet cushion with their true rim rather than an overestimated bounding-box corner.
+      const samples = []
+      const vTmp = new T.Vector3()
+      model.updateMatrixWorld(true)
+      const invModel = model.matrixWorld.clone().invert()
+      model.traverse(node => {
+        const pos = node.isMesh && node.geometry?.getAttribute('position')
+        if (!pos) return
+        const mat = invModel.clone().multiply(node.matrixWorld)
+        const stride = Math.max(1, Math.floor(pos.count / 180))
+        for (let i = 0; i < pos.count; i += stride) {
+          vTmp.fromBufferAttribute(pos, i).applyMatrix4(mat).multiply(model.scale)
+          samples.push(vTmp.x, vTmp.y, vTmp.z)
+        }
+      })
+      this.hullPoints = samples.length >= 12 ? new Float32Array(samples) : null
+      const bottom = model.userData.bounds?.[1] ?? rawBox.min.y ?? 0
+      this.clearance = Math.max(1.05, -bottom, ...this.marks.map(mark => mark.ink.position.length()))
       this.pivot.add(model)
       if (!item && current.model === 'watch') {
         this.chain = makeChain()
@@ -257,7 +290,7 @@ export class Counter {
       }
       this.scale = scale ? externalScale(scale) : makeScale()
       if (scale?.userData.calibrated) this.pivot.rotation.x = 0.153
-      halo(this.focus, 0, scale ? -1.472 : -1.29, -0.9, 2.61, 0.48, 0x040304, 0.97)
+      halo(this.focus, 0, scale ? -1.44 : -1.27, -0.35, 2.45, 0.42, 0x040304, 0.92)
       this.updatePile = pile(this.scale.dish)
       this.panDetail = panDetail([scale, ...goods])
       this.pivot.add(this.scale.root)
@@ -282,12 +315,14 @@ export class Counter {
     this.desk.layout(w, y, center, factor, compact)
     this.lamp.layout(w, factor, compact)
     this.interior.layout(w, compact)
-    this.baseHome.set((compact ? -0.237 : -0.252) * w, y + 0.27, -1.48)
+    this.baseHome.set((compact ? -0.232 : -0.246) * w, compact ? 0.48 : -1.12, -1.48)
     this.home.copy(this.baseHome)
-    this.visitorBaseScale = factor * 1.041
+    this.visitorBaseScale = factor * 0.865
     const deskCenter = 0.085 + clamp((height - 555) / 270, 0, 1) * (w >= 6.5 ? 0.238 : 0.399)
-    this.itemHome = new T.Vector3(center, compact ? -deskCenter : -0.952, 0)
-    this.baseSize = compact ? Math.min(w * 0.276, clamp(1.038 + (height - 540) * 0.0015, 1.03, 1.32)) : Math.min(1.685, w * 0.105)
+    this.itemHome = new T.Vector3(center, compact ? -deskCenter : -0.92, 0)
+    this.baseSize = compact
+      ? Math.min(w * 0.235, clamp(0.88 + (height - 540) * 0.0012, 0.86, 1.12))
+      : Math.min(1.22, w * 0.076)
   }
 
   fitLedger(top) {
@@ -391,36 +426,71 @@ export class Counter {
     this.visitor.position.set(vx * depth, vy * depth, zVisitor)
     this.visitor.scale.setScalar(this.visitorBaseScale * depth)
     this.home.set(this.baseHome.x, this.baseHome.y, zVisitor)
-    this.key.color.set(0xffc480).lerp(violet, this.uv)
-    this.key.intensity = 2.42 - this.uv * 1.36
-    this.desk.update(this.uv, this.lift)
+    this.key.color.set(0xffc682).lerp(violet, this.uv)
+    this.key.intensity = 2.15 - this.uv * 1.25
+    this.windowRim.intensity = 2.65 - this.uv * 1.05
     this.lamp.update(t, this.uv)
     this.interior.update(this.camera, this.uv, t, this.economy && moving)
     if (this.scale) {
       this.panDetail(reducePan)
       this.scale.update(balance)
       this.updatePile(balance.goods, this.goods)
-      this.focus.position.set(this.compact ? 0 : this.w * 0.068, this.compact ? -0.36 : -0.09, 0)
-      this.focus.scale.setScalar(this.compact ? Math.min(this.w * 0.212, 1.33) : Math.min(this.w * 0.128, 1.69))
+      const scaleSize = this.compact ? Math.min(this.w * 0.198, 1.22) : Math.min(this.w * 0.112, 1.38)
+      const baseScaleY = this.interior.ready
+        ? this.interior.padTopY + 1.42 * scaleSize
+        : (this.compact ? -0.36 : -0.09)
+      this.focus.position.set(this.compact ? 0 : this.w * 0.068, baseScaleY, 0)
+      this.focus.scale.setScalar(scaleSize)
       const travel = (1 - reveal) ** 3
       this.focus.position.x += travel * (this.home.x * .7)
       this.focus.position.y += travel * 1.28 - Math.sin(reveal * Math.PI * 2) * .14
       this.focus.scale.multiplyScalar(1 - travel * .68)
       this.focus.rotation.y = -travel * .7
+      this.desk.update(this.uv, reveal, this.focus.position.x, scaleSize * 1.15)
     } else {
       this.chain?.update(this.pivot.quaternion)
-      this.focus.position.copy(this.itemHome)
-      this.focus.position.y += (this.zoom - 1) * 0.85 + (1 - this.lift) * 0.94
-      this.focus.position.x -= (1 - this.lift) * 1.29
-      this.focus.scale.setScalar(this.baseSize * this.itemScale * this.zoom * (0.48 + this.lift * 0.52))
+      const s = this.baseSize * this.itemScale * this.zoom * (0.48 + this.lift * 0.52)
+      this.focus.scale.setScalar(s)
+      this.pivot.updateMatrix()
+      const e = this.pivot.matrix.elements
+      const hx = Math.abs(e[0]) * this.localBoxHalf.x + Math.abs(e[4]) * this.localBoxHalf.y + Math.abs(e[8]) * this.localBoxHalf.z
+      let lowestLocalY
+      if (this.hullPoints) {
+        lowestLocalY = Infinity
+        const pts = this.hullPoints
+        for (let i = 0; i < pts.length; i += 3) {
+          const py = e[1] * pts[i] + e[5] * pts[i + 1] + e[9] * pts[i + 2]
+          if (py < lowestLocalY) lowestLocalY = py
+        }
+      } else {
+        const cy = e[1] * this.localBoxCenter.x + e[5] * this.localBoxCenter.y + e[9] * this.localBoxCenter.z
+        const hy = Math.abs(e[1]) * this.localBoxHalf.x + Math.abs(e[5]) * this.localBoxHalf.y + Math.abs(e[9]) * this.localBoxHalf.z
+        lowestLocalY = cy - hy
+      }
+      const restY = this.interior.ready
+        ? this.interior.padTopY - lowestLocalY * s - 0.024
+        : this.itemHome.y
+      const zoomLift = this.interior.ready ? 0 : (this.zoom - 1) * 0.68
+      this.focus.position.set(
+        this.itemHome.x - (1 - this.lift) * 1.29,
+        restY + zoomLift + (1 - this.lift) * 1.02,
+        0
+      )
       const minY = this.ledgerFloor + this.clearance * this.focus.scale.y
       this.focus.position.y = Math.max(this.focus.position.y, minY)
       this.focus.visible = this.lift > 0
+      const footprint = clamp(hx * s * 1.05, 0.62, 1.72)
+      this.desk.update(this.uv, this.lift, this.focus.position.x, footprint)
       if (test?.index >= 0) this.kit.place(this.sites[test.index].position, test.tool, test.result, test.progress)
     }
+    // True blacklight UV shift: dim warm diffuse lights so fluorescent surface decals pop crisply
     this.itemKey.color.set(0xffdfb6).lerp(uvLamp, this.uv)
-    this.itemKey.intensity = 2.53 - 0.66 * this.uv
-    this.evidence.environmentIntensity = 1.47 - 1.07 * this.uv
+    this.itemKey.intensity = 2.53 - 1.92 * this.uv
+    this.itemFill.intensity = 1.24 - 1.02 * this.uv
+    this.itemRim.color.set(0xffc877).lerp(uvLamp, this.uv)
+    this.itemRim.intensity = 2.14 - 1.66 * this.uv
+    this.evidenceHemi.intensity = 0.53 - 0.41 * this.uv
+    this.evidence.environmentIntensity = 1.47 - 1.25 * this.uv
     this.evidence.updateMatrixWorld(true)
     if (this.scale) {
       const pt = this.scale.dish.getWorldPosition(new T.Vector3()).project(this.camera)

@@ -6,7 +6,7 @@ import { projectInk } from './decal.js'
 function artwork(clue) {
   return painted(512, 512, ctx => {
     const rng = seeded(76)
-    const ink = clue.uv ? '#72ffda' : '#2a1006'
+    const ink = clue.uv ? '#5cffdf' : '#2a1006'
     const stroke = (path, width = 12, color = ink) => {
       ctx.lineWidth = width
       ctx.strokeStyle = color
@@ -18,8 +18,8 @@ function artwork(clue) {
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
     if (clue.uv) {
-      ctx.shadowColor = '#37ffdf'
-      ctx.shadowBlur = 24
+      ctx.shadowColor = '#19ffd8'
+      ctx.shadowBlur = 32
     }
     const art = clue.art || clue.id
     switch (art) {
@@ -30,13 +30,38 @@ function artwork(clue) {
       case 'brine':
       case 'spill':
         if (art === 'spill') ctx.fill(new Path2D('M100 367Q53 209 187 172T351 89Q498 221 342 309T100 367'))
-        for (let i = 0; i < 95; i++) {
-          const x = 60 + rng() * 370
-          const y = 284 - x * 0.44 + rng() * 137
+        if (clue.uv && art === 'powder') {
+          // Spread fluorescent safety-glass splinters & gunpowder streaks across the full decal patch
+          // so glowing traces extend well outside the center HTML clue marker onto the crystal & bezel.
+          stroke('M28 438 Q186 284 476 62 M64 478 Q256 322 486 154 M24 298 L412 38 M152 484 L482 268', 13, '#22ffd2')
+          stroke('M28 438 Q186 284 476 62 M64 478 Q256 322 486 154', 5, '#eafffb')
+          const shards = [
+            [72, 396, 36], [134, 342, 32], [366, 146, 38], [432, 98, 34],
+            [92, 268, 30], [398, 242, 34], [218, 424, 32], [298, 92, 30],
+            [184, 276, 28], [318, 206, 30]
+          ]
+          for (const [sx, sy, r] of shards) {
+            ctx.fillStyle = '#1fffd0d9'
+            ctx.beginPath()
+            ctx.moveTo(sx - r, sy + r * 0.42)
+            ctx.lineTo(sx - r * 0.18, sy - r)
+            ctx.lineTo(sx + r, sy - r * 0.28)
+            ctx.lineTo(sx + r * 0.36, sy + r * 0.92)
+            ctx.closePath()
+            ctx.fill()
+            ctx.strokeStyle = '#ebfffb'
+            ctx.lineWidth = 5
+            ctx.stroke()
+          }
+          ctx.fillStyle = '#e2fff9'
+        }
+        for (let i = 0; i < 115; i++) {
+          const x = (clue.uv ? 24 : 60) + rng() * (clue.uv ? 460 : 370)
+          const y = (clue.uv ? 430 - x * 0.72 : 284 - x * 0.44) + (rng() - 0.3) * (clue.uv ? 190 : 137)
           if (art === 'brine') ctx.fillRect(x, y, 25 * rng(), 21 * rng())
           else {
             ctx.beginPath()
-            ctx.arc(x, y, 2 + 17 * rng() ** 2, 0, TAU)
+            ctx.arc(x, Math.max(18, Math.min(494, y)), (clue.uv ? 5.5 : 2) + 20 * rng() ** 2, 0, TAU)
             ctx.fill()
           }
         }
@@ -97,7 +122,12 @@ function artwork(clue) {
       case 'serial':
         ctx.font = 'bold 233px monospace'
         ctx.fillText('Nº 17', 256, 258, 479)
-        stroke('M18 41 H490 V473 H18 Z', 9)
+        if (clue.uv) {
+          ctx.strokeStyle = '#e8fffb'
+          ctx.lineWidth = 5
+          ctx.strokeText('Nº 17', 256, 258, 479)
+        }
+        stroke('M18 41 H490 V473 H18 Z', 12)
         break
       case 'scratch':
       case 'lock':
@@ -127,8 +157,8 @@ function artwork(clue) {
       case 'vault': {
         const seal = clue.uv ? ink : '#f7cf7c'
         ctx.fillStyle = seal
-        ctx.shadowColor = '#381502'
-        ctx.shadowBlur = 15
+        ctx.shadowColor = clue.uv ? '#19ffd8' : '#381502'
+        ctx.shadowBlur = clue.uv ? 28 : 15
         stroke('M44 181 L25 58 L146 138 L148 38 L215 118 L256 18 L298 118 L366 38 L366 138 L488 58 L468 181 Z', 17, seal)
         stroke('M67 219 H446 M142 469 H370', 14, seal)
         ctx.font = 'bold 221px serif'
@@ -173,14 +203,28 @@ export function makeMark(parent, model, clue, external) {
   const texture = artwork(clue)
   const mat = unlit(0xffffff, {
     map: texture, transparent: true, depthWrite: false, polygonOffset: true,
-    polygonOffsetFactor: -2, polygonOffsetUnits: -1
+    polygonOffsetFactor: -4, polygonOffsetUnits: -4
   })
   const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
   const projected = surface && projectInk(surface, point, rotation, size)
   const object = mesh(parent, projected || new T.PlaneGeometry(...size), mat, ...point.toArray())
   object.quaternion.copy(rotation)
-  const glow = clue.uv ? halo(object, 0, 0, -0.002, size[0] * 1.85, size[1] * 1.85,
-    ['blood', 'sign'].includes(clue.art || clue.id) ? 0xff286c : 0x31ffdf, 0.39, true) : null
+  object.renderOrder = 2
+  const crimson = ['blood', 'sign', 'makeup'].includes(clue.art || clue.id)
+  const glowColor = crimson ? 0xff2c74 : 0x2cffdf
+  // Co-registered curved surface bloom mesh shares the exact projected BufferGeometry so the
+  // fluorescent emission follows every 3D curve as the item rotates or moves without drift.
+  const bloom = clue.uv ? new T.Mesh(object.geometry, unlit(glowColor, {
+    map: texture, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5
+  })) : null
+  if (bloom) {
+    bloom.position.z = 0.0007
+    bloom.renderOrder = 3
+    object.add(bloom)
+  }
+  const glow = clue.uv ? halo(object, 0, 0, -0.001, size[0] * 2.1, size[1] * 2.1,
+    glowColor, 0.52, true) : null
   if (glow) glow.renderOrder = 1
 
   const outward = new T.Vector3(), position = new T.Vector3()
@@ -191,7 +235,8 @@ export function makeMark(parent, model, clue, external) {
       const facing = outward.z
       mat.opacity = clue.uv ? uv : 1
       object.visible = facing > 0.035 && mat.opacity > 0.01
-      if (glow) glow.material.opacity = uv * (0.29 + 0.082 * Math.sin(time * 3))
+      if (bloom) bloom.material.opacity = uv * (0.78 + 0.14 * Math.sin(time * 3.2))
+      if (glow) glow.material.opacity = uv * (0.44 + 0.10 * Math.sin(time * 3))
       if (facing < 0.67 || mat.opacity < 0.78) return null
       object.getWorldPosition(position).project(camera)
       return { x: (position.x + 1) / 2, y: (1 - position.y) / 2, facing }

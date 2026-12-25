@@ -58,16 +58,16 @@ export class CameraRig {
     const c = this.compact
     const first = this.caseIndex === 0
     const entrance = c
-      ? makePose(first ? 1.35 : 0.6, first ? 1.85 : 1.05, first ? 28.4 : 19.8, 0.05, -0.75, -2.0, first ? 47 : 39)
-      : makePose(first ? 3.15 : 1.45, first ? 1.95 : 0.9, first ? 31.8 : 20.8, 0.15, -1.25, -2.0, first ? 51 : 40)
+      ? makePose(first ? 0.95 : 0.45, first ? 1.95 : 1.25, first ? 26.8 : 19.4, -0.05, 0.35, -1.8, first ? 46 : 39)
+      : makePose(first ? 2.15 : 1.15, first ? 1.55 : 0.85, first ? 26.2 : 19.6, -0.15, -0.45, -2.2, first ? 45 : 38.5)
     const counter = c
-      ? makePose(-0.16, 0.44, 13.75, -0.12, 0.14, -0.85, 33.8)
-      : makePose(-0.56, 0.24, 12.95, -0.58, -0.42, -1.05, 33.2)
+      ? makePose(-0.12, 1.15, 14.45, -0.08, 0.62, -1.0, 36.2)
+      : makePose(-0.42, 0.46, 14.05, -0.36, -0.18, -1.15, 35.2)
     const hx = itemHome?.x ?? 0
-    const hy = itemHome?.y ?? (c ? -0.25 : -0.952)
+    const hy = itemHome?.y ?? (c ? 0.42 : -0.92)
     const zoom = c
-      ? makePose(hx + 0.08, hy + 0.34, 11.15, hx, hy - 0.04, 0, 29.2)
-      : makePose(hx + 0.16, hy + 0.42, 10.15, hx, hy - 0.06, 0, 27.8)
+      ? makePose(hx + 0.06, hy + 1.08, 12.65, hx, hy + 0.42, -0.18, 34.4)
+      : makePose(hx + 0.16, 0.58, 12.45, hx + 0.02, hy + 0.66, -0.22, 34.6)
     return { entrance, counter, zoom, anchor: this.anchor }
   }
 

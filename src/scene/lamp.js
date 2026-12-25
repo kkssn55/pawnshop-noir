@@ -90,12 +90,13 @@ export function makeLamp(parent) {
   const core = new T.Color(0xfff4bf)
   const blue = new T.Color(0xe1d6ff)
   let hdMode = false
+  let counterTop = -2.0
   let lastLayout = [16, 1, false]
   const applyLayout = () => {
     const [w, factor, compact] = lastLayout
     body.visible = !hdMode
     if (hdMode) {
-      lamp.position.set(compact ? w * 0.34 : 3.95, compact ? 1.15 : 0.65, 0.35)
+      lamp.position.set(compact ? w * 0.34 : 3.65, counterTop + 2.35, -0.15)
       lamp.scale.setScalar(factor * (compact ? 0.55 : 0.82))
     } else {
       lamp.position.set(w * (compact ? 0.37 : 0.309), compact ? 1.63 : 2.13, 3.2)
@@ -103,8 +104,9 @@ export function makeLamp(parent) {
     }
   }
   return {
-    setHD(active) {
+    setHD(active, topY = -2.0) {
       hdMode = active
+      counterTop = topY
       applyLayout()
     },
     layout(w, factor, compact) {

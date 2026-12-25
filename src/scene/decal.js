@@ -32,7 +32,7 @@ export function projectInk(mesh, point, rotation, [width, height]) {
   const positions = [], uvs = []
   function push(index) {
     const x = coords[index], y = coords[index + 1]
-    positions.push(x, y, coords[index + 2] + 0.001)
+    positions.push(x, y, coords[index + 2] + 0.0028)
     uvs.push(0.5 + x / width, 0.5 + y / height)
   }
   for (let i = 0; i < triangles.length; i += 3) {

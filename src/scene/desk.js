@@ -153,33 +153,53 @@ export function makeDesk(parent) {
 
   const pool = new T.PointLight(0xffbf69, 26, 12, 2)
   desk.add(pool)
+  // Raised mahogany & dark-emerald velvet appraisal plinth cushion for crisp relic grounding in HD mode
+  const plinth = group(desk)
+  box(plinth, surface(0x2a160e, 0.52, 0.06), 0, 0.055, 0, 2.75, 0.09, 1.85, 0.03)
+  box(plinth, metal(0xb88c46, 0.28), 0, 0.098, 0, 2.58, 0.025, 1.68)
+  box(plinth, surface(0x112b26, 0.92, 0.02), 0, 0.122, 0, 2.46, 0.042, 1.56, 0.02)
+  // Low velvet jeweler's bolster bar at the back of the cushion cradling angled watches & relics
+  box(plinth, surface(0x15352f, 0.94, 0.01), 0, 0.165, -0.24, 1.48, 0.065, 0.24, 0.025)
+  box(plinth, metal(0xc29349, 0.3), 0, 0.155, -0.37, 1.54, 0.04, 0.04)
+  plinth.visible = false
+
   const shadowPad = halo(desk, 0, 0.105, 5.12, 4.1, 2.7, 0x080402, 0.93)
   shadowPad.rotation.x = -Math.PI / 2
+  const contactCore = halo(desk, 0, 0.148, 0.0, 2.05, 1.25, 0x020100, 0.98)
+  contactCore.rotation.x = -Math.PI / 2
+  contactCore.visible = false
   const reflection = halo(desk, 0, 0.112, 4.65, 5.6, 5, 0xffb43d, 0.23, true)
   reflection.rotation.x = -Math.PI / 2
   const uvColor = new T.Color(0x8950ff)
   const warm = new T.Color(0xffbe64)
   let hdMode = false
   let lastLayout = [16, -0.853, 0, 1, false]
-  let counterTop = -2.28
+  let counterTop = -2.0
   const applyLayout = () => {
     const [w, y, x, factor, compact] = lastLayout
     if (hdMode) {
       desk.rotation.x = 0
       desk.position.set(0, counterTop, 0)
       counter.visible = rail.visible = trim.visible = clutter.visible = bell.visible = false
-      pad.position.set(x, 0.035, compact ? 0.42 : 0.22)
-      const px = clamp(w * (compact ? 0.048 : 0.028), 0.34, 0.54)
-      pad.scale.set(px, 0.65, compact ? 0.24 : 0.22)
-      pool.position.set(x + 0.9, 4.1, 2.4)
-      reflection.position.set(x, 0.09, compact ? 0.45 : 0.25)
-      shadowPad.position.set(x, 0.082, compact ? 0.48 : 0.26)
-      shadowPad.scale.setScalar(factor * 0.76)
-      reflection.scale.setScalar(factor * 0.72)
+      plinth.visible = contactCore.visible = true
+      const zPad = 0.0
+      pad.position.set(x, 0.032, zPad)
+      const px = clamp(w * (compact ? 0.052 : 0.031), 0.36, 0.56)
+      pad.scale.set(px, 0.65, compact ? 0.23 : 0.22)
+      plinth.position.set(x, 0, zPad)
+      plinth.scale.set(compact ? 0.82 : 1.0, 1, compact ? 0.84 : 1.0)
+      pool.position.set(x + 0.85, 3.85, 2.25)
+      reflection.position.set(x, 0.147, zPad + 0.04)
+      shadowPad.position.set(x, 0.146, zPad + 0.02)
+      contactCore.position.set(x, 0.149, zPad + 0.04)
+      shadowPad.scale.set(factor * 0.68, factor * 0.48, 1)
+      contactCore.scale.set(factor * 0.96, factor * 0.74, 1)
+      reflection.scale.setScalar(factor * 0.64)
     } else {
       desk.rotation.x = 0.38
       desk.position.set(0, y - 0.35, -1.2)
       counter.visible = rail.visible = trim.visible = clutter.visible = bell.visible = true
+      plinth.visible = contactCore.visible = false
       counter.scale.x = rail.scale.x = trim.scale.x = w * 1.32
       pad.position.set(x, 0.056, compact ? 5.8 : 5.62)
       pad.scale.set(Math.min(1.14, w * (compact ? 0.112 : 0.057)), 1, 1)
@@ -198,7 +218,7 @@ export function makeDesk(parent) {
     }
   }
   return {
-    setHD(active, topY = -2.28) {
+    setHD(active, topY = -2.0) {
       hdMode = active
       counterTop = topY
       applyLayout()
@@ -207,11 +227,22 @@ export function makeDesk(parent) {
       lastLayout = [w, y, x, factor, compact]
       applyLayout()
     },
-    update(uv, lift) {
+    update(uv, lift, contactX, footprint = 1) {
       pool.color.copy(warm).lerp(uvColor, uv)
-      pool.intensity = (hdMode ? 22 : 26) - uv * 10
+      pool.intensity = (hdMode ? 20 : 26) - uv * 12
       reflection.material.color.copy(pool.color)
-      shadowPad.material.opacity = 0.95 - lift * 0.34
+      if (hdMode) {
+        if (contactX !== undefined) {
+          contactCore.position.x = contactX
+          shadowPad.position.x = contactX
+        }
+        const spread = (0.72 + (1 - lift) * 0.55) * footprint
+        contactCore.scale.set(spread * 0.95, spread * 0.72, 1)
+        contactCore.material.opacity = (0.22 + lift * 0.74) * (1 - uv * 0.12)
+        shadowPad.material.opacity = 0.38 + lift * 0.48
+      } else {
+        shadowPad.material.opacity = 0.95 - lift * 0.34
+      }
     }
   }
 }
