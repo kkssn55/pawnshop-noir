@@ -26,7 +26,7 @@ test('the home screen manifest and all three app icons are served', async t => {
 test('the local server streams all four films and supports iOS byte-range probes', async t => {
   const films = JSON.parse(await readFile('src/movies.json', 'utf8'))
   assert.deepEqual(films, {
-    clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked', teaser: 'teaser-scales'
+    clean: 'ending-clean-exit', hook: 'ending-on-the-hook', ledger: 'ending-clean-exit', marked: 'ending-marked', teaser: 'teaser-scales'
   })
   const server = serve().listen(0, '127.0.0.1')
   t.after(() => server.close())

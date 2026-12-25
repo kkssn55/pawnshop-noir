@@ -8,6 +8,11 @@
     { "in": 5.2, "out": 9.2, "ko": "열쇠는 내 손에 있다.", "en": "The keys are mine." },
     { "in": 12.0, "out": 14.8, "ko": "이번엔 내가 값을 부를 차례다.", "en": "This time I name the price." }
   ],
+  "ledger": [
+    { "in": 0.5, "out": 4.4, "ko": "빚은 다 갚았다. 장부엔 거짓이 한 줄도 없다.", "en": "The debt is paid. Not one lie in the ledger." },
+    { "in": 5.2, "out": 9.2, "ko": "세 사람의 진짜 사연이 적혔다.", "en": "Three true stories, written down." },
+    { "in": 12.0, "out": 14.8, "ko": "이 골목에서 가장 정직한 저울이다.", "en": "The most honest scale in the district." }
+  ],
   "hook": [
     { "in": 1.5, "out": 3.6, "by": "boss", "ko": "여기 왜 불려왔는지 알겠지?", "en": "You know why you're here, don't you?" },
     { "in": 5.1, "out": 7.6, "by": "boss", "ko": "이 세상 모든 것엔 값이 있다.", "en": "Everything in this life has a price." },

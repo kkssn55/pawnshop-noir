@@ -326,6 +326,7 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   color: #f9dc9d; text-shadow: 0 2px 24px #b9862b42;
 }
 #ending[data-ending="marked"] h2 { color: #f4a68b }
+#ending[data-ending="ledger"] h2 { color: #bff3d8; text-shadow: 0 2px 24px #4fbf9a52 }
 .ending-content p { font: 600 1.16em/1.94 var(--serif); color: #e3d6bc; text-wrap: pretty; max-width: 29em; margin: 0 auto }
 .totals { display: flex; align-items: center; justify-content: center; gap: .72em; margin: 1.37em auto; color: var(--gold); font: 600 1.08em/1.3 var(--display) }
 .totals .divider { height: 1.27em }
@@ -1361,3 +1362,4 @@ html[lang="en"] #cinema p:not(:has(b)) { font-style: italic }
   #cinema .film-sub b { display: block; margin: 0 0 .1em; font-size: .86em }
   #cinema .film-sub b::after { content: none }
 }
+.resume { color: var(--gold); font: 600 .95em/1.6 var(--display); letter-spacing: .04em; margin: .8em 0 0 }

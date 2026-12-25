@@ -24,6 +24,38 @@ const terms = {
   vito: { prices: [640, 420, 260], damage: 180, resale: 750, part: 750, low: 125, odds: 32 }
 }
 
+// How each deal reads to the visitors who come after it. Slot 0 is the first
+// visitor, slot 1 the second, slot 2 the last. Honest deals build trust,
+// ruthless ones spread through the district. Anything else stays neutral.
+const STANCE = [
+  { buy: 'honest', cut: 'honest', refuse: 'ruthless', bluff: 'ruthless' },
+  { buy: 'neutral', cut: 'ruthless', refuse: 'honest', tip: 'honest', bluff: 'ruthless' },
+  { confront: 'honest', expose: 'honest', blind: 'ruthless', contract: 'ruthless', bluff: 'ruthless' }
+]
+export const WITNESS_FEE = 60
+export const RUTHLESS_SURCHARGE = 120
+export const GOODWILL_TIME = 8
+export const SAVE_VERSION = 1
+
+// What the second and third visitor have heard about the counter. The text
+// depends on the deals made so far, the first of two diamonds.
+const echoes = {
+  1: {
+    honest: line('루카가 그러더군. 여기선 값을 제대로 쳐준다고. 그래서 왔어.',
+      'Luca said this counter pays a fair price. That’s why I came.'),
+    ruthless: line('루카를 문전박대했다며? 나한텐 그러지 마.',
+      'I heard you turned Luca away. Don’t try that on me.')
+  },
+  2: {
+    honest: line('마라와 루카가 네 얘기를 하더군. 정직한 전당포가 있다고. 그러니 이번엔 나도 정직하게 가지.',
+      'Mara and Luca talk about you. The honest pawnbroker. So tonight I’ll be honest too.'),
+    mixed: line('골목마다 소문이 달라. 정직하다는 놈도, 칼날 같다는 놈도 있어. 어느 쪽인지 오늘 밤 보지.',
+      'Every alley tells it differently. Honest, they say. Ruthless, they say. Tonight I see which.'),
+    ruthless: line('후려치고 내쫓는 전당포라는 소문이 내 귀까지 왔어. 이 가게 문 닫게 만드는 건 어렵지 않지.',
+      'Word is you squeeze people and throw them out. Closing this shop would not be hard.')
+  }
+}
+
 export function initialLanguage(locale) {
   return /^ko/i.test(locale || '') ? 'ko' : 'en'
 }
@@ -47,7 +79,7 @@ export class Session {
   get file() { return testimony[this.current.model] }
   get voice() { return reactions[this.current.character] }
   get complete() { return this.found.size === this.current.clues.length }
-  get limit() { return INSPECTION_TIME }
+  get limit() { return INSPECTION_TIME + this.goodwill * GOODWILL_TIME }
   get multiplier() { return this.streak > 2 ? 2 : this.streak === 2 ? 1.5 : 1 }
   get comboReward() {
     if (this.streak < 2 || !this.chain || this.patience < BONUS_THRESHOLD || this.bonus) return 0
@@ -58,6 +90,23 @@ export class Session {
   get authentic() { return this.found.has(this.file.original.id) }
   get canBluff() { return this.authentic && !this.damage && !this.rushed }
   get value() { return this.terms.resale - this.damage }
+  get stances() { return this.history.map((h, i) => STANCE[i]?.[h.choice.id] ?? 'neutral') }
+  get honesty() { return this.stances.filter(x => x === 'honest').length }
+  get ruthless() { return this.stances.filter(x => x === 'ruthless').length }
+  // Trust earned from earlier visitors: extra hands-on time, extra fee for a confrontation.
+  get goodwill() { return this.index ? clamp(this.honesty - this.ruthless, -1, 1) : 0 }
+  get allies() { return this.honesty }
+  get informant() { return this.history.some(h => h.choice.id === 'tip') }
+  get surcharge() { return this.index === 2 && this.ruthless >= 2 ? RUTHLESS_SURCHARGE : 0 }
+  get echo() {
+    const table = echoes[this.index]
+    if (!table || !this.history.length) return null
+    if (this.index === 1) return table[this.stances[0] === 'honest' ? 'honest' : 'ruthless']
+    return table[this.honesty === 2 ? 'honest' : this.ruthless === 2 ? 'ruthless' : 'mixed']
+  }
+  get cluesComplete() { return this.history.length === this.lineup.length &&
+    this.history.every((h, i) => h.found.length === this.lineup[i].clues.length) }
+  get truthful() { return this.honesty === this.lineup.length && this.cluesComplete && !this.exposed }
   get detections() { return this.exposed + Number(this.scaleResult === 'caught') }
   get discoveries() { return this.history.reduce((n, h) => n + h.found.length + h.tests.length, 0) }
   get bluffChance() {
@@ -75,6 +124,22 @@ export class Session {
 
   get choices() {
     const options = this.current.options.filter(c => c.id !== 'cut' || (this.proof && !this.rushed))
+    if (this.index === 1 && this.stances[0] === 'honest' && this.proof && !this.rushed) {
+      options.push({
+        id: 'tip', title: line('루카의 소개로 눈감아 주고 제보 받기', 'Spare her on Luca’s word for a tip'),
+        cost: 0, income: 135, rep: 1,
+        reply: line('루카 빚은 이걸로 갚지. 자정에 비토가 올 거야 — 이 쪽지부터 봐 둬.',
+          'That squares my debt to Luca. Vito comes at midnight—read this slip before he does.')
+      })
+    }
+    if (this.index === 2 && this.honesty === 2 && this.proof && !this.rushed && this.rep >= 3) {
+      options.push({
+        id: 'expose', title: line('두 증인과 물증으로 장부 압박', 'Press him with two witnesses and proof'),
+        cost: 0, income: 210, rep: 1,
+        reply: line('루카에 마라까지 입을 열었다고? 좋아, 오늘 밤 장부는 자네가 덮어.',
+          'Luca and Mara both talked? Fine. Tonight you close the ledger.')
+      })
+    }
     if (this.canBluff) options.push({
       id: 'bluff', title: line('진품을 가짜로 몰기', 'Bluff lowball'),
       cost: this.terms.low, income: this.terms.part, rep: 0, reply: this.voice.bluff
@@ -98,11 +163,13 @@ export class Session {
     this.lastCall = this.lastTest = this.challengeIndex = null
     this.phase = 'intro'
     this.topic = this.current
-    this.line = this.current.entrance
+    this.line = this.echo ? line(this.echo.ko + ' ' + this.current.entrance.ko, this.echo.en + ' ' + this.current.entrance.en) : this.current.entrance
     this.question = null
     this.patience = this.limit
     this.idle = this.fees = this.streak = this.chain = this.round = 0
-    this.rushed = this.witness = this.departing = this.eventSeen = false
+    const tipped = this.index === 2 && this.informant
+    this.rushed = this.departing = false
+    this.witness = this.eventSeen = tipped
     this.incident = this.argumentsWon = 0
     this.lastFind = this.answer = null
   }
@@ -282,10 +349,12 @@ export class Session {
   // owner lends exactly the missing amount when the contract is signed.
   quote(choice, caught = false) {
     const { id } = choice
-    const noBounty = (id === 'confront' || id === 'refuse') && !this.proof
-    const unpaid = id === 'confront' && (this.rep < 3 || this.rushed)
-    const income = caught || noBounty || unpaid ? 0 : choice.income
-    const cost = caught ? 0 : id === 'cut' || id === 'blind' ? this.price : choice.cost
+    const accusation = id === 'confront' || id === 'expose'
+    const noBounty = (accusation || id === 'refuse') && !this.proof
+    const unpaid = accusation && (this.rep < 3 || this.rushed)
+    const witnesses = accusation ? WITNESS_FEE * this.allies : 0
+    const income = caught || noBounty || unpaid ? 0 : choice.income + witnesses
+    const cost = caught ? 0 : id === 'cut' ? this.price : id === 'blind' ? this.price + this.surcharge : choice.cost
     const proceeds = income + this.fees - cost - this.damage
     const advance = id === 'contract' ? Math.max(0, DEBT - this.cash - proceeds) : 0
     const net = proceeds + advance
@@ -307,9 +376,10 @@ export class Session {
     const change = caught ? -2 : unsupported ? 0 : choice.rep
     this.rep = clamp(this.rep + change, 0, 5)
     if (this.index === this.lineup.length - 1) {
-      const failed = id === 'confront' && !this.proof
+      const accusation = id === 'confront' || id === 'expose'
+      const failed = accusation && !this.proof
       if (this.cash < DEBT || failed || this.exposed >= 2) this.settlement = 'marked'
-      else if (this.hostility || id === 'contract' || id === 'blind' || (id === 'confront' && !quote.income)) this.settlement = 'hook'
+      else if (this.hostility || id === 'contract' || id === 'blind' || (accusation && !quote.income)) this.settlement = 'hook'
       else this.settlement = 'clean'
       if (failed) this.rep = 0
       if (this.settlement === 'clean') this.rep = Math.min(this.rep + 1, 5)
@@ -348,12 +418,48 @@ export class Session {
   leaveSecret(result) {
     if (this.phase !== 'secret') return false
     this.scaleResult = result
-    this.ending = this.settlement
+    this.ending = this.settlement === 'clean' && result === 'won' && this.truthful ? 'ledger' : this.settlement
     if (result === 'caught') {
       this.rep = Math.max(0, this.rep - 1)
       this.ending = 'marked'
     }
     this.phase = 'ending'
+    return true
+  }
+
+  // Progress is kept between customers. A save made before this version has
+  // no stances, flags or version; every missing value falls back to safe defaults.
+  toJSON() {
+    const nextIndex = clamp(this.history.length || this.index, 0, this.lineup.length - 1)
+    return {
+      v: SAVE_VERSION, lots: this.lineup.map(c => c.model), index: nextIndex, cash: this.cash, rep: this.rep,
+      exposed: this.exposed, hostility: this.hostility,
+      history: this.history.map(h => ({ ...h, choice: { id: h.choice.id } }))
+    }
+  }
+
+  restore(data) {
+    const count = this.lineup.length
+    const ok = data && typeof data === 'object' && Array.isArray(data.lots) && data.lots.length === count &&
+      data.lots.every((m, i) => m === this.lineup[i].model)
+    if (!ok) return false
+    const number = (x, fallback) => Number.isFinite(x) ? x : fallback
+    const legacyNoHistory = data.v === undefined && data.history === undefined
+    const target = clamp(Math.floor(number(data.index, Array.isArray(data.history) ? data.history.length : 0)), 0, count - 1)
+    const history = legacyNoHistory
+      ? Array.from({ length: target }, (_, i) => ({ choice: { id: 'legacy' }, model: this.lineup[i].model, found: [], tests: [], net: 0 }))
+      : Array.isArray(data.history) ? data.history.filter(h => h && h.choice && typeof h.choice.id === 'string' &&
+        Array.isArray(h.found) && Array.isArray(h.tests)).slice(0, count - 1) : []
+    this.index = target
+    if (history.length !== this.index) return this.index = 0, false
+    this.history = history
+    this.cash = number(data.cash, START_CASH)
+    this.rep = clamp(number(data.rep, START_REP), 0, 5)
+    this.exposed = Math.max(0, number(data.exposed, 0))
+    this.hostility = Math.max(0, number(data.hostility, 0))
+    this.settlement = this.ending = this.scaleResult = null
+    this.prepare()
+    this.phase = 'opening'
     return true
   }
 }

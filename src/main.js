@@ -28,7 +28,7 @@ class Game {
     this.lastClock = this.lastFrame = now()
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
-    this.restart()
+    this.restart(true)
     this.display.sync()
     if (this.display.mobile && !preference('play-guide')) {
       this.hud.playGuide(this.display.ios, this.display.installed)
@@ -134,7 +134,23 @@ class Game {
     this.action('close')
   }
 
-  restart() {
+  // Progress between customers, saved as plain JSON. A damaged or outdated
+  // save is ignored and the shift simply starts from the beginning.
+  saved() {
+    try {
+      return JSON.parse(preference('save') || 'null')
+    } catch {
+      return null
+    }
+  }
+
+  save() {
+    const s = this.session
+    const active = s.history.length > 0 && s.history.length < s.lineup.length && !s.settlement
+    preference('save', active ? JSON.stringify(s) : '')
+  }
+
+  restart(resume = false) {
     // Draw every refresh up to 100 Hz. Faster screens skip evenly, so 120 Hz
     // gets 60 frames. The limit has to stay clear of any refresh interval.
     this.spacing = 0.0092
@@ -145,8 +161,11 @@ class Game {
     this.hud.loading(false)
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
     const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
-    this.session = new Session(drawCases(previous, preset))
-    this.prepareVisit(0)
+    const saved = resume ? this.saved() : null
+    const wanted = preset.some(Boolean) ? preset : saved?.lots || []
+    this.session = new Session(drawCases(previous, wanted))
+    if (!(saved && this.session.restore(saved))) preference('save', '')
+    this.prepareVisit(this.session.index)
     this.hud.close()
     this.hud.setLight(false)
     this.hud.tip.hidden = true
@@ -312,6 +331,7 @@ class Game {
   leaveSecret() {
     this.cancelDrag()
     if (!this.balance || !this.session.leaveSecret(this.balance.status)) return
+    preference('save', '')
     this.hud.close()
     this.balance = null
     this.cinema.play(this.session.ending, () => {
@@ -510,7 +530,7 @@ class Game {
         this.lastClock = this.lastFrame = now()
         return
       case 'confirm-restart': hud.confirmRestart(); return
-      case 'restart': this.restart(); return
+      case 'restart': preference('save', ''); this.restart(); return
       case 'farewell':
         s.farewell()
         hud.speak(s)
@@ -520,6 +540,7 @@ class Game {
       case 'next':
         if (s.phase !== 'receipt') return
         s.next()
+        this.save()
         if (s.phase === 'handoff') this.cinema.play('teaser', () => this.openSecret())
         else this.begin()
         return
@@ -544,6 +565,7 @@ class Game {
         return
       case 'ultimatum':
         s.ultimatum()
+        this.save()
         hud.close()
         hud.urgent(false)
         hud.game.dataset.phase = s.phase
@@ -568,6 +590,7 @@ class Game {
         return
       case 'settle': {
         if (!s.settle(data.choice)) return
+        this.save()
         if (s.settlement) prepareModels(['boss', 'scale', ...GOODS])
         else this.prepareVisit(s.index + 1)
         hud.close()

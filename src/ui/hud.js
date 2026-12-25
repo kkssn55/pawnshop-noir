@@ -83,7 +83,7 @@ export class HUD {
     $('incident').hidden = true
     this.urgent(false)
     if (opening) {
-      this.openScene()
+      this.openScene(session)
       return
     }
     if (isEnd) {
@@ -147,7 +147,7 @@ export class HUD {
     this.opening.querySelector('.install-guide')?.remove()
   }
 
-  openScene() {
+  openScene(session) {
     const l = this.pick
     this.opening.innerHTML = `<div class="title-block">
       <div class="chapter"><span></span><img src="./assets/emblem.svg" alt=""><span></span></div>
@@ -155,7 +155,9 @@ export class HUD {
       <div class="chapter-name">Chapter Zero</div>
       <p>${l('비 내리는 뒷골목. 자정까지 갚을 빚은 <b>$1,500</b>.<br>서랍 속 <b>$1,200</b>과 주인이 맡긴 전당포 열쇠.<br>오늘 밤, 마피아의 거짓말에 값을 매긴다.<br>서랍 맨 아래엔 손대지 말라던 저울이 있다.',
         'Rain in the alley. I owe <b>$1,500</b> by midnight.<br>In the drawer, <b>$1,200</b> and the pawnshop keys.<br>Tonight I put a price on the mob’s lies.<br>Under the cash, a scale I was told never to touch.')}</p>
-      ${primary('start', l('카운터에 앉기', 'Begin shift'))}
+      ${session?.index ? `<p class="resume">${l(`이어하기 · 손님 ${session.index + 1} / ${session.lineup.length} · ${money(session.cash)} · 평판 ${session.rep}`, `Resume · visitor ${session.index + 1} of ${session.lineup.length} · ${money(session.cash)} · reputation ${session.rep}`)}</p>` : ''}
+      ${primary('start', session?.index ? l('이어서 앉기', 'Resume shift') : l('카운터에 앉기', 'Begin shift'))}
+      ${session?.index ? `<button class="text-btn" data-action="restart">${l('처음부터 다시', 'Start over')}</button>` : ''}
       <div class="prologue">${icon('balance')}${l('《사기꾼의 저울》 프롤로그', 'A prologue to Scales of the Swindler')}</div>
     </div>`
   }
@@ -171,7 +173,7 @@ export class HUD {
     if (s.phase === 'intro') {
       actions = s.question === null ? `<div class="approach">${c.questions.map(([q], i) =>
         `<button class="secondary" data-action="approach" data-index="${i}">${icon('bubble')}${t(q)}${icon('chevron')}</button>`).join('')}</div>`
-        : `<div class="present">${primary('present', l('감정 시작', 'Begin inspection') + ' · 60s', 'time')}
+        : `<div class="present">${primary('present', l('감정 시작', 'Begin inspection') + ' · ' + s.limit + 's', 'time')}
           <small>${l('반짝임을 조사한 뒤, 거짓말을 눌러 증거를 들이미세요. 단서 없이도 협상할 수 있습니다.',
             'Tap glints, then tap a lie and match it to evidence. You can negotiate without clues.')}</small></div>`
     }
@@ -465,6 +467,9 @@ export class HUD {
       ${totals(s)}
       <div class="fee-line">${l('수당', 'Fees')} <b>+${money(s.fees)}</b>
         ${s.damage ? ` · ${l('손상', 'Damage')} −${money(s.damage)}` : ''}
+        ${s.index === 2 && s.allies ? ` · ${l('우군 증언', 'Allies')} +${money(s.allies * 60)}` : ''}
+        ${s.surcharge ? ` · ${l('악명 할증', 'Notoriety')} +${money(s.surcharge)}` : ''}
+        ${s.index === 2 && s.informant ? ` · ${l('마라의 제보', 'Mara’s tip')}` : ''}
         · ${l('보스 적대도', 'Hostility')} ${s.hostility}</div>
       <div class="options">${options}</div>
       ${opportunity ? `<small class="opportunity">${opportunity}</small>` : ''}
