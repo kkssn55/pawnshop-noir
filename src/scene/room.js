@@ -3,6 +3,8 @@ import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
 import { faded, repaint, watch } from './pictures.js'
 import { makeDesk } from './desk.js'
 import { makeLamp } from './lamp.js'
+import { makeInterior } from './interior.js'
+import { CameraRig } from './camera-rig.js'
 import { makeCustomer } from './customer.js'
 import { makeChain } from './watch.js'
 import { pieces } from './collection.js'
@@ -60,17 +62,18 @@ export class Counter {
     watch(renderer.domElement, 'webglcontextrestored')
     watch(background)
     this.env = reflectionMap()
-    this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
-    this.camera.position.z = 24
+    this.rig = new CameraRig()
+    this.camera = this.rig.camera
     this.room = new T.Scene()
     this.room.environment = this.env
-    this.room.environmentIntensity = 0.36
-    this.room.add(new T.HemisphereLight(0xc2d6ff, 0x814932, 0.28))
-    this.key = light(this.room, 0xffc480, 2.1, 5, 4, 3)
-    light(this.room, 0x59deed, 2.8, -4, 2, -3)
-    light(this.room, 0xff622f, 1.4, 4, 3, -4)
+    this.room.environmentIntensity = 0.42
+    this.room.add(new T.HemisphereLight(0xc2d6ff, 0x814932, 0.34))
+    this.key = light(this.room, 0xffc480, 2.15, 5, 5, 4)
+    light(this.room, 0x59deed, 2.4, -5, 3, -3)
+    light(this.room, 0xff622f, 1.35, 4, 3, -4)
     this.desk = makeDesk(this.room)
     this.lamp = makeLamp(this.room)
+    this.interior = makeInterior(this.room, this.desk, this.lamp)
     this.visitor = group(this.room)
     this.evidence = new T.Scene()
     this.evidence.environment = this.env
@@ -83,6 +86,9 @@ export class Counter {
     this.pivot = group(this.focus)
     this.version = 0
     this.marks = []
+    this.baseHome = new T.Vector3()
+    this.home = new T.Vector3()
+    this.visitorBaseScale = 1
     this.ledgerFloor = -Infinity
     this.clearance = 0
     this.mood = 0
@@ -130,11 +136,8 @@ export class Counter {
     this.turn = 0
     this.reveal = 1
     this.acting = this.reaction = this.assay = this.kit = this.subject = this.sites = this.sitePoints = null
-    this.camera.zoom = 1
-    this.camera.position.set(0, 0, 24)
+    this.rig.snapToAnchor()
     this.focus.rotation.set(0, 0, 0)
-    this.camera.updateProjectionMatrix()
-    this.camera.updateMatrixWorld()
     for (const node of [...this.visitor.children, ...this.focus.children]) disposeObject(node)
     this.pivot = group(this.focus)
     this.cat = this.scale = this.chain = this.deal = null
@@ -144,6 +147,7 @@ export class Counter {
     this.mood = 0
     this.enter = this.lift = 1
     this.renderer.domElement.dataset.models = ''
+    this.renderer.domElement.dataset.camera = this.rig.stage
   }
 
   // Install a scene atomically. A stale load (restart, next visit, exit
@@ -151,6 +155,11 @@ export class Counter {
   async install(slots, show) {
     const version = this.version
     const models = await Promise.all(slots.map(loadModel))
+    // Decode visitor and relic slots first so decoder fault recovery never stalls;
+    // when the GLB pipeline is active, hydrate the 28-prop 3D interior once for the session.
+    if (models.some(Boolean) && !this.interior.ready) {
+      await this.interior.ensure()
+    }
     if (version !== this.version) {
       for (const model of models) if (model) disposeObject(model)
       return
@@ -158,6 +167,7 @@ export class Counter {
     show(...models)
     this.invalidate()
     this.renderer.domElement.dataset.models = slots.filter((_, i) => models[i]).join(' ')
+    this.renderer.domElement.dataset.interior = String(this.interior.slots.length)
   }
 
   addCustomer(index, model) {
@@ -171,6 +181,7 @@ export class Counter {
 
   showCase(index, current = cases[index]) {
     this.clear()
+    this.interior.setSecret(false)
     this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
     this.renderer.domElement.dataset.item = current.model
     return this.install([current.character, current.model], (visitor, item) => {
@@ -226,6 +237,7 @@ export class Counter {
 
   showScale(balance) {
     this.clear()
+    this.interior.setSecret(true)
     this.deal = balance
     this.renderer.domElement.dataset.item = 'scale'
     return this.install(['boss', 'scale', ...GOODS], (boss, scale, ...goods) => {
@@ -266,13 +278,13 @@ export class Counter {
     this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(2200000 / (width * height)))
     this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
     this.setResolution(this.fullRatio)
-    this.camera.left = -w / 2
-    this.camera.right = w / 2
-    this.camera.updateProjectionMatrix()
+    this.rig.setAspect(w / 10, compact)
     this.desk.layout(w, y, center, factor, compact)
     this.lamp.layout(w, factor, compact)
-    this.home = new T.Vector3((compact ? -0.237 : -0.252) * w, y + 0.27, -1.48)
-    this.visitor.scale.setScalar(factor * 1.041)
+    this.interior.layout(w, compact)
+    this.baseHome.set((compact ? -0.237 : -0.252) * w, y + 0.27, -1.48)
+    this.home.copy(this.baseHome)
+    this.visitorBaseScale = factor * 1.041
     const deskCenter = 0.085 + clamp((height - 555) / 270, 0, 1) * (w >= 6.5 ? 0.238 : 0.399)
     this.itemHome = new T.Vector3(center, compact ? -deskCenter : -0.952, 0)
     this.baseSize = compact ? Math.min(w * 0.276, clamp(1.038 + (height - 540) * 0.0015, 1.03, 1.32)) : Math.min(1.685, w * 0.105)
@@ -280,8 +292,7 @@ export class Counter {
 
   fitLedger(top) {
     const height = this.renderer.domElement.clientHeight
-    // Map the top of the ledger to the orthographic camera. Leave enough
-    // room for the glint at any angle, including the bottom of a long grip.
+    // Map the top of the ledger to the z = 0 focal plane of the perspective camera.
     this.ledgerFloor = this.compact && top && height ? 5 - 10 * (top - 14) / height : -Infinity
     this.lastFrame = null
   }
@@ -297,23 +308,32 @@ export class Counter {
   // On software WebGL, keep a real render of each light setting behind
   // the canvas. Only the manipulated object needs to be drawn while dragging.
   drawRoom(motion) {
-    const key = this.uv + '/' + this.turn + '/' + motion
+    const key = this.uv + '/' + this.turn + '/' + this.rig.stage + '/' + motion
     if (this.cachedLight === key) return
     const canvas = this.renderer.domElement
+    const background = this.background
+    if (motion) {
+      if (this.renderer.getPixelRatio() !== this.motionRatio) this.setResolution(this.motionRatio)
+      this.renderer.clear()
+      this.renderer.render(this.room, this.camera)
+      background.width = canvas.width
+      background.height = canvas.height
+      background.getContext('2d').drawImage(canvas, 0, 0)
+      background.hidden = false
+      this.cachedLight = key
+      return
+    }
     let layer = this.cache.get(key)
     if (!layer) {
-      const ratio = motion ? this.motionRatio : this.fullRatio
-      if (this.renderer.getPixelRatio() !== ratio) this.setResolution(ratio)
+      if (this.renderer.getPixelRatio() !== this.fullRatio) this.setResolution(this.fullRatio)
       this.renderer.clear()
       this.renderer.render(this.room, this.camera)
       layer = document.createElement('canvas')
       layer.width = canvas.width
       layer.height = canvas.height
       layer.getContext('2d').drawImage(canvas, 0, 0)
-      // A reaction is transient. Never retain a screen buffer per pose.
-      if (!motion) this.cache.set(key, layer)
+      this.cache.set(key, layer)
     }
-    const background = this.background
     background.width = layer.width
     background.height = layer.height
     background.getContext('2d').drawImage(layer, 0, 0)
@@ -333,45 +353,49 @@ export class Counter {
     // The owner looks down as he puts the scale on the mat. Hold one
     // transient nod on slower GPUs, then restore the normal gaze exactly.
     const nod = reveal < 1 ? (this.economy ? .19 : .27 * Math.sin(Math.PI * reveal)) : 0
-    const motion = act ? act.kind + pose : nod ? 'nod' : ''
+    const camRate = this.economy ? 10 : 60
+    const camStep = this.rig.moving ? 'cam:' + this.rig.stage + ':' + Math.round(this.rig.time * camRate) : ''
+    const enterStep = this.enter < 1 ? 'enter:' + Math.round(this.enter * (this.economy ? 10 : 40)) : ''
+    const motion = [act ? act.kind + pose : '', nod ? 'nod' : '', camStep, enterStep].filter(Boolean).join('|')
     const test = this.assay
-    const moving = dragging || !!act || !!test?.result || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
+    const moving = dragging || !!motion || !!test?.result || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
     const reducePan = balance && (this.economy || moving || balance.goods.length > 3)
     const resolution = moving ? this.motionRatio : this.fullRatio
+    if (this.renderer.domElement.dataset.camera !== this.rig.stage) {
+      this.renderer.domElement.dataset.camera = this.rig.stage
+    }
     if (this.economy) {
       const r = this.pivot.rotation
       const signature = balance
-        ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
-        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress].join('/')
+        ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal, this.rig.stage, motion].join('/')
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, this.rig.stage, motion, test?.progress].join('/')
       if (this.lastFrame === signature) return null
       this.lastFrame = signature
     }
-    this.visitor.position.copy(this.home)
-    this.visitor.position.y -= (1 - this.enter) * 0.48
-    this.visitor.position.x -= (1 - this.enter) * 1.9
+    const zVisitor = this.cat ? -1.85 : -2.58
+    const depth = this.rig.depthScale(zVisitor)
+    const vx = this.baseHome.x - (1 - this.enter) * 1.9
+    let vy = this.baseHome.y - (1 - this.enter) * 0.48
     this.cat?.update(t, this.mood, this.turn)
     const weight = this.acting?.(act?.kind, pose, act?.reduced)
     const push = act?.kind === 'lie' && !act.reduced ? weight * .18 : 0
-    if (this.camera.zoom !== 1 + push) {
-      this.camera.zoom = 1 + push
-      this.camera.position.x = this.home.x * push * .63
-      this.camera.position.y = (this.compact ? 2.45 : 1.2) * push
-      this.camera.updateProjectionMatrix()
-      this.camera.updateMatrixWorld()
-    }
+    this.rig.apply(push, this.baseHome.x)
     if (this.bossHead) {
       this.bossHead.rotation.y = this.restAngle + this.turnArc * this.turn
       this.bossHead.rotation.x = this.restPitch + nod
     }
     if (!this.cat) {
-      this.visitor.position.z = -2.58
       this.visitor.rotation.y = Math.sin(t * 0.67) * 0.034 + (this.bossHead ? 0 : 0.079)
-      this.visitor.position.y += Math.sin(t * 1.69) * 0.016 + this.mood * 0.048
+      vy += Math.sin(t * 1.69) * 0.016 + this.mood * 0.048
     } else this.visitor.rotation.y = 0
+    this.visitor.position.set(vx * depth, vy * depth, zVisitor)
+    this.visitor.scale.setScalar(this.visitorBaseScale * depth)
+    this.home.set(this.baseHome.x, this.baseHome.y, zVisitor)
     this.key.color.set(0xffc480).lerp(violet, this.uv)
     this.key.intensity = 2.42 - this.uv * 1.36
     this.desk.update(this.uv, this.lift)
     this.lamp.update(t, this.uv)
+    this.interior.update(this.camera, this.uv, t, this.economy && moving)
     if (this.scale) {
       this.panDetail(reducePan)
       this.scale.update(balance)

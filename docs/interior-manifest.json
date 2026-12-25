@@ -1,0 +1,1036 @@
+{
+  "hd_counter.glb": {
+    "tier": "hero",
+    "zone": "counter",
+    "original": {
+      "bytes": 15952264,
+      "sha256": "86d6b3a318150e1370cfb83e8d053b6dfbb48595c109b678d446c9bc49379991",
+      "triangles": 96130
+    },
+    "web": {
+      "bytes": 516940,
+      "sha256": "6e3389a87c64317d9537473d995cd0a901a88e4606b2c9161d4c3be50aecf828"
+    },
+    "triangles": 21996,
+    "lodTriangles": 6499,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        0,
+        -0.2326
+      ],
+      "max": [
+        0.4998,
+        0.6803,
+        0.2327
+      ],
+      "size": [
+        0.9998,
+        0.6803,
+        0.4654
+      ]
+    }
+  },
+  "hd_desk_lamp.glb": {
+    "tier": "hero",
+    "zone": "counter",
+    "original": {
+      "bytes": 12251228,
+      "sha256": "6b176ee7e4c7d85ee3f1d5d95d578f69049e2725525ab77e8bda4da3c4c8c0e2",
+      "triangles": 99734
+    },
+    "web": {
+      "bytes": 544600,
+      "sha256": "fd22f6de1ccc647dd7fcb1d7ca85724ff24aa6fa61d8777d52a5ac51c873b504"
+    },
+    "triangles": 22000,
+    "lodTriangles": 6500,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ],
+    "bounds": {
+      "min": [
+        -0.404,
+        0,
+        -0.2753
+      ],
+      "max": [
+        0.4037,
+        1,
+        0.2753
+      ],
+      "size": [
+        0.8077,
+        1,
+        0.5506
+      ]
+    }
+  },
+  "hd_uv_lamp.glb": {
+    "tier": "hero",
+    "zone": "counter",
+    "original": {
+      "bytes": 12426908,
+      "sha256": "eebcb86d8db74f57d0b44565e612cca682f9d25ba35753743c12b875a98bbb76",
+      "triangles": 98684
+    },
+    "web": {
+      "bytes": 572928,
+      "sha256": "4ac2b813227cb262888d43478ac13a11c2beff1c956cdbb92ed40fbfd0848a2b"
+    },
+    "triangles": 22000,
+    "lodTriangles": 6500,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ],
+    "bounds": {
+      "min": [
+        -0.27,
+        0,
+        -0.2774
+      ],
+      "max": [
+        0.2699,
+        0.9999,
+        0.2775
+      ],
+      "size": [
+        0.5399,
+        0.9999,
+        0.5549
+      ]
+    }
+  },
+  "hd_loupe_tools.glb": {
+    "tier": "hero",
+    "zone": "counter",
+    "original": {
+      "bytes": 12309512,
+      "sha256": "8d921622aeaf70247118827fb9a82becd0bda9af38c33fb084e0c8e66f78d5ab",
+      "triangles": 99664
+    },
+    "web": {
+      "bytes": 368920,
+      "sha256": "4326048d52d9e900ca10c79203b893131e6a56bc3795cd68d22d36e2c6af357a"
+    },
+    "triangles": 22000,
+    "lodTriangles": 6500,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ],
+    "bounds": {
+      "min": [
+        -0.4961,
+        0,
+        -0.5
+      ],
+      "max": [
+        0.4959,
+        0.1262,
+        0.5
+      ],
+      "size": [
+        0.9919,
+        0.1262,
+        1
+      ]
+    }
+  },
+  "hd_hand_closeup.glb": {
+    "tier": "hero",
+    "zone": "counter",
+    "original": {
+      "bytes": 12537756,
+      "sha256": "8ef2df19217766441995bb99d706c4e5c0358d5ffd6c7cc2f9cc847b80bc0171",
+      "triangles": 95622
+    },
+    "web": {
+      "bytes": 366468,
+      "sha256": "6e2735259a1f66911238e6ef6f6a019604b8a8df68b5dc0b5a05f9c7111ceaea"
+    },
+    "triangles": 22000,
+    "lodTriangles": 6500,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ],
+    "bounds": {
+      "min": [
+        -0.389,
+        0,
+        -0.5
+      ],
+      "max": [
+        0.3889,
+        0.794,
+        0.5
+      ],
+      "size": [
+        0.7779,
+        0.794,
+        1
+      ]
+    }
+  },
+  "hd_ledger.glb": {
+    "tier": "hero",
+    "zone": "counter",
+    "original": {
+      "bytes": 15357220,
+      "sha256": "87b120d2520d506ebe275eab93db8bd9ebe79c705837c8405f55ee7279e0dcd9",
+      "triangles": 99466
+    },
+    "web": {
+      "bytes": 591504,
+      "sha256": "ef6e08afc1fe1752df861c20aa86efdf48c44074609a8e2b6ba85a83e9907c33"
+    },
+    "triangles": 22000,
+    "lodTriangles": 6494,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        0.0003,
+        -0.4236
+      ],
+      "max": [
+        0.5,
+        0.3337,
+        0.4239
+      ],
+      "size": [
+        1,
+        0.3334,
+        0.8475
+      ]
+    }
+  },
+  "hd_cash_register.glb": {
+    "tier": "hero",
+    "zone": "counter",
+    "original": {
+      "bytes": 13897812,
+      "sha256": "d11b466d20869b507309e96630363426e006d11ed53d2dbf9aee41c2d0d2a1a3",
+      "triangles": 99096
+    },
+    "web": {
+      "bytes": 555484,
+      "sha256": "eb5a818222c067eaa8beacc326bff6be6082193cf30bb26409a94786ea53400b"
+    },
+    "triangles": 21999,
+    "lodTriangles": 6499,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ],
+    "bounds": {
+      "min": [
+        -0.4118,
+        0,
+        -0.4994
+      ],
+      "max": [
+        0.4119,
+        0.9368,
+        0.5
+      ],
+      "size": [
+        0.8237,
+        0.9368,
+        0.9994
+      ]
+    }
+  },
+  "hd_telephone.glb": {
+    "tier": "mid",
+    "zone": "counter",
+    "original": {
+      "bytes": 12828824,
+      "sha256": "167f78702162ba52fb51b89e10f493f6a63394922251645d975784bdb85188b0",
+      "triangles": 97212
+    },
+    "web": {
+      "bytes": 324940,
+      "sha256": "c090acf31563f573dfbbce9f5edc786984db24c6f5bd46a85335d46032577ab2"
+    },
+    "triangles": 13999,
+    "lodTriangles": 4000,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        0.0001,
+        -0.2803
+      ],
+      "max": [
+        0.4998,
+        0.743,
+        0.2805
+      ],
+      "size": [
+        0.9998,
+        0.7428,
+        0.5607
+      ]
+    }
+  },
+  "hd_fan.glb": {
+    "tier": "mid",
+    "zone": "counter",
+    "original": {
+      "bytes": 15451128,
+      "sha256": "6469251606ad27cf89b37818995c093e7ad180123b995ff1edee9177720900dc",
+      "triangles": 99486
+    },
+    "web": {
+      "bytes": 408004,
+      "sha256": "032b8f398d0f2654ccc04724c21a44d227f91bb48a6d1b83f0ed41038bfd12ae"
+    },
+    "triangles": 14000,
+    "lodTriangles": 4000,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.3793,
+        0.0001,
+        -0.2276
+      ],
+      "max": [
+        0.3808,
+        0.9992,
+        0.2278
+      ],
+      "size": [
+        0.7601,
+        0.9991,
+        0.4554
+      ]
+    }
+  },
+  "hd_ashtray_cigar.glb": {
+    "tier": "mid",
+    "zone": "counter",
+    "original": {
+      "bytes": 17983240,
+      "sha256": "301388bf17d1f35e42b0caee1859373b0015b2372114529e23f5506045356b1a",
+      "triangles": 97410
+    },
+    "web": {
+      "bytes": 425784,
+      "sha256": "4d93ed573e3553e81c5e0359116baf9cfd4690e9cca011be16deb1c0f9d63004"
+    },
+    "triangles": 14000,
+    "lodTriangles": 3999,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        0.0004,
+        -0.4564
+      ],
+      "max": [
+        0.4996,
+        0.2832,
+        0.4564
+      ],
+      "size": [
+        0.9996,
+        0.2828,
+        0.9128
+      ]
+    }
+  },
+  "hd_floor.glb": {
+    "tier": "mid",
+    "zone": "shell",
+    "original": {
+      "bytes": 1236740,
+      "sha256": "d708322ee2470bb0e2e7447c4185eaf67a74d156471b4761d5026007e559ed01",
+      "triangles": 4136
+    },
+    "web": {
+      "bytes": 165936,
+      "sha256": "50949f9e805fcaf38ed038af262e14a12b117dc83a23dc86e41e3d17f4eaaf6b"
+    },
+    "triangles": 4136,
+    "lodTriangles": 1446,
+    "mapWidths": [
+      768
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        0,
+        -0.0253
+      ],
+      "max": [
+        0.5,
+        0.9999,
+        0.0253
+      ],
+      "size": [
+        1,
+        0.9999,
+        0.0507
+      ]
+    }
+  },
+  "hd_wall_panel.glb": {
+    "tier": "mid",
+    "zone": "shell",
+    "original": {
+      "bytes": 19477204,
+      "sha256": "5dd4098eaf6fef16de9f2b59af9af97d550de0a8b805c0f60dc72096a8347f90",
+      "triangles": 98280
+    },
+    "web": {
+      "bytes": 397848,
+      "sha256": "d0712e9fa8d44bdf9eb89d5815c188349cde01fb055de3fcb01d536946bae073"
+    },
+    "triangles": 13931,
+    "lodTriangles": 3997,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.4209,
+        0,
+        -0.2292
+      ],
+      "max": [
+        0.4212,
+        1,
+        0.2295
+      ],
+      "size": [
+        0.8421,
+        1,
+        0.4588
+      ]
+    }
+  },
+  "hd_back_shelf.glb": {
+    "tier": "mid",
+    "zone": "shell",
+    "original": {
+      "bytes": 13768684,
+      "sha256": "c6bd5487819b233e88741d8facd25de100d90568dd323889fad86a3f3bba767a",
+      "triangles": 96550
+    },
+    "web": {
+      "bytes": 356000,
+      "sha256": "b0a83b5dbdf61e7326a7383fbed9e6e0dce927cd4be29a994e742d96bdaa7070"
+    },
+    "triangles": 13999,
+    "lodTriangles": 4000,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.1335,
+        0.0001,
+        -0.3009
+      ],
+      "max": [
+        0.1334,
+        1,
+        0.3006
+      ],
+      "size": [
+        0.2668,
+        0.9999,
+        0.6015
+      ]
+    }
+  },
+  "hd_window_rain.glb": {
+    "tier": "mid",
+    "zone": "shell",
+    "original": {
+      "bytes": 15486896,
+      "sha256": "dc2ba0895a20ce9a69f03d3bf389bd13fa322261b429ac0d0fabcdb54044a998",
+      "triangles": 92116
+    },
+    "web": {
+      "bytes": 355352,
+      "sha256": "75ed2f8aeba3d55f75116196d38cc4b11d041b4d53069982bf05fe7f70eddf36"
+    },
+    "triangles": 13992,
+    "lodTriangles": 3999,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.4456,
+        0.0002,
+        -0.2689
+      ],
+      "max": [
+        0.445,
+        0.9999,
+        0.2689
+      ],
+      "size": [
+        0.8906,
+        0.9998,
+        0.5379
+      ]
+    }
+  },
+  "hd_door.glb": {
+    "tier": "mid",
+    "zone": "shell",
+    "original": {
+      "bytes": 14603372,
+      "sha256": "9a9774c5a7e4597481c394c2d85bf17d2a34664390e1dcfb6dfb22205a7e8f4a",
+      "triangles": 95244
+    },
+    "web": {
+      "bytes": 364456,
+      "sha256": "e362846ca51c72c86ae27b9e2ae0d228b7914eca842bf4be3466178c11728ac3"
+    },
+    "triangles": 13999,
+    "lodTriangles": 3995,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.2584,
+        0,
+        -0.0792
+      ],
+      "max": [
+        0.2586,
+        0.9998,
+        0.0789
+      ],
+      "size": [
+        0.517,
+        0.9998,
+        0.1581
+      ]
+    }
+  },
+  "hd_neon_sign.glb": {
+    "tier": "mid",
+    "zone": "window",
+    "original": {
+      "bytes": 16271532,
+      "sha256": "24e59c1d8c66faffda45aef826afcc0c19316b38c2b1d33e5f6a966aa1a0223f",
+      "triangles": 99096
+    },
+    "web": {
+      "bytes": 420800,
+      "sha256": "3ea4feada1354250db293f55f32ad7e8a0a1fcc21f87375b9744d86e9a3b3f7f"
+    },
+    "triangles": 13998,
+    "lodTriangles": 4000,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.4907,
+        0.0001,
+        -0.1277
+      ],
+      "max": [
+        0.4907,
+        0.9996,
+        0.1278
+      ],
+      "size": [
+        0.9813,
+        0.9994,
+        0.2555
+      ]
+    }
+  },
+  "hd_armchair.glb": {
+    "tier": "mid",
+    "zone": "room",
+    "original": {
+      "bytes": 13968052,
+      "sha256": "503cdb8ade7266aad15934f35ace9efb4eaed0911fd688e05a6a4e4f5fd20b7e",
+      "triangles": 99346
+    },
+    "web": {
+      "bytes": 215800,
+      "sha256": "9fc8b6615263bedc33da582f747d829d4e6ae8bcf7ed54ee6598c14786f8c5b4"
+    },
+    "triangles": 14000,
+    "lodTriangles": 4000,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.3522,
+        0.0001,
+        -0.368
+      ],
+      "max": [
+        0.3525,
+        0.9998,
+        0.3679
+      ],
+      "size": [
+        0.7047,
+        0.9998,
+        0.7359
+      ]
+    }
+  },
+  "hd_rug.glb": {
+    "tier": "mid",
+    "zone": "room",
+    "original": {
+      "bytes": 18517980,
+      "sha256": "067ae4f3793591c27ea197fad86095602fd6b8dab6151d7ac48539284080e3ff",
+      "triangles": 95734
+    },
+    "web": {
+      "bytes": 444560,
+      "sha256": "7ee242d37860d879218eabd9dadbae7aadbe395f05e273217533ad172a9d1df8"
+    },
+    "triangles": 13998,
+    "lodTriangles": 3999,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.2867,
+        0.0001,
+        -0.021
+      ],
+      "max": [
+        0.2868,
+        1,
+        0.0213
+      ],
+      "size": [
+        0.5735,
+        0.9999,
+        0.0422
+      ]
+    }
+  },
+  "hd_safe.glb": {
+    "tier": "mid",
+    "zone": "back",
+    "original": {
+      "bytes": 11769672,
+      "sha256": "8d4c725a79b381344cd2f717fd1eadf98b474b1796dfd7582b7d35421b37a3ee",
+      "triangles": 96456
+    },
+    "web": {
+      "bytes": 302652,
+      "sha256": "5bce4a50240e3e59dd9357f9ab00fbc095523c1f5b57efa219b4d08639845090"
+    },
+    "triangles": 13995,
+    "lodTriangles": 3999,
+    "mapWidths": [
+      768,
+      512,
+      384
+    ],
+    "bounds": {
+      "min": [
+        -0.4827,
+        0.0002,
+        -0.4999
+      ],
+      "max": [
+        0.4827,
+        0.9495,
+        0.4999
+      ],
+      "size": [
+        0.9653,
+        0.9493,
+        0.9998
+      ]
+    }
+  },
+  "hd_shelf_goods_a.glb": {
+    "tier": "accent",
+    "zone": "back",
+    "original": {
+      "bytes": 16734792,
+      "sha256": "dd3ac2e5bfcd857d4113a240f48a450735ab6ead2eb7e3d0ed11db695b6d09b9",
+      "triangles": 98860
+    },
+    "web": {
+      "bytes": 280240,
+      "sha256": "ff682c39bbb3e94eeb52e0326bab375e9598229e8aaa115e76c65bb3dd8a4e12"
+    },
+    "triangles": 9995,
+    "lodTriangles": 3805,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.3792,
+        0.0002,
+        -0.116
+      ],
+      "max": [
+        0.3795,
+        0.9998,
+        0.1153
+      ],
+      "size": [
+        0.7588,
+        0.9996,
+        0.2313
+      ]
+    }
+  },
+  "hd_shelf_goods_b.glb": {
+    "tier": "accent",
+    "zone": "back",
+    "original": {
+      "bytes": 15655924,
+      "sha256": "9ca6711ba516e1d543d4afdb322cb6546437c36ed41c3d0b38a7a18c86bd69c2",
+      "triangles": 96964
+    },
+    "web": {
+      "bytes": 258276,
+      "sha256": "d4881b4021c2a391bb5fa230502e7161cf6bc0e61418fd1e1fef8531868b3226"
+    },
+    "triangles": 9997,
+    "lodTriangles": 2799,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.4221,
+        0.001,
+        -0.2304
+      ],
+      "max": [
+        0.4221,
+        0.9998,
+        0.2299
+      ],
+      "size": [
+        0.8441,
+        0.9988,
+        0.4602
+      ]
+    }
+  },
+  "hd_shelf_goods_c.glb": {
+    "tier": "accent",
+    "zone": "back",
+    "original": {
+      "bytes": 14282716,
+      "sha256": "0d2d15cc69bd7285f4ec7fa9ae0984be2e0bb6e47ba644ae8ccd1e43365d5a92",
+      "triangles": 98720
+    },
+    "web": {
+      "bytes": 229440,
+      "sha256": "71451409f6da0cc21c823fafc56c3c676c45411bde52cf0d11a2a2e3b3ca4535"
+    },
+    "triangles": 9998,
+    "lodTriangles": 2800,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.3454,
+        0.0003,
+        -0.1682
+      ],
+      "max": [
+        0.3453,
+        0.9995,
+        0.1688
+      ],
+      "size": [
+        0.6908,
+        0.9992,
+        0.337
+      ]
+    }
+  },
+  "hd_key_board.glb": {
+    "tier": "accent",
+    "zone": "back",
+    "original": {
+      "bytes": 16517412,
+      "sha256": "4e27adc644eddd57c397ef7f3ea53b251213030df9d4da032c58d6f4574f203b",
+      "triangles": 95962
+    },
+    "web": {
+      "bytes": 259048,
+      "sha256": "1acb7aae033766b11c534f32f59f5a2e686e3f8fbf4be4e4795332bce238a78d"
+    },
+    "triangles": 10000,
+    "lodTriangles": 2798,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.4998,
+        0.0004,
+        -0.0593
+      ],
+      "max": [
+        0.4998,
+        0.6288,
+        0.0598
+      ],
+      "size": [
+        0.9996,
+        0.6284,
+        0.1191
+      ]
+    }
+  },
+  "hd_ceiling_lamp.glb": {
+    "tier": "accent",
+    "zone": "ceiling",
+    "original": {
+      "bytes": 12026976,
+      "sha256": "d015865e27067786e9e2cd3fe68b164d1ca6b082797c687d92a8eb644ab8b40f",
+      "triangles": 99768
+    },
+    "web": {
+      "bytes": 146936,
+      "sha256": "69943f5854ce3e87e1f78b4279c9eeb26661dec3702a5e85add85f05ffa9f141"
+    },
+    "triangles": 10000,
+    "lodTriangles": 2800,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.4828,
+        0,
+        -0.4773
+      ],
+      "max": [
+        0.4835,
+        1,
+        0.4778
+      ],
+      "size": [
+        0.9663,
+        1,
+        0.9551
+      ]
+    }
+  },
+  "hd_coat_rack.glb": {
+    "tier": "accent",
+    "zone": "entry",
+    "original": {
+      "bytes": 15538584,
+      "sha256": "1f48069433f4fd56fbfe5105feb2f6316579376f7679338771b981282405d3db",
+      "triangles": 97968
+    },
+    "web": {
+      "bytes": 289012,
+      "sha256": "d6522dfa0669d89f5caf0939c48cea7e588fc68fc8359c46fe9813a5e829d06e"
+    },
+    "triangles": 9999,
+    "lodTriangles": 4632,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.1721,
+        0.0002,
+        -0.1728
+      ],
+      "max": [
+        0.1724,
+        0.9997,
+        0.1728
+      ],
+      "size": [
+        0.3446,
+        0.9995,
+        0.3456
+      ]
+    }
+  },
+  "hd_rain_props.glb": {
+    "tier": "accent",
+    "zone": "entry",
+    "original": {
+      "bytes": 6585776,
+      "sha256": "64d540ba36a66257b322dcd2befd88a5f0f06f2284c55432e944f57fff0837bb",
+      "triangles": 99000
+    },
+    "web": {
+      "bytes": 254004,
+      "sha256": "4c7537dbbca4bd819f01ed355a62f8370f27fd8dab90049b0cc249a82f9430ec"
+    },
+    "triangles": 9990,
+    "lodTriangles": 4799,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.4576,
+        0.0038,
+        -0.3827
+      ],
+      "max": [
+        0.4567,
+        0.9806,
+        0.382
+      ],
+      "size": [
+        0.9143,
+        0.9769,
+        0.7647
+      ]
+    }
+  },
+  "hd_cat_bed.glb": {
+    "tier": "accent",
+    "zone": "room",
+    "original": {
+      "bytes": 15673948,
+      "sha256": "d3140e3ffd396f939f0da8ba143d6e5d719d6088beab470f08c508251945526f",
+      "triangles": 99550
+    },
+    "web": {
+      "bytes": 259020,
+      "sha256": "777c6b5e90c5a035b7987279065b6025550edc053c2c6f75bd67cb02b3020e30"
+    },
+    "triangles": 9998,
+    "lodTriangles": 2800,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.5,
+        0,
+        -0.4812
+      ],
+      "max": [
+        0.5,
+        0.47,
+        0.4816
+      ],
+      "size": [
+        1,
+        0.47,
+        0.9628
+      ]
+    }
+  },
+  "hd_street_exterior.glb": {
+    "tier": "accent",
+    "zone": "exterior",
+    "original": {
+      "bytes": 15837180,
+      "sha256": "a5ff295eae099258608a899de5d7b0f1e1c5f25fc2bbbc4c6b2793b7392f7edc",
+      "triangles": 99000
+    },
+    "web": {
+      "bytes": 245472,
+      "sha256": "757444f09e81df23bea8694d89007b99c9d94d0ac621ebb79e72f54e23b29050"
+    },
+    "triangles": 9984,
+    "lodTriangles": 2800,
+    "mapWidths": [
+      512,
+      512,
+      256
+    ],
+    "bounds": {
+      "min": [
+        -0.3895,
+        0.0001,
+        -0.4704
+      ],
+      "max": [
+        0.3893,
+        0.9998,
+        0.4673
+      ],
+      "size": [
+        0.7788,
+        0.9998,
+        0.9377
+      ]
+    }
+  }
+}

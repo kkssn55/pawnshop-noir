@@ -3,7 +3,8 @@ import { group, mesh, surface, metal, unlit, cylinder, rod, oval, ring, lathe, h
 
 export function makeLamp(parent) {
   const lamp = group(parent)
-  const shade = group(lamp)
+  const body = group(lamp)
+  const shade = group(body)
   shade.rotation.z = -0.46
   shade.rotation.x = -0.33
   const brass = metal(0xcd9144, 0.32)
@@ -24,17 +25,17 @@ export function makeLamp(parent) {
   oval(shade, light, 0, 0.055, 0, 0.45, 0.29, 0.45)
   cylinder(shade, brass, 0, 1.079, 0, 0.195, 0.277, 0.28)
   for (let i = 0; i < 6; i++) cylinder(shade, dark, 0, 1 + 0.041 * i, 0, 0.24, 0.24, 0.019)
-  lathe(lamp, dark, [[0,-4.01],[0.74,-4.01],[0.768,-3.94],[0.674,-3.852],[0.35,-3.79],[0.13,-3.697],[0.004,-3.69]],1.97,0,-0.78)
-  ring(lamp, brass,1.97,-3.913,-0.78,0.724,0.041).rotation.x = Math.PI / 2
+  lathe(body, dark, [[0,-4.01],[0.74,-4.01],[0.768,-3.94],[0.674,-3.852],[0.35,-3.79],[0.13,-3.697],[0.004,-3.69]],1.97,0,-0.78)
+  ring(body, brass,1.97,-3.913,-0.78,0.724,0.041).rotation.x = Math.PI / 2
   const elbow = [2.37, 1.43, -0.9]
   for (const y of [-0.075, 0.075]) {
-    rod(lamp, brass, [0.55, 1.2 + y, -0.4], [2.37, 1.43 + y, -0.9], 0.052)
-    rod(lamp, brass, [2.37, 1.43 + y, -0.9], [1.96 + y, -3.87, -0.95], 0.09)
+    rod(body, brass, [0.55, 1.2 + y, -0.4], [2.37, 1.43 + y, -0.9], 0.052)
+    rod(body, brass, [2.37, 1.43 + y, -0.9], [1.96 + y, -3.87, -0.95], 0.09)
   }
   for (const [x, y, z] of [[0.55, 1.2, -0.4], elbow]) {
-    oval(lamp, dark, x, y, z, 0.23, 0.23, 0.12)
-    ring(lamp, brass, x, y, z + 0.076, 0.166, 0.033)
-    oval(lamp, brass, x, y, z + 0.121, 0.094, 0.094, 0.034)
+    oval(body, dark, x, y, z, 0.23, 0.23, 0.12)
+    ring(body, brass, x, y, z + 0.076, 0.166, 0.033)
+    oval(body, brass, x, y, z + 0.121, 0.094, 0.094, 0.034)
   }
   const chain = group(shade, 0.84, -0.035, 0.12)
   chain.rotation.set(0.31, 0, 0.47)
@@ -88,10 +89,27 @@ export function makeLamp(parent) {
   const ultraviolet = new T.Color(0xb176ff)
   const core = new T.Color(0xfff4bf)
   const blue = new T.Color(0xe1d6ff)
+  let hdMode = false
+  let lastLayout = [16, 1, false]
+  const applyLayout = () => {
+    const [w, factor, compact] = lastLayout
+    body.visible = !hdMode
+    if (hdMode) {
+      lamp.position.set(compact ? w * 0.34 : 3.95, compact ? 1.15 : 0.65, 0.35)
+      lamp.scale.setScalar(factor * (compact ? 0.55 : 0.82))
+    } else {
+      lamp.position.set(w * (compact ? 0.37 : 0.309), compact ? 1.63 : 2.13, 3.2)
+      lamp.scale.setScalar(factor * (compact ? 0.44 : 1.0))
+    }
+  }
   return {
+    setHD(active) {
+      hdMode = active
+      applyLayout()
+    },
     layout(w, factor, compact) {
-      lamp.position.set(w * (compact ? 0.37 : 0.309), compact ? 1.63 : 2.13, 5.4)
-      lamp.scale.setScalar(factor * (compact ? 0.44 : 1.1))
+      lastLayout = [w, factor, compact]
+      applyLayout()
     },
     update(t, uv) {
       chain.rotation.z = 0.47 + Math.sin(t * 1.64) * 0.012

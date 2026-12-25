@@ -166,6 +166,7 @@ class Game {
     await pending
     if (this.counter.version !== version) return
     this.hud.loading(false)
+    this.freshCut = 2
     this.lastClock = this.lastFrame = now()
   }
 
@@ -178,7 +179,11 @@ class Game {
     hud.setLight(false)
     this.draw()
     this.layoutCounter()
-    this.loadScene(this.counter.showCase(session.index, session.current))
+    this.loadScene(this.counter.showCase(session.index, session.current).then(() => {
+      if (this.session === session && session.phase === 'intro') {
+        this.counter.rig.beginIntro(session.index, this.motion.matches)
+      }
+    }))
     this.inspection.reset(session.current.pose)
     this.arrival = 0
     // Without motion the visitor is there at once. A slow device keeps the
@@ -196,6 +201,7 @@ class Game {
     if (this.session.phase !== 'arrival') return
     this.session.arrive()
     this.counter.enter = this.counter.lift = 1
+    this.counter.rig.snapToAnchor()
     this.sound.play('wood')
     this.hud.game.dataset.phase = 'inspect'
     this.hud.markers.hidden = false
@@ -455,12 +461,18 @@ class Game {
         s.approach(Number(data.index))
         hud.speak(s)
         this.counter.mood = 1
+        this.counter.rig.focusCounter(this.motion.matches)
+        this.lastFrame = now()
         sound.play('click')
         return
       case 'present':
         if (hud.busy) return
         s.present()
         this.arrival = 0
+        this.freshCut = 1
+        this.counter.rig.beginAppraisal(this.counter.itemHome, this.motion.matches)
+        this.counter.renderer.domElement.dataset.camera = this.counter.rig.stage
+        this.lastFrame = now()
         this.draw()
         return
       case 'dismiss-tip':
@@ -775,14 +787,18 @@ class Game {
     const before = counter.reveal
     counter.advanceFX(Math.min(.28, dt))
     if (before < .65 && counter.reveal >= .65) this.sound.play('clank')
+    const maxStep = counter.economy ? 0.42 : 0.12
+    const stepDt = this.freshCut > 0 ? (this.freshCut--, 0.016) : Math.min(maxStep, Math.max(0, dt))
     if (s.phase === 'intro') {
-      this.arrival += dt
+      this.arrival += stepDt
       counter.enter = reduced ? 1 : ease(this.arrival / 0.63)
+      counter.rig.update(stepDt, counter.itemHome, this.motion.matches)
     } else if (s.phase === 'arrival') {
-      this.arrival += dt
+      this.arrival += stepDt
       counter.enter = 1
-      counter.lift = ease(this.arrival / 0.45)
-      if (this.arrival >= 0.45 || reduced) this.finishArrival()
+      counter.lift = this.motion.matches ? 1 : ease(this.arrival / 0.72)
+      counter.rig.update(stepDt, counter.itemHome, this.motion.matches)
+      if (this.arrival >= 1.45 || this.motion.matches) this.finishArrival()
     }
     counter.mood *= 1 - Math.min(1, dt * 1.03)
     counter.uv += (Number(this.uv && !this.bench.tool) - counter.uv) * speed

@@ -188,9 +188,8 @@ export function loadModel(slot) {
 // The optional second index stream addresses the same vertices and materials.
 // Keeping both ranges in one GPU buffer makes a detail change allocation-free,
 // including when multiple copies of the same prop share a single geometry.
-async function attachPanDetail(root, data) {
-  if (!data || !root?.userData.calibrated || !MeshoptDecoder.supported) return
-  const geometry = root.children[0].children[0].geometry
+async function attachSecondaryIndices(geometry, data, key) {
+  if (!data || !geometry?.index || !MeshoptDecoder.supported) return
   const full = geometry.index.count
   const { count, vertices, indices } = data
   if (vertices !== geometry.attributes.position.count || !Number.isInteger(count) ||
@@ -205,8 +204,13 @@ async function attachPanDetail(root, data) {
     if (reduced.some(i => i >= vertices)) return
     geometry.setIndex(new T.BufferAttribute(merged, 1))
     geometry.setDrawRange(0, full)
-    geometry.userData.pan = { full, count }
+    geometry.userData[key] = { full, count }
   } catch { /* A replacement without a valid second stream keeps full detail. */ }
+}
+
+async function attachPanDetail(root, data) {
+  if (!root?.userData.calibrated) return
+  await attachSecondaryIndices(root.children[0]?.children[0]?.geometry, data, 'pan')
 }
 
 export function panDetail(roots) {
@@ -223,19 +227,97 @@ export function panDetail(roots) {
   }
 }
 
+function validateGlb(data) {
+  if (!data || data.byteLength < 20) return null
+  const view = new DataView(data)
+  if (view.getUint32(0, true) !== 0x46546c67 ||
+      view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||
+      view.getUint32(16, true) !== 0x4e4f534a) return null
+  const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))))
+  const resources = [...(meta.buffers || []), ...(meta.images || [])]
+  if (!meta.meshes?.length || resources.some(r => r.uri && !r.uri.startsWith('data:'))) return null
+  if (meta.extensionsRequired?.includes('KHR_texture_basisu')) return null
+  return meta
+}
+
+async function requestInterior(slot) {
+  if (!/^hd_[a-z0-9_]+$/.test(slot)) return null
+  if (location.protocol === 'file:') {
+    offlineSlots ??= new Promise(resolve => {
+      const script = document.createElement('script')
+      script.src = './assets/offline-models.js'
+      script.onload = () => resolve(globalThis.PawnshopModels)
+      script.onerror = () => resolve([])
+      document.head.append(script)
+    })
+    const embedded = await offlineSlots
+    if (!embedded?.includes(slot)) return null
+    const encoded = await new Promise(resolve => {
+      const script = document.createElement('script')
+      script.src = `./assets/offline/${slot}.js`
+      script.onload = script.onerror = () => {
+        resolve(script.modelBytes)
+        script.remove()
+      }
+      document.head.append(script)
+    })
+    if (!encoded) return null
+    const decoded = atob(encoded)
+    const bytes = new Uint8Array(decoded.length)
+    for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i)
+    return bytes.buffer
+  }
+  if (!/^https?:$/.test(location.protocol)) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12000)
+  try {
+    const response = await fetch(`./assets/interior/${slot}.glb`, {
+      cache: 'force-cache', signal: controller.signal
+    })
+    if (!response.ok || response.status === 204) return null
+    return await response.arrayBuffer()
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function loadInteriorModel(slot) {
+  try {
+    const data = await requestInterior(slot)
+    const meta = validateGlb(data)
+    if (!meta) return null
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    useAppleTextures(loader, slot)
+    if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(await decoder())
+    const { scene } = await loader.parseAsync(data, '')
+    repairTangents(scene)
+    const lights = []
+    scene.traverse(child => { if (child.isLight) lights.push(child) })
+    lights.forEach(l => l.removeFromParent())
+    const primary = scene.children[0]
+    const lod = primary?.userData?.noirLod
+    if (lod) delete primary.userData.noirLod
+    let mesh = null
+    scene.traverse(node => { if (!mesh && node.isMesh) mesh = node })
+    if (!mesh) {
+      disposeObject(scene)
+      return null
+    }
+    if (lod) await attachSecondaryIndices(mesh.geometry, lod, 'lod')
+    scene.name = slot
+    return scene
+  } catch {
+    return null
+  }
+}
+
 async function readModel(slot) {
   try {
     const data = await requestSlot(slot)
-    if (!data) return null
-    const view = new DataView(data)
-    if (data.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
-        view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||
-        view.getUint32(16, true) !== 0x4e4f534a) return null
-    const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))))
-    // Avoid broken sidecar URLs and keep user-provided models self-contained.
-    const resources = [...(meta.buffers || []), ...(meta.images || [])]
-    if (!meta.meshes?.length || resources.some(r => r.uri && !r.uri.startsWith('data:'))) return null
-    if (meta.extensionsRequired?.includes('KHR_texture_basisu')) return null
+    const meta = validateGlb(data)
+    if (!meta) return null
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     useAppleTextures(loader, slot)
     if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(await decoder())

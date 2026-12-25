@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {
-  group, vec, mesh, oval, surface, metal, unlit, painted, ring, rod, lathe, box, cylinder,
+  clamp, group, vec, mesh, oval, surface, metal, unlit, painted, ring, rod, lathe, box, cylinder,
   halo, batch, seeded, TAU
 } from './craft.js'
 
@@ -159,25 +159,57 @@ export function makeDesk(parent) {
   reflection.rotation.x = -Math.PI / 2
   const uvColor = new T.Color(0x8950ff)
   const warm = new T.Color(0xffbe64)
-  return {
-    layout(w, y, x, factor, compact) {
-      desk.position.set(0, y, 0)
-      counter.scale.x = rail.scale.x = trim.scale.x = w * 1.14
+  let hdMode = false
+  let lastLayout = [16, -0.853, 0, 1, false]
+  let counterTop = -2.28
+  const applyLayout = () => {
+    const [w, y, x, factor, compact] = lastLayout
+    if (hdMode) {
+      desk.rotation.x = 0
+      desk.position.set(0, counterTop, 0)
+      counter.visible = rail.visible = trim.visible = clutter.visible = bell.visible = false
+      pad.position.set(x, 0.035, compact ? 0.42 : 0.22)
+      const px = clamp(w * (compact ? 0.048 : 0.028), 0.34, 0.54)
+      pad.scale.set(px, 0.65, compact ? 0.24 : 0.22)
+      pool.position.set(x + 0.9, 4.1, 2.4)
+      reflection.position.set(x, 0.09, compact ? 0.45 : 0.25)
+      shadowPad.position.set(x, 0.082, compact ? 0.48 : 0.26)
+      shadowPad.scale.setScalar(factor * 0.76)
+      reflection.scale.setScalar(factor * 0.72)
+    } else {
+      desk.rotation.x = 0.38
+      desk.position.set(0, y - 0.35, -1.2)
+      counter.visible = rail.visible = trim.visible = clutter.visible = bell.visible = true
+      counter.scale.x = rail.scale.x = trim.scale.x = w * 1.32
       pad.position.set(x, 0.056, compact ? 5.8 : 5.62)
-      pad.scale.x = Math.min(1.14, w * (compact ? 0.112 : 0.057))
+      pad.scale.set(Math.min(1.14, w * (compact ? 0.112 : 0.057)), 1, 1)
       clutter.position.x = x + (compact ? w * 0.35 : pad.scale.x * 4.7)
       clutter.scale.setScalar(factor * (compact ? 0.57 : 1))
       bell.position.x = -w * 0.421
       bell.scale.setScalar(factor * (compact ? 0.65 : 1))
       pool.position.set(x + 0.9, 3.25, 3.8)
       reflection.position.x = shadowPad.position.x = x
+      reflection.position.y = 0.112
+      reflection.position.z = 4.65
+      shadowPad.position.y = 0.105
       shadowPad.scale.setScalar(factor)
       shadowPad.position.z = compact ? 6.8 : 5.25
       reflection.scale.setScalar(factor)
+    }
+  }
+  return {
+    setHD(active, topY = -2.28) {
+      hdMode = active
+      counterTop = topY
+      applyLayout()
+    },
+    layout(w, y, x, factor, compact) {
+      lastLayout = [w, y, x, factor, compact]
+      applyLayout()
     },
     update(uv, lift) {
       pool.color.copy(warm).lerp(uvColor, uv)
-      pool.intensity = 26 - uv * 10
+      pool.intensity = (hdMode ? 22 : 26) - uv * 10
       reflection.material.color.copy(pool.color)
       shadowPad.material.opacity = 0.95 - lift * 0.34
     }
