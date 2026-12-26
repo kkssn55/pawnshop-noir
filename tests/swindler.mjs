@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { devices } from 'playwright'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { harness,diagnostics } from './setup.mjs'
+import { INVENTORY } from '../src/game/balance.js'
 
 const engine=process.env.BROWSER||'chromium'
 const phone=!!process.env.PHONE
@@ -53,16 +54,36 @@ async function shot(name){
 async function swap(id){
   const item=page.locator('[data-good="'+id+'"]')
   const zone=page.locator('#drop-zone')
-  if(phone) {
+  if(process.env.KEYS){
+    await page.keyboard.press(String(INVENTORY.indexOf(id)+1))
+    await page.keyboard.press('Enter')
+    return
+  }
+  if(phone && !process.env.TOUCH_DRAG) {
     await item.tap()
     if(await item.getAttribute('aria-pressed')==='true')await zone.tap()
     return
   }
-  const dest=await zone.boundingBox()
-  await item.hover()
-  await page.mouse.down()
-  await page.mouse.move(dest.x+dest.width*.5,dest.y+dest.height*.52,{steps:3})
-  await page.mouse.up()
+  const [start,dest]=await Promise.all([item.boundingBox(),zone.boundingBox()])
+  const x=start.x+start.width*.5, y=start.y+start.height*.5
+  const toX=dest.x+dest.width*.5, toY=dest.y+dest.height*.52
+  if(phone){
+    // Use real Chromium touch input for the continuous drag. WebKit
+    // exercises the two-tap alternative in a separate iPhone run.
+    const session=await page.context().newCDPSession(page)
+    const send=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+    try{
+      await send('touchStart',[{x,y}])
+      await send('touchMove',[{x:(x+toX)*.5,y:(y+toY)*.5}])
+      await send('touchMove',[{x:toX,y:toY}])
+      await send('touchEnd',[])
+    }finally{await session.detach()}
+  }else{
+    await page.mouse.move(x,y)
+    await page.mouse.down()
+    await page.mouse.move(toX,toY,{steps:2})
+    await page.mouse.up()
+  }
 }
 const read=()=>page.evaluate(()=>{
   const b=document.querySelector('#balance')
@@ -77,18 +98,24 @@ try {
   await state('brief')
   await page.waitForSelector('#game[aria-busy=false] #scene[data-balance=salon]')
   await page.waitForFunction(()=>document.querySelector('#scene').dataset.dressing?.split(' ').length===28)
+  assert.equal((await page.locator('#scene').getAttribute('data-salon')).split(' ').length,6)
   await page.waitForFunction(()=>document.fonts.ready)
   await page.waitForTimeout(650)
   await shot('brief')
-  await act('talk')
+  if(process.env.KEYS)await page.keyboard.press('Enter')
+  else await act('talk')
+  await state('ready')
   await shot('ready')
-  await act('start-balance')
+  if(process.env.KEYS)await page.keyboard.press('Space')
+  else await act('start-balance')
   await state('playing')
   if(process.env.RESCUE){
-    await press('[data-good=fake_gem]')
+    if(process.env.KEYS)await page.keyboard.press('1')
+    else await press('[data-good=fake_gem]')
     await state('caught')
     await shot('caught')
-    await act('rewind')
+    if(process.env.KEYS)await page.keyboard.press('r')
+    else await act('rewind')
     await state('playing')
   }else await shot('watching')
   if(!process.env.SHORT){
@@ -105,7 +132,8 @@ try {
         await act('collect')
         await state('gift')
         await shot('gift'+settled)
-        await press('[data-action=perk][data-id=veil]')
+        if(process.env.KEYS)await page.keyboard.press('2')
+        else await press('[data-action=perk][data-id=veil]')
         await state('shop')
         await shot('shop'+settled)
         await press('[data-action=buy][data-id=bars]')
@@ -121,7 +149,8 @@ try {
         continue
       }
       assert.equal(b.status,'playing')
-      if(b.gaze==='away' && b.left>1.34){
+      // On software renderers an animated pointer can take several frames.
+      if(b.gaze==='away' && b.left>2.09){
         if(b.delta>0){
           const id=b.delta>=4?'scrap_iron':b.delta===3&&b.bars?'gilt_bar':b.delta>=2?'broken_watch':'fake_gem'
           await swap(id)
@@ -139,6 +168,7 @@ try {
     }
     assert.equal((await read()).status,'won')
     assert.equal(settled,2)
+    assert.ok(swaps>=3)
     await shot('burst')
     await page.waitForTimeout(1931)
     await shot('teaser')

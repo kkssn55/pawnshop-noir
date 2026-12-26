@@ -13,6 +13,12 @@ assert len(slots) == 17 and set(manifest) == {key + ".glb" for key in slots}
 dressing = json.loads((root / "src/dressing.json").read_text(encoding="utf-8"))
 extra = json.loads((root / "docs/dressing-manifest.json").read_text(encoding="utf-8"))
 assert len(dressing) == 28 and set(extra) == {key + ".glb" for key in dressing}
+salon = json.loads((root / "src/salon.json").read_text(encoding="utf-8"))
+salon_scans = json.loads((root / "docs/salon-manifest.json").read_text(encoding="utf-8"))
+assert len(salon) == 6 and set(salon_scans) == {key + ".glb" for key in salon}
+assert not dressing.keys() & salon.keys()
+dressing.update(salon)
+extra.update(salon_scans)
 assert not manifest.keys() & extra.keys()
 slots.update(dressing)
 manifest.update(extra)
@@ -57,6 +63,17 @@ for offline, suffix in [(True, ""), (False, "-web")]:
                 assert base64.b64decode(script[len(prefix):-2], validate=True) == data
         print(path.name, len(files) - 1, "files + 1 directory", hashlib.sha256(path.read_bytes()).hexdigest())
 
+# For a small local download, every file the file: reader sees must be
+# byte-identical to the corresponding entry in the full distribution.
+portable = root / "dist/Pawnshop-Noir-Chapter-Zero-v3.4-local.zip"
+if portable.exists():
+    with ZipFile(portable) as local, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v3.4.zip") as full:
+        expected = {p for p in full.namelist() if not p.startswith("assets/models/")}
+        assert len(local.namelist()) == len(expected) and set(local.namelist()) == expected
+        assert all(local.read(name) == full.read(name) for name in expected)
+        assert len([p for p in local.namelist() if p.startswith("assets/offline/")]) == len(slots)
+        print(portable.name, len(expected), "local entries match full ZIP")
+
 update = root / "dist/Pawnshop-Noir-v3.4-update.zip"
 with ZipFile(update) as patch:
     additions = app | media | {"assets/models/" + n for n in extra}
@@ -77,19 +94,23 @@ with ZipFile(update) as patch:
                 assert source.read(name) == web.read(name), (previous, name)
             print(f"v{previous} + update matches all {len(web.namelist())} web ZIP entries")
 
-compact = root / "dist/Pawnshop-Noir-v3.4-from-v3.2.zip"
-with ZipFile(compact) as patch:
-    assert sorted(patch.namelist()) == ["assets/game.min.js", "assets/model-worker.js", "assets/video/ending-ledger-poster.jpg",
-                                           "assets/video/ending-ledger.mp4", "index.html", "manifest.webmanifest", "style.css"]
-    for name in patch.namelist():
-        assert patch.read(name) == (root / name).read_bytes()
-    print(compact.name, len(patch.namelist()), "entries", hashlib.sha256(compact.read_bytes()).hexdigest())
-    for suffix in ("", "-web"):
+for suffix in ("", "-web"):
+    compact = root / "dist" / f"Pawnshop-Noir-v3.4-from-v3.2{suffix}.zip"
+    expected = {"assets/game.min.js", "assets/model-worker.js", "assets/props/swindler.png", "index.html",
+                "style.css", "manifest.webmanifest", "assets/video/ending-ledger.mp4",
+                "assets/video/ending-ledger-poster.jpg"} | {"assets/models/" + n for n in salon_scans}
+    if not suffix:
+        expected |= {"assets/offline-models.js"} | {f"assets/offline/{slot}.js" for slot in salon}
+    with ZipFile(compact) as patch, ZipFile(root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v3.4{suffix}.zip") as current:
+        assert set(patch.namelist()) == expected and len(patch.namelist()) == len(expected)
+        for name in patch.namelist():
+            assert patch.read(name) == current.read(name)
+        print(compact.name, len(patch.namelist()), "entries", hashlib.sha256(compact.read_bytes()).hexdigest())
         previous = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v3.2{suffix}.zip"
         if previous.exists():
-            with ZipFile(previous) as baseline, ZipFile(root / "dist" / previous.name.replace("3.2", "3.4")) as current:
-                assert set(baseline.namelist()) | set(patch.namelist()) == set(current.namelist())
+            with ZipFile(previous) as baseline:
+                assert set(baseline.namelist()) | expected == set(current.namelist())
                 for name in current.namelist():
-                    source = patch if name in patch.namelist() else baseline
+                    source = patch if name in expected else baseline
                     assert source.read(name) == current.read(name), name
                 print(previous.name, "+ compact patch matches", len(current.namelist()), "entries")

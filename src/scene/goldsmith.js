@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { compact } from './motion.js'
+import { liftFrom } from './props.js'
+import { suspension, removePlates, standard } from './suspension.js'
 
 // The two balances use the casting, plate lips, links, screws and blade of
 // the delivered Tripo scan. Fit a longer neck to the contract shot and a
@@ -16,7 +18,7 @@ const chains=[
   [[.3159,-.1356,.3426,.0003],[.4535,-.0439,.3422,.0041],
    [.2333,.0445,.3449,.0002],[.3845,.1313,.3431,.0024]]
 ]
-function fit(geo, playable) {
+function fit(geo, playable, teaser) {
   const p = geo.attributes.position
   const beam = playable ? .503 : .665
   const dish = playable ? .184 : .178
@@ -53,8 +55,18 @@ function fit(geo, playable) {
       z *= 1+extra
     } else if (y<.194) {
       const t = smooth(y,.078,.191)
-      const theta = Math.atan2(x,z)
-      if (playable) {
+      if(teaser){
+        // Press the oblong plinth into a low, scalloped bell.
+        const a=Math.atan2(x-.007,z)
+        const radius=Math.hypot(x-.007,z)
+        const rim=Math.hypot((x-.007)*.684,z)
+        const limit=.86*rim*(1+.021*Math.cos(8.*a))
+        const k=lerp(1.079,limit/(radius+.0001),1-smooth(y,.075,.109))
+        const toes=smooth(rim,.173,.212)*(1-smooth(y,.047,.096))
+        const arch=1-smooth(Math.cos(8*a),-.391,.721)
+        x=(x-.007)*k; z*=k
+        y=.817*y+.003+.032*arch*toes
+      }else if (playable) {
         // Turn the oblong foot into a round plinth below the petals.
         const radius = Math.hypot(x,z)
         const ellipse = Math.hypot(x-.007,z*1.395)
@@ -91,11 +103,14 @@ function fit(geo, playable) {
         const arm=beam+(y-.748)*(.64-.16*waist)
         y=arm+.008*waist+.018*end
         z*=1-.367*end
-      } else y = beam + (y-.748)*(1-.071*waist)
+      } else {
+        const arch=Math.sin(Math.PI*smooth(r,.067,.311))
+        y=beam+(y-.748)*(1-.076*waist)+.019*arch
+      }
     } else {
       const rise=smooth(y,.795,.834)
-      const k = playable ? .169 : 1.567
-      const w = playable ? .353 : 1.45
+      const k = playable ? .169 : 1.641
+      const w=playable ? .353 : .287+1.142*smooth(y,.852,.882)
       x *= lerp(.96,w,rise)
       z *= lerp(.96,w,rise)
       y = beam+(playable?.027:.043)+(y-.791)*k
@@ -192,7 +207,7 @@ function engraver(source, name) {
   return {cast,chase,finish}
 }
 
-function curves(source, name, pedestal, arm, beam, material, play) {
+function curves(source, name, pedestal, arm, beam, material, play, teaser, baluster) {
   const stockBar=stock(source)
   const bell=stock(source,.119,.219)
   const point=stock(source,.79,.9011)
@@ -204,7 +219,7 @@ function curves(source, name, pedestal, arm, beam, material, play) {
     // Brass under-scroll, curled foliage above the beam, and the end eye.
     mobile.chase(stockBar, [
       [.021,-.012,.012],[.058,-.034,.018],[.101,-.029,.02],[.139,-.01,.023],[.181,-.007,.022]
-    ],leaf,s)
+    ],play ? leaf : t=>.006+.005*Math.sin(t*Math.PI),s)
     mobile.chase(stockBar, [
       [.025,.014,.021],[.061,.051,.016],[.094,.05,.014],[.121,.031,.017],
       [.12,.019,.018],[.105,.017,.018],[.099,.025,.017],[.108,.032,.016]
@@ -220,7 +235,7 @@ function curves(source, name, pedestal, arm, beam, material, play) {
       [.227,-.003,.012],[.297,-.008,.006],[.336,.002,.005],[.349,.022,.007],
       [.332,.029,.01],[.325,.016,.01],[.333,.01,.011],[.341,.014,.011]
     ] : [
-      [.25,-.034,.011],[.33,-.026,.006],[.355,-.006,.005],[.348,.011,.007],
+      [.222,-.025,.011],[.257,-.033,.008],[.33,-.026,.006],[.355,-.006,.005],[.348,.011,.007],
       [.332,.009,.01],[.329,-.004,.01],[.339,-.008,.011],[.343,-.003,.011]
     ],bent,s)
     if (play) {
@@ -235,17 +250,32 @@ function curves(source, name, pedestal, arm, beam, material, play) {
         [.043,.079,-.017],[.063,.033,-.058],[.077,.018,-.076],[.085,.011,-.085]
       ],t=>.016+.005*Math.sin(t*Math.PI),s)
     } else {
+      // Return the outside of the cut blade to the scroll beneath the eye.
+      mobile.chase(stockBar,[
+        [.166,.016,.019],[.219,.003,.016],[.26,-.022,.014],[.301,-.035,.009],
+        [.327,-.026,.008],[.336,-.009,.008]
+      ],t=>.0064-.0028*t,s)
+      mobile.chase(stockBar,[
+        [.211,.028,.011],[.256,.023,.007],[.29,-.008,.004],[.312,-.024,.006]
+      ],t=>.0049-.0017*t,s)
       // A double lyre around the crown. The central figures are re-strikes
       // of the original fleur-de-lis, including its uneven edge and seams.
       fixed.chase(stockBar,[
-        [.012,.691,.004],[.037,.741,.008],[.04,.793,.004],[.066,.853,.001],
-        [.046,.849,.004],[.022,.851,.008]
-      ],t=>.0048+.0048*t,s)
+        [.009,.702,.004],[.046,.733,.008],[.042,.816,.004],[.061,.872,.001],
+        [.037,.861,.008],[.003,.861,.011]
+      ],t=>.0099+.0026*t,s)
       fixed.chase(rail,[
-        [.009,.731,.011],[.024,.782,.01],[.026,.819,.012]
-      ],.0037,s)
-      fixed.cast(point,(x,y,z,t)=>[s*(.024+.038*t)+x*.513,.835+.051*t,z*.732])
-      fixed.cast(bell,(x,y,z,t)=>[s*(.313-.044*t)+x*.736,.002+t*.046,z*.741+.127])
+        [.008,.723,.011],[.035,.737,.018],[.028,.815,.017],[.032,.844,.012],[.009,.842,.009]
+      ],.0045,s)
+      mobile.chase(rail,[
+        [.002,.062,.032],[.037,.031,.034],[.042,.001,.037],[.03,-.026,.042],[.002,-.055,.029]
+      ],.0087,s)
+      mobile.chase(stockBar,[
+        [.006,.002,.032],[.057,-.014,.026],[.139,.031,.028],[.216,.026,.027],[.266,-.016,.022]
+      ],.0064,s)
+      fixed.cast(point,(x,y,z,t)=>[s*(.019+.066*t)+x*.754,.842+.044*t,z*.851+.009])
+      if(teaser)continue
+      fixed.cast(bell,(x,y,z,t)=>[s*(.313-.036*t)+x*.769,.0015+t*.056,z*.758+.123])
       fixed.cast(bell,(x,y,z,t)=>[s*(.313-.044*t)+x*.736,.002+t*.046,z*.741-.127])
       for (let j=0;j<3;j++) {
         const x=.09*j
@@ -257,6 +287,17 @@ function curves(source, name, pedestal, arm, beam, material, play) {
       }
     }
   }
+  if (!play) {
+    // The dealer's crest has a small round boss over the rectangular pivot.
+    mobile.cast(stockBar,(x,y,z,t)=>{
+      const r=(.021+.006*Math.sin(t*9.14)-.02*t**6)/(.031-.009*t)
+      return [x*r,-z*r,.03+.044*t]
+    })
+    if(!baluster)fixed.cast(bell,(x,y,z,t)=>[x*.796,.123+t*.158,z*.796])
+    fixed.cast(bell,(x,y,z,t)=>[x*.615,.564+t*.105,z*.615])
+    fixed.cast(point,(x,y,z,t)=>[x*.726,.852+.057*t,z*1.16-.004])
+  }
+  if(teaser)chaseBell(fixed,stockBar,bell,point,rail)
   if (play) {
     // The visible head of the axle, the fluted skirt and beaded skirt rim
     // are formed from the polished post. The head turns with the beam.
@@ -287,12 +328,12 @@ function curves(source, name, pedestal, arm, beam, material, play) {
 // Polished faces reflect a broad lamp above the desk and two vertical
 // window strips. Leave the original Tripo normal and roughness maps in
 // play. In particular, the wear along the links should still read in close-up.
-function brass(material, play, glow, tray, trim=false) {
+function brass(material, play, glow, tray, trim=false, teaser=false) {
   material.userData.sharedMaps=true
   material.color.setHex(0xffdc9c)
   material.metalness=.829
   material.roughness=.559
-  material.customProgramCacheKey=()=>'gilt_'+play+'_'+trim
+  material.customProgramCacheKey=()=>'gilt_'+play+'_'+trim+'_'+teaser
   material.onBeforeCompile=shader=>{
     shader.uniforms.verdict=glow
     shader.uniforms.tray=tray
@@ -385,7 +426,7 @@ function brass(material, play, glow, tray, trim=false) {
           amber*=1.387+.338*daylight;
           amber+=vec3(.093,.052,.003)*pow(.5+.5*sin(die.y*651.),4.)*daylight;
         }
-        if(base) amber*=1.28;
+        if(base) amber*=1.12;
         if(!trimEdge && die.y>.185 && die.y<.428 && abs(die.x)<.044){
           float flute=pow(.5+.5*cos(atan(die.x,die.z+.0001)*11.),3.);
           amber*=.831+.577*flute;
@@ -402,8 +443,38 @@ function brass(material, play, glow, tray, trim=false) {
         if(trimEdge || die.y>.448) amber+=vec3(.058,.393,.136)*verdict.x*(.33+edge);
         if(trimEdge && die.z>.023 && die.y>.117 && abs(die.x)<.014) amber+=vec3(.719,.513,.095);
       } else {
-        amber=mix(amber,vec3(dot(amber,vec3(.21,.71,.08))),.164);
-        amber*=.872;
+        amber=mix(amber,vec3(dot(amber,vec3(.21,.71,.08))),.109);
+        amber*=.609+.128*daylight;
+        amber+=vec3(.312,.149,.047)*pow(strip,1.74)*daylight;
+        amber+=vec3(.426,.356,.233)*pow(lamp,3.)+.08*rim;
+        if(base) amber*=.796;
+        if(plate) amber*=.847;
+        if(${teaser}){
+          float footFall=1.-smoothstep(.197,.362,die.y);
+          float t=atan(die.x,die.z+.0001);
+          float spiral=sin(die.y*138.13+4.6*cos(t*16.));
+          float bead=pow(.5+.5*cos(t*47.),4.);
+          float chase=.46+.52*pow(abs(spiral),2.)+.197*bead;
+          float fill=exp(-abs(polished.x+.48)*17.3)*(.21+.95*roof);
+          vec3 keyGold=vec3(1.,.549,.147);
+          amber*=vec3(.94,.813,.652)*(.56+.25*daylight);
+          amber+=keyGold*(1.29*fill+.33*strip+.143*roof+.586*lamp);
+          amber+=vec3(1.,.81,.472)*(1.67*spec+.275*box+.78*rim);
+          amber+=vec3(.276,.018,.009)*pow(max(0.,polished.x),6.);
+          float windowBar=exp(-abs(polished.x+.021)*7.39);
+          float pocket=1.-.672*windowBar*(1.-lamp);
+          float chisel=1.-smoothstep(.061,.34,abs(sin(die.y*257.+2.3*cos(17.*t+die.y*31.))));
+          float filigree=1.-.621*chisel*smoothstep(.043,.075,die.y);
+          float bell=1.-smoothstep(.176,.227,die.y);
+          amber*=mix(1.,chase,footFall)*(.331+.568*daylight);
+          amber*=mix(1.,filigree,bell)*pocket;
+          amber+=vec3(1.,.541,.147)*.635*pow(lamp,2.)*bell;
+          float brassEdge=smoothstep(.129,.179,length(die.xz));
+          amber*=vec3(.918,.872,.773)*mix(.746,1.,daylight);
+          amber+=vec3(1.,.628,.221)*.173*lamp*brassEdge;
+          if(plate)amber*=.84-.28*step(.10,die.x);
+          if(!plate && !trimEdge && die.y>.33 && die.y<.539 && abs(die.x)<.062)amber*=.56;
+        }
       }
       outgoingLight=amber;
       #include <opaque_fragment>`)
@@ -414,7 +485,7 @@ function brass(material, play, glow, tray, trim=false) {
 
 // root is a SkeletonUtils clone. The input actor and its draw ranges must
 // survive a replay, an interrupted transition and the archive viewer.
-export function chaseBalance(root,play=false) {
+export function chaseBalance(root,play=false,scan,teaser=false) {
   const mesh=root.children[0]?.children[0]
   if(!mesh?.isSkinnedMesh || !mesh.name.startsWith('tripo_node_c744e225')) return
   const post=mesh.getObjectByName('Pedestal')
@@ -423,12 +494,13 @@ export function chaseBalance(root,play=false) {
   const geo=mesh.geometry=original.clone()
   geo.userData={...original.userData,source:original.uuid}
   geo.setDrawRange(0,original.userData.pan?.full || original.index.count)
-  const {beam,dish}=fit(geo,play)
+  const {beam,dish}=fit(geo,play,teaser)
   arm.position.y=beam
+  const trays=suspension(scan,mesh,beam,dish,play)
   for (const pan of ['Pan_L','Pan_R']) {
     const pivot=mesh.getObjectByName(pan)
     const anchor=pivot.children[0]
-    anchor.position.y=dish-beam+.045
+    anchor.position.y=dish-beam-pivot.position.y
   }
   // SkeletonUtils shares inverse matrices on clone. Recompute them in
   // local rest space, making sure replays never deform the inspection rig.
@@ -439,15 +511,31 @@ export function chaseBalance(root,play=false) {
   mesh.add(post)
   const glow={value:new T.Vector2()}
   const tray={value:new T.Vector4()}
-  brass(mesh.material,play,glow,tray)
-  const trim=brass(mesh.material.clone(),play,glow,tray,true)
-  const stockModel=play ? (compact({name:mesh.name,geometry:original}) || original) : original
-  const parts=curves(stockModel,mesh.name,post,arm,beam,trim,play)
+  brass(mesh.material,play,glow,tray,false,teaser)
+  const trim=brass(mesh.material.clone(),play,glow,tray,true,teaser)
+  const stockModel=compact({name:mesh.name,geometry:original}) || original
+  const stem=trays && teaser && standard(scan,post)
+  const parts=curves(stockModel,mesh.name,post,arm,beam,trim,play,teaser,stem)
+  if(trays){
+    const lite=compact(mesh)
+    if(lite){
+      mesh.geometry=lite.clone()
+      mesh.geometry.userData={...lite.userData}
+    }
+    removePlates(mesh.geometry)
+    for(const trayMesh of trays)brass(trayMesh.material,play,glow,tray,false,teaser)
+    parts.push(...trays)
+    if(stem){
+      brass(stem.material,play,glow,tray,false,teaser)
+      parts.push(stem)
+    }
+  }
   if (play) parts.push(...instrument(stockModel,mesh.name,post,arm,beam,trim))
   return {
-    glow:glow.value, tray:tray.value, beam, dish,
+    glow:glow.value, tray:tray.value, beam, dish, trays,
     close(){
       trim.dispose()
+      if(mesh.geometry!==geo)mesh.geometry.dispose()
       geo.dispose()
       for (const m of parts) {
         if (m.material!==trim) m.material.dispose()
@@ -529,26 +617,59 @@ function instrument(source,name,post,arm,beam,gold) {
   return [face,edging.finish(post,gold,'dial'),pointer.finish(arm,gold,'pointer')]
 }
 
-// Game props from the same cast. The broad bevel makes the bar readable
-// at phone size, while the long handle passes between the cashier's fingers.
-export function assayKit(root) {
+// The Tripo contract set has a seal already standing on the wax.
+// Lift the copper die, the turned brass stem and the knob together and
+// fit the handle to the actual space between the folded fingers.
+function stampFrom(scan,material) {
+  const part=liftFrom(scan,'93c9c445',(x,y,z)=>y>.164 && Math.hypot(x-.108,z-.304)<.063)
+  if(!part)return
+  const {geo,mat,name}=part
+  mat.dispose()
+  const p=geo.attributes.position
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),x=p.getX(i)-.108,z=p.getZ(i)-.304
+    const r=Math.hypot(x,z)
+    const face=1-smooth(y,.178,.191)
+    const neck=smooth(y,.181,.198)*(1-smooth(y,.227,.253))
+    const k=lerp(.746+.671*neck,.047/Math.max(.055,r),face)
+    p.setXYZ(i,x*k,Math.max(0,y-.166)*1.121+.033*smooth(y,.235,.278),z*k)
+  }
+  geo.computeVertexNormals()
+  geo.computeBoundingSphere()
+  const stamp=new T.Mesh(geo,material)
+  stamp.name=name+'_inkStamp'
+  stamp.castShadow=stamp.receiveShadow=true
+  return stamp
+}
+
+// Shape an alternate stamp from the brass pedestal when the optional
+// contract scan has not arrived. Both grips use the same hand animation.
+function spareStamp(source,name,frame,material) {
+  const marking=engraver(source,name)
+  const seal=stock(source,0,.403,(x,y)=>y<.173||Math.abs(x)<.081)
+  marking.cast(seal,(x,y,z)=>{
+    const depth=lerp(.187,.513,smooth(y,.076,.108))
+    const cap=(1+.631*smooth(y,.148,.267))*(1-.99*smooth(y,.319,.386))
+    return [(x-.003)*depth*cap,Math.min(y,.386)*.299,z*depth*cap]
+  })
+  marking.cast(stock(source),(x,y,z,t)=>{
+    const r=(.021+.003*Math.sin(t*4.2)-.018*t**7)/(.031-.009*t)
+    return [x*r,.081+.053*t,z*r]
+  })
+  return marking.finish(frame,material,'inkStamp')
+}
+
+export function assayKit(root,contract) {
   const mesh=root.children[0]?.children[0]
   if(!mesh?.name.startsWith('tripo_node_c744e225')) return
   const source=compact(mesh)||mesh.geometry
   const plate=stock(source,0,.089,()=>true)
   const gold=engraver(source,mesh.name)
-  const marking=engraver(source,mesh.name)
-  const seal=stock(source,0,.403,(x,y)=>y<.173||Math.abs(x)<.081)
   gold.cast(plate,(x,y,z)=>{
     const u=(x-.009)*.393, w=-z*.934
     const h=.105-y*1.196
     const taper=1.014-h*1.41
     return [u*taper,h,w*taper]
-  })
-  marking.cast(seal,(x,y,z)=>{
-    const depth=T.MathUtils.lerp(.187,.513,smooth(y,.076,.108))
-    const cap=(1+.591*smooth(y,.148,.267))*(1-.99*smooth(y,.312,.386))
-    return [(x-.003)*depth*cap,Math.min(y,.386)*.299,z*depth*cap]
   })
   const frame=new T.Group()
   const finish=(stamp)=>{
@@ -573,6 +694,10 @@ export function assayKit(root) {
           float join=1.-smoothstep(.001,.003,abs(mark.y-.052));
           vec3 oak=vec3(.082,.011,.004)*(.463+.468*edge+.331*lamp+.262*sin(mark.y*561.));
           if(mark.y>.026) metal=mix(oak+.121*shine,metal,join);
+          if(mark.y>.143) {
+            float lip=1.-smoothstep(.0,.002,abs(mark.y-.151));
+            metal=vec3(.262,.006,.011)*(.43+lamp)+.48*shine+.43*metal*lip;
+          }
           outgoingLight=mix(metal*.716,vec3(.271,.007,.013),band);
         } else {
           vec2 p=abs(mark.xz);
@@ -585,8 +710,40 @@ export function assayKit(root) {
     }
     return m
   }
+  const lacquer=finish(true)
   return {
     bar:gold.finish(frame,finish(false),'gilt_bar'),
-    stamp:marking.finish(frame,finish(true),'inkStamp')
+    stamp:stampFrom(contract,lacquer) || spareStamp(source,mesh.name,frame,lacquer)
+  }
+}
+
+// Swags, cabriole feet and turned brass acanthus leaves on the reveal.
+// All four sections are taken from the same Tripo metalwork as the dial.
+function chaseBell(fixed,bar,bell,point,rail) {
+  for(const [y,r,w] of [[.049,.161,.0038],[.075,.146,.0032],[.105,.09,.0041],[.145,.059,.0041],[.159,.049,.0038],[.223,.043,.0051]]){
+    const path=Array.from({length:25},(_,i)=>[r*Math.sin(i*TAU/24),y,r*Math.cos(i*TAU/24)])
+    fixed.chase(rail,path,w)
+  }
+  for(let i=0;i<8;i++){
+    const a=i*TAU/8
+    const radial=(u,y,r)=>[r*Math.sin(a)+u*Math.cos(a),y,r*Math.cos(a)-u*Math.sin(a)]
+    fixed.cast(bell,(x,y,z,t)=>{
+      const roll=Math.sin(Math.PI*t)*.007+.008*Math.sin(t*13.61)
+      return radial(x*(.39+.158*t),.002+t*.069,.165-.024*t+roll+.3*z)
+    })
+    for(const s of [-1,1]){
+      fixed.cast(bar,(x,y,z,t)=>{
+        const r=.16+.011*Math.cos(4.63*t)
+        const crest=Math.sin(t*3.141)
+        const u=s*(.009+.053*t-.016*t**5)
+        const h=.032+.016*crest-.007*Math.sin(8.916*t)
+        return radial(u+x*.229,h+z*.314,r+.002*crest)
+      },s<0)
+      fixed.cast(point,(x,y,z,t)=>radial(
+        x*.46+s*(.034*t+.017*Math.sin(4.19*t)),.057+.043*t,
+        .148-.041*t+.007*Math.sin(t*5.1)+z*.327),s<0)
+    }
+    fixed.cast(rail,(x,y,z,t)=>radial(
+      x*(.218+.327*Math.sin(Math.PI*t)),.15+.076*t,.033+.006*Math.sin(4.4*t)+.29*z))
   }
 }

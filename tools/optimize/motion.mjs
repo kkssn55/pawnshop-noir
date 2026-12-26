@@ -17,6 +17,8 @@ await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready])
 const limits = {
   luca:21500, mara:24800, vito:38400, boss:10900, scale:25700, fake_gem:1360, broken_watch:2700, scrap_iron:1800,
   hd_counter:3100, hd_window_rain:5300, hd_shelf_goods_a:9200, hd_door:3100, hd_hand_closeup:3800, hd_neon_sign:1650,
+  hd_balance_scale:32600, hd_treasure_pile:14300, hd_fake_treasure:11200,
+  hd_debt_ledger:3730, hd_contract_set:5870, hd_telephone_book:4930,
   hd_ashtray_cigar:1550, hd_ledger:2600, hd_desk_lamp:2360, hd_key_board:2900
 }
 const records = {}

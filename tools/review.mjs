@@ -6,7 +6,8 @@ import { bundle } from './build.mjs'
 export async function embed(entry, slots) {
   const {outputFiles} = await bundle({entryPoints:[entry],write:false,logLevel:'error'})
   const json = async file => JSON.parse(await readFile(file,'utf8'))
-  const specs = {...await json('docs/model-manifest.json'),...await json('docs/dressing-manifest.json')}
+  const specs = {...await json('docs/model-manifest.json'),...await json('docs/dressing-manifest.json'),
+    ...await json('docs/salon-manifest.json')}
   const packed = []
   for (const slot of slots) {
     const model = await readFile('assets/models/'+slot+'.glb')

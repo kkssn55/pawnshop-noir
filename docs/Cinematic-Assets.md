@@ -15,7 +15,7 @@
 - **감정대**에서는 루카·마라·비토·주인, 전당품 9종, 황동 저울과 소품 3종을 불러온다. 수첩에서 파일명을 검색한 뒤 **감정대**를 누르면 해당 물건이 있는 화면이 열린다. 이런 검수에는 손님의 제한 시간이 없다.
 - 예를 들어 `watch.glb`를 바꿨다면 뒷판에 금이 간 곳을 확인한다. **깨진 뒷판**을 누른 다음 확대해 **표면에 찍기**로 금이 시작되는 곳을 지정한다. UV를 켜 일련번호를 확인하고, 자석과 시약은 정면에서 손잡이와 닿지 않는 금속 부위에 찍는다. 저장한 사본을 새 창의 감정대에 놓으면 실제 반영 결과를 확인할 수 있다.
 - 저장할 때 3D 데이터는 다시 압축하지 않는다. 시각 단서 위치와 방향, 세 물리 검사 위치를 GLB 기본 장면에 빈 노드로 넣는다. 재질, UV와 압축 메시가 들어 있는 바이너리는 그대로 둔다. 이 기능은 감정품에만 적용된다.
-- **컷신에서 확인**에서는 촬영에 쓰인 비토·주인·천칭·보석과 가게·거리 소품 28개를 교체한다. 분리 기준이 원본 전용인 모자, 금화, 지폐, 열쇠는 아래 작업 지침도 확인한다.
+- **컷신에서 확인**에서는 촬영에 쓰인 비토·주인·천칭·보석과 가게·거리·거래실 소품 34개를 교체한다. 분리 기준이 원본 전용인 모자, 금화, 지폐, 열쇠는 아래 작업 지침도 확인한다.
 
 ## 다음 모델을 만든다면
 
@@ -98,6 +98,19 @@
 | hd_neon_sign | A single circular engagement-ring shaped jeweller’s sign, faceted stone silhouette at top, continuous curved glass tubing held by an aged brass backing, unlit. |
 | hd_street_exterior | One cast-iron blue street postbox with a curved top and narrow pedestal, hinged front door, chipped enamel revealing steel, flat base. |
 | hd_rain_props | A single half-open dark timber shipping crate with wet wood grain, iron brackets and clearly hinged lid, no loose cargo. |
+
+### 비밀 거래실
+
+`src/salon.json`의 6종은 세 번째 손님, 연습 게임, 진열장 또는 촬영실에서 필요할 때 읽는다. `hd_debt_ledger.glb`의 원본은 새로 받은 녹색 `hd_ledger.glb`다. 기존 장부와 덮어쓰지 않도록 웹 배포용 이름만 바꿨다. 맵과 해시는 [거래실 명세](salon-manifest.json)에 있다.
+
+| 슬롯 | 영문 묘사 |
+| --- | --- |
+| hd_balance_scale | An antique jeweller’s balance, level beam, sculpted gilt brass pillar and finial on polished burl, two empty shallow circular brass pans suspended from three independent chains each. Small open loops at the pivots. |
+| hd_contract_set | One contract folder on a flat worn leather backing, stack of cream cotton rag paper, a vertical hardwood stamp on a vermilion wax pool and a black fountain pen set to one side. A blank heading and no printed text. |
+| hd_debt_ledger | A single closed moss-green calfskin debt book, scuffed brass corner plates, tarnished clasp on the right, slightly ragged layered ivory page edges and a crimson ribbon bookmark. |
+| hd_telephone_book | A squat black Bakelite rotary telephone, brass dial and coiled cord, accompanied by a slim dark umber telephone directory alongside it. Keep the phone and book physically separated by a small gap. No lettering. |
+| hd_treasure_pile | A shallow circular mound of antique minted gold, a small arched mahogany strongbox in the centre, delicate chains, two tiny gold goblets, dark crimson and emerald stones, flat base, sharp hammered relief. |
+| hd_fake_treasure | One round, shallow heap of uneven plated coins and trinkets with a gilded egg standing upright at the centre. Chipped plating, copper and lead at the rims, a few small glass jewels and tiny dark crevices. |
 
 ### 교체 직후 확인할 점
 

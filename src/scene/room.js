@@ -167,6 +167,7 @@ export class Counter {
   showCase(index, current = cases[index]) {
     this.clear()
     this.venue?.visit(index)
+    if (index === 2) this.venue?.set.prepareSalon()
     this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
     this.renderer.domElement.dataset.item = current.model
     return this.install([current.character, current.model], (visitor, item) => {
@@ -258,7 +259,7 @@ export class Counter {
         this.bout = new ScaleBout(this)
       }
       this.renderer.domElement.dataset.balance = this.bout ? 'salon' : 'counter'
-    }, this.venue?.ready)
+    }, this.venue?.set.prepareSalon())
   }
 
   resize() {

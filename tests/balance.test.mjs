@@ -233,3 +233,27 @@ test('a photo finish cannot start another deal with an empty clock', () => {
   assert.equal(s.status, 'timeout')
   assert.equal(s.pick('fake_gem'), false)
 })
+
+test('one cloth stays with the pile and returns only when the pan is empty', () => {
+  const s = deal()
+  s.advance(3)
+  s.cloth = 2
+  const value = s.award
+  place(s, 'fake_gem')
+  place(s, 'velvet')
+  s.advance(.5)
+  place(s, 'broken_watch')
+  assert.equal(s.award, value+35)
+  assert.equal(s.cover, 2)
+  assert.equal(s.pick('velvet'), false)
+  assert.equal(s.cloth, 1)
+  assert.ok(s.undo())
+  assert.equal(s.cover, 1)
+  assert.equal(s.cloth, 1)
+  assert.ok(s.rewind())
+  assert.equal(s.cover, 0)
+  assert.equal(s.cloth, 2)
+  assert.equal(s.award, value)
+  assert.equal(s.undo(), false)
+  assert.equal(s.cloth, 2)
+})

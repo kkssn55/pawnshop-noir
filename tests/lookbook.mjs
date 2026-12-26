@@ -27,7 +27,7 @@ try {
     }
     await page.goto(pathToFileURL(resolve(root,'index.html')).href)
     assert.equal(await page.getAttribute('html','lang'),ko?'ko':'en')
-    assert.equal(await page.locator('#list button').count(),45)
+    assert.equal(await page.locator('#list button').count(),51)
     await shot('vito')
     assert.match(await page.getAttribute('#image img','src'),/vito\/fitted\/quarter\.png/)
     await page.click('#crop button:last-child')
@@ -64,7 +64,7 @@ try {
       }
       return {count,closeups,studio,shots:cuts.size,counter,fittings}
     })
-    assert.equal(info.count,195)
+    assert.equal(info.count,224)
     assert.equal(info.closeups,16)
     assert.equal(info.fittings,info.counter?17:0)
     await fill('vito')

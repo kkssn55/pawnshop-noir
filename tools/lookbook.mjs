@@ -24,7 +24,8 @@ const guide = await read('docs/Tripo-Guide.md')
 const cinematography = await read('docs/Cinematic-Assets.md')
 const manifests = {
   ...await data('docs/model-manifest.json'),
-  ...await data('docs/dressing-manifest.json')
+  ...await data('docs/dressing-manifest.json'),
+  ...await data('docs/salon-manifest.json')
 }
 const prompts = {}
 const [negative] = [...guide.matchAll(/```text\n([^\n]+)\n```/g)].map(match=>match[1])
@@ -59,13 +60,13 @@ for (const {name,slot,group} of exhibits) {
   cards.push({slot,ko:name[0],en:name[1],group,views,fitted,cuts:cuts[slot] || [],...prompts[slot],
     triangles:info.triangles,bytes:info.web.bytes,textures:info.mapWidths})
 }
-if (images!==195 || cards.length!==45 || closeups!==16) throw Error('Expected 45 Tripo models with 195 views and 16 fitted close-ups.')
+if (images!==224 || cards.length!==51 || closeups!==16) throw Error('Expected 51 Tripo models with 224 views and 16 fitted close-ups.')
 const pack=JSON.stringify({categories,images,closeups,cards,studio:!!studio,counter:!!counter},null,2)
 if(studio) await copyFile(studio,join(out,'studio.html'))
 if(counter) await copyFile(counter,join(out,'counter.html'))
 const html=await read('tools/lookbook.html')
 await mkdir(join(out,'docs'),{recursive:true})
-for(const file of ['Tripo-Guide.md','Cinematic-Assets.md','model-manifest.json','dressing-manifest.json']){
+for(const file of ['Tripo-Guide.md','Cinematic-Assets.md','model-manifest.json','dressing-manifest.json','salon-manifest.json']){
   const src=join('docs',file)
   if(file.endsWith('.md')){
     const link='https://github.com/kkssn55/pawnshop-noir/blob/feat/chapter-zero/'

@@ -1781,6 +1781,21 @@ dialog.pairing { width: min(92%, 39em) }
 .cargo em,.cargo kbd { position: absolute; top: .56em; right: .66em; font: 600 .812em/1 var(--ui); color: #ffd98e }
 .cargo kbd { right: auto; left: .57em; color: #b09a88 }
 .cargo button:active { cursor: grabbing }
+/* Let the player read a piece before grabbing it. The note stays out of
+   the moving pan's hit area and never covers a prediction mid-drag. */
+@container game (min-width: 830px) and (min-height: 520px) {
+  #balance:not(.carrying) .cargo button:is(:hover,:focus-visible)::after {
+    content: attr(aria-description); pointer-events: none; position: absolute; z-index: 5;
+    left: 50%; bottom: calc(100% + .96em); transform: translateX(-50%); padding: .714em .982em;
+    background: var(--mulberry); border: var(--brass-edge); border-radius: .417em;
+    font: 500 .938em/1.55 var(--ui); color: #ffdda1; white-space: normal; width: 16.7em;
+    box-shadow: 0 .58em 1.3em #05010b80; animation: cargo-note .158s .46s both;
+  }
+  @media (hover: none) {
+    #balance:not(.carrying) .cargo button:hover:not(:focus-visible)::after { content: none }
+  }
+}
+@keyframes cargo-note { from { opacity: 0; margin-bottom: -.29em } to { opacity: 1; margin-bottom: 0 } }
 #balance[data-gaze="watching"] .cargo button { cursor: not-allowed; filter: saturate(.66) }
 .orders { display: grid; grid-template-rows: 1.317fr 1fr; gap: .418em }
 .orders button { min-height: 0!important; padding: .225em }

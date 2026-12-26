@@ -105,7 +105,7 @@ export class Balance {
 
   usable(id) {
     if (this.status !== 'playing') return false
-    if (id === 'velvet') return this.cloth > 0 && this.goods.length > this.cover
+    if (id === 'velvet') return this.cloth > 0 && this.goods.length > 0 && !this.cover
     return Object.hasOwn(MASS, id) && this.goods.length < 12 && (id !== 'gilt_bar' || this.bars > 0)
   }
 
@@ -133,6 +133,12 @@ export class Balance {
     if (piece === 'gilt_bar') this.bars--
     this.goods.push(piece)
     this.landed.push(this.running)
+    // Only one cloth pays per lot. Lift the same piece of velvet when
+    // slipping another item underneath it, without consuming a second.
+    if (this.cover) {
+      this.cover = this.goods.length
+      this.hiddenAt = this.running
+    }
     if (this.difference < 0) this.mistakes++
     this.held = 0
     this.speed -= MASS[piece] * .103
@@ -142,6 +148,10 @@ export class Balance {
   returnLast() {
     if (this.goods.pop() === 'gilt_bar') this.bars++
     this.landed.pop()
+    if (this.cover && !this.goods.length) {
+      this.cloth++
+      this.hiddenAt = undefined
+    }
     this.cover = Math.min(this.cover, this.goods.length)
     this.held = this.overload = 0
   }
@@ -226,6 +236,7 @@ export class Balance {
     this.round++
     this.held = this.peak = this.mistakes = this.slips = 0
     this.cover = this.overload = 0
+    this.hiddenAt = undefined
     this.goods = []
     this.landed = []
     this.purchases = []

@@ -9,6 +9,13 @@ const stock = {
   fake_gem: ['가짜 보석','Fake gem'], broken_watch: ['고장 난 시계','Broken watch'],
   scrap_iron: ['쇳덩이','Scrap iron'], gilt_bar: ['가짜 금괴','Fool’s gold'], velvet: ['붉은 천','Velvet']
 }
+const notes = {
+  fake_gem: ['한 칸씩 무게를 조절하는 유리 보석.', 'A glass stone for the last 0.2 kg.'],
+  broken_watch: ['가짜 보석 두 개 무게의 멈춘 시계.', 'A stopped watch weighs as much as two glass gems.'],
+  scrap_iron: ['가장 무겁다. 0.8 kg 이상 넘기면 저울이 무너진다.', 'The heaviest piece. At 0.8 kg over, take one back quickly.'],
+  gilt_bar: ['쇳덩이보다 0.2 kg 가볍다. 상점에서 보충한다.', '0.2 kg lighter than iron. Restock at the market.'],
+  velvet: ['물건을 덮어 35G를 더 받는다. 한 거래에 한 장.', 'Cover the goods for an extra 35G. One per deal.']
+}
 const wares = {
   gift: ['coins', '팁 한 줌', 'Loose change', '지금 55G를 받는다.', 'Pocket 55G now.'],
   bars: ['gilt_bar', '가짜 금괴', 'Fool’s gold', '0.6 kg 금괴 2개', 'Two 0.6 kg bars'],
@@ -86,7 +93,8 @@ export class BalanceView {
         <div class="satchel">
           <div class="bounty enamel">${label}<div class="tracks">${Array.from({length:ROUNDS},(_,i)=>
             `<i class="${i<=state.round?'lit':''}"></i>`).join('')}</div><strong id="bounty"></strong></div>
-          <div class="cargo enamel">${INVENTORY.map((id,i)=>`<button data-good="${id}" aria-label="${l(...stock[id])}" aria-pressed="false">
+          <div class="cargo enamel">${INVENTORY.map((id,i)=>`<button data-good="${id}" aria-label="${l(...stock[id])} ${MASS[id]?kg(MASS[id]):'+35G'}"
+            aria-description="${l(...notes[id])}" aria-pressed="false">
             <kbd>${i+1}</kbd>${frame(id)}<span>${l(...stock[id])}</span>
             <small>${MASS[id]?kg(MASS[id]):'+35G'}</small><em></em></button>`).join('')}</div>
           <div class="orders">

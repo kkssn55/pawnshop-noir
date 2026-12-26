@@ -3,11 +3,12 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { externalScale } from './scale.js'
 import { dressOwner, expression } from './wardrobe.js'
 import dialogue from '../subtitles.json'
-import { ruby, token, payment, latchKey } from './props.js'
+import { payment, latchKey } from './props.js'
+import { consignment, reveal } from './consignment.js'
 import { vertexFill } from './fill.js'
 import { dressContract } from './still-life.js'
 import { chaseBalance } from './goldsmith.js'
-import { offerLens } from './contract.js'
+import { offerLens, dolly } from './contract.js'
 import { motionDetail } from './motion.js'
 import { preparedModel } from './models.js'
 
@@ -76,6 +77,7 @@ const requiredFor = {
 export async function cast(counter, id) {
   const set = counter.venue?.set
   if (!set?.available || !requiredFor[debtFree(id) ? 'clean' : id]?.every(key => set.library[key])) return null
+  await set.prepareSalon()
   if (id === 'teaser') {
     // The ledger can replay the handoff after the scale has been unpacked.
     // Borrow only the matching Tripo models, never the fallback or a stack
@@ -144,20 +146,8 @@ export class Reels {
         this.materials.push(n.material)
       })
       this.balance = externalScale(model,true)
-      if(id==='hook') this.gilt=chaseBalance(model)
-      if (cast.jewel) {
-        const stone = ruby(cast.jewel)
-        this.stoneScale = stone.scale.clone()
-        stone.traverse(n => { if (n.isMesh) this.materials.push(n.material) })
-        this.gems = [stone,stone.clone(),stone.clone()]
-        this.balance.cargo.add(...this.gems)
-        const seal = token(set.library.loupe_tools)
-        if (seal) {
-          this.tokens=[seal,seal.clone(),seal.clone(),seal.clone()]
-          this.materials.push(seal.material)
-          this.balance.cargo.add(...this.tokens)
-        }
-      }
+      this.gilt=chaseBalance(model,false,set.library.balance_scale,id==='teaser')
+      if (cast.jewel) this.pour=consignment(this,cast.jewel,set.library.loupe_tools)
     }
     if (economy) {
       this.reduceDetail()
@@ -176,6 +166,7 @@ export class Reels {
 
   close() {
     this.delivery?.set(0,0)
+    this.delivery?.glance?.set(0,0)
     this.set.camera.zoom = 1
     this.set.camera.updateProjectionMatrix()
     this.fullDetail()
@@ -183,7 +174,6 @@ export class Reels {
     this.set.props.traverse(n => n.skeleton?.dispose())
     this.undress?.()
     this.gilt?.close()
-    this.tokens[0]?.geometry.dispose()
     for (const prop of [this.cash,this.key]) {
       prop?.geometry.dispose()
       prop?.material.dispose()
@@ -227,7 +217,7 @@ export class Reels {
     this.set.expose(options)
   }
 
-  // The beam drops, recoils and takes three stones. Their downward arcs
+  // The beam drops and takes a handful of jewels. Their downward arcs
   // are in pan space so none slide away when the balance settles.
   teaser(t) {
     const s = this.set
@@ -235,16 +225,18 @@ export class Reels {
     ledger.visible = loupe_tools.visible = telephone.visible = ashtray_cigar.visible = uv_lamp.visible = false
     s.nodes.neon_sign.visible=false
     s.nodes.armchair.visible=false
-    s.nodes.lettering.value=1
+    s.nodes.lettering.value=4
     // Lay the scanned runner across the counter with fringe on both sides.
     const cloth = s.nodes.rug
     cloth.scale.set(1.68,1.66,.297)
     cloth.position.set(.851,.014,-.101)
     cloth.rotation.set(-Math.PI/2,0,Math.PI/2+.027)
-    s.nodes.window_rain.position.set(-1.031,-1.769,-3.267)
-    s.nodes.window_rain.rotation.y=.087
+    s.nodes.window_rain.position.set(.951,-1.608,-2.676)
+    s.nodes.window_rain.scale.set(5.813,4.826,2.6)
+    s.nodes.window_rain.rotation.y=-.267
     s.nodes.desk_lamp.visible=false
-    lower(s.nodes.ceiling_lamp,-.787,1.044,-1.556,.769,.17)
+    lower(s.nodes.ceiling_lamp,-.251,1.103,-1.136,.416,.17)
+    s.nodes.ceiling_lamp.rotation.set(-.587,.031,-.388)
     s.pool.position.set(-.463,1.32,.008)
     s.pool.intensity = 2.723
     s.key.position.set(.326,.587,-.473)
@@ -254,58 +246,23 @@ export class Reels {
     s.red.intensity = 1.78
     s.wash.intensity = .16
     s.scene.environmentIntensity = .38
-    lower(this.boss,1.272+.884*ramp(t,1.47,5.338),-.023,-2.461,.291,-.54)
+    lower(this.boss,-1.24-1.937*ramp(t,.159,2.15),-.146,-1.897,.291,.54)
     look(this.boss,-.36+.23*ramp(t,10.,13.),.24-.26*ramp(t,10.,13.),.026)
     const settle = Math.max(0,t-1.63)
     const landing = Math.max(0,1-t/1.63)**1.38 * .94 +
       Math.abs(Math.sin(settle*14)) * Math.exp(-settle*7)*.075
     lower(this.scale,0,.566+landing,-.093,.379,.12*(1-ramp(t,0,1.72)))
-    let angle = .015+.104*Math.sin(settle*7.5)*Math.exp(-settle*1.21)
-    this.tokens.forEach((seal,i)=>{
-      const since=t-1.82-i*1.558
-      const f=Math.min(1,Math.max(0,since/.38))
-      const at=Math.max(0,since-.38)
-      const a=i*2.094+1.814
-      const r=i<3 ? .338 : 0
-      const height=(1.-f*f)*2.2+Math.abs(Math.sin(at*16))*.080*Math.exp(-at*4)
-      seal.visible=since>0
-      const spin=.71*Math.sin(at*20)*Math.exp(-at*6)
-      if (i===3) {
-        // The last token lands against the front two stones.
-        seal.position.set(.027,height+.123,.229)
-        seal.rotation.set(.477+(1-f)*3.96,-.151,-.071+spin)
-      } else {
-        seal.position.set(Math.cos(a)*r,height+(i===0 ? .064 : .105),Math.sin(a)*r)
-        seal.rotation.set((1-f)*3.64-.257*Math.sin(a),a,.267*Math.cos(a)+spin)
-      }
-      if (at) angle+=.012*(1-Math.cos(at*13)*Math.exp(-at*3.1))
-    })
-    this.gems.forEach((gem,i) => {
-      const since = t-3.046-i*1.482
-      const fall = Math.min(1,Math.max(0,since/.55))
-      const ago = Math.max(0,since-.55)
-      const a = i*2.094 + .514
-      const y = (1-fall*fall)*2.92 + .29*Math.abs(Math.sin(ago*12))*Math.exp(-ago*5)
-      gem.visible = since > 0
-      gem.scale.copy(this.stoneScale).multiplyScalar(.571)
-      gem.position.set(Math.cos(a)*.308,y+.004,Math.sin(a)*.308)
-      gem.rotation.set((1-fall)*3.89,2.65*fall+i*1.68,Math.sin(ago*11)*Math.exp(-ago*4)*.48)
-      if (ago) angle += .033*(1-Math.cos(ago*10)*Math.exp(-ago*2.66))
-    })
+    const angle=this.pour(t)+.019+.067*Math.sin(settle*7.5)*Math.exp(-settle*1.21)
     this.balance.update({angle})
     s.foot.value.set(0,-.093,.334*Math.max(0,1-landing*6))
-    let focus
-    if (t<4.8) {
-      const f = ramp(t,0,5.81)
-      focus = s.aim(line([-.584,.56,2.26],[.181,.376,1.54],f),[0,.503+.24*landing,-.115],32.,aspect)
-    } else {
-      const f = ramp(t,3.8,16.1)
-      focus = s.aim(line([-.317,.524,1.083],[-.113,.486,.88],f),
-        line([-.274,.282,-.09],[-.317,.326,-.101],f),29.-1.86*f,aspect,-.014)
-    }
-    return { focus:focus-.018, iris:.031, dust:.67, warmth:.163, lift:.931,
-      dawn:.028, sun:new T.Vector3(-.52,.751,-1.201),
-      practical:[s.nodes.ceiling_lamp.localToWorld(new T.Vector3(0,.117,0)),1.74] }
+    const [,x,y,z,u,v,fov]=dolly(t,reveal)
+    const focus=s.aim([x,y,z],[u,v,-.093],fov,aspect)
+    const bulb=s.nodes.ceiling_lamp.localToWorld(new T.Vector3(0,.061,0))
+    const close=ramp(t,3.12,7.42)
+    return { focus:focus-mix(.017,.052,close), iris:.029, dust:.217, warmth:.148, lift:1.011,
+      diffusion:.53,neon:null,
+      table:new T.Vector4(mix(1.074,.521,close),mix(.009,.016,close),mix(.401,.661,close),.93),
+      practical:[bulb,2.37] }
   }
 
   // A single retreat from the receipt to the door. Keep the paper,
@@ -420,8 +377,12 @@ export class Reels {
     const nod = ramp(t,3.29,4.36)-ramp(t,4.591,6.417)
     const press = ramp(t,8.34,10.94)
     const blink = Math.max(...[3.76,7.87,11.73].map(at=>1-ramp(Math.abs(t-at),.014,.138)))
-    speak(this.delivery,t,dialogue.hook,blink,.16*press)
-    look(this.vito,-.108+.086*nod-.012*press,.049-.043*nod-.017*press,.015*press+.007*Math.sin(t*1.93),.19-.68*nod)
+    // His eyes go to the paper just before he reaches for it. The
+    // lids and the glint move independently of the turn of his head.
+    const check=ramp(t,5.98,6.28)-ramp(t,7.72,7.9)
+    this.delivery?.glance?.set(.0021*nod+.0029*check-.0006*press,-.0058*check+.00061*press)
+    speak(this.delivery,t,dialogue.hook,blink,.128*press+.149*check)
+    look(this.vito,-.146+.037*nod-.014*press,.047+.014*nod-.02*press+.051*check,.015*press+.007*Math.sin(t*1.93),.16-.35*nod)
     if (this.paws) {
       const [right,left] = this.paws
       // Curl the paw onto the cover before the book starts to move.

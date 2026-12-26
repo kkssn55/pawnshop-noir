@@ -14,11 +14,12 @@ const marks = [
   [15,   -.291,.629,1.73,.071,.568,23.65]
 ]
 
-function dolly(t) {
-  const index = marks.findIndex(row => row[0] > t)
-  if (index < 0) return marks.at(-1)
-  const b = marks[index-1], c = marks[index]
-  const a = marks[index-2] ?? b, d = marks[index+1] ?? c
+export function dolly(t,track=marks) {
+  const index = track.findIndex(row => row[0] > t)
+  if (index < 0) return track.at(-1)
+  if (index === 0) return track[0]
+  const b = track[index-1], c = track[index]
+  const a = track[index-2] ?? b, d = track[index+1] ?? c
   const k = (t-b[0])/(c[0]-b[0])
   return b.map((v,i) => {
     const m = (c[i]-a[i])*.5, n = (d[i]-v)*.5
@@ -29,5 +30,5 @@ function dolly(t) {
 export function offerLens(set, time) {
   const [,x,y,z,u,v,fov] = dolly(time)
   const focus = set.aim([x,y,z],[u,v,-.92],fov,16/9)
-  return {focus:focus-.026,iris:.0098,dust:.09,warmth:-.137,lift:1.04,neon:null,ember:null}
+  return {focus:focus-.087,iris:.0117,dust:.063,diffusion:1,warmth:-.039,lift:1.13,neon:null,ember:null}
 }

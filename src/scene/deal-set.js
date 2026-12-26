@@ -63,11 +63,15 @@ const table = `
     return exp(-dot(d,d));
   }
   float panOcclusion(vec2 uv, vec3 location) {
-    vec2 q=uv-location.xz;
-    float d=length(q*vec2(.963,1.));
-    float penumbra=.011+.098*max(.0,location.y);
-    float shadow=1.-smoothstep(.167-penumbra,.174+penumbra,d);
-    return .728*shadow;
+    // Project from the warm practical through the plane of each moving
+    // tray. A lifted tray casts a wider and softer shadow on the felt.
+    float h=clamp(location.y/1.31,.0,.44);
+    vec2 q=mix(uv,vec2(.062,.131),h)-location.xz;
+    float d=length(q);
+    float penumbra=.007+.182*h;
+    float shadow=1.-smoothstep(.143-penumbra,.154+penumbra,d);
+    float clip=1.-smoothstep(.134,.218,d);
+    return (.768-.294*h)*shadow+.138*clip;
   }
 `
 
@@ -76,13 +80,13 @@ const leather = `
   float fabric=dot(diffuseColor.rgb,vec3(.72,1.54,.17));
   float pore=fract(sin(dot(floor(uv*1129.),vec2(87.279,72.241)))*1943.416);
   float grain=.487+.409*sin(uv.x*47.+uv.y*13.+cos(uv.y*73.)*2.+fabric*2.);
-  float weave=.56+.338*fabric+.34*pore+.073*grain;
+  float weave=.553+.413*fabric+.265*pore+.079*grain;
   float beam=feltSpot(uv,vec2(.0,-.054),vec2(.623,.49));
   float corner=feltSpot(uv,vec2(.238,.247),vec2(.593,.517));
   float red=feltSpot(uv,vec2(-.321,-.468),vec2(.79,.281));
   float slit=1.-smoothstep(.011,.032,abs(uv.y+.734));
   vec3 oak=vec3(.019,.007,.012);
-  oak+=vec3(.236,.054,.036)*beam+vec3(.068,.02,.022)*corner;
+  oak+=vec3(.247,.057,.027)*beam+vec3(.074,.021,.016)*corner;
   oak+=vec3(.539,.073,.039)*red*(.271+.83*slit);
   oak+=vec3(.209,.041,.027)*feltSpot(uv,vec2(.524,-.63),vec2(.317,.104));
   float side=1.-smoothstep(.679,1.48,abs(uv.x));
@@ -91,10 +95,13 @@ const leather = `
   float base=1.-smoothstep(.094,.145,length(uv));
   float left=panOcclusion(uv,panL);
   float right=panOcclusion(uv,panR);
-  float arm=feltSpot(uv,vec2(-.217,-.219),vec2(.094,.617))*plunge;
-  float palm=feltSpot(uv,vec2(-.232,-.382),vec2(.079,.14))*(1.-plunge);
-  float paper=feltSpot(uv,contract,vec2(.159,.103));
-  float ao=clamp(.572*base+.617*heel+left+right+.597*arm+.618*palm+.661*paper,.0,.918);
+  float arm=feltSpot(uv,vec2(-.201,-.219),vec2(.084,.574))*plunge;
+  float palm=feltSpot(uv,hand.xy,vec2(.092,.14)+hand.z*vec2(.049,.03))*(1.-.72*hand.z);
+  float paper=feltSpot(uv,contract,vec2(.195,.126));
+  float stem=feltSpot(uv,vec2(-.013,-.088),vec2(.061,.274));
+  float stamp=feltSpot(uv,contract+vec2(.094,.0),vec2(.051,.065))*plunge;
+  float ao=clamp(.572*base+.687*heel+left+right+.608*arm+.618*palm+.719*paper+
+    .263*stem+.579*stamp,.0,.928);
   float stash=feltSpot(uv,vec2(.651,-.083),vec2(.23,.183));
   field*=(1.-ao)*(1.-.398*spilled*stash);
   if(spilled>.0 && uv.x>.319){
@@ -107,7 +114,9 @@ const leather = `
   }
   field+=vec3(.066,.043,.014)*heel;
   field+=vec3(.046,.024,.014)*beam*(1.-left-right)*(1.-spilled*stash);
-  field+=vec3(.024,.008,.003)*(left+right)*weave;
+  field+=vec3(.039,.012,.006)*(left+right)*weave;
+  float pool=pow(.5+.5*cos(24.*uv.x+4.*grain),2.)*heel;
+  field+=vec3(.093,.039,.003)*pool*smoothstep(.0,.11,uv.y);
   field+=vec3(.011,.027,.021)*level*(left+right);
   outgoingLight=mix(diffuseColor.rgb*.027,field,smoothstep(.607,.657,p.y));
 `
@@ -117,7 +126,7 @@ const leather = `
 export function dealRoom(scene, library, business, dispose) {
   const uniforms={
     ground:Array.from({length:5},()=>new T.Vector4()),
-    panL:new T.Vector3(-.343,.2,.0), panR:new T.Vector3(.343,.2,.0),
+    hand:new T.Vector3(), panL:new T.Vector3(-.343,.2,.0), panR:new T.Vector3(.343,.2,.0),
     contract:new T.Vector2(-.638,.112), plunge:0, clock:0, business, level:0, spilled:0
   }
   const controls=Object.fromEntries(Object.entries(uniforms).map(([k,value])=>[k,{value}]))
@@ -148,7 +157,7 @@ export function dealRoom(scene, library, business, dispose) {
         shader.vertexShader='varying vec3 p;\n'+shader.vertexShader.replace(
           '#include <begin_vertex>','#include <begin_vertex>\np=position;')
         shader.fragmentShader=`varying vec3 p;
-          uniform vec3 panL,panR;
+          uniform vec3 panL,panR,hand;
           uniform vec2 contract;
           uniform float plunge,clock,level,spilled;
           uniform vec4 ground[5];
@@ -192,7 +201,7 @@ export function cigar(boss,scan,resources) {
     const t=(.498-x)/.391
     const wide=(z+.112-.078*t)*.414
     const lift=(y-.234+.016*t)*.391
-    p.setXYZ(i,-.026-.121*t+.79*wide, .146-.046*t+lift, .229+.161*t+.613*wide)
+    p.setXYZ(i,-.017-.121*t+.79*wide, .086-.046*t+lift, .173+.161*t+.613*wide)
   }
   geo.computeVertexNormals()
   geo.computeBoundingSphere()
@@ -203,7 +212,7 @@ export function cigar(boss,scan,resources) {
     s.vertexShader='varying vec3 point;\n'+s.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\npoint=position;')
     s.fragmentShader='varying vec3 point;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-      float t=dot(point-vec3(-.026,.146,.229),vec3(-.6,.0,.8))/.201;
+      float t=dot(point-vec3(-.017,.086,.173),vec3(-.6,.0,.8))/.201;
       float band=1.-smoothstep(.037,.051,abs(t-.314));
       vec3 ash=vec3(.063,.019,.009)*(.61+1.13*diffuseColor.r);
       outgoingLight=mix(ash,vec3(.742,.313,.049),band)+.203*outgoingLight;
@@ -215,5 +224,5 @@ export function cigar(boss,scan,resources) {
   head.add(roll)
   resources.push(geo,mat)
   const tip=new T.Vector3()
-  return fade=>[roll.localToWorld(tip.set(-.146,.101,.391)),fade]
+  return fade=>[roll.localToWorld(tip.set(-.137,.041,.335)),fade]
 }

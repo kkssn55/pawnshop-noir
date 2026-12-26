@@ -20,15 +20,20 @@ function sculpt(geometry) {
     const arm=band*outer
     const shoulder=step(y,.321,.454)*(1-step(y,.465,.515))
     const elbow=1-step(y,.236,.437)
-    const bellows=.0053*arm*elbow*Math.sin(131*y+13*u+10*v)
-    const width=1+band*(.32+.076*shoulder)+arm*(.162*elbow+bellows*7)
+    const crease=112*y+21*u+10*v+1.1*Math.cos(33*y+7*u)
+    const bellows=arm*elbow*(.0071*Math.sin(crease)-.0031*Math.cos(2.1*crease))
+    const width=1+band*(.335+.092*shoulder)+arm*(.158*elbow+bellows*6.3)
     const across=u*width
     const slope=1-step(Math.abs(across),.061,.229)
-    const height=y+band*(.051+shoulder*(.027+.044*slope)-.049*(1-step(y,.32,.46)))
+    const height=y+band*(.052+shoulder*(.016+.055*slope+.013*(1-step(Math.abs(across),.185,.231)))-.049*(1-step(y,.32,.46)))
     const front=step(v,.004,.07)
-    const seam=Math.abs(across)-.126-.36*(height-.46)
+    const seam=Math.abs(across+.005)-.126-.36*(height-.46)
     const roll=Math.exp(-square((seam-.011)/.012))-.63*Math.exp(-square((seam-.026)/.008))
-    const chest=v+.024+band*(.027+.013*roll*front+.171*arm*elbow)+bellows
+    const sternum=Math.exp(-square(across/.093)-square((height-.468)/.131))
+    const placket=1-step(Math.abs(across),.025,.171)
+    const lining=Math.exp(-square((Math.abs(across)-.044-.13*(height-.445))/.01))
+    const lapel=.014*roll+.026*sternum-.009*lining+.005*placket*Math.sin(145*u+41*y)
+    const chest=v+.024+band*(.025+lapel*front+.176*arm*elbow)+bellows
     // Narrow the juvenile skull along its temples and tuck the ears
     // into the real crown. Retain the bridge, chin and whisker pads.
     const c=x+.033, a=Math.abs(c)
@@ -41,18 +46,18 @@ function sculpt(geometry) {
     const brow=step(y,.692,.752)*(1-step(y,.745,.812))
     const beard=Math.exp(-square((y-.554)/.029)-square(c/.077))*fore
     const bridge=Math.exp(-square((y-.671)/.056)-square(c/.029))*fore
-    const hs=.403-.046*jaw-.158*crown
+    const hs=.415+.011*jaw-.145*crown
     const eyeX=(a-.098)*Math.sign(c)
-    const hx=(c-.261*socket*eyeX)*hs+.006*muzzle
-    const hy=.567+.746*(y-.514)-.092*crown-.007*jaw-.004*beard-
+    const hx=(c-.222*socket*eyeX)*hs+.005*muzzle
+    const hy=.571+.724*(y-.514)-.089*crown-.003*jaw+.003*beard-
       .477*socket*(y-.709)+.157*socket*(a-.098)-.0072*muzzle
     // Hide the coarse scans of whiskers under their roots. The thinner
     // fibres are combed from the detached whisker island in this GLB.
     const bristles=step(a,.07,.116)*step(z+.513*a,.263,.286)*(1-step(y,.656,.69))
     const lip=Math.exp(-square((y-.599)/.011)-square((c-.009)/.060))*fore
     const tuft=Math.exp(-square((y-.625)/.023)-square((a-.041)/.034))*muzzle
-    const hz=.06+(z-.06)*(.743-.385*crown)+.035*muzzle+.013*tip+.016*tuft-.004*lip+
-      .014*jaw+.014*beard+.021*brow*fore+.009*bridge-.017*socket-.09*bristles
+    const hz=.06+(z-.06)*(.743-.385*crown)+.031*muzzle+.013*tip+.016*tuft-.004*lip+
+      .008*jaw+.012*beard+.025*brow*fore+.012*bridge-.019*socket-.09*bristles
     p.setXYZ(i,mix(across-.032,hx-.032,skull),mix(height,hy,skull),mix(chest,hz,skull))
   }
   p.needsUpdate=true
@@ -65,21 +70,22 @@ const tailoring = `
   varying vec3 cut;
   varying vec3 uncut;
   uniform vec2 delivery;
+  uniform vec2 glance;
 `
 const expression = `
   #include <begin_vertex>
   cut=position;
   uncut=pattern;
   vec2 socketPoint=vec2(abs(position.x+.032)-.042,position.y-.711);
-  float blink=(1.-smoothstep(.015,.036,length(socketPoint)))*smoothstep(.127,.172,position.z);
-  transformed.y+=blink*(socketPoint.x*.112-(.064+.88*delivery.y)*socketPoint.y);
+  float blink=(1.-smoothstep(.015,.036,length(socketPoint)))*smoothstep(.098,.143,position.z);
+  transformed.y+=blink*(socketPoint.x*.064-(.091+.83*delivery.y)*socketPoint.y);
   float loosen=(1.-smoothstep(.609,.633,position.y))*smoothstep(.55,.582,position.y)*
     (1.-smoothstep(.018,.067,abs(position.x+.023)))*smoothstep(.114,.181,position.z);
-  transformed.y-=.009*loosen*delivery.x;
+  transformed.y-=.007*loosen*delivery.x;
   transformed.z-=.005*loosen*delivery.x;
 `
 
-const cloth = `
+export const cloth = `
   float weave(vec2 p) {
     vec3 a=fract(p.xyx*vec3(.109,.139,.141));
     a+=dot(a,a.zxy+33.33);
@@ -99,31 +105,31 @@ const cloth = `
     return mix(thread*.061/(.059+.39*footprint),.059,smoothstep(.39,1.,footprint));
   }
   vec3 tux(vec3 lit,vec3 norm,vec3 ray) {
-    float u=cut.x+.032;
+    float u=cut.x+.047;
     float a=abs(u);
     float y=cut.y;
-    float v=.565-y+.0027*sin(67.*a)+.0021*cos(31.*u+51.*cut.z);
-    float grain=weave(floor(vec2(cut.x,cut.y+.31*cut.z)*1990.))-.5;
+    float v=.573-y+.0023*sin(53.*a)+.0023*cos(31.*u+51.*cut.z);
+    float grain=weave(floor(vec2(cut.x,cut.y+.31*cut.z)*1436.))-.5;
     float fore=smoothstep(.031,.104,cut.z);
     float sleeve=smoothstep(.142,.212,a);
     float key=max(.0,dot(norm,normalize(vec3(-.894,.34,.42))));
     float edge=pow(1.-clamp(dot(norm,ray),.0,1.),3.);
     float pad=smoothstep(.029,.103,v);
     float side=1.-smoothstep(-.172,.182,u);
-    float softness=sin(32.*a+1.24*cos(33.*v));
-    float ripple=sin(197.*v+32.*u+.9*sin(39.*u)+6.*cut.z);
+    float softness=sin(31.*a+.73*cos(31.*v)+16.*cut.z);
+    float ripple=sin(143.*v+47.*u+1.3*sin(39.*u+27.*v)+32.*cut.z);
     float elbow=smoothstep(.086,.197,v)*sleeve;
     float wrinkle=pow(max(0.,ripple),5.);
-    float volume=(1.+.211*grain+.07*softness)*(1.-.679*wrinkle*elbow);
+    float volume=(1.+.293*grain+.182*softness)*(1.-.772*wrinkle*elbow);
     float shoulder=1.-smoothstep(.011,.077,v);
-    float s=a-.052*(1.-smoothstep(.0,.158,v))*(1.-fore)+.0019*sin(87.*v+12.*u)+.0042*cos(34.*v+3.*u);
+    float s=a-.041*(1.-smoothstep(.0,.118,v))*(1.-fore)+.0016*sin(77.*v+12.*u)+.0027*cos(31.*v+3.*u);
     // Roll the peak lapel over the welt of the breast pocket. The lining
     // falls into shadow where the jacket stands away from the waistcoat.
-    float outside=.138-.339*v+.005*sin(41.*v+.48);
-    float notch=v-.042+.334*(s-.086);
+    float outside=.148-.389*v+.006*sin(27.*v+.48);
+    float notch=v-.057+.517*(s-.081);
     float dart=smoothstep(-.001,.001,notch);
     outside-=.022*(1.-dart);
-    float inner=.066-.12*v-.007*cos(23.*v);
+    float inner=.071-.117*v-.007*cos(23.*v);
     float away=s-outside;
     float line=s-inner;
     float lapel=smoothstep(-.002,.001,line)*(1.-smoothstep(-.0005,.0015,away));
@@ -131,32 +137,34 @@ const cloth = `
     float yoke=1.-smoothstep(-.001,.001,notch);
     float crest=1.-smoothstep(.013,.035,abs(line-.008));
     float roll=1.-smoothstep(.0,.049,abs(away+.013));
-    float open=.064-.375*v+.0046*sin(41.*v+19.*u)-.0031*cos(58.*v);
+    float open=.068-.397*v+.0023*sin(39.*v+12.*u)-.0027*cos(58.*v);
     float pit=a-.184+.049*v+.006*sin(39.*v);
     float pinch=exp(-abs(pit)*76.);
     float seams=exp(-abs(pit-.016)*187.);
-    float pin=wool(a+.083*v+.068*cut.z+.0068*sin(38.*cut.z+14.*v)+.004*wrinkle*elbow);
-    float lapelPin=wool(mix(a+.342*v+.008*sin(21.*v),v-.449*a,yoke));
+    float pin=wool(a+.094*v+.17*cut.z+.0096*sin(39.*cut.z+13.*v)+.002*wrinkle*elbow);
+    float lapelPin=wool(mix(a+.296*v+.006*sin(19.*v)+.139*cut.z,v-.463*a,yoke));
     pin=mix(pin,lapelPin,lapel*fore);
     pin=mix(pin,wool(a*.91+.008*cut.z+.023*v),neck*fore);
     vec3 tint=mix(vec3(.985,.984,.953),vec3(.968,1.,.997),side);
-    float soft=.0061+.011*side+.024*key+.002*shoulder;
-    vec3 cloth=tint*(soft+pin*(.021+key*.047)+.018*key*edge);
+    float sheenKey=exp(-abs(.12-a+.091*cut.z)*23.);
+    float soft=.0098+.012*side+.016*key+.005*shoulder+.011*sheenKey*side;
+    vec3 cloth=tint*(soft+pin*(.027+key*.048)+.014*key*edge);
     cloth*=volume;
     cloth+=.135*min(lit,vec3(.074));
-    cloth+=vec3(.11,.037,.035)*edge*smoothstep(.111,.23,-u);
+    cloth+=vec3(.117,.035,.023)*edge*smoothstep(.121,.225,-u);
+    cloth+=vec3(.057,.017,.011)*shoulder*side*pow(1.-fore,2.);
     float fold=(.67*pinch+.58*seams)*pad;
     cloth*=1.-fold;
     cloth*=1.-.389*stroke(pit-.023,.0011)*sleeve;
-    cloth+=vec3(.029,.028,.03)*elbow*stroke(ripple+.485,.129);
+    cloth+=vec3(.013,.013,.015)*elbow*stroke(ripple+.485,.117);
     cloth*=.903+.1*sin(76.*u+121.*cut.z)+.11*softness;
-    float notchLine=stroke(notch,.0013)*smoothstep(.069,.109,a);
-    float foldLight= .63+.198*roll+.367*crest+.24*side+.36*shoulder;
+    float notchLine=stroke(notch,.0019)*smoothstep(.069,.109,a);
+    float foldLight= .53+.284*roll+.367*crest+.37*side+.146*shoulder;
     cloth*=1.+fore*lapel*(foldLight-1.);
     cloth*=1.-.61*fore*lapel*notchLine;
     float rollShadow=exp(-abs(away)*147.)*smoothstep(-.0009,.001,away);
     float waist=1.-smoothstep(.018,.083,abs(u+.009));
-    float vestShade=.339+side*.17+.196*waist+.073*sin(u*146.)-.223*exp(-abs(v-.182+.137*a)*93.);
+    float vestShade=.522+side*.212+.196*waist+.056*sin(u*146.)-.321*exp(-abs(v-.212+.337*a)*127.);
     cloth*=1.-fore*(.83*rollShadow+.67*stroke(away-.0004,.0009));
     cloth+=vec3(.027,.026,.024)*stroke(away+.0016,.00091)*fore;
     cloth+=.011*stroke(line-.001,.0011)*fore;
@@ -173,58 +181,67 @@ const cloth = `
     cloth=mix(cloth,horn,button);
 
     // Two silk points, a sloping seam and a satin roll at the pocket.
-    float dx=u-.149;
-    float pocket=v-.117+dx*.405;
+    float dx=u-.157;
+    float pocket=v-.126+dx*.405;
     float inset=1.-smoothstep(.022,.026,abs(dx));
-    float silk=max(.024-abs(dx+.006)*.637,.016-abs(dx-.01)*.68);
+    float silk=max(.024-abs(dx+.006)*.637,.014-abs(dx-.01)*.72);
     float drape=dx+.37*pocket+.005*sin(91.*pocket);
     float pleat=pow(.5+.5*sin(462.*drape),4.);
     float tip=inset*smoothstep(-silk-.001,-silk+.001,pocket)*(1.-smoothstep(.0,.001,pocket));
-    vec3 hank=vec3(.103,.042,.045)*(.106+.507*pleat+.621*stroke(pocket+silk,.0007)+.043*grain);
+    vec3 hank=vec3(.167,.094,.084)*(.106+.507*pleat+.621*stroke(pocket+silk,.0007)+.043*grain);
     cloth=mix(cloth,hank,fore*tip*step(.0,silk));
     cloth*=1.-.844*inset*stroke(pocket+.001,.0024)*fore;
     cloth+=vec3(.025,.019,.018)*inset*stroke(pocket-.003,.001)*fore;
 
     // Stiff collar points wrap the silk knot. Model the little dimple
     // directly below the knot with a pair of asymmetrical light lobes.
-    float collarEdge=.043-1.42*max(.0,.041-a)-1.71*max(.0,a-.041);
+    float collarEdge=.061-1.27*max(.0,.039-a)-1.93*max(.0,a-.039);
     float collarCut=v-collarEdge;
     float collar=1.-smoothstep(-.001,.001,collarCut);
-    float valley=.001+.467*a;
+    float valley=.009+.217*a;
     float neckBand=1.-smoothstep(-.012,.007,v-valley);
     float triangle=1.-smoothstep(-.00071,.00071,a-open);
-    float cottonMask=max(triangle,collar*(1.-smoothstep(.061,.066,a)));
+    float cottonMask=max(triangle,collar*(1.-smoothstep(.059,.063,a)));
     float light=1.-smoothstep(-.042,.043,u);
-    vec3 cotton=vec3(.772,.677,.539)*(.164+.813*light)*(.937+.113*grain);
-    float indent=abs(u+.002)-.016-.225*(v-.044);
+    vec3 cotton=vec3(.796,.685,.539)*(.231+.823*light)*(.989+.111*grain);
+    float indent=abs(u+.002)-.017-.173*(v-.055);
     cotton*=1.-.72*exp(-abs(indent)*188.);
-    cotton*=1.-.83*exp(-abs(collarCut-.002)*197.)*smoothstep(.002,.011,a);
-    cotton*=.525+.475*collar;
+    cotton*=1.-.79*exp(-abs(collarCut-.002)*162.)*smoothstep(.002,.011,a);
+    cotton*=1.-.72*smoothstep(.0,.006,collarCut)*exp(-abs(collarCut-.008)*78.);
+    cotton*=1.-.42*exp(-abs(a-.038-.18*(v-.076))*247.)*smoothstep(.04,.078,v);
+    cotton*=.597+.403*collar;
     cotton*=1.-.48*smoothstep(-.054,.06,u)*exp(-abs(u-.047)*84.);
-    float knot=1.-smoothstep(.042,.046,v);
+    float knot=1.-smoothstep(.054,.058,v);
     float q=u-.003+.013*v;
-    float border=mix(.011+.019*smoothstep(.042,.091,v),.021-.012*smoothstep(.018,.047,v),knot);
+    float border=mix(.011+.018*smoothstep(.057,.098,v),.029-.018*smoothstep(.022,.059,v),knot);
     float tie=(1.-smoothstep(border-.0008,border+.001,abs(q)))*(1.-collar);
-    float dimple=1.-smoothstep(.001,.005+.004*sin(87.*(v-.041)),abs(q+.004+.0015*sin(v*27.)));
-    float sheen=max(0.,1.-abs(q+.01+.007*cos(v*51.))*78.);
+    float dimple=1.-smoothstep(.0013,.006+.0031*sin(96.*(v-.06)),abs(q+.003+.0016*sin(v*37.)));
+    float sheen=max(0.,1.-abs(q+.011+.006*cos(v*57.))*96.);
     float returnLight=1.-smoothstep(.0,.008,abs(q-.008+.004*cos(52.*v)));
-    float centre=1.-smoothstep(.068,.113,v);
-    float lobe=(.117*sheen+.061*returnLight)*centre+.015*light;
-    float satin=.014+lobe+.011*grain-.008*step(.0,q);
-    satin+=.059*exp(-length(vec2((v-.078)*127.,(q+.002)*86.)));
-    satin*=1.-.963*dimple*centre*(1.-knot);
-    satin=mix(satin,.011+.081*exp(-abs(q+.008+.002*cos(v*166.))*125.)+.019*light,knot);
-    satin*=1.-.916*stroke(v-.044,.0019);
+    float centre=1.-smoothstep(.081,.101,v);
+    float lobe=(.092*sheen+.061*returnLight)*centre+.014*light;
+    float satin=.013+lobe+.009*grain-.006*step(.0,q);
+    satin+=.054*exp(-length(vec2((v-.096)*113.,(q+.002)*64.)));
+    satin+=.043*exp(-length(vec2((v-.13)*55.,(q+.013)*83.)));
+    satin*=1.-.881*dimple*centre*(1.-knot);
+    satin*=1.-.48*smoothstep(.0,.019,q);
+    satin=mix(satin,.013+.079*exp(-abs(q+.009+.0013*cos(v*431.))*152.)+.018*light,knot);
+    satin*=1.-.821*stroke(v-.056,.0013);
     satin*=1.-.75*neckBand;
     vec3 knotCloth=vec3(1.,.837,.771)*satin;
-    float depth=1.-smoothstep(.0,.043,abs(v+.011));
+    float depth=1.-smoothstep(.0,.022,abs(v));
     vec3 shirt=mix(cotton,knotCloth,tie);
-    shirt*=1.-.917*depth;
+    shirt*=1.-.867*depth;
+    shirt*=1.-.53*exp(-abs(v-.011+.47*a)*143.);
+    shirt+=vec3(.24,.207,.168)*stroke(collarCut+.0004,.00113)*smoothstep(.0,.013,a)*(1.-smoothstep(.031,.042,a));
     shirt*=.94+.13*grain+.068*softness+.078*sin(248.*q+13.*cut.z);
     shirt*=1.-.76*smoothstep(.031,.069,a)*smoothstep(.0,.051,v);
     float front=fore*(1.-smoothstep(.074,.101,a));
     cloth*=1.-front*.673*exp(-abs(a-open)*185.);
     cloth=mix(cloth,shirt,cottonMask*front);
+    float neckShadow=exp(-max(.0,v-.013+.53*a)*113.);
+    cloth*=1.-.81*neckShadow*fore;
+    cloth*=1.-.593*smoothstep(.0,.139,u)*shoulder*fore;
     return mix(lit,cloth,smoothstep(.207,.275,y));
   }
 `
@@ -232,132 +249,153 @@ const cloth = `
 
 // Facial markings use the muzzle, brow and bridge on the existing
 // sculpture. Vary the direction and length of the undercoat in each area.
-const guard = `
-  vec3 tabby(vec3 lit,vec3 norm,vec3 ray,vec3 pigment) {
+export const guard = `
+  // Two lengths of hairs share a comb direction. Let the finer one
+  // fade into the wool when its width falls below a pixel.
+  float nap(vec2 p) {
+    vec2 i=floor(p), f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(weave(i),weave(i+vec2(1.,0.)),f.x),
+               mix(weave(i+vec2(0.,1.)),weave(i+1.),f.x),f.y);
+  }
+  vec3 tabby(vec3 lit,vec3 norm,vec3 ray) {
     float x=cut.x+.032;
     float a=abs(x), y=cut.y;
     float fore=smoothstep(.053,.171,uncut.z);
     float rim=pow(1.-clamp(dot(norm,ray),.0,1.),2.);
-    float left=1.-smoothstep(-.081,.022,x);
-    float side=max(.0,dot(norm,normalize(vec3(-.819,.29,.412))));
-    float canopy=1.-smoothstep(.647,.714,y-.071*x);
-    float soft=.068+.932*canopy;
+    float left=1.-smoothstep(-.076,.025,x);
+    float side=max(.0,dot(norm,normalize(vec3(-.812,.43,.381))));
     float u=x-.008;
     float ax=abs(u);
-    float beard=(1.-smoothstep(.594,.63,y))*fore*(1.-smoothstep(.026,.062,a));
-    float tuft=abs(u)+.071;
-    float dir=atan(y-.638,tuft)+cut.z*.166;
-    // Irregular guard hairs fall away from the nose.
-    vec2 field=vec2(239.*dir,128.*length(vec2(tuft,y-.636)));
-    vec2 comb=mix(field,vec2(887.*(u+.43*u*sin(y*37.)),y*181.),beard);
-    float group=weave(floor(.32*comb));
-    float grit=weave(floor(comb+group*.98));
-    float fibre=pow(1.-abs(fract(comb.x+1.87*group)-.5),2.);
-    float fuzz= .19+.621*grit+.49*group+.57*fibre;
-    float track=sin(219.*y+126.*a+2.1*grit+sin(a*66.+y*62.)*2.);
-    float stripe=smoothstep(.21,.93,track)*smoothstep(.046,.09,a);
-    float key=(.261+left*.62+side*.589);
-    float value=.026*key*(1.-.71*stripe);
-    vec3 albedo=vec3(.814,.934,1.)*value;
-    vec3 hair=albedo*fuzz;
-    hair+=min(lit,vec3(.15,.15,.18))*.083;
-    hair+=.011*vec3(.76,.97,1.21)*rim;
-    hair*=soft;
-    hair+=vec3(.0061,.004,.0034);
-    hair+=vec3(.047,.045,.043)*fuzz*left*fore*(1.-smoothstep(.661,.703,y))*(1.-.81*stripe);
-    // Red rim from the PAWN tube on the tips above the raised collar.
-    float spill=smoothstep(.052,.09,-x);
-    hair+=vec3(.48,.123,.101)*spill*(.06+rim)*(.37+.43*fuzz)*soft;
-    hair+=vec3(.118,.117,.147)*spill*(.16+side)*fuzz*soft;
-    float padX=ax-.026;
-    float padY=y-.642;
-    float pad=1.-smoothstep(.19,1.37,length(vec2(padX*38.,(padY-.069*padX)*44.)));
-    float cheek=fore*pad*(1.-smoothstep(.657,.677,y));
-    vec3 white=vec3(.994,.883,.689)*(.104+.38*left+.226*side);
-    hair+=white*cheek*fuzz*1.13;
-    float ridge=(1.-smoothstep(.006,.03,ax))*fore;
-    hair+=ridge*vec3(.081,.071,.059)*fuzz*(1.-smoothstep(.669,.698,y));
-    float combed=sin(1391.*u+1.74*grit+843.*u*sin((y-.583)*37.)*.32);
-    float beardLight=(1.-smoothstep(.019,.043,a))*beard;
-    hair+=vec3(.231,.215,.168)*beardLight*(.51+left)*(.008+fuzz*.49+.36*combed);
-    // Follicles on the two pads and the notch between them.
-    vec2 dots=vec2(ax*191.,(y-.141*ax)*225.);
+    float beard=(1.-smoothstep(.603,.624,y))*fore*(1.-smoothstep(.025,.059,a));
+    float padX=ax-.022, padY=y-.641+.14*ax;
+    float pad=1.-smoothstep(.52,1.28,length(vec2(padX*37.,padY*54.)));
+    float cheek=fore*pad*(1.-smoothstep(.652,.674,y));
+    float ridge=(1.-smoothstep(.004,.026,ax))*fore;
+    float whorl=atan(y-.639,ax+.057);
+    float rake=y-.64-.114*sin(.12+whorl)+.013*cut.z;
+    float jaw=mix(224.*whorl,1213.*(u+.14*u*sin(y*54.))-.39*sin(y*292.),beard);
+    float grain=mix(.136*length(vec2(whorl,.38+ax*13.)),y,beard);
+    vec2 hairs=vec2(jaw,grain*97.);
+    // On the nose bridge the fur grows upward, changing to horizontal
+    // on the whisker pads and a splayed fan under the lower lip.
+    hairs=mix(hairs,vec2((x-.17*y)*1196.,y*271.),ridge*smoothstep(.661,.693,y));
+    float group=nap(hairs*vec2(.18,.49));
+    float grit=weave(floor(hairs*vec2(1.44,1.26)+group*2.));
+    float fine=nap(hairs*vec2(1.65,.79)+vec2(4.*group,0.));
+    float aa=1.-smoothstep(1.45,4.,fwidth(hairs.x));
+    float fuzz=.41+.806*group+(.38*grit+.52*fine-.23)*aa;
+    float track=cos(216.*rake-138.*a+1.93*group+3.1*sin(a*52.+y*43.));
+    float stripe=smoothstep(.09,.974,track)*smoothstep(.022,.061,ax);
+    float canopy=1.-smoothstep(.637,.723,y-.071*x);
+    float key=.251+.46*left+.619*side+.14*rim;
+    float value=.067*key*(1.-.853*stripe);
+    vec3 hair=vec3(.866,.901,.941)*value*fuzz;
+    hair+=min(lit,vec3(.19,.18,.2))*.074;
+    hair*=.17+.83*canopy;
+    hair+=vec3(.0071,.0056,.0049);
+    float jawShade=1.-smoothstep(.594,.619,y);
+    hair*=1.-.65*jawShade;
+    // Edge light from the window and red neon behind the left ear.
+    float spill=smoothstep(.043,.093,-x);
+    float glint=spill*(.194+.98*canopy)*(.27+.63*fuzz)*(1.-.68*stripe);
+    hair+=vec3(.267,.059,.053)*glint*(.157+rim);
+    hair+=vec3(.167,.161,.184)*glint*(.134+side);
+    hair+=vec3(.093,.091,.096)*fuzz*left*fore*(1.-smoothstep(.642,.685,y))*(1.-.86*stripe)*(1.-jawShade);
+    float padLight=1.-smoothstep(.618,.641,y);
+    hair*=1.-padLight*(1.-smoothstep(.034,.056,ax))*.74;
+    vec3 white=vec3(1.,.889,.701)*(.106+.417*left+.279*side);
+    hair+=white*cheek*fuzz*(.48+.74*smoothstep(.62,.637,y));
+    hair+=ridge*vec3(.096,.086,.078)*(.31+.73*left+.277*side)*fuzz*(1.-smoothstep(.661,.699,y));
+    float beardLight=(1.-smoothstep(.023,.046,ax))*beard;
+    float combed=nap(vec2(548.*u*(1.+.33*sin(y*58.))+252.*u,77.*y));
+    hair+=vec3(.637,.603,.49)*beardLight*(.28+left+.31*side)*
+      (.089+fuzz*.41+.86*combed)*smoothstep(.56,.589,y)*(1.-smoothstep(.598,.62,y));
+    // Three staggered rows of follicles around each whisker root.
+    vec2 dots=vec2(ax*116.,(y-.131*ax)*166.);
     dots.x+=.5*mod(floor(dots.y),2.);
-    float pore=1.-smoothstep(.046,.332,length(fract(dots)-.5));
-    hair*=1.-.68*pore*cheek;
-    float cupid=stroke(u-.001,.00156+.143*max(.0,y-.646))*step(.628,y)*step(y,.658)*fore;
-    hair*=1.-.93*cupid;
+    float pore=1.-smoothstep(.016,.246,length(fract(dots)-.5));
+    hair*=1.-.962*pore*cheek*smoothstep(.007,.021,ax);
+    float cupid=stroke(u-.001,.00124+.127*max(.0,y-.646))*step(.626,y)*step(y,.658)*fore;
+    hair*=1.-.946*cupid;
     float ridgeY=y-.659;
-    float noseWidth=.015+.004*smoothstep(-.006,.003,ridgeY)-.705*max(.0,-ridgeY);
+    float noseWidth=.014+.004*smoothstep(-.006,.003,ridgeY)-.705*max(.0,-ridgeY);
     float top=.008-ax*.132+.001*smoothstep(.004,.011,ax)-.006*smoothstep(.015,.022,ax);
     float nose=(1.-smoothstep(top-.002,top+.001,ridgeY))*
       (1.-smoothstep(noseWidth-.001,noseWidth+.001,ax))*smoothstep(-.015,-.012,ridgeY)*fore;
     float slitY=(ridgeY-.46*ax+.006);
     float nostril=1.-smoothstep(.32,1.,length(vec2((ax-.010)*166.,slitY*307.)));
-    vec3 leather=vec3(.077,.038,.025)*(.61+.93*left)*(.78+.54*grit);
-    leather+=vec3(.046,.043,.036)*smoothstep(.001,.006,ridgeY)*(1.-smoothstep(.007,.016,ax));
+    vec3 leather=vec3(.058,.033,.024)*(.61+.93*left)*(.78+.54*grit);
+    leather+=vec3(.052,.046,.038)*smoothstep(.001,.006,ridgeY)*(1.-smoothstep(.007,.016,ax));
     leather*=1.-.591*stroke(u,.0011)*(1.-smoothstep(-.005,.004,ridgeY));
     leather+=vec3(.092,.079,.061)*stroke(slitY-.003,.0008)*smoothstep(.004,.008,ax);
     leather*=1.-.98*nostril;
     hair*=1.-.858*(1.-smoothstep(.71,1.3,length(vec2(u*55.,ridgeY*103.))))*fore;
     hair=mix(hair,leather,nose);
-    float lipY=y-.623-.0012*cos(min(3.14,ax*126.));
-    float gap=.0016+.0037*delivery.x;
-    float span=.027+.003*delivery.x;
+    float lipY=y-.621-.0013*cos(min(3.14,ax*132.))-.0039*smoothstep(.018,.029,ax);
+    float gap=.00083+.00337*delivery.x;
+    float span=.025+.005*delivery.x;
     float lip=length(vec2(u/span,lipY/gap));
-    float mouth=(1.-smoothstep(.81,1.27,lip))*fore;
-    vec3 inside=vec3(.0033,.002,.002);
-    float enamel=(1.-smoothstep(.014,.018,ax))*smoothstep(.07,.74,-lipY/gap);
-    inside+=vec3(.093,.079,.071)*enamel*delivery.x*(.7+.296*grit);
-    float fang=1.-smoothstep(.21,1.,length(vec2((ax-.016)*383.,(lipY-.003)*195.)));
-    inside+=vec3(.164,.147,.121)*fang*delivery.x;
+    float mouth=(1.-smoothstep(.761,1.28,lip))*fore;
+    vec3 inside=vec3(.006,.003,.002);
+    float enamel=(1.-smoothstep(.014,.023,ax))*smoothstep(.17,.72,-lipY/gap);
+    inside+=vec3(.205,.163,.127)*enamel*delivery.x*(.7+.27*grit);
+    float fang=1.-smoothstep(.19,1.,length(vec2((ax-.017)*434.,(lipY-.003)*193.)));
+    inside+=vec3(.119,.091,.072)*fang*delivery.x;
+    float upperLip=stroke(y-.624-.006*exp(-ax*144.)-.002*smoothstep(.019,.027,ax),.00121+.019*ax);
+    float lowerLip=stroke(lipY+gap+.0018,.0016)*(1.-smoothstep(.009,.022,ax));
+    hair*=1.-.893*upperLip*fore*(1.-smoothstep(.022,.042,ax));
     hair=mix(hair,inside,mouth);
-    float upperLip=stroke(y-.625-.008*exp(-ax*122.),.0019+.067*ax);
-    hair*=1.-.84*upperLip*fore*(1.-smoothstep(.022,.041,ax));
-    hair*=1.-.63*stroke(lipY,.0019)*fore*(1.-smoothstep(.014,.032,ax));
-    hair*=1.-.52*smoothstep(.0,.067,x)*smoothstep(.61,.673,y);
-    hair*=1.-.58*(1.-smoothstep(.012,.022,abs(y-.621)))*(1.-smoothstep(.018,.033,ax))*fore;
-    // The eye lids, including their opening, move with the gaze bone.
-    vec2 eye=vec2(a-.042,y-.711);
-    eye.y-=.31*eye.x;
-    float shadow=1.-smoothstep(.3,1.37,length(eye*vec2(33.,53.)));
-    hair*=1.-.47*shadow*fore;
-    hair+=vec3(.0086,.0051,.0043)*shadow*fore;
-    float opening=.0106*(1.-.93*delivery.y);
-    float mask=(1.-smoothstep(.74,1.,length(eye/vec2(.0168,opening))))*fore;
-    float r=length(eye)/.012;
-    float pupil=1.-smoothstep(.34,.53,r);
-    float irisLines=cos(52.*atan(eye.y,eye.x)+grit*.63);
+    hair+=vec3(.183,.157,.131)*lowerLip*fore*(.26+.567*left+.23*grit);
+    hair*=1.-.493*smoothstep(.0,.067,x)*smoothstep(.61,.673,y);
+    // Shape the lids independently from the iris. The upper lid casts
+    // a shadow over the catchlight when he looks down at the contract.
+    vec2 eye=vec2(a-.041,y-.709);
+    float k=eye.y-.201*eye.x;
+    float shadow=1.-smoothstep(.36,1.26,length(vec2(eye.x*33.,k*58.)));
+    hair*=1.-.845*shadow*fore;
+    hair+=vec3(.0033,.0022,.0021)*shadow*fore;
+    float opening=.00666*(1.-.92*delivery.y);
+    float lid=k-.00027;
+    float l=length(vec2(eye.x/.0163,lid/opening))+.154*abs(eye.x*lid)*8100.;
+    float mask=(1.-smoothstep(.79,1.032,l))*fore;
+    vec2 gaze=eye+vec2(.0025-sign(x)*glance.x,.00067-glance.y);
+    float r=length(gaze)/.0114;
+    float pupil=1.-smoothstep(.439,.598,r);
+    float irisLines=cos(54.*atan(gaze.y,gaze.x)+grit*.63);
     float corona=pow(.5+.5*irisLines,2.);
-    vec3 iris=vec3(.087,.049,.021)*(.76+.23*corona)*(.83-.47*smoothstep(-.011,.006,eye.y));
-    iris*=1.-.83*smoothstep(.79,1.22,r);
-    iris*=1.-.94*pupil;
-    vec2 sparkle=vec2(eye.x*sign(x)+.0043,eye.y-.002);
-    iris+=vec3(.248,.206,.15)*(1.-smoothstep(.00026,.00183,length(sparkle)));
-    iris+=vec3(.076,.089,.107)*(1.-smoothstep(.00038,.00207,length(sparkle+vec2(.004,.001))));
+    vec3 iris=vec3(.086,.052,.023)*(.94+.348*corona);
+    iris*=1.-.79*smoothstep(.77,1.24,r);
+    iris*=1.-.951*pupil;
+    vec2 sparkle=vec2(gaze.x*sign(x)+.00344,gaze.y-.00148);
+    iris+=vec3(.279,.231,.193)*(1.-smoothstep(.00022,.00176,length(sparkle)));
+    iris+=vec3(.084,.081,.077)*(1.-smoothstep(.00038,.00212,length(sparkle+vec2(.004,.001))));
+    iris*=.604-.467*smoothstep(-.005,.006,lid);
     hair=mix(hair,iris,mask);
-    float rimLight=exp(-abs(eye.y+.011)*640.)*(1.-smoothstep(.008,.019,abs(eye.x)));
-    hair+=.018*rimLight*fore;
-    float stripeMask=1.-smoothstep(.001,.009,abs(eye.y+.046-.36*eye.x+.009*grit));
-    hair*=1.-stripeMask*fore*.426;
-    hair*=1.-.52*(1.-smoothstep(.011,.045,y-.567))*smoothstep(.005,.07,a);
+    float rimLight=exp(-abs(k+.011-.39*abs(eye.x))*567.)*(1.-smoothstep(.006,.017,abs(eye.x)));
+    hair+=.012*rimLight*fore;
+    float stripeMask=1.-smoothstep(.001,.009,abs(k+.028-.44*eye.x+.004*group));
+    hair*=1.-stripeMask*fore*.57;
+    hair*=1.-.49*(1.-smoothstep(.011,.045,y-.567))*smoothstep(.006,.05,a);
     return hair;
   }
 `
 
 export function tailorVito(mesh,delivery) {
   sculpt(mesh.geometry)
+  delivery.glance=new T.Vector2()
   const m=mesh.material
   m.customProgramCacheKey=()=>'tailoredTabby'
   m.onBeforeCompile=shader=>{
     shader.uniforms.delivery={value:delivery}
+    shader.uniforms.glance={value:delivery.glance}
     shader.vertexShader = tailoring + 'attribute vec3 pattern;\n' +
       shader.vertexShader.replace('#include <begin_vertex>',expression)
     shader.fragmentShader = tailoring + cloth + guard + shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 viewRay=normalize(vViewPosition);
       float whisker=smoothstep(.513,.528,uncut.y);
       vec3 felt=tux(outgoingLight,normal,viewRay);
-      vec3 furLight=tabby(outgoingLight,normal,viewRay,diffuseColor.rgb);
+      vec3 furLight=tabby(outgoingLight,normal,viewRay);
       outgoingLight=mix(felt,furLight,whisker);
       #include <opaque_fragment>
     `)
