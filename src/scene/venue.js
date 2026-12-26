@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Pawnshop } from './set.js'
+import entrance from '../arrivals/shop.webp'
 
 // The scenery and the animated visitor use exactly the same perspective.
 // Freeze only the scenery between lighting/camera changes. A second pass
@@ -12,6 +13,14 @@ export class Venue {
     // A fitting session may supply its own local GLBs. Read the set and
     // cast through the same loader so a rehearsal never needs a server.
     const startup = counter.startup
+    // The desktop opening plate is already embedded for late arrivals.
+    // On software GL it also avoids compiling the room's entire lighting
+    // pass before the first line of dialogue. Keep the real camera, depth
+    // mask, weather, actor and lot. A fit or a hardware GPU uses the set.
+    if (startup && counter.economy && !counter.touch && !startup.light) {
+      this.opening = new Image()
+      this.opening.src = entrance
+    }
     this.set = new Pawnshop(counter.renderer, counter.env, counter.load, startup)
     this.camera = new T.PerspectiveCamera()
     this.cache = new Map()
@@ -60,7 +69,7 @@ export class Venue {
 
   hide() {
     this.canvas.hidden = true
-    this.last = null
+    this.invalidate()
   }
 
   copy(to) {
@@ -80,13 +89,26 @@ export class Venue {
     const reuse = !cached && uv && counter.economy && counter.startup && !counter.scale && this.weather?.lamp && this.cache.has(false)
     if (reuse) cached = this.cache.get(false)
     if (!cached) {
-      const ratio = Math.min(counter.fullRatio, Math.sqrt((counter.economy ? 650000 : 1400000)/(counter.renderer.domElement.clientWidth*counter.renderer.domElement.clientHeight)))
-      if (counter.renderer.getPixelRatio() !== ratio) counter.setResolution(ratio)
-      set.counter(counter.w/10, uv, this.index)
+      const aspect = counter.w / 10
+      const plate = this.opening
+      cached = document.createElement('canvas')
+      if (!uv && this.index === 0 && !counter.compact && plate?.naturalHeight &&
+          aspect <= plate.naturalWidth / plate.naturalHeight) {
+        set.alignCounter(aspect, false, 0)
+        // The lens has a fixed vertical FOV. Crop the wide plate at its
+        // optical centre so the counter edge, rain and lamp still line up.
+        cached.height = plate.naturalHeight
+        cached.width = Math.round(cached.height * aspect)
+        const left = Math.round((cached.width - plate.naturalWidth) / 2)
+        cached.getContext('2d', { alpha:false }).drawImage(plate, left, 0)
+      } else {
+        const ratio = Math.min(counter.fullRatio, Math.sqrt((counter.economy ? 650000 : 1400000)/(counter.renderer.domElement.clientWidth*counter.renderer.domElement.clientHeight)))
+        if (counter.renderer.getPixelRatio() !== ratio) counter.setResolution(ratio)
+        set.counter(aspect, uv, this.index)
+        this.copy(cached)
+      }
       this.weather = set.weather()
       this.camera.copy(set.camera)
-      cached = document.createElement('canvas')
-      this.copy(cached)
       this.cache.set(uv, cached)
     }
     canvas.width = cached.width

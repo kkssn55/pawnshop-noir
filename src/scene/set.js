@@ -769,7 +769,7 @@ export class Pawnshop {
       tall ? 46.5 : 32.1, aspect)
   }
 
-  counter(aspect, uv, visit) {
+  alignCounter(aspect, uv, visit) {
     this.reset()
     this.lighting(uv)
     const tall = aspect <= 1.1
@@ -808,9 +808,13 @@ export class Pawnshop {
     }
     this.mask.children[2].position.copy(this.nodes.desk_lamp.position)
     this.mask.children[2].scale.copy(this.nodes.desk_lamp.scale)
-    const focus = this.frameCounter(aspect,visit)
+    return this.frameCounter(aspect,visit)
+  }
+
+  counter(aspect, uv, visit) {
+    const focus = this.alignCounter(aspect,uv,visit)
     const lift = [1.,.95,.89,.71][visit]
-    this.expose({ focus:focus*.86, iris:tall ? .012 : .009, lift:uv ? .72 : lift,
+    this.expose({ focus:focus*.86, iris:aspect <= 1.1 ? .012 : .009, lift:uv ? .72 : lift,
       warmth:[0,-.37,.22,.14][visit], ember:null })
   }
 }
