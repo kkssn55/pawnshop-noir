@@ -96,7 +96,7 @@ const leather = `
   float left=panOcclusion(uv,panL);
   float right=panOcclusion(uv,panR);
   float arm=feltSpot(uv,vec2(-.201,-.219),vec2(.084,.574))*plunge;
-  float palm=feltSpot(uv,vec2(-.232,-.382),vec2(.079,.14))*(1.-plunge);
+  float palm=feltSpot(uv,hand.xy,vec2(.092,.14)+hand.z*vec2(.049,.03))*(1.-.72*hand.z);
   float paper=feltSpot(uv,contract,vec2(.195,.126));
   float stem=feltSpot(uv,vec2(-.013,-.088),vec2(.061,.274));
   float stamp=feltSpot(uv,contract+vec2(.094,.0),vec2(.051,.065))*plunge;
@@ -126,7 +126,7 @@ const leather = `
 export function dealRoom(scene, library, business, dispose) {
   const uniforms={
     ground:Array.from({length:5},()=>new T.Vector4()),
-    panL:new T.Vector3(-.343,.2,.0), panR:new T.Vector3(.343,.2,.0),
+    hand:new T.Vector3(), panL:new T.Vector3(-.343,.2,.0), panR:new T.Vector3(.343,.2,.0),
     contract:new T.Vector2(-.638,.112), plunge:0, clock:0, business, level:0, spilled:0
   }
   const controls=Object.fromEntries(Object.entries(uniforms).map(([k,value])=>[k,{value}]))
@@ -157,7 +157,7 @@ export function dealRoom(scene, library, business, dispose) {
         shader.vertexShader='varying vec3 p;\n'+shader.vertexShader.replace(
           '#include <begin_vertex>','#include <begin_vertex>\np=position;')
         shader.fragmentShader=`varying vec3 p;
-          uniform vec3 panL,panR;
+          uniform vec3 panL,panR,hand;
           uniform vec2 contract;
           uniform float plunge,clock,level,spilled;
           uniform vec4 ground[5];
@@ -201,7 +201,7 @@ export function cigar(boss,scan,resources) {
     const t=(.498-x)/.391
     const wide=(z+.112-.078*t)*.414
     const lift=(y-.234+.016*t)*.391
-    p.setXYZ(i,-.026-.121*t+.79*wide, .146-.046*t+lift, .229+.161*t+.613*wide)
+    p.setXYZ(i,-.017-.121*t+.79*wide, .086-.046*t+lift, .173+.161*t+.613*wide)
   }
   geo.computeVertexNormals()
   geo.computeBoundingSphere()
@@ -212,7 +212,7 @@ export function cigar(boss,scan,resources) {
     s.vertexShader='varying vec3 point;\n'+s.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\npoint=position;')
     s.fragmentShader='varying vec3 point;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-      float t=dot(point-vec3(-.026,.146,.229),vec3(-.6,.0,.8))/.201;
+      float t=dot(point-vec3(-.017,.086,.173),vec3(-.6,.0,.8))/.201;
       float band=1.-smoothstep(.037,.051,abs(t-.314));
       vec3 ash=vec3(.063,.019,.009)*(.61+1.13*diffuseColor.r);
       outgoingLight=mix(ash,vec3(.742,.313,.049),band)+.203*outgoingLight;
@@ -224,5 +224,5 @@ export function cigar(boss,scan,resources) {
   head.add(roll)
   resources.push(geo,mat)
   const tip=new T.Vector3()
-  return fade=>[roll.localToWorld(tip.set(-.146,.101,.391)),fade]
+  return fade=>[roll.localToWorld(tip.set(-.137,.041,.335)),fade]
 }

@@ -26,8 +26,8 @@ window.renderStock=async()=>{
   const camera=new T.OrthographicCamera(-1,1,1,-1,.01,20)
   camera.position.z=5
   const box=new T.Box3()
-  const [scale,rug,loupe,...templates]=await Promise.all(['scale','hd_rug','hd_loupe_tools',...GOODS].map(loadModel))
-  const {bar,stamp}=assayKit(scale)
+  const [scale,rug,loupe,contract,...templates]=await Promise.all(['scale','hd_rug','hd_loupe_tools','hd_contract_set',...GOODS].map(loadModel))
+  const {bar,stamp}=assayKit(scale,contract)
   const rig={cargo:new T.Group(),dish:new T.Group()}
   const goods=Object.fromEntries(GOODS.map((id,i)=>[id,templates[i]]))
   const loot=new Loot(rig,goods,bar,{rug},[])

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { compact } from './motion.js'
+import { panFit } from './pan-fit.js'
 import { token } from './props.js'
 import { MASS } from '../game/balance.js'
 
@@ -8,7 +9,7 @@ const smooth=T.MathUtils.smoothstep
 
 // The rough Tripo stone remains in the collection. Cut the smaller table
 // copy along eight pavilion planes using the scan's original faces and UVs.
-function jewel(template, red, resources) {
+export function jewel(template, red, resources) {
   const prop=template.clone()
   prop.traverse(n=>{
     if(!n.isMesh)return
@@ -64,7 +65,19 @@ function jewel(template, red, resources) {
         reflection+=vec3(1.,.79,.461)*(2.67*pane+1.84*flare*max(.0,flame.y));
         reflection+=pigment*.497*pow(max(0.,dot(-flame,normalize(vec3(-.34,.71,-.57)))),11.);
         float gloss=1.-.944*table*smoothstep(.16,.26,abs(face));
-        outgoingLight=crystal+reflection*gloss+.043*min(outgoingLight,vec3(.414));
+        // Light returned from the opposite pavilion. The internal facets
+        // move across the table as the camera orbits the stone.
+        vec3 through=refract(-v,sharp,.566);
+        vec2 iris=cut.xz+through.xy*(.147+cut.y*.427);
+        float angle=atan(iris.y,iris.x+.0001)*2.54648;
+        float radial=length(iris);
+        float facetV=floor(angle+radial*2.1);
+        float flash=.5+.5*sin(facetV*4.524+1.87*floor(7.23*radial)+through.z*6.);
+        float ray=pow(1.-abs(fract(angle+radial*2.1)-.5)*2.,8.);
+        vec3 bounceLight=pigment*(.062+.262*ray+.467*pow(flash,5.));
+        bounceLight+=vec3(.851,.487,.246)*.179*ray*flash;
+        crystal=crystal*mix(.227,.816,flash)+bounceLight*(.261+.487*polish);
+        outgoingLight=crystal+reflection*gloss*.618+.053*min(outgoingLight,vec3(.414));
         #include <opaque_fragment>`)
     }
     resources.push(g,m)
@@ -134,7 +147,7 @@ function stackShine(prop,resources) {
   return prop
 }
 
-function mint(scan) {
+export function mint(scan) {
   const coin=token(scan)
   if(!coin)return
   const metal=coin.material
@@ -161,9 +174,50 @@ function mint(scan) {
   return coin
 }
 
+// The middle and final payments include a gilded egg and the strongbox.
+// Cast down against their actual triangles once, before attaching to the
+// pan, so the loose coins settle on the raised relief instead of vanishing
+// under the chest. A missing scan simply leaves a loose ruby payout.
+function bounty(scan, resources, size, yaw) {
+  if (!scan) return
+  const model=scan.clone()
+  const mesh=model.children[0]
+  if(!mesh?.isMesh)return
+  mesh.geometry=compact(mesh)||mesh.geometry
+  const m=mesh.material=mesh.material.clone()
+  m.metalness=.88
+  m.roughness=.613
+  m.customProgramCacheKey=()=>'crownGold'
+  m.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 mirror=reflect(-normalize(vViewPosition),normal);
+      float window=pow(max(.0,1.-abs(mirror.x-.389)*2.987),4.);
+      float rim=exp(-14.*abs(mirror.x+.782));
+      float key=pow(max(0.,dot(mirror,normalize(vec3(-.188,.876,-.52)))),12.);
+      float light=.134+.841*max(.0,dot(normal,normalize(vec3(.62,.83,.127))));
+      float gilded=smoothstep(.041,.332,diffuseColor.r);
+      vec3 metal=mix(vec3(1.),vec3(1.,.658,.34),gilded);
+      vec3 glare=metal*(.62*window+.37*rim+.773*key);
+      vec3 gold=diffuseColor.rgb*vec3(1.231,.937,.583);
+      outgoingLight=min(.826*outgoingLight,vec3(1.23))+(gold*1.35+glare*(.224+1.184*gilded))*(light+.238);
+      #include <opaque_fragment>`)
+  }
+  resources.push(m)
+  model.scale.set(size,size*1.08,size)
+  model.rotation.y=yaw
+  model.position.y=.009
+  model.updateMatrixWorld(true)
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+  const clearance=(x,z)=>{
+    ray.ray.origin.set(x,1,z)
+    return ray.intersectObject(mesh,false)[0]?.point.y ?? 0
+  }
+  return { model, clearance, yaw, size }
+}
+
 // Fixed launch order and landing coordinates. Each piece has its own
 // gravity arc and shorter rebound. Instancing keeps the shower at two draws.
-function shower(master, count, stone, resources) {
+function shower(master, count, stone, resources, awards) {
   let model=master
   if(!model.isMesh) model=master.getObjectByProperty('isMesh',true)
   const pile=new T.InstancedMesh(model.geometry,model.material,count)
@@ -185,16 +239,26 @@ function shower(master, count, stone, resources) {
     const slope=smooth(r,.086,.339)
     const height=stone?.035+.136*(1-slope)+.012*t:.015+.041*slope+.028*layer+.009*t
     const spin=(i%2?1:-1)*(2.14+2.8*t)
-    return {x,z,angle,height,spin,t,delay:(stone?.45:.049)+.063*t+i/count*(stone?.353:.553)}
+    const stack=awards.map(prize=>{
+      if(!prize)return [x,z,height]
+      const radius=stone?.236+r*.477:.262+.309*r
+      const u=Math.cos(angle)*radius,v=Math.sin(angle)*radius
+      const y=prize.clearance(u,v)
+      const bed=.014+.042*smooth(radius,.291,.39)
+      const cover=stone?i===5:.11<y || i>19
+      return [u,v,Math.max(bed,y)+(stone?.009:.005*layer),cover]
+    })
+    return {stack,angle,spin,t,delay:(stone?.45:.049)+.063*t+i/count*(stone?.353:.553)}
   })
   let last
   return {
     mesh:pile,
-    update(age){
+    update(age,round){
       pile.visible=age>=0
-      if(!pile.visible || last===age)return
-      last=age
-      slot.forEach(({x,z,angle,height,spin,t,delay},i)=>{
+      if(!pile.visible || last===age+round*3)return
+      last=age+round*3
+      slot.forEach(({stack,angle,spin,t,delay},i)=>{
+        const [x,z,height,hidden]=stack[round]
         const phase=age-delay
         const time=Math.max(0,phase)
         const span=.43+.31*t
@@ -204,7 +268,8 @@ function shower(master, count, stone, resources) {
         const rise=(1.+t*.93)*flight+.548*bounce*(1-bounce)
         const flutter=1-smooth(time,span,span+.23)
         const radius=1+Math.sin(p*6.28)*.114
-        const scale=phase<0 ? 0 : (stone?.184:.614)*(.932+.161*t)
+        const clear=hidden?1-smooth(p,.45,.87):1
+        const scale=phase<0 ? 0 : (stone?.184:.614)*(.932+.161*t)*(awards[round]?(stone?.823:.622):1)*clear
         pose.position.set(x*radius,height+rise,z*radius)
         pose.rotation.set((stone?.538:-.149)*Math.sin(angle)+spin*flutter*(1.-p),
           angle+3*flight,(stone?.638:.226)*Math.sin(t*18)+flutter*spin*flight)
@@ -217,6 +282,11 @@ function shower(master, count, stone, resources) {
   }
 }
 
+function rigHeight(socket,y) {
+  socket.updateWorldMatrix(true,false)
+  const matrix=socket.matrixWorld.elements
+  return matrix[13]+y*matrix[5]
+}
 const cells = [0,1,2,3].map(i=>[(i%2-.5)*.332,(Math.floor(i/2)-.5)*.336])
 const deck = {fake_gem:.168,scrap_iron:.166,broken_watch:.226,gilt_bar:.108}
 
@@ -232,13 +302,15 @@ function preview(items,material) {
 }
 
 export class Loot {
-  constructor(rig,goods,bar,library,resources,room) {
+  constructor(rig,goods,bar,library,resources,room,trays) {
     const red=jewel(goods.fake_gem,true,resources)
     const coin=mint(library.loupe_tools)
-    this.prizes=[shower(red,9,true,resources)]
+    const awards=this.awards=[null,bounty(library.fake_treasure,resources,.658,.414),
+      bounty(library.treasure_pile,resources,.723,-.042)]
+    this.prizes=[shower(red,9,true,resources,awards)]
     if (coin) {
       resources.push(coin.material,coin.geometry)
-      this.prizes.push(shower(coin,45,false,resources))
+      this.prizes.push(shower(coin,45,false,resources,awards))
     }
     this.items={
       fake_gem:jewel(goods.fake_gem,false,resources),
@@ -246,6 +318,9 @@ export class Loot {
       broken_watch:stackShine(goods.broken_watch.clone(),resources),
       gilt_bar:bar
     }
+    this.right=panFit(rig.dish,trays?.[1],.116)
+    this.left=panFit(rig.cargo,trays?.[0],.116)
+    this.seats=[]
     this.lot=Array.from({length:3},(_,i)=>{
       const jewel=red.clone()
       jewel.scale.multiplyScalar(.64)
@@ -273,6 +348,7 @@ export class Loot {
     resources.push(this.tint)
     this.ghosts=preview({...this.items,velvet:this.cover},this.tint)
     rig.cargo.add(...this.lot)
+    for(const prize of awards)if(prize)rig.dish.add(prize.model)
     rig.dish.add(this.rack,...this.prizes.map(entry=>entry.mesh),...Object.values(this.ghosts))
     if(this.cover)rig.dish.add(this.cover)
   }
@@ -281,6 +357,12 @@ export class Loot {
     while(this.rack.children.length>state.goods.length) this.rack.children.at(-1).removeFromParent()
     const count=state.goods.length
     const heights=[0,0,0,0]
+    const deckY=.029
+    const changed=this.contents!==state.goods.join()
+    if(changed) {
+      this.contents=state.goods.join()
+      this.right?.reset()
+    }
     state.goods.forEach((id,i)=>{
       const source=this.items[id]
       let item=this.rack.children[i]
@@ -295,8 +377,14 @@ export class Loot {
       const scale=id==='gilt_bar' ? 1.036 : .691
       item.scale.copy(source.scale).multiplyScalar(scale)
       item.rotation.y=(id==='gilt_bar' ? .04 : .271)-drift
-      item.position.set(cells[cell][0],.029+heights[cell],cells[cell][1])
-      heights[cell]+=deck[id]
+      item.position.set(cells[cell][0],0,cells[cell][1])
+      if(changed){
+        item.rotation.x=item.rotation.z=0
+        const estimate=deckY+heights[cell]
+        this.seats[i]=this.right?.place(item,estimate) ?? estimate
+      }
+      item.position.y=this.seats[i]
+      heights[cell]=this.seats[i]+deck[id]-deckY
       if (state.cover===i+1) this.height=Math.max(...heights)
       // Newly dropped goods settle into their cells. Already landed
       // pieces stay where they are, including after an undo.
@@ -309,6 +397,7 @@ export class Loot {
       item.rotation.x=-leap*.89
       item.rotation.z=0
     })
+    this.top=rigHeight(this.rack.parent,deckY+Math.max(...heights)+(state.cover?.097:0))
     const ghost=this.ghosts[state.carry]
     if(ghost){
       ghost.visible=true
@@ -322,7 +411,7 @@ export class Loot {
       }else{
         ghost.scale.copy(this.items[id].scale).multiplyScalar(id==='gilt_bar'?1.036:.691)
         ghost.rotation.y=(id==='gilt_bar'?.04:.271)-.042*Math.cos(count*17)
-        ghost.position.set(cells[cell][0],.029+heights[cell],cells[cell][1])
+        ghost.position.set(cells[cell][0],deckY+heights[cell],cells[cell][1])
       }
     }
     if(this.cover) {
@@ -367,17 +456,35 @@ export class Loot {
   }
 
   move(state,quiet) {
-    this.lot.forEach((gem,i)=>{
-      const r=[0,.134,.18][state.round]
-      const a=-.61+i*TAU/(1+state.round)
-      gem.visible=i<=state.round
-      gem.position.set(Math.cos(a)*r,.006,Math.sin(a)*r)
-    })
+    if(this.round!==state.round){
+      this.round=state.round
+      this.left?.reset()
+      this.lot.forEach((gem,i)=>{
+        const r=[0,.134,.18][state.round]
+        const a=-.61+i*TAU/(1+state.round)
+        gem.visible=i<=state.round
+        gem.position.set(Math.cos(a)*r,.006,Math.sin(a)*r)
+        if(gem.visible)this.left?.place(gem,.006)
+      })
+    }
     for(const ghost of Object.values(this.ghosts))ghost.visible=false
     const paid=['haul','won','gift','shop'].includes(state.status)
     this.arrange(state)
     const age=quiet||state.status==='gift'||state.status==='shop'?2:Math.min(2,state.age)
     if(paid)this.returnGoods(age)
-    for(const prize of this.prizes) prize.update(paid?age:-1)
+    this.awards.forEach((prize,i)=>{
+      if(!prize)return
+      const {model,yaw,size}=prize
+      model.visible=paid && state.round===i && age>.227
+      if(!model.visible)return
+      const t=Math.min(1,(age-.227)/.403)
+      const rebound=Math.max(0,age-.63)
+      const arc=4*t*(1-t)
+      const reveal=.1+.9*smooth(t,0,.673)
+      model.position.y=.009+.174*arc+.087*Math.abs(Math.sin(rebound*18.))*Math.exp(-6*rebound)
+      model.rotation.set(.163*arc,yaw+1.56*(1-t),-.183*arc)
+      model.scale.set(size*reveal,size*1.08*reveal,size*reveal)
+    })
+    for(const prize of this.prizes)prize.update(paid?age:-1,state.round)
   }
 }

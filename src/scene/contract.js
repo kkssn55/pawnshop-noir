@@ -14,11 +14,12 @@ const marks = [
   [15,   -.291,.629,1.73,.071,.568,23.65]
 ]
 
-function dolly(t) {
-  const index = marks.findIndex(row => row[0] > t)
-  if (index < 0) return marks.at(-1)
-  const b = marks[index-1], c = marks[index]
-  const a = marks[index-2] ?? b, d = marks[index+1] ?? c
+export function dolly(t,track=marks) {
+  const index = track.findIndex(row => row[0] > t)
+  if (index < 0) return track.at(-1)
+  if (index === 0) return track[0]
+  const b = track[index-1], c = track[index]
+  const a = track[index-2] ?? b, d = track[index+1] ?? c
   const k = (t-b[0])/(c[0]-b[0])
   return b.map((v,i) => {
     const m = (c[i]-a[i])*.5, n = (d[i]-v)*.5

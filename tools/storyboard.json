@@ -1,13 +1,13 @@
 {
   "hook": [
-    [2.28, "vito", "scale", "hd_ledger", "hd_telephone", "hd_shelf_goods_a", "hd_window_rain", "hd_counter"],
+    [2.28, "vito", "scale", "hd_balance_scale", "hd_ledger", "hd_debt_ledger", "hd_telephone", "hd_telephone_book", "hd_shelf_goods_a", "hd_window_rain", "hd_counter"],
     [6.82, "vito", "hd_coat_rack", "scale"],
     [11.4, "vito", "hd_coat_rack"]
   ],
   "teaser": [
-    [2.81, "scale", "boss", "hd_ceiling_lamp", "hd_rug"],
-    [7.78, "scale", "fake_gem", "hd_loupe_tools", "hd_rug"],
-    [13.26, "fake_gem", "hd_loupe_tools"]
+    [2.81, "scale", "hd_balance_scale", "boss", "hd_window_rain", "hd_ceiling_lamp", "hd_rug"],
+    [7.78, "scale", "hd_balance_scale", "fake_gem", "hd_loupe_tools", "hd_rug"],
+    [13.26, "hd_balance_scale", "fake_gem", "hd_loupe_tools"]
   ],
   "clean": [
     [1.47, "hd_hand_closeup", "hd_ledger", "hd_key_board", "hd_ashtray_cigar", "hd_counter"],

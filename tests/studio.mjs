@@ -76,7 +76,7 @@ try {
     await page.waitForFunction(()=>document.querySelector('canvas').width===1280)
   }
   try {
-    assert.equal(await page.locator('[data-model]').count(),32)
+    assert.equal(await page.locator('[data-model]').count(),38)
     for(const label of ['original','render']){
       const [file]=await Promise.all([page.waitForEvent('download'),click('#'+label+' a')])
       assert.equal(file.suggestedFilename(),'pawnshop-hook-2.28-'+label+'.jpg')

@@ -49,9 +49,7 @@ export function token(kit) {
         x>=-.25 && x<=-.172 && z>0 && z<.08) chosen.push(a[i],a[i+1],a[i+2])
   }
   if (chosen.length < 60) return null
-  const geo=source.clone()
-  geo.userData.source=source.uuid
-  geo.setIndex(chosen)
+  const geo=liftFaces(source,chosen)
   geo.translate(.211,-.01,-.041)
   geo.scale(3.72,.381,3.72)
   const metal=mesh.material.clone()
@@ -152,6 +150,14 @@ export function liftFrom(scan, signature, keep) {
     if (accepted[a[i]] && accepted[a[i+1]] && accepted[a[i+2]]) faces.push(a[i],a[i+1],a[i+2])
   }
   if (faces.length<240) return
+  const geo=liftFaces(source,faces)
+  const mat=parent.material.clone()
+  mat.userData.sharedMaps=true
+  mat.side=T.DoubleSide
+  return {geo,mat,name:parent.name}
+}
+
+function liftFaces(source,faces) {
   const remap = new Map()
   const geo = new T.BufferGeometry()
   geo.setIndex(faces.map(i=>{
@@ -163,11 +169,8 @@ export function liftFrom(scan, signature, keep) {
     for (const [old,i] of remap) values.set(attr.array.subarray(old*n,(old+1)*n),i*n)
     geo.setAttribute(key, new T.BufferAttribute(values,n,attr.normalized))
   }
-  geo.userData.source=source.uuid
-  const mat=parent.material.clone()
-  mat.userData.sharedMaps=true
-  mat.side=T.DoubleSide
-  return {geo,mat,name:parent.name}
+  geo.userData.source=source.userData.source || source.uuid
+  return geo
 }
 
 export function latchKey(scan) {

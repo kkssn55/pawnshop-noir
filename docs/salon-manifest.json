@@ -1,0 +1,110 @@
+{
+  "hd_balance_scale.glb": {
+    "original": {
+      "bytes": 15721292,
+      "sha256": "e2358dc18915f8828d14bf5fd0f9618d91cb32390d6f822b07d165fe2d5e26f4"
+    },
+    "web": {
+      "bytes": 991048,
+      "sha256": "75aa709d2a6009fed0a03d6bcb71cb626f843e75d3d2a11f7a5eba13e20d874a"
+    },
+    "sourceTriangles": 96538,
+    "error": 0.000323,
+    "triangles": 64800,
+    "mapWidths": [
+      1536,
+      768,
+      768
+    ]
+  },
+  "hd_contract_set.glb": {
+    "original": {
+      "bytes": 16624080,
+      "sha256": "8149f32a21717c7cc4ebde5f4108d3794fb5b10a1ac2bebd0308ebc15474e341"
+    },
+    "web": {
+      "bytes": 910736,
+      "sha256": "009d1533659b8e5eff7d0d37953c735c8665f5b193be6354f7ce4c62860cfea2"
+    },
+    "sourceTriangles": 99480,
+    "error": 0.000559,
+    "triangles": 27586,
+    "mapWidths": [
+      1536,
+      768,
+      768
+    ]
+  },
+  "hd_debt_ledger.glb": {
+    "original": {
+      "bytes": 17579752,
+      "sha256": "2757ddf16bab2a4db3620835ca3f079ad53496cce7d53c70ec05e54827f0d426"
+    },
+    "web": {
+      "bytes": 937596,
+      "sha256": "ea92eb2b39dba18ae2e664b76ba20f48c430240a63cecf98e071bcc1ab00ec39"
+    },
+    "sourceTriangles": 96568,
+    "error": 0.00081,
+    "triangles": 26200,
+    "mapWidths": [
+      1536,
+      768,
+      768
+    ]
+  },
+  "hd_telephone_book.glb": {
+    "original": {
+      "bytes": 14929632,
+      "sha256": "219e5c59881df22b66ff95464b67a0849f3116f41cff580afd083974b7f65277"
+    },
+    "web": {
+      "bytes": 504520,
+      "sha256": "ed86cfd5c945a064a34fad7313842dbd1cbde854e07fa70d9e236afe424dc7e8"
+    },
+    "sourceTriangles": 98594,
+    "error": 0.000677,
+    "triangles": 24490,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  },
+  "hd_treasure_pile.glb": {
+    "original": {
+      "bytes": 18855096,
+      "sha256": "313d3e7d0978b34281bdad1cd4c60170b1eb7053f9562d7988aba43ff6e13a38"
+    },
+    "web": {
+      "bytes": 927464,
+      "sha256": "cc7b3d0bd4b661731c3d46b242c72986ad22ececc773fa8dde989cd195fe724b"
+    },
+    "sourceTriangles": 98908,
+    "error": 0.001619,
+    "triangles": 35412,
+    "mapWidths": [
+      1280,
+      640,
+      640
+    ]
+  },
+  "hd_fake_treasure.glb": {
+    "original": {
+      "bytes": 20633240,
+      "sha256": "c3564e9ef3abb9f1855b57059bb797aca26c8a23d9538f6fbcdcf3e56d7d18a5"
+    },
+    "web": {
+      "bytes": 647852,
+      "sha256": "5e8800786cabd7ee9cff7f7c404f8fb56fd062f20de0908c3301d52754312437"
+    },
+    "sourceTriangles": 98902,
+    "error": 0.001953,
+    "triangles": 28614,
+    "mapWidths": [
+      1024,
+      512,
+      512
+    ]
+  }
+}

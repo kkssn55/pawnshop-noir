@@ -56,6 +56,23 @@ export const windowLight = `
     float mullion=min(abs(p.x+.221),abs(p.x-.238));
     glass=mix(glass,vec3(.013,.009,.011)+.026*min(vec3(.28),backing),1.-smoothstep(.014,.02,mullion));
     glass+=vec3(.074,.049,.045)*(1.-smoothstep(.0,.0025,abs(mullion-.014)));
+    if(lettering>3.5){
+      vec2 signUV=(position+.00092*drops.xy-vec2(.017,.514))*vec2(-2.97,8.17)+.5;
+      signUV.y-=(signUV.x-.5)*.13;
+      vec2 uv=signUV+.004*sin(31.*signUV.yx)+.0024*cos(71.*signUV);
+      vec3 tube=texture2D(scriptTube,uv).rgb;
+      vec3 soft=textureLod(scriptTube,uv,4.).rgb;
+      float edge=length(max(abs(signUV-.5)-vec2(.283,.124),.0));
+      float nimbus=exp(-6.3*edge);
+      float pane=1.-smoothstep(.002,.013,abs(p.x+.084));
+      glass=mix(glass,vec3(.004,.002,.002),.86*pane);
+      glass+=vec3(.142,.003,.008)*nimbus;
+      glass+=vec3(.548,.095,.067)*soft*nimbus;
+      glass+=vec3(1.592,.795,.507)*tube*exp(-length(max(abs(signUV-.5)-.5,.0))*24.);
+      glass*=1.-.56*drops.w;
+      glass+=vec3(.71,.813,.964)*drops.z*(.82+.29*nimbus);
+      return glass+.218*line+vec3(.7,.207,.076)*length(drops.xy)*.063*nimbus;
+    }
     vec2 a=(position+.00057*drops.xy-vec2(.019,.524))*vec2(-3.03,8.017)+.5;
     a.y-=(a.x-.5)*.114;
     vec2 radius=abs(a-.5);

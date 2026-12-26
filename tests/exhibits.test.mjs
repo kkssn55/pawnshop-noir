@@ -10,8 +10,8 @@ const read = async name => JSON.parse(await bytes(name))
 test('the vault covers every Tripo GLB exactly once in both languages', async () => {
   const actors = await read('src/slots.json')
   const set = await read('src/dressing.json')
-  const slots = Object.keys(actors).concat(Object.keys(set))
-  assert.equal(slots.length,45)
+  const slots = Object.keys(actors).concat(Object.keys(set), Object.keys(await read('src/salon.json')))
+  assert.equal(slots.length,51)
   assert.deepEqual(exhibits.map(e=>e.slot).sort(), slots.sort())
   for (const e of exhibits) {
     for (const pair of [e.name,e.story,categories[e.group]]) {
@@ -23,32 +23,34 @@ test('the vault covers every Tripo GLB exactly once in both languages', async ()
   }
 })
 
-test('dressing retains scan provenance, UVs and every supplied PBR channel', async () => {
-  const scans = await read('docs/dressing-manifest.json')
-  const plans = await read('src/dressing.json')
-  let total = 0
-  for (const [id,[budget]] of Object.entries(plans)) {
-    const name=id+'.glb'
-    const data = await bytes('assets/models/'+name)
-    const { web,triangles,sourceTriangles,mapWidths } = scans[name]
-    assert.equal(data.length,web.bytes)
-    assert.equal(createHash('sha256').update(data).digest('hex'),web.sha256)
-    assert.ok(triangles > 0 && triangles <= sourceTriangles && triangles <= budget)
-    total += web.bytes
-    const info = JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
-    assert.match(info.nodes[0].name,/^tripo_node_/)
-    assert.equal(info.images.length,mapWidths.length)
-    assert.ok(info.images.every(a=>a.bufferView !== undefined && !a.uri))
-    const m=info.materials[0]
-    assert.ok(m.pbrMetallicRoughness.baseColorTexture)
-    if (id !== 'hd_floor') assert.ok(m.normalTexture && m.pbrMetallicRoughness.metallicRoughnessTexture)
-    const primitive=info.meshes[0].primitives[0]
-    assert.ok(primitive.extensions.KHR_draco_mesh_compression)
-    for (const key of ['NORMAL','TEXCOORD_0','POSITION']) assert.ok(key in primitive.attributes)
-    assert.equal(info.accessors[primitive.indices].count,triangles*3)
-  }
-  assert.ok(total < 12*1024**2)
-})
+for (const [catalog, cap] of [['dressing',12],['salon',5]]) {
+  test(catalog+' retains scan provenance, UVs and every supplied PBR channel', async () => {
+    const scans = await read('docs/'+catalog+'-manifest.json')
+    const plans = await read('src/'+catalog+'.json')
+    let total = 0
+    for (const [id,[budget]] of Object.entries(plans)) {
+      const name=id+'.glb'
+      const data = await bytes('assets/models/'+name)
+      const { web,triangles,sourceTriangles,mapWidths } = scans[name]
+      assert.equal(data.length,web.bytes)
+      assert.equal(createHash('sha256').update(data).digest('hex'),web.sha256)
+      assert.ok(triangles > 0 && triangles <= sourceTriangles && triangles <= budget)
+      total += web.bytes
+      const info = JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
+      assert.match(info.nodes[0].name,/^tripo_node_/)
+      assert.equal(info.images.length,mapWidths.length)
+      assert.ok(info.images.every(a=>a.bufferView !== undefined && !a.uri))
+      const m=info.materials[0]
+      assert.ok(m.pbrMetallicRoughness.baseColorTexture)
+      if (id !== 'hd_floor') assert.ok(m.normalTexture && m.pbrMetallicRoughness.metallicRoughnessTexture)
+      const primitive=info.meshes[0].primitives[0]
+      assert.ok(primitive.extensions.KHR_draco_mesh_compression)
+      for (const key of ['NORMAL','TEXCOORD_0','POSITION']) assert.ok(key in primitive.attributes)
+      assert.equal(info.accessors[primitive.indices].count,triangles*3)
+    }
+    assert.ok(total < cap*1024**2)
+  })
+}
 
 test('camera motion indices address only the vertices of their matching Tripo mesh', async () => {
   const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js')
@@ -56,7 +58,8 @@ test('camera motion indices address only the vertices of their matching Tripo me
   const motion=await bytes('src/motion.bin')
   const base=4+motion.readUInt32LE(0)
   const records=JSON.parse(motion.subarray(4,base))
-  const slots=['luca','mara','vito','boss','scale','fake_gem','broken_watch','scrap_iron',...Object.keys(await read('src/dressing.json'))]
+  const slots=['luca','mara','vito','boss','scale','fake_gem','broken_watch','scrap_iron',...Object.keys(await read('src/dressing.json')),
+    ...Object.keys(await read('src/salon.json'))]
   const segments=[]
   for(const slot of slots) {
     const scan=await bytes('assets/models/'+slot+'.glb')

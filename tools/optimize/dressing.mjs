@@ -9,9 +9,10 @@ import draco from 'draco3dgltf'
 import sharp from 'sharp'
 import { MeshoptSimplifier as meshopt } from 'meshoptimizer'
 
-const [, , src, dest] = process.argv
-if (!src || !dest || resolve(src) === resolve(dest)) throw Error('Usage: node dressing.mjs SOURCE_DIR NEW_OUTPUT_DIR')
-const budgets = JSON.parse(await readFile(new URL('../../src/dressing.json', import.meta.url)))
+const [, , src, dest, catalog='dressing'] = process.argv
+if (!['dressing','salon'].includes(catalog)) throw Error('Expected dressing or salon')
+if (!src || !dest || resolve(src) === resolve(dest)) throw Error('Usage: node dressing.mjs SOURCE_DIR NEW_OUTPUT_DIR [dressing|salon]')
+const budgets = JSON.parse(await readFile(new URL(`../../src/${catalog}.json`, import.meta.url)))
 const io = new NodeIO().registerExtensions([Draco]).registerDependencies({
   'draco3d.encoder': await draco.createEncoderModule(),
   'draco3d.decoder': await draco.createDecoderModule()
@@ -114,4 +115,4 @@ for (const [slot, [budget, width]] of Object.entries(budgets)) {
   await writeFile(join(dest, name), packed)
   console.log(name, input.length, '→', packed.length, triangles, 'triangles')
 }
-await writeFile(join(dest, 'dressing-manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
+await writeFile(join(dest, catalog + '-manifest.json'), JSON.stringify(manifest, null, 2) + '\n')

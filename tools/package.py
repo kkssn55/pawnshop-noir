@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
 DRESSING = json.loads((ROOT / "src/dressing.json").read_text(encoding="utf-8"))
+DRESSING.update(json.loads((ROOT / "src/salon.json").read_text(encoding="utf-8")))
 SLOTS.update({slot: [] for slot in DRESSING})
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
@@ -67,7 +68,7 @@ def package_tripo(folder):
     DIST.mkdir(exist_ok=True)
     destination = DIST / "Pawnshop-Noir-v3.2-Tripo.zip"
     include = ["index.html", "prompts.json", "docs/Tripo-Guide.md", "docs/Cinematic-Assets.md",
-               "docs/model-manifest.json", "docs/dressing-manifest.json"]
+               "docs/model-manifest.json", "docs/dressing-manifest.json", "docs/salon-manifest.json"]
     if pages.get("studio"):
         include.append("studio.html")
     if pages.get("counter"):

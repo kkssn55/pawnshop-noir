@@ -51,7 +51,7 @@ async function present(balance, drag = false) {
 
 window.inspectScan = async slot => {
   if (venue && (!await counter.venue.ready || scene.dataset.set !== 'tripo' ||
-      Object.keys(counter.venue.set.library).length !== 28)) throw Error('Incomplete Tripo room')
+      scene.dataset.dressing.split(' ').length !== 28)) throw Error('Incomplete Tripo room')
   const item = pools.flat().find(c => c.model === slot)
   const start = ms()
   const clues = []

@@ -47,7 +47,8 @@ async function decode(url, maxSide) {
 // on touch devices while preserving the original 17 inspection budgets.
 // Keep colour sharpest on the physical objects seen in extreme close-up.
 const foreground = new Set(['hd_counter','hd_ledger','hd_hand_closeup','hd_ashtray_cigar','hd_desk_lamp',
-  'hd_window_rain','hd_key_board','hd_telephone','hd_loupe_tools'])
+  'hd_window_rain','hd_key_board','hd_telephone','hd_loupe_tools',
+  'hd_balance_scale','hd_contract_set','hd_treasure_pile'])
 const distant = new Set(['hd_wall_panel','hd_floor','hd_rug','hd_fan','hd_back_shelf',
   'hd_safe','hd_street_exterior','hd_rain_props'])
 

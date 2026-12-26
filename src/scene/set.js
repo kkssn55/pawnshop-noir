@@ -1,5 +1,6 @@
 import * as T from 'three'
 import dressing from '../dressing.json'
+import salon from '../salon.json'
 import { loadModel } from './models.js'
 import { painted } from './craft.js'
 import { Lens } from './photography.js'
@@ -103,6 +104,43 @@ function typeOnGlass() {
   })
 }
 
+// The smaller, hand-bent tube seen through the rainy back window.
+// Keep the glass clear around the word so window lights show between
+// the letters even in the wide shot.
+function jewellersSign() {
+  return painted(640,240,ctx=>{
+    ctx.fillStyle='#000'
+    ctx.fillRect(0,0,640,240)
+    ctx.lineCap=ctx.lineJoin='round'
+    ctx.beginPath()
+    ctx.moveTo(84,188)
+    ctx.bezierCurveTo(106,132,109,46,138,63)
+    ctx.bezierCurveTo(156,77,69,116,47,79)
+    ctx.bezierCurveTo(18,25,226,-17,211,75)
+    ctx.bezierCurveTo(204,124,97,156,128,118)
+    ctx.moveTo(285,86)
+    ctx.bezierCurveTo(254,51,178,164,217,174)
+    ctx.bezierCurveTo(240,180,269,131,289,95)
+    ctx.bezierCurveTo(258,186,282,196,324,126)
+    ctx.bezierCurveTo(346,79,315,53,316,108)
+    ctx.bezierCurveTo(323,229,366,157,385,106)
+    ctx.bezierCurveTo(350,250,461,119,431,83)
+    ctx.bezierCurveTo(416,69,413,126,463,107)
+    ctx.lineTo(448,169)
+    ctx.bezierCurveTo(506,48,544,77,520,130)
+    ctx.bezierCurveTo(493,193,533,180,578,125)
+    ctx.moveTo(138,208)
+    ctx.bezierCurveTo(262,193,447,212,554,190)
+    ctx.shadowColor='#ff1426'
+    for(const [width,blur,color] of [[16,31,'#ed0817'],[11,18,'#ff421f'],[6,9,'#ffcab4']]){
+      ctx.lineWidth=width
+      ctx.shadowBlur=blur
+      ctx.strokeStyle=color
+      ctx.stroke()
+    }
+  })
+}
+
 // Gold leaf on the same pane that catches the night-time neon. The letters
 // face passers-by, so the teller sees the reverse through the glass.
 function goldLeaf() {
@@ -152,7 +190,7 @@ const finish = {
     outgoingLight += vec3(1.6,.76,.19)*shade*(1.-green)*shadeLight*bulb*(1.-smoothstep(.23,.28,abs(local.x)));
   `,
   rug: `
-    if(foot.z>.001 && lettering>0.5 && lettering<1.5) {
+    if(foot.z>.001 && (lettering>3.5 || (lettering>0.5 && lettering<1.5))) {
       vec2 st=local.xy-vec2(.0,.51);
       float contactShadow=spot(st,vec2(.0),vec2(.147,.221))*min(1.,foot.z*4.);
       outgoingLight*=vec3(.157,.25,.29)*max(.041,1.-contactShadow*1.91);
@@ -160,6 +198,10 @@ const finish = {
   `,
   ceiling_lamp: `
     outgoingLight += vec3(1.3,.72,.28) * (1.-smoothstep(.03,.16,local.y)) * bulb;
+    if(lettering>3.5){
+      float glaze=1.-smoothstep(.111,.433,length(local.xz));
+      outgoingLight+=vec3(4.73,2.721,.997)*glaze*(1.-smoothstep(.101,.394,local.y));
+    }
   `,
   uv_lamp: `
     float tube = (1.-smoothstep(.063,.11,abs(local.x))) * smoothstep(.16,.22,local.y)*(1.-smoothstep(.77,.82,local.y));
@@ -359,9 +401,10 @@ function lightSurface(root, id, bulb, nodes) {
       if (id === 'hand_closeup' || id === 'duplicate') shader.uniforms.slip = nodes.slip
       if (id === 'streetGlass') shader.uniforms.rainTime = nodes.rainTime
       if (id === 'rug') shader.uniforms.foot = nodes.foot
-      if (id === 'door' || id === 'rug' || id === 'counter') shader.uniforms.lettering = nodes.lettering
+      if (id === 'door' || id === 'rug' || id === 'counter' || id === 'ceiling_lamp') shader.uniforms.lettering = nodes.lettering
       if (id === 'window_rain' || id === 'marquee') {
         shader.uniforms.pawn = nodes.pawn
+        shader.uniforms.scriptTube = nodes.scriptTube
         shader.uniforms.gilding = nodes.gilding
         shader.uniforms.lettering = nodes.lettering
         shader.uniforms.rainTime = nodes.rainTime
@@ -384,7 +427,7 @@ function lightSurface(root, id, bulb, nodes) {
       }
       shader.fragmentShader = `varying vec3 local;
         uniform float bulb;
-        uniform sampler2D slip, pawn, gilding;
+        uniform sampler2D slip, pawn, gilding, scriptTube;
         uniform float lettering, rainTime;
         uniform vec4 wrists;
         uniform vec3 ledger, ashtray_cigar, desk_lamp, uv_lamp, telephone, foot;
@@ -418,21 +461,38 @@ export class Pawnshop {
     this.props = new T.Group()
     this.scene.add(this.street, this.interiors, this.props)
     this.light()
-    this.ready = this.load(read)
+    this.read = read
+    this.ready = this.load()
   }
 
-  async load(read) {
+  // The salon is behind the third customer. Opening the title or the
+  // first two cases never has to transfer these six detailed scans.
+  prepareSalon() {
+    return this.salon ??= this.ready.then(async ok => {
+      if (!ok) return false
+      const slots = Object.keys(salon)
+      await this.stream(slots)
+      this.renderer.domElement.dataset.salon = slots.filter(key => this.library[key.slice(3)]).join(' ')
+      return true
+    })
+  }
+
+  async stream(slots) {
     // Keep the first customer's two decoders ahead of scenery. A small
     // queue also bounds concurrent workers, file: scripts and RGBA decodes.
     const pending = [...slots]
     const stream = async () => {
       while (pending.length) {
         const key = pending.shift()
-        const model = await read(key)
+        const model = await this.read(key)
         if (model) this.library[key.slice(3)] = model
       }
     }
     await Promise.all([stream(), stream(), stream()])
+  }
+
+  async load() {
+    await this.stream(slots)
     const { dataset } = this.renderer.domElement
     dataset.dressing = Object.keys(this.library).sort().join(' ')
     if (!this.open()) {
@@ -596,9 +656,10 @@ export class Pawnshop {
     this.receipts = [receipt(false),receipt(true)]
     nodes.slip = { value:this.receipts[0] }
     nodes.pawn = { value:typeOnGlass() }
+    nodes.scriptTube = { value:jewellersSign() }
     nodes.gilding = { value:goldLeaf() }
     // Glass treatments: plain (0), dawn (-1), interior neon (1),
-    // the contract angle (2), and the street side of the door (3).
+    // the contract (2), the street door (3) and the jeweller's sign (4).
     nodes.lettering = { value:0 }
     nodes.rainTime = { value:0 }
     nodes.wrists = { value:new T.Vector4() }

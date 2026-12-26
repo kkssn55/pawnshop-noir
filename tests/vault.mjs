@@ -1,4 +1,4 @@
-// Inspect all 45 actual scans. Do not rely on filenames or loading flags:
+// Inspect all 51 actual scans. Do not rely on filenames or loading flags:
 // the projected model must add visible non-transparent pixels to the stage.
 import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'

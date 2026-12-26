@@ -19,7 +19,7 @@ const record = root => root.traverse(n => {
 })
 let ranges, reels
 window.stage = (async () => {
-  if (!await set.ready) throw Error('The GLB set did not load')
+  if (!await set.prepareSalon()) throw Error('The GLB set did not load')
   Object.values(set.library).forEach(record)
   prepareModels(prep)
   counter.enforcer = await loadModel('vito')

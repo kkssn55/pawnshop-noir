@@ -165,8 +165,10 @@ export function dressContract(set) {
     folio([-.523,.107,-2.061],[1.417,.813,.971],-.163,palette[0])
     folio([-.997,-.004,.396],[1.176,1.641,1.06],.434,0x52322c)
     folio([-.969,.102,.405],[.984,.861,.959],.143,0x41322d)
-    folio([.761,.002,.354],[1.015,.937,1.05],.388,0x765135)
-    folio([.967,.009,-.037],[1.082,1.186,1.437],-.718,0xae7246)
+    if(!place('debt_ledger',[.973,.002,.237],[.523,.389,.523],-.772,0x97715a)){
+      folio([.761,.002,.354],[1.015,.937,1.05],.388,0x765135)
+      folio([.967,.009,-.037],[1.082,1.186,1.437],-.718,0xae7246)
+    }
     const row=new T.InstancedMesh(closeCover(page),bind(original,true),volumes.length)
     row.name=book.name+'_library'
     volumes.forEach(([matrix,color],i)=>{
@@ -178,7 +180,9 @@ export function dressContract(set) {
   }
   place('counter',[-.846,-.666,-2.479],[2.278,1.039,3.48],-.032,0x6c5047)
   place('counter',[-.846,-.769,-2.35],[2.28,1.051,2.337],-.032,0x3a2d31)
-  place('telephone',[-1.172,.038,-1.921],[.398,.316,.429],.393,0xa36c61)
+  if(!place('telephone_book',[-1.109,.036,-1.92],[.816,.784,.816],.349,0xb38573)){
+    place('telephone',[-1.172,.038,-1.921],[.398,.316,.429],.393,0xa36c61)
+  }
   place('safe',[-.516,.149,-2.081],[.445,.159,.344],-.229,0xa04538)
   place('safe',[-1.744,.031,-1.943],[.513,.518,.493],.526,0x83412c)
   // Set a shallow sideboard against the shelves. A brass fan and the

@@ -144,7 +144,7 @@ export class Vault {
     }
     this.canvas.setAttribute('aria-label',l(...name))
     const scenery = slot.startsWith('hd_')
-    if (scenery) await this.counter.venue.ready
+    if (scenery) await this.counter.venue.set.prepareSalon()
     if (this.version !== version) return
     const reserved = scenery ? this.counter.venue.set.library[slot.slice(3)] : preparedModel(slot)
     const borrowed = scenery || !!reserved
@@ -172,7 +172,8 @@ export class Vault {
 
   recenter() {
     this.yaw = this.slot === 'hd_back_shelf' ? -Math.PI/2 : -.245
-    this.pitch = ['hd_ledger','hd_loupe_tools','hd_ashtray_cigar','hd_cat_bed'].includes(this.slot) ? .86 : .112
+    this.pitch = ['hd_ledger','hd_loupe_tools','hd_ashtray_cigar','hd_cat_bed',
+      'hd_contract_set','hd_debt_ledger','hd_telephone_book','hd_treasure_pile','hd_fake_treasure'].includes(this.slot) ? .86 : .112
     this.magnification = 1
     this.draw()
   }

@@ -123,10 +123,16 @@ function hand(scan,shoulder,dispose,rest=false) {
     const above=(y-.339)*.722-(x+.042)*.558+(z+.178)*.408
     palm.push(-u-.331*(above-.109),side,above)
     if(rest){
-      const curl=ramp(-u,.057,.26)
-      const pinch=ramp(.276-y,.0,.2)*(1-ramp(section,.018,.16))
-      p.setXYZ(i,(x+.176)*.356+.018*curl,((y-.063)*.357-.009)*(1-.838*curl),(z-.033)*.382+.049*pinch)
-      sleeve.push(section,side*.433,above*.397)
+      // The scan is pinching a slip. Turn those fingertips down to feel
+      // the goods, keeping a broad palm and the natural spread of the pads.
+      const d=-u-.331*(above-.109)
+      const curl=ramp(d,.148,.382)
+      const thumb=ramp(side,.044,.143)*(1-ramp(above,-.05,.029))
+      const x=.421*(side-.014)+.011*curl
+      const h=above+.101*thumb
+      const bend=.009+.397*h+.033*(1-curl)+.008*thumb
+      p.setXYZ(i,x,bend,-.075+.469*(d-.077)-.012*curl)
+      sleeve.push(section,(side-.008)*.492,(above-.014)*.477)
     } else {
       grip(p,i,-u,side,above)
       sleeve.push(section,(above+.018)*.452,(side-.014)*.44)
@@ -155,7 +161,7 @@ function hand(scan,shoulder,dispose,rest=false) {
         vec3 elbow=vec3(.018,.071,-.081);
         vec3 axis=mix(elbow,joint,t);
         axis.x+=.027*sin(3.142*t);
-        axis.y+=.028*sin(3.142*t);
+        axis.y+=(${rest}?-.047:.028)*sin(3.142*t);
         vec3 n=normalize(joint-elbow);
         vec3 u=normalize(cross(n,vec3(0.,1.,0.)));
         vec3 v=cross(u,n);
@@ -181,21 +187,30 @@ function hand(scan,shoulder,dispose,rest=false) {
         wool+=vec3(.29,.177,.054)*edgeLight*.281;
         vec3 linen=vec3(.913,.678,.438)*(.18+.67*key+.42*abs(face.y));
         wool=mix(wool,linen,smoothstep(.007,.015,t)*(1.-smoothstep(.049,.058,t)));
-        float foldShade=.28+.57*facing+.23*max(0.,face.y)+.43*diffuseColor.r;
-        vec3 hide=vec3(.431,.091,.029)*(.08+1.032*facing)*foldShade;
-        hide+=vec3(.119,.036,.018)*edge+.132*min(outgoingLight,vec3(.321));
-        hide+=vec3(.93,.526,.142)*(.86*glint+.26*edgeLight);
-        if(!${rest}){
-          float d=handPoint.x, s=handPoint.y;
-          float ring=(1.-smoothstep(.018,.022,abs(d-.345)))*(1.-smoothstep(.021,.031,abs(s+.022)));
-          float bevel=(1.-smoothstep(.001,.004,abs(abs(d-.345)-.014)));
-          float shine=pow(max(0.,dot(n,normalize(vec3(.19,.62,.81)))),8.);
-          float bounce=pow(.5+.5*sin(d*283.),6.);
-          vec3 gold=vec3(.813,.263,.026)*(.18+.48*facing+.32*bevel+.31*bounce);
-          gold+=vec3(1.53,.91,.13)*(glint+shine+.36*edgeLight);
-          hide=mix(hide,gold,ring);
-          hide*=.43+.571*smoothstep(-.061,.144,s);
-        }
+        // Short silver guard hairs pick up the warm desk light. Comb the
+        // fibres down each digit in scan space, before it closes on the die.
+        float d=handPoint.x, s=handPoint.y;
+        float u=s+.071*handPoint.z+.013*sin(12.6*d+7.5*s);
+        float hair=sin(u*1337.+2.*sin(172.*d+u*427.));
+        float down=sin(7.*d+19.*s+.4*hair);
+        float ash=pow(.5+.5*down,2.);
+        float comb=.86+.263*hair+.179*sin(u*537.+d*37.);
+        float shade=.18+.74*facing+.207*abs(face.y);
+        vec3 hide=vec3(.149,.088,.052)*shade*comb*(.546+.633*ash);
+        hide+=vec3(.381,.209,.083)*(.51*edge+.42*edgeLight+.387*glint)*comb;
+        hide+=vec3(.165,.124,.094)*smoothstep(.31,.448,d)*(.52+.49*facing)*comb;
+        float band=abs(d-(${rest}?.299:.345));
+        float width=abs(s+.024);
+        float ring=(1.-smoothstep(.021,.026,band))*(1.-smoothstep(.023,.034,width));
+        float bevel=1.-smoothstep(.001,.004,abs(band-.018));
+        float shine=pow(max(0.,dot(n,normalize(vec3(.19,.62,.81)))),8.);
+        float bounce=pow(.5+.5*sin(d*283.),6.);
+        vec3 gold=vec3(.813,.302,.031)*(.249+.57*facing+.33*bevel+.31*bounce);
+        gold+=vec3(1.53,.91,.13)*(glint+shine+.36*edgeLight);
+        float jewel=1.-smoothstep(.014,.017,max(band,width));
+        vec3 ruby=vec3(.671,.001,.006)*(.169+.633*bounce)+.68*glint;
+        hide=mix(hide,mix(gold,ruby,jewel),ring);
+        if(!${rest})hide*=.49+.511*smoothstep(-.061,.144,s);
         outgoingLight=mix(hide,wool,smoothstep(.005,.015,t));
         #include <opaque_fragment>`)
   }
@@ -222,11 +237,11 @@ export function cashier(scene,scan,stamp,room,dispose) {
   const bottom=stamp.geometry.boundingBox.min.y
   scene.add(ticket,check.arm,rest.arm,stamp)
   const target=new T.Vector3()
-  return (state,time,quiet)=>{
+  return (state,time,quiet,search,top)=>{
     const review=state.status==='review'
     const filing=state.closing && !review
     const t=review ? state.age : 0
-    const reach=review ? (quiet?.956:ramp(t,0,.734)) : 0
+    const reach=review ? (quiet?1:ramp(t,1.863,2.718)) : 0
     const impact=REVIEW-.276
     const down=quiet?1:ramp(t,impact-.197,impact)
     const retract=filing ? (quiet||state.status==='shop'||state.status==='gift'?1:ramp(state.age,0,.418)) : 0
@@ -247,7 +262,15 @@ export function cashier(scene,scan,stamp,room,dispose) {
     stamp.position.set(markX,height,markZ)
     shade.value=.927*pull/(1+Math.max(0,height-target.y)*21)
     check.place(markX,height+.031,markZ)
-    rest.place(-.16-.257*pull-.154*retract,.005+Math.max(0,wave)*.143,-.381-.101*pull)
+    // His free paw hovers above the back-left cell between the links.
+    // It follows the height of the actual stack, including a velvet cover.
+    const dip=ramp(t,.724,1.116)-ramp(t,1.266,1.54)
+    const edge=quiet?0:Math.sin(t*10.14)*.009
+    const palm=mix(-.003+Math.max(0,wave)*.143,top+.053+edge-.056*dip,search)
+    const restX=mix(-.16-.261*pull,.281+.011*dip,search)
+    const restZ=mix(-.381-.101*pull,-.151+.011*dip,search)
+    rest.place(restX,palm+.065*Math.sin(search*Math.PI),restZ)
+    room.hand.value.set(restX,restZ,search)
     room.plunge.value=pull
   }
 }

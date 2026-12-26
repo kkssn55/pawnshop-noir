@@ -28,7 +28,7 @@ const template = await readFile('tools/compare.html','utf8')
 const data = JSON.stringify({views,width,height,lines}).replaceAll('<','\\u003c')
 let html = template.replace('/* captures */',()=>data)
 if (studio) {
-  const scans = [...Object.keys(await json('src/dressing.json')),'vito','boss','scale','fake_gem']
+  const scans = [...Object.keys(await json('src/dressing.json')),...Object.keys(await json('src/salon.json')),'vito','boss','scale','fake_gem']
   const packed = await embed('tools/screening.js',scans)
   const meter = await readFile('tools/shot-meter.html','utf8')
   html = html.replace('<!-- workbench -->','<section id="studio"></section>')

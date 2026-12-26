@@ -39,7 +39,13 @@ const shelves = [
     ['broken_watch','고장 난 시계','Broken watch','시간을 잃고도 무게는 그대로다.',
       'It’s lost time, but not an ounce.'],
     ['scrap_iron','쇳덩이','Scrap iron','주머니에 넣으면 코트가 한쪽으로 쏠린다.',
-      'Heavy enough to pull a coat to one side.']
+      'Heavy enough to pull a coat to one side.'],
+    ['hd_balance_scale','주인의 저울','The house balance','구리 고리가 닳아 있다. 이곳에서 손을 탄 건 금화만이 아니다.',
+      'The brass links are worn thin. I’m not the first to try my luck.'],
+    ['hd_treasure_pile','금고 속 보물','The real hoard','이 작은 궤짝을 열어 보느라 주인은 두 번이나 고개를 돌렸다.',
+      'Twice he looked away to check the lock on that little chest.'],
+    ['hd_fake_treasure','도금한 전리품','Fool’s gold','뒷면에 금칠이 덜 됐다. 맨 위에 올릴 동전은 따로 골라 두자.',
+      'They skimped on the plating. Pick the top coin with care.']
   ]],
   [['카운터','Counter'], [
     ['hd_counter','호두나무 카운터','Walnut counter','이쪽에 선 사람은 값을 부른다. 저쪽에 선 사람은 사연을 지어낸다.',
@@ -61,7 +67,13 @@ const shelves = [
     ['hd_hand_closeup','빚 문서','The debt slip','서명할 때와 돌려받을 때, 같은 종이가 전혀 다른 무게로 느껴진다.',
       'The same slip weighs differently when I get it back.'],
     ['hd_cat_bed','벨벳 받침','Velvet cushion','한때 주인의 자리였다. 이제 루페가 차지하고 있다.',
-      'The boss once slept here. Now the loupe has claimed it.']
+      'The boss once slept here. Now the loupe has claimed it.'],
+    ['hd_contract_set','계약서와 인장','Contract and seal','펜은 내 쪽을 향해 있다. 서명할 사람은 이미 정해졌다.',
+      'The pen points my way. He already knows who’s going to sign.'],
+    ['hd_debt_ledger','채무 장부','The debt ledger','붉은 끈이 꽂힌 페이지에서 내 이름을 찾을 수 있다.',
+      'The red ribbon marks the page with my name on it.'],
+    ['hd_telephone_book','전화번호부','The directory','비토의 사무실에 전화를 걸려면 제일 많이 접힌 쪽을 펼치면 된다.',
+      'For Vito’s office, just open the most dog-eared page.']
   ]],
   [['가게 안','Interior'], [
     ['hd_armchair','가죽 안락의자','Leather armchair','새벽까지 기다릴 손님을 위해 늘 창가에 둔다.',

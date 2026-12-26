@@ -46,7 +46,7 @@ try {
     body:'<!DOCTYPE html><style>body{margin:0;background:black}</style><body>'}))
   await page.goto(base+'dailies')
   await page.addScriptTag({content:outputFiles[0].text})
-  assert.equal(await page.evaluate(()=>window.stage),28)
+  assert.equal(await page.evaluate(()=>window.stage),34)
   for (const id of (process.env.RUNS || Object.keys(times).join(',')).split(',')) {
     let last, first, book
     for (const [i,time] of times[id].entries()) {
@@ -54,8 +54,8 @@ try {
       assert.deepEqual(errors,[])
       assert.ok(stats.meshes>15 && stats.triangles>1000)
       if (id==='teaser') {
-        assert.equal(stats.stones, i===0 ? 0 : 3)
-        assert.equal(stats.coins, i===0 ? 1 : 4)
+        assert.equal(stats.stones, i===0 ? 2 : 5)
+        assert.equal(stats.coins, i===0 ? 6 : 11)
       }
       if (id==='clean') {
         assert.equal(stats.notes,15,'Missing payment')

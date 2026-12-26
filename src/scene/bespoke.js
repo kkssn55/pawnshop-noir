@@ -85,7 +85,7 @@ const expression = `
   transformed.z-=.005*loosen*delivery.x;
 `
 
-const cloth = `
+export const cloth = `
   float weave(vec2 p) {
     vec3 a=fract(p.xyx*vec3(.109,.139,.141));
     a+=dot(a,a.zxy+33.33);
@@ -249,7 +249,7 @@ const cloth = `
 
 // Facial markings use the muzzle, brow and bridge on the existing
 // sculpture. Vary the direction and length of the undercoat in each area.
-const guard = `
+export const guard = `
   // Two lengths of hairs share a comb direction. Let the finer one
   // fade into the wool when its width falls below a pixel.
   float nap(vec2 p) {

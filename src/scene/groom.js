@@ -60,7 +60,7 @@ function whiskers(geometry) {
 // Use the cheek and beard faces themselves as a second, combed layer.
 // The bases stay on their source triangles, even around the side of the
 // face. Taper each one in the local growth direction, preserving its UVs.
-function undercoat(geometry) {
+function undercoat(geometry,owner) {
   const {position:p,pattern,uv}=geometry.attributes
   const index=geometry.index.array
   const xyz=[], tint=[], st=[]
@@ -71,15 +71,19 @@ function undercoat(geometry) {
   const sample=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   for(let i=0;i<index.length;i+=3) {
     const a=index[i], b=index[i+1], c=index[i+2]
-    if(a<179 || pattern.getY(a)<.532 || pattern.getY(a)>.824) continue
+    if(owner) {
+      if(pattern.getW(a)<.95 || pattern.getY(a)>.645 || pattern.getY(a)<.421)continue
+      if((i/3)%3===1)continue
+    }else if(a<179 || pattern.getY(a)<.532 || pattern.getY(a)>.824)continue
     root.fromBufferAttribute(p,a)
     ends.fromBufferAttribute(p,b)
     pad.fromBufferAttribute(p,c)
     if(root.distanceToSquared(ends)>.00028 || root.distanceToSquared(pad)>.00028)continue
     root.add(ends).add(pad).multiplyScalar(1/3)
-    const x=root.x+.032,y=root.y,z=root.z,u=x-.008
+    const x=root.x+(owner?0:.032),y=root.y,z=root.z,u=x-(owner?0:.008)
+    if(owner && y>.624 && z>.134 && Math.hypot(Math.abs(x)-.052,y-.687)<.045)continue
     const r=Math.abs(x)
-    if (z>.152 && r>.046 && pattern.getZ(a)+.505*Math.abs(pattern.getX(a)+.033)>.28 && y<.66) continue
+    if (!owner && z>.152 && r>.046 && pattern.getZ(a)+.505*Math.abs(pattern.getX(a)+.033)>.28 && y<.66) continue
     if(z<.014 && sample()<.89)continue
     if(y>.749 || y<.548 || sample()<(y<.61 ? .062 : .448))continue
     const chin=step(z,.115,.171)*(1-step(r,.025,.051))*(1-step(y,.601,.625))
@@ -127,9 +131,10 @@ function undercoat(geometry) {
   return g
 }
 
-export function groom(mesh,head,delivery) {
+export function groom(mesh,head,delivery,owner=false) {
   const source=mesh.geometry
-  for (const [kind,g] of [['coat',undercoat(source)],['moustache',whiskers(source)]]) {
+  const fibres=owner?greyWhiskers(source):whiskers(source)
+  for (const [kind,g] of [['coat',undercoat(source,owner)],['moustache',fibres]]) {
     if(!g)continue
     g.userData.source=source.uuid
     const material=new T.MeshBasicMaterial({
@@ -150,7 +155,51 @@ export function groom(mesh,head,delivery) {
     const fur = new T.Mesh(g,material)
     fur.name=mesh.name+'_'+kind
     fur.renderOrder=kind==='coat'?1:2
-    fur.position.y=-.514
+    if(owner)fur.position.copy(head.position).multiplyScalar(-1)
+    else fur.position.y=-.514
     head.add(fur)
   }
+}
+
+// The owner's whiskers are short, blunt and welded to the cheeks.
+// Take one from the unobstructed side of the GLB and fan slim copies
+// out of the new pads. Keep the original topology and UV coordinates.
+function greyWhiskers(geometry) {
+  const {pattern:p,uv}=geometry.attributes
+  const vertices=new Map(),faces=[],st=[],rgb=[],indices=[],xyz=[]
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    if(x>.277 && y>.531 && y<.558 && z>.14)vertices.set(i,vertices.size)
+  }
+  const a=geometry.index.array
+  for(let j=0;j<a.length;j+=3){
+    const i=vertices.get(a[j]),k=vertices.get(a[j+1]),l=vertices.get(a[j+2])
+    if(i!==undefined && k!==undefined && l!==undefined)faces.push(i,k,l)
+  }
+  if(faces.length<60)return
+  for(const side of [-1,1]) for(let n=0;n<13;n++){
+    const start=xyz.length/3
+    const row=n-6
+    const spread=Math.cos(17.1*n+side)
+    const offset=.008*spread
+    const curl=.014+.006*Math.sin(n*5.712)
+    for(const i of vertices.keys()){
+      const t=(p.getX(i)-.277)/.044
+      const tip=.143-.081*t
+      const base=.019+.003*(n%3)
+      xyz.push(side*(base+(.107+.047*spread)*t),
+        .625+.0018*row+(p.getY(i)-.548)*tip+t*(.006*row-.039)+4*t*(1-t)*curl,
+        .19+offset+.024*Math.sin(t*3.64)-.062*t*t+tip*(p.getZ(i)-.161))
+      const light=(.303+.149*spread)*(1-.78*t)
+      rgb.push(light,light*.874,light*.643)
+      st.push(uv.getX(i),uv.getY(i))
+    }
+    for(const v of faces)indices.push(start+v)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(st,2))
+  g.setIndex(indices)
+  return g
 }

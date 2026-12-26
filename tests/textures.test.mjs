@@ -24,12 +24,14 @@ test('touch profile preserves inspection resolution and bounds the resident shop
   assert.equal(mobileSide('scale'),1024)
   assert.equal(mobileSide('scrap_iron'),512)
   const { readFile } = await import('node:fs/promises')
-  const scans = JSON.parse(await readFile(new URL('../docs/dressing-manifest.json',import.meta.url)))
-  let bytes=0
-  for (const [name,{mapWidths}] of Object.entries(scans)) {
-    mapWidths.forEach((source,i) => {
-      bytes += 4*Math.min(source,mobileSide(name.slice(0,-4),i===0))**2
-    })
+  for(const [name,limit] of [['dressing',56],['salon',16]]) {
+    const scans = JSON.parse(await readFile(new URL('../docs/'+name+'-manifest.json',import.meta.url)))
+    let bytes=0
+    for (const [slot,{mapWidths}] of Object.entries(scans)) {
+      mapWidths.forEach((source,i)=>{
+        bytes+=4*Math.min(source,mobileSide(slot.slice(0,-4),i===0))**2
+      })
+    }
+    assert.ok(bytes < limit*1024**2, name+' touch texture budget')
   }
-  assert.ok(bytes < 56*1024**2)
 })

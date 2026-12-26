@@ -13,6 +13,12 @@ assert len(slots) == 17 and set(manifest) == {key + ".glb" for key in slots}
 dressing = json.loads((root / "src/dressing.json").read_text(encoding="utf-8"))
 extra = json.loads((root / "docs/dressing-manifest.json").read_text(encoding="utf-8"))
 assert len(dressing) == 28 and set(extra) == {key + ".glb" for key in dressing}
+salon = json.loads((root / "src/salon.json").read_text(encoding="utf-8"))
+salon_scans = json.loads((root / "docs/salon-manifest.json").read_text(encoding="utf-8"))
+assert len(salon) == 6 and set(salon_scans) == {key + ".glb" for key in salon}
+assert not dressing.keys() & salon.keys()
+dressing.update(salon)
+extra.update(salon_scans)
 assert not manifest.keys() & extra.keys()
 slots.update(dressing)
 manifest.update(extra)
