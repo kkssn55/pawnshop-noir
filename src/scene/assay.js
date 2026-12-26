@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { box, clamp, cylinder, group, halo, lathe, metal, oval, ring, surface, thread, unlit, vec } from './craft.js'
+import { box, clamp, cylinder, group, halo, lathe, mesh, metal, oval, painted, ring, surface, thread, unlit, vec } from './craft.js'
+import { developed, later, print } from './evidence.js'
+import { renew } from './pictures.js'
 
 // Align sites on the fitted object, not the viewport. The front view is
 // locked only while an instrument is out. A narrow replacement may have a
@@ -55,21 +57,29 @@ function pipette(parent) {
   return root
 }
 
+// A picture that moves with the test. Several frames share one picture, in rows
+// and columns.
+function effect(parent, name, w, h, grid = 1) {
+  const picture = print(name)
+  const map = painted(256 * grid, 256 * grid, (ctx, width, height) => {
+    if (developed(picture)) ctx.drawImage(picture, 0, 0, width, height)
+  })
+  later(picture, () => renew(map.image))
+  map.repeat.setScalar(1 / grid)
+  return mesh(parent, new T.PlaneGeometry(w, h), unlit(0xffffff, { map, transparent: true, depthWrite: false }))
+}
+
 export function instruments(parent) {
   const root = group(parent)
   const irons = magnet(root)
   const glass = pipette(root)
-  const green = surface(0x96ff42, .18, .13, { emissive: 0x3c8a18 })
-  const drop = oval(root, green, 0, 0, .06, .05)
+  const drop = effect(root, 'drop', .16, .16)
   const foam = group(root)
-  halo(foam, 0, .05, .09, .92, .62, 0x92ff3b, .89, true)
-  const bubbles = Array.from({ length: 19 }, () => oval(foam, green, 0, 0, 0, .05, .05, .05, 10))
-  const vapor = Array.from({ length: 7 }, () => halo(foam, 0, 0, 0, .52, .49, 0xd1ffae, .32))
-  const impact = group(root)
-  const arc = ring(impact, unlit(0xffdb84, { transparent: true }), 0, 0, .19, .31, .014)
-  for (const s of [-1, 1]) {
-    box(impact, unlit(0xfff4b6), .28 * s, .089, .19, .12, .023, .028).rotation.z = s * .53
-  }
+  halo(foam, 0, .05, .09, .92, .62, 0x92ff3b, .5, true)
+  const fumes = Array.from({ length: 5 }, () => effect(foam, 'fumes', .62, .62))
+  const boil = effect(foam, 'foam', .86, .86, 4)
+  const sparks = effect(root, 'sparks', 1, 1)
+  sparks.material.blending = T.AdditiveBlending
   const projected = new T.Vector3()
   return {
     root,
@@ -90,27 +100,29 @@ export function instruments(parent) {
       glass.position.set(.095 * side, .36 + .09 * (1 - approach), .21)
       glass.rotation.z = -.46 * side
       drop.visible = glass.visible && t < .222
-      drop.position.set(.095 * side, .34 - .31 * (t / .222) ** 2, .211)
-      drop.scale.set(.041, .071, .041)
+      drop.position.set(.095 * side, .34 - .31 * (t / .222) ** 2, .3)
       foam.visible = glass.visible && hit && t >= .2
       const u = clamp((t - .2) / .8, 0, 1)
       if (foam.visible) {
-        bubbles.forEach((bubble, i) => {
-          const life = (u * 2.1 + i * .131) % 1
-          const r = (.036 + .046 * (i % 5) / 4) * Math.sin(life * Math.PI)
-          bubble.position.set(.083 * side + Math.cos(i * 2.24) * (.12 + life * .15),
-            .045 + life ** 2 * (.13 + (i % 6) * .068), .18 + .07 * Math.sin(i))
-          bubble.scale.setScalar(r)
-        })
-        vapor.forEach((mist, i) => {
-          const life = (u + i * .147) % 1
-          mist.position.set(Math.sin(i + life * 5) * .18, life * .91, .13)
-          mist.material.opacity = .37 * Math.sin(life * Math.PI) * Math.sin(u * Math.PI)
+        // It boils up at once, goes on, and settles.
+        const swell = Math.min(1, u * 5) ** .6 * (1 - .35 * u ** 3)
+        boil.scale.setScalar(swell)
+        boil.position.set(.083 * side, .02 + .3 * swell, .3)
+        boil.material.opacity = Math.min(1, (1 - u) * 5)
+        const frame = Math.floor(u * 38) % 16
+        boil.material.map.offset.set(frame % 4 / 4, .75 - Math.floor(frame / 4) / 4)
+        fumes.forEach((mist, i) => {
+          const life = (u * 1.4 + i * .2) % 1
+          mist.position.set(.083 * side + Math.sin(i * 2 + life * 3) * .13, .2 + life * .72, .2 + .02 * i)
+          mist.rotation.z = i * 2.4 + life * (i % 2 ? .7 : -.7)
+          mist.scale.setScalar(.55 + .75 * life)
+          mist.material.opacity = .6 * Math.sin(life * Math.PI) * Math.sin(u * Math.PI)
         })
       }
-      impact.visible = irons.visible && hit && t > .1 && t < .48
-      arc.scale.setScalar(.42 + t * 2.2)
-      arc.material.opacity = 1 - t * 1.9
+      sparks.visible = irons.visible && hit && t > .1 && t < .48
+      sparks.position.set(0, .03, .4)
+      sparks.scale.setScalar(.45 + 1.1 * clamp((t - .1) / .2, 0, 1) ** .5)
+      sparks.material.opacity = clamp((.48 - t) / .26, 0, 1)
     },
     points(sites, camera) {
       return sites.map(({ position }) => {

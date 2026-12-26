@@ -1,7 +1,8 @@
 import { Inquiry } from './inquiry.js'
 import { icon } from './icons.js'
 import { $, money, count, rule, signed, stars, primary, totals } from './markup.js'
-import { forget, keep } from '../scene/pictures.js'
+import { developed, later, photo, print } from '../scene/evidence.js'
+import { forget, keep, renew } from '../scene/pictures.js'
 import { cases, endings } from '../game/cases.js'
 import { incidents, deadlines } from '../game/catalog.js'
 import { PRECISION, CHAIN_TIME, ARGUMENT_FEE, INCIDENT_TIME, DEBT } from '../game/session.js'
@@ -381,25 +382,35 @@ export class HUD {
     return `<div class="subtitle">${eyebrow}</div><h2 id="modal-title">${text}</h2>${rule}`
   }
 
-  note(s, index, mark) {
+  note(s, index) {
     const l = this.pick, t = this.translate
     const clue = s.current.clues[index]
     if (!clue || !s.found.has(clue.id)) return
     this.lastNote = clue
     this.open('note', `${this.title((clue.uv ? 'UV · ' : '') + l('물증', 'Evidence'), t(clue.title))}
-      <div class="exhibit"><canvas width="150" height="150" aria-hidden="true"></canvas><p>${t(clue.description)}</p></div>
+      <div class="exhibit"><canvas width="384" height="384" aria-hidden="true"></canvas><p>${t(clue.description)}</p></div>
       <blockquote><b>${t(s.current.name)}</b>${t(s.asked.has(clue) ? clue.story : clue.reply)}</blockquote>
       ${clue.id === s.file.original.id && s.canBluff ? `<div class="verified">${icon('tick')}<span>${t(s.file.original.proof)} ${l('협상에서 허세를 부릴 수 있습니다.', 'You can now bluff at the table.')}</span></div>` : ''}
       ${s.called.size < s.file.claims.length ? `<button class="secondary counter-proof" data-action="use-proof" data-proof="${clue.id}">${icon('link')}${l('이 증거로 반박', 'Call out with this')}</button>` : ''}
       ${s.asked.has(clue) ? '' : primary('probe', t(clue.question), 'bubble')}
       <button class="${s.asked.has(clue) ? 'primary' : 'text-btn'}" data-action="close">${icon('book')}${l('감정 계속', 'Continue inspection')}</button>`)
     const card = this.modal.querySelector('canvas')
-    if (mark?.image) keep(card, () => {
+    const shot = photo(clue.id), ink = print(clue.id)
+    keep(card, () => {
       const ctx = card.getContext('2d')
-      ctx.fillStyle = clue.uv ? '#0b2030' : '#d5b576'
-      ctx.fillRect(0, 0, 150, 150)
-      ctx.drawImage(mark.image, 6, 6, 138, 138)
+      if (developed(shot)) {
+        ctx.drawImage(shot, 0, 0, 384, 384)
+        return
+      }
+      // Without a connection there is no photo, but the evidence itself is here.
+      ctx.fillStyle = clue.uv ? '#0b2030' : '#6d5636'
+      ctx.fillRect(0, 0, 384, 384)
+      if (!developed(ink)) return
+      const k = 300 / Math.max(ink.naturalWidth, ink.naturalHeight)
+      const w = ink.naturalWidth * k, h = ink.naturalHeight * k
+      ctx.drawImage(ink, 192 - w / 2, 192 - h / 2, w, h)
     })
+    later(shot, () => renew(card))
   }
 
   expired(s) {

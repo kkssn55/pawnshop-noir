@@ -20,6 +20,9 @@ export function keep(canvas, paint) {
 
 export const forget = canvas => pictures.delete(canvas)
 
+// Something that belongs in this picture has arrived.
+export const renew = canvas => pictures.get(canvas)?.()
+
 export function repaint() {
   faded = false
   for (const [canvas, paint] of pictures) {

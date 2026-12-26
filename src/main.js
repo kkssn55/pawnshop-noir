@@ -247,7 +247,7 @@ class Game {
     marker.hidden = true
     hud.speak(s)
     hud.log(s)
-    hud.note(s, index, this.counter.marks[index])
+    hud.note(s, index)
     hud.stamp(label || (precise ? l('정밀 감정', 'Precise') : l('단서 발견', 'Found')),
       (multiplier > 1 ? '×' + multiplier.toFixed(1) + '  ' : '') + '+' + money(fee),
       label ? 'red' : 'gold', !!label || multiplier === 2)
@@ -604,7 +604,7 @@ class Game {
         hud.speak(s)
         if (action === 'probe') {
           const i = s.current.clues.indexOf(topic)
-          hud.note(s, i, this.counter.marks[i])
+          hud.note(s, i)
         } else {
           hud.open('story', hud.title(t(s.current.name), t(topic.question)) +
             `<p>${t(topic.story)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
@@ -634,7 +634,7 @@ class Game {
       case 'reset-view': inspection.reset(s.current.pose); break
       case 'note': {
         const i = Number(data.index)
-        hud.note(s, i, this.counter.marks[i])
+        hud.note(s, i)
         break
       }
       case 'hint': {

@@ -15,6 +15,8 @@ media = {f"assets/video/{slug}{ext}" for slug in (
 ) for ext in (".mp4", "-poster.jpg")}
 pwa = {"manifest.webmanifest", "assets/icons/apple-touch-icon.png",
        "assets/icons/icon-192.png", "assets/icons/icon-512.png"}
+photos = {f"assets/clues/{path.name}" for path in (root / "assets/clues").iterdir()}
+assert len(photos) == 45
 for offline, suffix in [(True, ""), (False, "-web")]:
     path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.0" + suffix + ".zip")
     with ZipFile(path) as archive:
@@ -22,6 +24,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
         assert len(archive.namelist()) == len(files)
         assert {n for n in files if n.startswith("assets/video/")} == media
         assert pwa <= files
+        assert {n for n in files if n.startswith("assets/clues/")} == photos
         assert {"index.html", "style.css", "assets/game.min.js", "assets/model-worker.js"} <= files
         version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
         for asset in ("style.css", "assets/game.min.js"):
@@ -53,7 +56,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
 update = root / "dist/Pawnshop-Noir-v3.0-update.zip"
 with ZipFile(update) as patch:
     assert len(patch.namelist()) == len(set(patch.namelist()))
-    assert set(patch.namelist()) == media | pwa | {"assets/game.min.js", "index.html", "style.css"}
+    assert set(patch.namelist()) == media | pwa | photos | {"assets/game.min.js", "index.html", "style.css"}
     for name in patch.namelist():
         assert patch.read(name) == (root / name).read_bytes()
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())

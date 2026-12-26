@@ -7,6 +7,7 @@ import { makeCustomer } from './customer.js'
 import { makeChain } from './watch.js'
 import { pieces } from './collection.js'
 import { makeMark } from './clues.js'
+import { develop } from './evidence.js'
 import { makeScale, externalScale } from './scale.js'
 import { loadModel, panDetail } from './models.js'
 import { cases } from '../game/cases.js'
@@ -173,6 +174,7 @@ export class Counter {
     this.clear()
     this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
     this.renderer.domElement.dataset.item = current.model
+    develop(current.clues)
     return this.install([current.character, current.model], (visitor, item) => {
       this.addCustomer(index, visitor)
       const model = item || pieces[current.model]()

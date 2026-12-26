@@ -1,5 +1,5 @@
 import { resolve } from "node:path"
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 
@@ -16,6 +16,19 @@ export const bundle = options => build({
         contents: await readFile(args.path),
         loader: args.path.endsWith(".wasm") ? "binary" : "text"
       }))
+    }
+  }, {
+    // The pictures that lie on the items, by name. Their files are in src/prints.
+    name: 'prints',
+    setup(builder) {
+      const folder = fileURLToPath(new URL('../src/prints/', import.meta.url))
+      builder.onResolve({ filter: /^prints:/ }, () => ({ path: folder, namespace: 'prints' }))
+      builder.onLoad({ filter: /.*/, namespace: 'prints' }, async () => {
+        const names = (await readdir(folder)).filter(name => name.endsWith('.webp')).sort()
+        const pictures = await Promise.all(names.map(async name => [name.slice(0, -5),
+          'data:image/webp;base64,' + await readFile(folder + name, 'base64')]))
+        return { contents: JSON.stringify(Object.fromEntries(pictures)), loader: 'json' }
+      })
     }
   }],
   format: 'iife', // Works on file:// without ES module fetches.

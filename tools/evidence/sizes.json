@@ -1,0 +1,182 @@
+{
+  "watch-seconds": [
+    0.223,
+    0.223
+  ],
+  "watch-powder": [
+    0.36,
+    0.28
+  ],
+  "watch-crack": [
+    0.84,
+    0.82
+  ],
+  "watch-serial": [
+    0.91,
+    0.23
+  ],
+  "lighter-glass": [
+    0.3,
+    0.295
+  ],
+  "lighter-wick": [
+    0.158,
+    0.395
+  ],
+  "lighter-lamp_oil": [
+    0.62,
+    0.34
+  ],
+  "lighter-rota": [
+    0.86,
+    0.47
+  ],
+  "camera-lens": [
+    0.428,
+    0.422
+  ],
+  "camera-bulb": [
+    0.441,
+    0.289
+  ],
+  "camera-film": [
+    0.694,
+    0.336
+  ],
+  "camera-flash": [
+    0.471,
+    0.365
+  ],
+  "jewel_box-port": [
+    0.286,
+    0.25
+  ],
+  "jewel_box-wax": [
+    0.62,
+    0.6
+  ],
+  "jewel_box-lock": [
+    0.35,
+    0.296
+  ],
+  "jewel_box-crest": [
+    0.58,
+    0.65
+  ],
+  "jewel_box-stolen": [
+    0.77,
+    0.46
+  ],
+  "dagger-plate": [
+    0.135,
+    0.342
+  ],
+  "dagger-blade_crown": [
+    0.192,
+    0.234
+  ],
+  "dagger-cord": [
+    0.185,
+    0.268
+  ],
+  "dagger-manifest": [
+    0.188,
+    0.187
+  ],
+  "dagger-blade_dye": [
+    0.228,
+    0.147
+  ],
+  "perfume-label": [
+    0.503,
+    0.47
+  ],
+  "perfume-stopper": [
+    0.446,
+    0.254
+  ],
+  "perfume-violet": [
+    0.306,
+    0.485
+  ],
+  "perfume-lot": [
+    0.474,
+    0.426
+  ],
+  "perfume-bottle_dye": [
+    0.792,
+    0.422
+  ],
+  "chalice-brine": [
+    0.6,
+    0.58
+  ],
+  "chalice-fiber": [
+    0.17,
+    0.46
+  ],
+  "chalice-sign": [
+    0.147,
+    0.246
+  ],
+  "chalice-vault": [
+    0.687,
+    0.625
+  ],
+  "chalice-blood": [
+    0.422,
+    0.57
+  ],
+  "chalice-time": [
+    0.35,
+    0.383
+  ],
+  "ring-monogram": [
+    0.512,
+    0.532
+  ],
+  "ring-jade": [
+    0.365,
+    0.41
+  ],
+  "ring-glove": [
+    0.246,
+    0.468
+  ],
+  "ring-pass": [
+    0.504,
+    0.229
+  ],
+  "ring-ring_dye": [
+    0.327,
+    0.241
+  ],
+  "ring-ring_blood": [
+    0.215,
+    0.216
+  ],
+  "mask-ruby_seal": [
+    0.14,
+    0.175
+  ],
+  "mask-rouge": [
+    0.314,
+    0.139
+  ],
+  "mask-cord_end": [
+    0.211,
+    0.353
+  ],
+  "mask-ball_time": [
+    0.358,
+    0.185
+  ],
+  "mask-pass_dye": [
+    0.314,
+    0.196
+  ],
+  "mask-silk_cut": [
+    0.12,
+    0.191
+  ]
+}

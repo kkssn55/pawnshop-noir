@@ -33,7 +33,7 @@ clay, claymation, plasticine, putty, Play-Doh, wax, rubber, vinyl figure, toy, c
 
 ## 감정품을 다시 만들 때
 
-v3.0의 자석과 시약병, 초록 거품과 연기는 Three.js로 그립니다. 별도 GLB는 필요 없습니다. 도구가 닿을 곳이 정면에서 보이도록 아래 표를 확인하세요. 같은 물건에 철심과 도금, 손상시키면 안 되는 진품 부위가 하나씩 있습니다.
+자석과 시약병은 Three.js로 만든 3D 소품이고, 불꽃과 초록 거품, 연기는 미리 렌더링한 이미지입니다. 별도 GLB는 필요 없습니다. 도구가 닿을 곳이 정면에서 보이도록 아래 표를 확인하세요. 같은 물건에 철심과 도금, 손상시키면 안 되는 진품 부위가 하나씩 있습니다.
 
 <details>
 <summary>감정 도구가 닿는 27곳 확인하기 · 게임 단서 포함</summary>
@@ -66,7 +66,7 @@ Front elevation of a single upright antique pocket watch with a round mirror-pol
 
 ### 02 · 황동 라이터 — `lighter.glb`
 
-왼쪽으로 열린 뚜껑과 오른쪽 휠을 구분하세요. 보석처럼 보이는 장식과 기포는 게임 속 단서로 따로 붙습니다.
+왼쪽으로 열린 뚜껑과 오른쪽 휠을 구분하세요. 기포가 든 가짜 루비는 스캔에 넣지 마세요. 미리 렌더링한 이미지가 게임 속 단서로 따로 붙습니다.
 
 ```text
 One highly detailed vintage engraved brass petrol lighter, upright front elevation. The hinged rectangular lid opens 125 degrees toward the left. Hollow metal chimney with two rows of small round vent holes, flint wheel on the right. Flat wide body covered in crisp floral relief with a reserved center area, very thin beveled edges, aged brass with dark recesses and bright clean relief ridges. No flame, initials or gems. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.

@@ -295,6 +295,8 @@ async function gallery() {
     import { makeScale } from './scene/scale.js'
     import { makeGood } from './scene/goods.js'
     import { makeMark } from './scene/clues.js'
+    import { instruments } from './scene/assay.js'
+    import { developed, later, print } from './scene/evidence.js'
     import { pieces } from './scene/collection.js'
     import { repaint } from './scene/pictures.js'
     import { GOODS } from './game/balance.js'
@@ -309,6 +311,10 @@ async function gallery() {
       const item = pieces[model]()
       for (const clue of clues) makeMark(new Group(), item, clue, false)
     }
+    instruments(new Group())
+    // Every print has to be there before the pictures are compared.
+    const prints = [...pools.flat().flatMap(lot => lot.clues.map(clue => clue.id)), 'drop', 'foam', 'fumes', 'sparks'].map(print)
+    window.printed = Promise.all(prints.map(image => developed(image) || new Promise(resolve => later(image, resolve))))
     window.repaint = repaint
   ` } })
   const { engine, browser, base, close } = await harness()
@@ -318,8 +324,10 @@ async function gallery() {
     await page.addInitScript(prepare, engine)
     await page.route('**/game.min.js*', route => route.fulfill({ contentType: 'text/javascript', body: script.text }))
     await page.goto(base)
+    await page.evaluate(() => window.printed.then(() => {}))
     const pictures = await page.evaluate(() => window.remember())
     assert.ok(pictures.length > 90, 'only ' + pictures.length + ' pictures')
+    assert.deepEqual(pictures.filter(picture => picture.endsWith('empty')), ['256x512 is empty'])
     const changes = await page.evaluate(() => {
       window.wipe()
       window.repaint()

@@ -62,8 +62,6 @@ function dialTexture() {
     ctx.fillText('NOCTURNE', 0, -144)
     ctx.font = '21px "Times New Roman", serif'
     ctx.fillText('G E N È V E', 0, -105)
-    ctx.font = '42px serif'
-    ctx.fillText('✦', 0, -201)
     ctx.translate(0, 183)
     ctx.fillStyle = '#bea16b'
     ctx.beginPath()

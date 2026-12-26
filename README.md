@@ -11,7 +11,7 @@
 ## 바로 실행
 
 - **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.0.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 영상과 포스터, 홈 화면용 아이콘을 포함해 약 48.9MB입니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 영상과 포스터, 홈 화면용 아이콘을 포함해 약 50.3MB입니다.
 - **Git 저장소**에는 빌드된 번들과 17개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
 
 ```sh
@@ -24,7 +24,7 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 
 ### v2.1에서 업데이트
 
-기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`를 교체하고 `assets/video/`에 MP4 4개와 JPG 4개를 추가합니다. 홈 화면용 `manifest.webmanifest`와 `assets/icons/`의 아이콘 3개를 포함해 15개 파일과 폴더 구조를 모두 유지하세요. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML에서 CSS와 JS 주소가 `?v=3.0.7`로 끝나는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`를 교체하고 `assets/video/`에 MP4 4개와 JPG 4개를, `assets/clues/`에 증거 카드 사진 45장을 추가합니다. 홈 화면용 `manifest.webmanifest`와 `assets/icons/`의 아이콘 3개를 포함해 60개 파일과 폴더 구조를 모두 유지하세요. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML에서 CSS와 JS 주소가 `?v=3.0.8`로 끝나는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
 
 Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. GLB 파일과 메시, 단서 위치는 유지합니다.
 
@@ -156,7 +156,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 ## 빌드와 ZIP 생성
 
-개발에는 Node.js 22 이상과 Python 3.10 이상을 권장합니다. Three.js, 디코더, 글꼴, 배경은 로컬 파일에 포함됩니다. 단서 잉크와 책상 표면처럼 게임이 직접 그리는 그림은 기기가 그래픽 메모리를 회수해도 원래대로 다시 그립니다. 빗소리, 16마디의 재즈 연주, 심장박동과 도구별 효과음을 Web Audio API로 합성합니다. 첫 입력으로 오디오를 엽니다. 통화 중이거나 다른 앱이 스피커를 쓰고 있어 재생이 거부되면 무음으로 진행하다가 다음 입력에서 다시 시도합니다.
+개발에는 Node.js 22 이상과 Python 3.10 이상을 권장합니다. Three.js, 디코더, 글꼴, 배경은 로컬 파일에 포함됩니다. 단서 그림과 책상 표면처럼 게임이 캔버스에 그리는 그림은 기기가 그래픽 메모리를 회수해도 원래대로 다시 그립니다. 빗소리, 16마디의 재즈 연주, 심장박동과 도구별 효과음을 Web Audio API로 합성합니다. 첫 입력으로 오디오를 엽니다. 통화 중이거나 다른 앱이 스피커를 쓰고 있어 재생이 거부되면 무음으로 진행하다가 다음 입력에서 다시 시도합니다.
 
 ```sh
 npm ci
@@ -173,7 +173,7 @@ python3 tests/archives.py
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
 | `dist/Pawnshop-Noir-Chapter-Zero-v3.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
 | `dist/Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 15개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 60개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 `npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품만 미리 읽고 이후 방문의 모델은 앞선 거래를 정산할 때 불러옵니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
 
@@ -200,5 +200,5 @@ MODELS=/path/to/originals/assets/models OUTPUT=dist/references node tools/refere
 
 - [엔딩 영상 3종과 저울 티저, 포스터 4종](assets/video/)은 프로젝트에서 제공한 웹용 Omni 파일을 그대로 사용했습니다.
 - 고양이 4명, 감정품 9개, 천칭과 비밀 거래용 물건 3개는 이 프로젝트를 위해 제공된 Tripo GLB를 사용했습니다. [모델 명세](docs/model-manifest.json)에서 버전과 파일 해시를 확인할 수 있습니다.
-- `assets/rainy-district.png`와 `assets/night-shift.png`는 프로젝트용으로 이미지 생성 도구를 사용해 제작했습니다. 카운터, 스탠드, 단서, 저울의 봉인 주머니와 대체 모델은 코드로 렌더링합니다.
+- `assets/rainy-district.png`와 `assets/night-shift.png`는 프로젝트용으로 이미지 생성 도구를 사용해 제작했습니다. 단서 45개의 표면 그림과 증거 카드 사진, 시약의 거품·방울·연기와 자석의 불꽃은 제공된 스캔을 Blender로 렌더링한 [이미지](tools/evidence/README.md)입니다. 카운터, 스탠드, 자석과 시약병, 저울의 봉인 주머니와 대체 모델은 Three.js로 만든 3D 소품입니다.
 - [Three.js](assets/Three-LICENSE.txt)와 [meshoptimizer](assets/Meshoptimizer-LICENSE.txt)는 MIT, [Draco](assets/Draco-LICENSE.txt)는 Apache 2.0 라이선스를 따릅니다. [Cinzel](assets/fonts/Cinzel-OFL.txt), [Noto Sans KR](assets/fonts/NotoSansKR-OFL.txt), [Noto Serif KR](assets/fonts/NotoSerifKR-OFL.txt)은 SIL Open Font License 1.1로 제공됩니다. 해당 라이선스를 ZIP에 포함합니다.
