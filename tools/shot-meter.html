@@ -1,0 +1,25 @@
+<style>
+#meter{width:100%;max-width:750px;margin:20px auto 0;border:1px solid var(--line);padding:12px clamp(10px,1.6vw,20px);background:#101716;border-radius:5px}
+#meter summary{font-size:14px;cursor:pointer;color:var(--honey)}
+#meter [role=status]{display:block;font-size:13px;color:#8fd8c5;margin:6px 0 0}
+#meter p{font-size:13px;color:var(--muted);margin:10px 0}
+#meter>div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#meter select,#meter button{font-size:13px;min-height:42px;padding-inline:12px}
+#meter select{border-radius:4px;font-family:inherit;background:#0b1011;color:var(--type);border:1px solid var(--line)}
+#meter #run{background:var(--honey);color:#0b1011}
+#meter table{border-collapse:collapse;text-align:right;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(11px,1.45vw,14px)}
+#meter caption{color:var(--honey);text-align:left;padding-top:4px;overflow-wrap:anywhere;word-break:normal}
+#meter :is(td,th){padding:7px clamp(2px,.9vw,12px);border-block-end:1px solid var(--line)}
+#meter th{color:var(--muted);font-weight:normal}
+#meter tr.new{color:#8fd8c5}
+#meter td:nth-child(3){font-weight:700}
+</style>
+<details id="meter" hidden>
+  <summary></summary>
+  <p></p>
+  <div><select><option value="640"></option><option value="1280"></option></select>
+    <button id="run"></button><button id="report" hidden></button>
+  </div>
+  <span role="status"></span>
+  <div id="measurements"></div>
+</details>

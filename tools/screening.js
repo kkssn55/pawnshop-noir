@@ -2,6 +2,7 @@
 // stills, then use exactly the game's scene, loader, poses and cinematography.
 // Replacing a file here changes this page in memory, never the checkout.
 import * as T from 'three'
+import { shotMeter } from './shot-meter.js'
 import { Pawnshop } from '../src/scene/set.js'
 import { Reels } from '../src/scene/shots.js'
 import { dressOwner, dressVito } from '../src/scene/wardrobe.js'
@@ -38,6 +39,7 @@ const l=(ko,en)=>shot.ko ? ko : en
 const output=bar.querySelector('output')
 const control=id=>bar.querySelector('#'+id)
 const shuttle=control('shuttle')
+const meter=shotMeter(l,measure)
 function timeline(){
   control('timeline').hidden=!live
   const button=control('animate')
@@ -59,6 +61,7 @@ function timeline(){
 }
 function ui() {
   timeline()
+  meter.update(shot.current,live,working)
   control('live').setAttribute('aria-pressed',String(live))
   control('live').textContent=live ? l('캡처로 전환','Show still') : l('실시간 3D 열기','Open live 3D')
   control('import').textContent=l('GLB 교체','Try GLB')
@@ -212,6 +215,7 @@ async function mount(files=[],reset=false,toggle=false) {
     if (reset || candidates.size || toggle) {
       clearStage()
       if(reset)custom.clear()
+      if(!toggle)meter.invalidate()
       preview=toggle ? !preview : true
       for (const [key,item] of candidates) custom.set(key,item)
     }
@@ -249,6 +253,32 @@ function stop(reset=false){
 }
 function solo(){
   if(shot.mode!=='solo')$('.modes [data-value=solo]').click()
+}
+async function measure(sample) {
+  if (!live || working || !set?.available) return
+  const previous=shot.mode
+  const at=stillAt
+  stop()
+  solo()
+  if (shot.current!==reels?.id) draw()
+  working=true
+  const locks=document.querySelectorAll('header,nav,.modes,#stage,#strip')
+  for(const node of locks)node.inert=true
+  ui()
+  try {
+    // One owner for the renderer until the final sample is complete.
+    if(fence)renderer.getContext().deleteSync(fence)
+    fence=null
+    const models=preview ? Array.from(custom,([slot,{raw,triangles}])=>({slot,bytes:raw.byteLength,triangles})) : []
+    await sample(renderer,reels,models)
+  } finally {
+    for(const node of locks)node.inert=false
+    if(previous!=='solo')$('.modes [data-value='+previous+']').click()
+    stillAt=at
+    working=false
+    ui()
+    render()
+  }
 }
 function advance(now){
   if(!playing)return

@@ -30,7 +30,9 @@ let html = template.replace('/* captures */',()=>data)
 if (studio) {
   const scans = [...Object.keys(await json('src/dressing.json')),'vito','boss','scale','fake_gem']
   const packed = await embed('tools/screening.js',scans)
+  const meter = await readFile('tools/shot-meter.html','utf8')
   html = html.replace('<!-- workbench -->','<section id="studio"></section>')
+    .replace('<!-- meter -->',()=>meter)
     .replace('<!-- studio -->',()=>packed)
 }
 await writeFile(output,html)
