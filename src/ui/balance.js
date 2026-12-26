@@ -38,15 +38,15 @@ export class BalanceView {
     this.exit = practice ? l('타이틀로', 'Back to title') : l('자정 결산', 'Settle at midnight')
     const brief = status === 'brief'
     if (brief || status === 'ready') {
-      this.root.innerHTML = `<div class="trial-title"><small>${l('비밀 거래', 'Secret deal')} ◇ 01</small>
+      this.root.innerHTML = `<div class="trial-title"><small>${state.tipSeconds ? l(`마라의 제보 · 빈틈 +${state.tipSeconds}초`, `Mara’s tip · +${state.tipSeconds}s`) : l('비밀 거래', 'Secret deal') + ' ◇ 01'}</small>
           <h2>${l('사기꾼의 저울', 'Scales of the Swindler')}</h2></div>
         <div class="brief">
           <div class="speaker"><h2>${brief ? l('전당포 주인', 'The pawnbroker') : l('나', 'Me')}</h2>
             <i></i><span>${l('자정 직전', 'A minute to midnight')}</span></div>
           <p>${brief ? l('비토가 자넬 시험해 보라더군. 왼쪽은 내 루비야. 오른쪽에 같은 무게만큼 채워. 딱 세 번. 내 눈은 속일 생각 말고.',
             'Vito says you’ve got a good eye. These rubies go on the left. Match them on the right. Three lots. And keep those hands where I can see them.')
-            : l('진짜는 내 소매로. 초록불에 가짜를 오른쪽에 놓고, 주인이 돌아보기 전에 손을 뗀다. 무게가 딱 맞으면 바로 도장을 받자.',
-              'Keep the real stones. On green, drag the fakes to the right pan. Let go before he looks back. When the weights match, seal the deal.')}</p>
+            : l('한눈팔 때 가짜를 누르고 오른쪽 접시를 누른다. 목표 무게가 되면 손을 떼고 기다린다. 돌아볼 땐 빈손이어야 한다.',
+              'When he looks away, tap a fake, then tap the right pan. Match the target and wait. Keep your hands empty when he turns.')}</p>
           ${brief ? primary('talk', l('어디 한번 재 보시죠.', 'Let’s weigh them.'), 'bubble') :
             primary('start-balance', l('비밀 거래 시작 · 60초', 'Start the deal · 60s'), 'time')}
           <button data-action="leave" class="text-btn">${practice ? this.exit : l('거래를 거절하고 결산', 'Decline and settle')}</button>
@@ -136,9 +136,9 @@ export class BalanceView {
           ${state.safe?`<span>${l('보호 유지','Pass intact')} +55G</span>`:''}</div>
       </div>
       ${won ? `<div class="teaser">
-        <strong>${l('사기꾼의 저울 — 곧 Steam에서', 'Scales of the Swindler — Coming to Steam')}</strong>
-        <span>${l('주인이 한눈판 사이 물건을 바꿔치기하고, 가짜를 올려 눈속임을 하라.',
-          'Swap the goods while the boss turns away, stack fake gems on the scale, and get away with the deal.')}</span>
+        <strong>${l('세 번의 거래, 세 개의 도장', 'Three deals, three seals')}</strong>
+        <span>${l('마지막 루비가 내 소매로 굴러들었다. 주인은 끝내 눈치채지 못했다.',
+          'The last ruby slips into my sleeve. The boss never looks up.')}</span>
         <div>${card('retry',l('한 판 더','Play again'),'retry')}${primary('leave',this.exit)}</div>
       </div>` : `<div class="take">${primary('collect',l('챙겨 가자','Pocket the loot'),'coins')}</div>`}`
   }

@@ -33,7 +33,7 @@ const hints = {
   clean: ['조직에 얽히지 않고 빚을 갚는다. 저울 거래는 거절해도 된다.', 'Pay off the debt on your own. You can decline the scales.'],
   hook: ['비토의 계약을 받아들이고 저울에서 들키지 않는다.', 'Take Vito’s contract and avoid a bust at the scales.'],
   marked: ['빚을 다 갚지 못하거나 저울에서 들킨 채로 정산한다.', 'Fall short on the debt or accept a bust at the scales.'],
-  ledger: ['정직한 거래 3회, 단서 15개, 적발 없이 빚을 갚고 저울에서 승리한다.', 'Three honest deals, all 15 clues, zero busts. Pay the debt and win at the scales.']
+  ledger: ['정직한 거래로 빚을 갚고 저울 3승. 각 손님 UV·반박 → 제보 → 압박 또는 단서 15개.', 'Pay honestly and win 3 deals. UV + proof each, tip, expose. Or find all 15 clues.']
 }
 
 function fork(nodes, end) {

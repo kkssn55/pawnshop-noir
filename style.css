@@ -2220,3 +2220,47 @@ dialog.pairing { width: min(92%, 39em) }
 .uv-line button small { font-size: .86em; font-weight: 400; line-height: 1.35 }
 .uv-line button b { margin-left: auto; font-size: .86em; white-space: nowrap }
 .uv-line blockquote { margin: .5em 0; text-align: left }
+
+/* The same name and goal on the title, at the counter and on the scale. */
+html[lang=ko] :is(.title-block h1, .chapter-name, .brand h1, .brand h1 span) { font-family: var(--serif) }
+html[lang=ko] .title-block h1 { letter-spacing: .065em; font-weight: 800; line-height: 1.1 }
+html[lang=ko] .title-block h1 strong { font-size: 1.78em; letter-spacing: .24em; padding-left: .24em; line-height: 1.16 }
+html[lang=ko] .chapter-name { margin-top: .6em; letter-spacing: .37em; padding-left: .37em }
+html[lang=en] .title-block h1 strong { font-size: 1.23em; letter-spacing: .05em; padding-left: .05em; line-height: 1.36 }
+html[lang=en] .title-block h1 { font-size: 3.86em; letter-spacing: 0 }
+html[lang=en] .chapter-name { letter-spacing: .32em }
+html[lang=en] .brand h1 { font-size: min(1.45cqw, 2.7cqh); white-space: nowrap }
+.title-block p { word-break: keep-all; margin-block: 1.64em 1.93em }
+.title-block .prologue { min-height: 39px }
+.marker.located::after {
+  width: 72%; height: 72%; border: 2px solid #b4fffb; opacity: 1;
+  box-shadow: 0 0 0 3px #04151fcc, inset 0 0 8px #13544f, 0 0 14px #76fff0;
+}
+.evidence-header button[data-guide=true] {
+  background: #183a39; color: #caffe9; padding: .45em .72em;
+  border: 1px solid #66a491; border-radius: 5px; font-weight: 700;
+}
+button.waiting { position: relative; color: transparent!important; opacity: .88!important; cursor: progress }
+button.waiting .icon { visibility: hidden }
+.load-label { position: absolute; inset: 0; display: grid; place-items: center; color: #281408; letter-spacing: .01em }
+#connection { position: absolute; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 1.6em; padding: 2em; background: #070c10ed; color: #ffdda5; text-align: center }
+.languages.aids { margin-top: -.4em; gap: .65em; flex-wrap: wrap }
+.languages.aids button { padding-inline: 1.1em; min-height: 42px; border: 1px solid #9d8152; border-radius: 4px }
+.languages.aids [aria-pressed=true]::before { content: '✓ '; margin-right: .4em }
+#game.still *, #game.still *::before, #game.still *::after { animation: none!important; transition: none!important }
+#game.still #effects i { display: none }
+#game.still #pulse { opacity: 0 }
+#game.still.urgent #pulse { opacity: .21 }
+#game.still #rush:not([hidden]) { opacity: 1 }
+.ending-spread .ending-content h3 { color: #adf3db; font-family: var(--ui); word-break: keep-all; line-height: 1.45 }
+@container (max-aspect-ratio: 11/10) {
+  html[lang=en] .title-block h1 { font-size: 3.04em }
+  html[lang=en] .brand h1 { font-size: min(3.1cqw, 2.1cqh) }
+  .title-block p { margin-block: 1.36em 1.75em; font-size: max(12px, 1em) }
+}
+@container (max-height: 450px) and (aspect-ratio > 11/10) {
+  .title-block p { font-size: max(11px,1.12em); line-height: 1.49; margin-block: 1em 1.15em }
+  .title-block .prologue { min-height: 32px }
+  html[lang=en] .title-block h1 { font-size: 3.08em }
+  html[lang=en] .title-block p { line-height: 1.35 }
+}

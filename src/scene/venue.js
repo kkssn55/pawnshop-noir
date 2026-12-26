@@ -61,6 +61,9 @@ export class Venue {
     this.lean = this.target = 0
     this.opened = performance.now()
     this.canvas.hidden = true
+    // Keep the local lobby illustration on CPU-only devices. Rendering the
+    // full set and reading pixels back would block the first Start input.
+    if (this.counter.software) return
     Promise.all([this.ready, preparedModel('luca')]).then(([ok, star]) => {
       if (ok && star && this.sequence === session) this.star = lobbyCostume(star)
     })

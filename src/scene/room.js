@@ -41,8 +41,8 @@ export class Counter {
     this.touch = navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches
     const gl = this.renderer.getContext()
     const label = gl.getParameter(gl.RENDERER)
-    const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
-    this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
+    const debug = gl.getExtension('WEBGL_debug_renderer_info')
+    this.software = this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
     canvas.addEventListener('webglcontextrestored', () => {
       this.venue?.invalidate()
       this.invalidate()
@@ -274,7 +274,7 @@ export class Counter {
     const factor = compact ? Math.min(0.615, w / 7.6) : clamp(w / 16.5, 0.79, 1.08)
     const y = compact ? 0.87 : -0.853
     const center = compact ? 0 : 0.018 * w
-    this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(2200000 / (width * height)))
+    this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt((this.software ? 720000 : 2200000) / (width * height)))
     this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
     this.setResolution(this.fullRatio)
     this.camera.left = -w / 2

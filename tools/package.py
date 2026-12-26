@@ -39,7 +39,7 @@ def write(archive, name, data):
 def package_update():
     """Web host update with the Tripo set, app manifest and optional original films."""
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v3.3-update.zip"
+    destination = DIST / "Pawnshop-Noir-v3.4-update.zip"
     with ZipFile(destination, "w") as archive:
         models = [f"assets/models/{slot}.glb" for slot in DRESSING]
         for name in ("assets/game.min.js", "index.html", "style.css", *ADDITIONS, *models):
@@ -47,9 +47,9 @@ def package_update():
     print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0 or v3.1)")
 
     # Reuse the original models and movies on both 3.2 distributions.
-    compact = DIST / "Pawnshop-Noir-v3.3-from-v3.2.zip"
+    compact = DIST / "Pawnshop-Noir-v3.4-from-v3.2.zip"
     with ZipFile(compact, "w") as archive:
-        for name in ("index.html", "style.css", "assets/game.min.js", LEDGER_POSTER):
+        for name in ("index.html", "style.css", "manifest.webmanifest", "assets/game.min.js", LEDGER_POSTER):
             write(archive, name, (ROOT / name).read_bytes())
     print(f"{compact} ({compact.stat().st_size:,} bytes, requires v3.2)")
 
@@ -73,7 +73,7 @@ def package_tripo(folder):
     if len(images) != len(set(images)) or len(images) != pages["images"] + pages["closeups"]:
         raise ValueError("Check the reference sheet")
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v3.3-Tripo.zip"
+    destination = DIST / "Pawnshop-Noir-v3.4-Tripo.zip"
     include = ["index.html", "prompts.json", "docs/Tripo-Guide.md", "docs/Cinematic-Assets.md",
                "docs/model-manifest.json", "docs/dressing-manifest.json"]
     if pages.get("studio"):
@@ -92,7 +92,7 @@ def package_tripo(folder):
 def package(http_only=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.3{suffix}.zip"
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.4{suffix}.zip"
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in FILES:

@@ -30,6 +30,15 @@ export const RUTHLESS_SURCHARGE = 120
 export const GOODWILL_TIME = 8
 export const SAVE_VERSION = 1
 
+// Resolve both a live receipt and the pre-scale checkpoint from the same facts.
+// The receipt is denominated before repayment, even if the drawer is already open.
+function settlementFor(id, cash, proof, income, exposed, hostility) {
+  const accusation = id === 'confront' || id === 'expose'
+  if (cash < DEBT || (accusation && !proof) || exposed >= 2) return 'marked'
+  if (hostility || id === 'contract' || id === 'blind' || (accusation && !income)) return 'hook'
+  return 'clean'
+}
+
 // What the second and third visitor have heard about the counter. The text
 // depends on the deals made so far, the first of two diamonds.
 const echoes = {
@@ -83,6 +92,12 @@ export class Session {
   // UV is earned by locating a hidden mark, never by switching the lamp.
   // A receipt already contains this visitor, so don't count the same mark twice.
   get uvLead() { return this.current.clues.find(c => c.uv && this.found.has(c.id)) }
+  // A lead moves the lens, never the case file. The player must find the
+  // glint and decide which claim it contradicts. All nine lots offer one.
+  get uvTarget() {
+    return this.current.clues.find(c => c.uv && !this.found.has(c.id) &&
+      this.file.claims.some((q, i) => !this.called.has(i) && q.accepts.includes(c.id)))
+  }
   get truthCount() {
     const past = this.history.filter((h, i) => this.lineup[i].clues.some(c => c.uv && h.found.includes(c.id)))
     return past.length + Number(this.history.length === this.index && !!this.uvLead)
@@ -110,7 +125,8 @@ export class Session {
   get honesty() { return this.stances.filter(x => x === 'honest').length }
   get ruthless() { return this.stances.filter(x => x === 'ruthless').length }
   // Trust earned from earlier visitors: extra hands-on time, extra fee for a confrontation.
-  get goodwill() { return this.index ? clamp(this.honesty - this.ruthless, -1, 1) : 0 }
+  get goodwillForNext() { return clamp(this.honesty - this.ruthless, -1, 1) }
+  get goodwill() { return this.index ? this.goodwillForNext : 0 }
   get allies() { return this.honesty }
   get informant() { return this.history.some(h => h.choice.id === 'tip') }
   get surcharge() { return this.index === 2 && this.ruthless >= 2 ? RUTHLESS_SURCHARGE : 0 }
@@ -122,7 +138,13 @@ export class Session {
   }
   get cluesComplete() { return this.history.length === this.lineup.length &&
     this.history.every((h, i) => h.found.length === this.lineup[i].clues.length) }
-  get truthful() { return this.honesty === this.lineup.length && this.cluesComplete && !this.exposed }
+  get linkedCase() {
+    return this.truthCount === 3 && this.informant && this.history[2]?.choice.id === 'expose' &&
+      this.history.every(h => h.called?.length > 0)
+  }
+  get truthful() {
+    return this.honesty === this.lineup.length && !this.exposed && (this.cluesComplete || this.linkedCase)
+  }
   get detections() { return this.exposed + Number(this.scaleResult === 'caught') }
   get discoveries() { return this.history.reduce((n, h) => n + h.found.length + h.tests.length, 0) }
   get bluffChance() {
@@ -191,7 +213,9 @@ export class Session {
   }
 
   start() {
-    if (this.phase === 'opening') this.prepare()
+    if (this.phase !== 'opening') return
+    if (this.settlement) this.phase = 'handoff'
+    else this.prepare()
   }
 
   approach(index) {
@@ -394,9 +418,7 @@ export class Session {
     if (this.index === this.lineup.length - 1) {
       const accusation = id === 'confront' || id === 'expose'
       const failed = accusation && !this.proof
-      if (this.cash < DEBT || failed || this.exposed >= 2) this.settlement = 'marked'
-      else if (this.hostility || id === 'contract' || id === 'blind' || (accusation && !quote.income)) this.settlement = 'hook'
-      else this.settlement = 'clean'
+      this.settlement = settlementFor(id, this.cash, this.proof, quote.income, this.exposed, this.hostility)
       if (failed) this.rep = 0
       if (this.settlement === 'clean') this.rep = Math.min(this.rep + 1, 5)
     }
@@ -444,12 +466,15 @@ export class Session {
     return true
   }
 
-  // Progress is kept between customers. A save made before this version has
+  // Save at every receipt, including the final one. Pre-scale checkpoints
+  // always carry the already settled cash balance. A pre-v1 save has
   // no stances, flags or version; every missing value falls back to safe defaults.
   toJSON() {
     const nextIndex = clamp(this.history.length || this.index, 0, this.lineup.length - 1)
     return {
-      v: SAVE_VERSION, lots: this.lineup.map(c => c.model), index: nextIndex, cash: this.cash, rep: this.rep,
+      v: SAVE_VERSION, lots: this.lineup.map(c => c.model), index: nextIndex, rep: this.rep,
+      cash: this.settlement ? this.history.at(-1).cash - DEBT : this.cash,
+      ...(this.settlement && { drawer: true }),
       exposed: this.exposed, hostility: this.hostility,
       history: this.history.map(h => ({ ...h, choice: { id: h.choice.id } }))
     }
@@ -466,19 +491,32 @@ export class Session {
     const history = legacyNoHistory
       ? Array.from({ length: target }, (_, i) => ({ choice: { id: 'legacy' }, model: this.lineup[i].model, found: [], tests: [], net: 0 }))
       : data.history
-    if (!Array.isArray(history) || history.length !== target || history.some((h, i) =>
+    const drawer = data.drawer === true
+    if (drawer && (data.v !== SAVE_VERSION || target !== count - 1)) return false
+    if (!Array.isArray(history) || history.length !== target + Number(drawer) || history.some((h, i) =>
       !validChoice(i, h?.choice?.id) || h.model !== this.lineup[i].model ||
       !Array.isArray(h.found) || !Array.isArray(h.tests) ||
+      (h.called !== undefined && (!Array.isArray(h.called) || h.called.some(pair => {
+        if (!Array.isArray(pair) || pair.length !== 2 || !Number.isInteger(pair[0])) return true
+        const claim = testimony[h.model].claims[pair[0]]
+        return !claim?.accepts.includes(pair[1]) || ![...h.found, ...h.tests].includes(pair[1])
+      }))) ||
       h.tests.length !== new Set(h.tests).size || h.tests.some(id => id !== 'magnet' && id !== 'acid') ||
       h.found.length !== new Set(h.found).size ||
       h.found.some(id => !this.lineup[i].clues.some(c => c.id === id)))) return false
+    const last = history.at(-1)
+    if (drawer && (!Number.isFinite(last.cash) || data.cash !== last.cash - DEBT ||
+        !Number.isFinite(last.income) || !Array.isArray(last.called))) return false
     this.index = target
     this.history = history
     this.cash = number(data.cash, START_CASH)
     this.rep = clamp(number(data.rep, START_REP), 0, 5)
     this.exposed = Math.max(0, number(data.exposed, 0))
     this.hostility = Math.max(0, number(data.hostility, 0))
-    this.settlement = this.ending = this.scaleResult = null
+    this.settlement = drawer
+      ? settlementFor(last.choice.id, last.cash, last.called.length, last.income, this.exposed, this.hostility)
+      : null
+    this.ending = this.scaleResult = null
     this.prepare()
     this.phase = 'opening'
     return true

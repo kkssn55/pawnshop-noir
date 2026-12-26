@@ -15,8 +15,10 @@ export const MARKET = {
 export const PERKS = ['gift', 'veil', 'alarm']
 export const kg = units => (units / 5).toFixed(1) + ' kg'
 
+export const TIP_SECONDS = 1.5
+
 export class Balance {
-  constructor(random = Math.random) {
+  constructor(random = Math.random, tipped = false) {
     this.random = random
     this.targets = [3 + Math.floor(random() * 2), 5 + Math.floor(random() * 3), 8 + Math.floor(random() * 3)]
     this.round = 0
@@ -33,7 +35,9 @@ export class Balance {
     this.bars = 2
     this.cloth = 1
     this.rewinds = 1
-    this.grace = this.extra = 0
+    this.tipSeconds = tipped ? TIP_SECONDS : 0
+    this.grace = this.tipSeconds
+    this.extra = 0
     this.safe = false
     this.slips = this.mistakes = 0
     this.overload = this.cover = this.peak = 0

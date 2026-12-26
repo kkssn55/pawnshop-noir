@@ -46,7 +46,7 @@ function receipt(paid, complete = false) {
     if (complete) {
       ctx.fillStyle = '#096051'
       ctx.font = 'bold 36px Georgia'
-      ctx.fillText('15 / 15',191,217)
+      ctx.fillText('3 / 3',191,217)
       ctx.font = 'bold 20px Georgia'
       ctx.fillText('LUCA  ·  MARA  ·  VITO',191,243,256)
     } else ctx.fillText('$1,500',191,235)

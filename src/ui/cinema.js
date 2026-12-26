@@ -29,7 +29,7 @@ export class Cinema {
     const base = './assets/video/' + movies[id]
     const poster = posterFor(id)
     const label = id === 'teaser' ? l('사기꾼의 저울', 'Scales of the Swindler') : l('결말', 'Epilogue')
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduce = hud.game?.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches
     root.setAttribute('aria-label', label)
     root.dataset.film = id
     root.dataset.state = 'loading'

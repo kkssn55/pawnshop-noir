@@ -471,7 +471,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await checkView()
     await shot('away')
     await solve()
-    const line = ko ? '사기꾼의 저울 — 곧 Steam에서' : 'Scales of the Swindler — Coming to Steam'
+    const line = ko ? '세 번의 거래, 세 개의 도장' : 'Three deals, three seals'
     assert.equal(await one('.teaser strong').textContent(), line)
     await read('.result p', '.teaser')
     duration = elapsed()

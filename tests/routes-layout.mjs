@@ -29,7 +29,7 @@ const {outputFiles} = await bundle({stdin:{resolveDir:process.cwd(),contents:`
       s.phase = 'ending'
       s.cash = count === 3 ? -1345 : 234
       s.rep = 5
-      s.history = s.lineup.map(lot => ({found:lot.clues.map(c=>c.id),tests:['magnet','acid']}))
+      s.history = s.lineup.map((lot,i) => ({choice:{id:paths[count-1][i]},found:lot.clues.map(c=>c.id),tests:['magnet','acid']}))
       s.ending = paths[count-1].at(-1)
     } else if (mode === 'resume') s.index = 2
     if (mode === 'offer') {

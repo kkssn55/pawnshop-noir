@@ -29,6 +29,10 @@ class Game {
       id => new Projection(this.counter,id))
     this.display = new Display(() => this.resize())
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
+    this.checkpoint = preference('save')
+    this.lowMotion = preference('low-motion') === 'true'
+    this.syncMotion()
+    this.motion.addEventListener('change', () => this.syncMotion())
     this.lastClock = this.lastFrame = now()
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
@@ -39,10 +43,27 @@ class Game {
     requestAnimationFrame(() => this.frame())
   }
 
+  syncMotion() {
+    this.reduced = this.lowMotion || this.motion.matches
+    this.hud.game.classList.toggle('still', this.reduced)
+    this.hud.lowMotion = this.lowMotion
+  }
+
   layoutCounter() {
     if (this.counter) return
     this.counter = new Counter($('scene'), $('room'), undefined, $('venue'))
     this.counter.venue.point = this.display.point
+    $('scene').addEventListener('webglcontextlost', e => {
+      e.preventDefault()
+      this.contextLost = true
+      this.cancelDrag()
+      this.hud.connection(true)
+    })
+    $('scene').addEventListener('webglcontextrestored', () => {
+      this.contextLost = false
+      this.hud.connection(false)
+      this.lastClock = this.lastFrame = now()
+    })
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
     const ledger = this.hud.ledger
@@ -79,7 +100,7 @@ class Game {
       }, { capture: true, passive: true })
     }
     document.addEventListener('click', event => {
-      if (this.cinema.active) return
+      if (this.cinema.active || this.contextLost) return
       const button = event.target.closest('[data-action]')
       if (!button || button.disabled) return
       if (this.hud.active && !this.hud.modal.contains(button)) return
@@ -126,10 +147,11 @@ class Game {
     this.action('close')
   }
 
-  save() {
+  save(clear = false) {
     const s = this.session
-    const between = s.history.length > 0 && s.history.length < s.lineup.length
-    preference('save', between ? JSON.stringify(s) : '')
+    if (s.practice && !clear) return
+    this.checkpoint = clear || !s.history.length ? '' : JSON.stringify(s)
+    this.hud.temporary = preference('save', this.checkpoint) === null
   }
 
   restart(resume = false) {
@@ -139,11 +161,15 @@ class Game {
     this.hud.loading(false)
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
     const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
-    const saved = resume && readSave(preference('save'))
-    const wanted = !preset.some(Boolean) && Array.isArray(saved?.lots) ? saved.lots : preset
+    const saved = resume && readSave(this.checkpoint)
+    const first = !this.book.count && !previous.some(Boolean)
+    const wanted = preset.some(Boolean) ? preset : Array.isArray(saved?.lots) ? saved.lots
+      : first ? ['watch', 'jewel_box', 'chalice'] : []
     this.session = new Session(drawCases(previous, wanted))
-    if (saved && !this.session.restore(saved)) preference('save', '')
-    this.prepareVisit(this.session.index)
+    const invalid = resume && !!this.checkpoint && (!saved || !this.session.restore(saved))
+    if (invalid && !preset.some(Boolean)) this.save(true)
+    if (this.session.settlement) prepareModels(['boss', 'scale', ...GOODS])
+    else this.prepareVisit(this.session.index)
     this.layoutCounter()
     this.counter.venue.lobby()
     this.hud.close()
@@ -152,6 +178,10 @@ class Game {
     this.balance = null
     this.uv = false
     this.draw()
+    if (invalid && !preset.some(Boolean)) {
+      this.hud.notify(this.hud.pick('저장 기록을 읽지 못했습니다.', 'Could not read this checkpoint.'),
+        this.hud.pick('회차 기록은 그대로 두고 처음부터 시작합니다.', 'Starting over. Your route history is safe.'), 'warning')
+    }
   }
 
   prepareVisit(index) {
@@ -258,7 +288,7 @@ class Game {
     const { correct, before, after, bonus } = outcome
     const l = hud.pick
     if (correct) {
-      counter.react('lie', this.motion.matches)
+      counter.react('lie', this.reduced)
       sound.play('impact')
       if (bonus) sound.play('combo')
       const price = money(before) + ' → ' + money(after)
@@ -291,9 +321,9 @@ class Game {
     }
     this.hud.close()
     this.hud.tip.hidden = true
-    this.balance = new Balance()
+    this.balance = new Balance(Math.random, !practice && this.session.informant)
     this.loadScene(this.counter.showScale())
-    this.counter.reveal = this.motion.matches ? 1 : 0
+    this.counter.reveal = this.reduced ? 1 : 0
     this.sound.play('wood')
     this.draw()
     this.scaleUI.build(this.balance, practice)
@@ -308,7 +338,7 @@ class Game {
     if (this.book.record(this.session)) {
       this.book.temporary = preference('routes', JSON.stringify(this.book)) === null
     }
-    preference('save', '')
+    this.save(true)
     this.hud.close()
     this.balance = null
     this.cinema.play(this.session.ending, () => {
@@ -332,7 +362,7 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastClock) / 1000
     this.lastClock = clock
-    if (this.hud.active || document.hidden || this.bench?.applying) return
+    if (this.hud.active || document.hidden || this.bench?.applying || this.contextLost || this.hud.busy) return
     const { session: s, hud, balance: b, sound } = this
     if (s.phase === 'inspect') {
       const before = s.eventSeen
@@ -343,7 +373,7 @@ class Game {
       if (!this.waitShown && hud.tip.hidden && !this.bench.tool && !this.counter.reaction && !s.incident &&
           (s.idle >= 12 || s.patience <= 28)) {
         this.waitShown = true
-        this.counter.react('wait', this.motion.matches)
+        this.counter.react('wait', this.reduced)
         hud.notify(hud.translate(s.voice.wait), '', 'time')
       }
       if (s.patience <= 15) this.beat(1 - s.patience / 15)
@@ -489,6 +519,10 @@ class Game {
         s.start()
         preference('last-lots', s.lineup.map(c => c.model).join(','))
         sound.play('bell')
+        if (s.phase === 'handoff') {
+          this.counter.venue.leaveLobby()
+          return this.openSecret()
+        }
         this.begin()
         return
       case 'fullscreen':
@@ -521,6 +555,18 @@ class Game {
         sound.play('click')
         hud.menu(!!this.balance)
         return
+      case 'motion':
+        this.lowMotion = !this.lowMotion
+        preference('low-motion', String(this.lowMotion))
+        this.syncMotion()
+        hud.menu(!!this.balance)
+        hud.modal.querySelector('[data-action=motion]').focus()
+        return
+      case 'captions-menu':
+        preference('captions', String(preference('captions') === 'false'))
+        hud.menu(!!this.balance)
+        hud.modal.querySelector('[data-action=captions-menu]').focus()
+        return
       case 'ko':
       case 'en':
         hud.lang = action
@@ -541,7 +587,7 @@ class Game {
         this.lastClock = this.lastFrame = now()
         return
       case 'confirm-restart': hud.confirmRestart(); return
-      case 'restart': preference('save', ''); this.restart(); return
+      case 'restart': this.save(true); this.restart(); return
       case 'farewell':
         s.farewell()
         hud.speak(s)
@@ -558,7 +604,7 @@ class Game {
       case 'leave': this.leaveSecret(); return
       case 'retry':
         if (!this.balance?.terminal) return
-        this.balance = new Balance()
+        this.balance = new Balance(Math.random, !s.practice && s.informant)
         hud.close()
         this.balance.talk()
         this.startBalance()
@@ -617,7 +663,7 @@ class Game {
         const { caught, net } = s.history.at(-1)
         sound.play('stamp')
         if (caught) {
-          this.counter.react('caught', this.motion.matches)
+          this.counter.react('caught', this.reduced)
           sound.play('caught')
           hud.stamp(l('허세 적발', 'Bluff exposed'), l('보스 적대도 +1', '+1 hostility'), 'red', true)
         } else {
@@ -691,6 +737,17 @@ class Game {
         break
       }
       case 'hint': {
+        if (!s.uvLead && s.uvTarget) {
+          const i = s.current.clues.indexOf(s.uvTarget)
+          const mark = this.counter.marks[i]
+          if (!mark) return
+          this.setUV(true)
+          inspection.face(mark.normal)
+          inspection.magnification = s.uvTarget.micro ? 1.23 : 1
+          hud.markButtons[i].classList.add('located')
+          hud.notify(l('UV · 원 안의 빛을 누르세요', 'UV · Tap the circled glint'), '', 'uv')
+          return
+        }
         const next = s.current.clues.find(c => !s.found.has(c.id))
         if (next) hud.notify(l('감정사의 직감', 'Appraiser’s instinct'), t(next.hint), 'tip')
         break
@@ -707,7 +764,7 @@ class Game {
   }
 
   key(e) {
-    if (e.ctrlKey || e.altKey || e.metaKey) return
+    if (this.contextLost || e.ctrlKey || e.altKey || e.metaKey) return
     if (this.cinema.active) return this.cinema.key(e)
     const key = e.key.toLowerCase()
     if (key === 'escape') {
@@ -791,11 +848,15 @@ class Game {
     requestAnimationFrame(() => this.frame())
     const clock = now()
     const dt = (clock - this.lastFrame) / 1000
+    if (this.contextLost) {
+      this.lastClock = this.lastFrame = clock
+      return
+    }
     const { counter, session: s, hud } = this
     if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
       // Inspecting a recorded test must never repeat it or consume patience.
       this.lastClock = clock
-      const reduced = counter.economy || this.motion.matches
+      const reduced = counter.economy || this.reduced
       const changed = this.lastExhibit !== hud.inquiry.preview || counter.lastFrame === null && counter.economy
       if (!changed && (reduced || dt < 1 / 30)) return
       this.lastFrame = clock
@@ -810,7 +871,7 @@ class Game {
     }
     this.lastExhibit = null
     if (s.phase === 'opening' && !document.hidden && !hud.active) {
-      counter.venue.title(clock, this.motion.matches)
+      counter.venue.title(clock, this.reduced)
     }
     if (document.hidden || this.cinema.active ||
         hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
@@ -821,12 +882,12 @@ class Game {
     this.lastFrame = clock
     this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
     if (this.slowFrames >= 6) counter.economy = true
-    const reduced = this.motion.matches || counter.economy
+    const reduced = this.reduced || counter.economy
     const speed = reduced ? 1 : 1 - Math.exp(-dt * 13)
     this.elapsed += Math.min(0.12, dt)
     this.tick()
     if (this.bench.applying) {
-      this.bench.advance(s, dt, this.motion.matches)
+      this.bench.advance(s, dt, this.reduced)
       if (!this.bench.applying && s.rushed) this.expire()
     }
     const before = counter.reveal
@@ -849,9 +910,9 @@ class Game {
         ? 0.39 + 0.6 * b.lookLeft / b.lookDuration : 1
       counter.turn += (target - counter.turn) * speed
     } else this.inspection.update(dt, reduced)
-    counter.reducedMotion = this.motion.matches
+    counter.reducedMotion = this.reduced
     const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.inspection.pointers.size > 0)
-    if (!counter.bout) this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
+    if (!counter.bout) this.rain.draw(this.reduced ? 0 : this.elapsed, counter.venue.weather)
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
       else hud.positionMarkers(s, points)
