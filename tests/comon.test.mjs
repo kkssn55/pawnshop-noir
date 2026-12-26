@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Session, DEBT, GOODWILL_TIME, INSPECTION_TIME } from '../src/game/session.js'
 import { Balance, TIP_SECONDS } from '../src/game/balance.js'
 import { RouteBook } from '../src/game/routes.js'
+import { epilogue } from '../src/game/cases.js'
 import { pools } from '../src/game/catalog.js'
 
 function deal(s,id,inspect = true, call = true) {
@@ -31,6 +32,22 @@ function deal(s,id,inspect = true, call = true) {
   assert.ok(s.settle(id), id)
 }
 const encode=s=>JSON.parse(JSON.stringify(s))
+
+test('the last image preserves the cost of each choice in both languages',()=>{
+  for (const lang of ['ko','en']) {
+    const read=(ending,scaleResult,id)=>epilogue({ ending, scaleResult, history:[{choice:{id}}] })[lang]
+    const variants=[
+      read('clean','won'), read('clean','timeout'), read('clean','left'),
+      read('hook','won','contract'), read('hook','left','contract'), read('hook','left','blind'),
+      read('marked','caught'), read('marked','left'), read('marked','won'),
+      read('ledger','won')
+    ]
+    assert.ok(variants.every(text => text.length >= 35))
+    assert.equal(new Set(variants).size,variants.length)
+    assert.match(read('ledger','won'),lang==='ko' ? /비토가 17번 금고의 유리를 쐈다/ : /Vito shot/)
+    assert.doesNotMatch(read('hook','left','blind'),/계약서|contract/i)
+  }
+})
 
 test('all 27 draws have a three-mark route with real UV, testimony and a won scale', () => {
   for(const a of pools[0]) for(const b of pools[1]) for(const c of pools[2]) {

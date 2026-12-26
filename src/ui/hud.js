@@ -6,13 +6,34 @@ import { posterFor } from './cinema.js'
 import { Inquiry } from './inquiry.js'
 import { icon } from './icons.js'
 import { $, money, count, rule, signed, stars, primary, totals } from './markup.js'
-import { cases, endings } from '../game/cases.js'
+import { cases, endings, epilogue } from '../game/cases.js'
 import { incidents, deadlines } from '../game/catalog.js'
 import { PRECISION, CHAIN_TIME, ARGUMENT_FEE, INCIDENT_TIME, DEBT, WITNESS_FEE, GOODWILL_TIME } from '../game/session.js'
 
 const tResume = (s, l) => l(
   `다음 손님은 <b>${s.current.name.ko}</b>. 앞선 거래를 전해 들었다.<br>자정까지 갚을 돈은 ${money(DEBT)}.`,
   `<b>${s.current.name.en}</b> has heard about your last deal.<br>${money(DEBT)} due at midnight.`)
+
+// Give returning players one actionable lead without spoiling a locked ending.
+function returnLead(s, book, l) {
+  const found = book.seen.at(-1)
+  const lead = !found.has('ledger')
+    ? l('UV로 세 거짓말을 반박하라.<br>마라의 제보와 비토의 장부를 얻고 저울 3승.',
+      'Use UV against all three lies. Get Mara’s tip.<br>Demand Vito’s ledger and win three deals.')
+    : !found.has('clean')
+      ? l('마라를 신고해 포상금을 챙겨라.<br>비토를 반박하고 저울에서 손을 떼라.',
+        'Report Mara for the bounty.<br>Confront Vito and walk away from the scales.')
+      : !found.has('hook')
+        ? l('비토가 부족한 돈을 대준다면?<br>계약서에 서명하고 그 대가를 확인하라.',
+          'Would Vito cover the shortfall?<br>Sign his contract and see what it costs.')
+        : !found.has('marked')
+          ? l('가게 열쇠를 담보로 비토의 침묵을 사라.<br>자정에 누가 남는지 확인하라.',
+            'Try buying Vito’s silence.<br>See who stays after midnight.')
+          : l('네 결말을 전부 목격했다.<br>이제 물증 열다섯 개를 한밤에 모아 보자.',
+            'All four endings found.<br>Can you find all 15 clues in one night?')
+  return l(`자정까지 갚을 빚 <b>$1,500</b> · <b>$300</b> 부족<br>오늘의 첫 물건은 <b>${s.current.item.ko}</b>.<br>`,
+    `<b>$1,500</b> due at midnight. <b>$300</b> short.<br>First up · <b>${s.current.item.en}</b><br>`) + lead
+}
 
 export class HUD {
   constructor(lang, book = new RouteBook()) {
@@ -163,7 +184,8 @@ export class HUD {
         ? l('세 손님이 떠났다. 서랍 밑에서 저울을 꺼냈다.<br>주인이 한눈판 사이 <b>가짜</b>를 올려라.',
           'All three are gone. The scales wait in the drawer.<br>Slip in the <b>fakes</b> while the boss looks away.')
         : session.index ? tResume(session, l)
-          : l('자정까지 <b>$1,500</b>. <b>$300</b>이 모자란다.<br>항구에 총성이 울린 건 <b>22:10</b>.<br>' +
+          : this.book.count ? returnLead(session, this.book, l)
+          : l('자정까지 갚을 빚 <b>$1,500</b>. <b>$300</b>이 모자란다.<br>항구에 총성이 울린 건 <b>22:10</b>.<br>' +
             (session.current.model === 'watch' ? '그때 멈춘 시계를 든 손님이 들어왔다.' : '세 손님이 같은 총성에 대해 거짓말한다.') +
             '<br>거짓말에 값을 매기고, 마지막엔 저울을 속여라.',
           'I owe <b>$1,500</b> by midnight. I’m <b>$300</b> short.<br>One shot at the docks. <b>22:10.</b><br>' +
@@ -619,7 +641,7 @@ export class HUD {
       <div class="ending-still" style="background-image:url('${posterFor(session.ending)}')" aria-hidden="true"></div>
       <div class="subtitle">${l('결말', 'Ending')} ${end.number} · UV ${session.truthCount}/3</div>
       <h2>${t(end.title)}</h2>
-      <p>${t(end.text)}</p>
+      <p>${t(epilogue(session))}</p>
       <small class="debt">${l('자정 결산', 'Midnight settlement')} · ${money(session.cash + DEBT)} − ${money(DEBT)}</small>
       <dl class="final-stats">${stats.map(([name, label, value]) =>
         `<div><dt>${icon(name)}${label}</dt><dd data-stat="${name}">${value}</dd></div>`).join('')}</dl>

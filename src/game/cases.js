@@ -241,12 +241,41 @@ export const endings = {
   },
   ledger: {
     number: 'IV', title: line('진실의 장부', 'The True Ledger'),
-    text: line('22시 10분. 루카가 망을 보고 비토가 17번 금고를 열었다. 장물을 나른 건 마라였다. 세 이름 아래 한 줄이 비었다. 저울을 속인 내 이름을 적었다.',
-      '10:10. Luca kept watch. Vito opened Vault 17. Mara carried the loot. One line below them was blank. I signed it. I was the one who rigged the scales.')
+    text: line('22시 10분, 루카가 망을 보는 사이 비토가 17번 금고의 유리를 쐈다. 마라가 장물을 옮겼다. 세 이름 아래 내 이름을 적었다. 저울을 속인 건 나였다.',
+      '22:10. Luca kept watch. Vito shot through the glass at Vault 17. Mara moved the loot. I signed the fourth line. I was the one who rigged the scales.')
   },
   marked: {
     number: 'III', title: line('붉은 낙인', 'Marked'),
     text: line('셔터에 찍힌 붉은 발자국. 가게 열쇠를 내놓고도 놓아주지 않는다. 철문 너머에서 주인이 황동 접시를 두드린다. “이제 네 몸값을 달아 볼까?”',
       'A red paw print on the shutter. Handing over the keys doesn’t buy my freedom. A brass pan rings behind the iron door. “Shall we weigh what you’re worth?”')
   }
+}
+
+// The scale decision changes the last image even when the outcome of the
+// debt is the same. Keep the four ending IDs stable for existing archives.
+export function epilogue({ ending, scaleResult, history }) {
+  if (scaleResult === 'caught') return line(
+    '황동 접시가 기울기도 전에 주인의 앞발이 내 손을 눌렀다. “자네가 담보였다는 건 잊었나?” 셔터에 붉은 발자국이 찍혔다.',
+    'His paw pins mine before the brass pan can tip. “Forgot what you put up as collateral? You.” A red paw print seals the shutter.')
+  if (ending === 'clean') {
+    if (scaleResult === 'won') return line(
+      '차용증이 재가 될 때, 소매 속 루비가 내 가게 열쇠에 부딪혔다. 짤랑. 누구도 돌아보지 않았다. 장부의 마지막 줄은 끝내 읽지 못했다.',
+      'My IOU turns to ash. A ruby in my sleeve taps the shop key. Nobody turns. I never read the last line of the ledger.')
+    if (scaleResult === 'timeout') return line(
+      '열두 번째 종이 울렸다. 마지막 루비는 주인의 접시에 남았다. 내 손엔 가게 열쇠가 남았다. 차용증을 태우는 데 불꽃 하나면 충분했다.',
+      'The twelfth bell rings. The last ruby stays on his pan. I keep the shop key. It takes one match to burn my IOU.')
+  }
+  if (ending === 'hook') {
+    const signed = history.at(-1).choice.id === 'contract'
+    if (scaleResult === 'won') return line(
+      '“수고했어. 첫 주 급료야.” 그가 내 소매에서 루비 하나를 꺼내 내밀었다. 저울은 속였지만, 비토의 손아귀를 벗어난 건 아니었다.',
+      '“Well done. Your first week’s pay.” He takes a ruby from my sleeve and hands it back. I fooled the scales. Vito still owns me.')
+    if (!signed) return line(
+      '장부에 빚 대신 내 주소가 적혔다. 비토가 빈 전당표를 한 묶음 내려놓았다. “내일부터 여기 오는 손님은 전부 내 사람이야.”',
+      'My address replaces my debt in the book. Vito drops a stack of blank tickets. “Starting tomorrow, every customer here is mine.”')
+  }
+  if (ending === 'marked' && scaleResult === 'won') return line(
+    '루비 세 개를 품에 넣고도 가게를 잃었다. 주인은 내 열쇠로 셔터를 잠갔다. 붉은 발자국 아래, 내 이름만 지워지지 않았다.',
+    'Three rubies in my pocket. No shop. He locks the shutter with my key. Under the red paw print only my name refuses to fade.')
+  return endings[ending].text
 }

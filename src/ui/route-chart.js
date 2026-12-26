@@ -16,12 +16,17 @@ const titles = {
   expose: ['장부 압박', 'Expose'], won: ['성공', 'Win'], left: ['철수', 'Leave'],
   timeout: ['시간 초과', 'Timeout'], caught: ['적발', 'Caught']
 }
+const maraTitles = { cut: ['고철', 'Scrap'], refuse: ['신고', 'Report'] }
+const maraHints = {
+  cut: ['마라의 거짓말을 반박하고 고철값으로 산다. 평판이 떨어진다.', 'Prove a lie and buy for scrap. Your reputation will fall.'],
+  refuse: ['위조품을 신고한다. 거짓말을 입증하면 포상금 $100와 평판을 얻는다.', 'Report the forgery. Disprove a claim to earn $100 and a star.']
+}
 const hints = {
   buy: ['손님이 처음 부른 가격을 그대로 받아들인다.', 'Accept the visitor’s asking price.'],
   cut: ['시간이 다 가기 전에 증거로 거짓말 하나를 반박한다.', 'Disprove a claim with evidence before time runs out.'],
-  refuse: ['거래를 거절한다. 마라의 위조품은 증명해야 포상금을 받는다.', 'Refuse the deal. Prove Mara’s forgery to earn a bounty.'],
+  refuse: ['루카의 물건을 돌려준다. 다음 감정 시간이 짧아진다.', 'Turn Luca away. You’ll have less time for your next appraisal.'],
   bluff: ['진품 부위를 손상 없이 확인하고 가짜라고 우긴다.', 'Authenticate the genuine part without damaging it, then bluff.'],
-  tip: ['루카의 물건을 산 뒤 마라의 UV 흔적을 찾아 반박한다. 신고 포상금 대신 제보를 택한다.', 'Buy from Luca. Find Mara’s UV evidence and disprove a claim. Forgo the bounty.'],
+  tip: ['루카의 물건을 산 뒤 마라의 UV 흔적을 찾아 반박한다. 신고 대신 제보를 택한다.', 'Buy from Luca. Find Mara’s UV evidence and disprove a claim. Forgo the bounty.'],
   confront: ['비토에게 증거를 제시한다. 증거 없이 고발하면 낙인이 찍힌다.', 'Challenge Vito. An accusation without proof will get you marked.'],
   blind: ['비토가 부른 값을 지불하고 비밀을 지킨다.', 'Pay Vito’s price and keep his secret.'],
   contract: ['계약서에 서명해 부족한 돈을 비토에게 빌린다.', 'Sign Vito’s contract to cover any shortfall.'],
@@ -51,7 +56,7 @@ function row(stage, book, path, l) {
   const name = l(...rows[stage])
   const nodes = stages[stage].map(id => {
     const status = path[stage] === id ? 'current' : book.seen[stage].has(id) ? 'seen' : 'locked'
-    const label = final ? endings[id].number : l(...titles[id])
+    const label = final ? endings[id].number : l(...(stage === 1 && maraTitles[id] || titles[id]))
     const title = final && status !== 'locked' ? endings[id].title : null
     const desc = status === 'locked' ? l('미발견', 'Locked') :
       status === 'current' ? l('선택한 경로', 'Selected path') : l('발견한 경로', 'Discovered')
@@ -89,7 +94,7 @@ export function chart(book, index, l, archived = false) {
         ${pager(-1, index > 0, l('이전 회차', 'Previous run'))}
         <output>${number} / ${book.count}</output>
         ${pager(1, index < book.count - 1, l('다음 회차', 'Next run'))}</div>` :
-      `<button class="archive-link" data-action="archive">${icon('book')} ${l('결말','Endings')} ${book.unlocked} / 4 ${icon('chevron')}</button>`}
+      `<button class="archive-link" data-action="archive">${icon('book')} ${l('분기표','Routes')} ${book.unlocked} / 4 ${icon('chevron')}</button>`}
     </header>
     <div class="route-legend">
       <span><i class="diamond"></i>${l('이번 경로', 'This run')}</span>
@@ -116,7 +121,7 @@ export function showHint(root, stage, key, l) {
     const title = endings[key]?.title
     const prefix = title && !el.classList.contains('locked') ? l(title.ko, title.en) + ' · ' : ''
     const note = root.querySelector('.route-note')
-    note.querySelector('span').textContent = prefix + l(...hints[key])
+    note.querySelector('span').textContent = prefix + l(...(stage === 1 && maraHints[key] || hints[key]))
     note.scrollIntoView({block:'nearest'})
   }
 }

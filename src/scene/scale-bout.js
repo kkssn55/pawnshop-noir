@@ -142,7 +142,7 @@ export class ScaleBout {
     this.pans[1].rotation.x=.067*jolt
     this.pans[1].rotation.z+=.047*jolt
     this.loot.move(state,quiet)
-    this.inspect?.(state,time,quiet,search,this.loot.top)
+    this.inspect?.(state,time,quiet,search,this.loot)
     this.jewellery.glow.set(!state.difference && !state.closing ? 1 : 0,state.difference<0?.43:0)
     const paidOut=state.closing && state.status!=='review'
     this.jewellery.tray.set(state.round+1,state.goods.length,

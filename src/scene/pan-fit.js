@@ -34,6 +34,9 @@ function project(socket,subject,upper,lower,limit,support) {
       if(support)first=Math.max(first,contact(support,v.x,v.z)-v.y)
     }
     for(let i=0;i<index.count;i+=3){
+      // The sleeve follows a shader joint. Only the rigid pads can
+      // actually touch the goods, never the undeformed sleeve vertices.
+      if(attributes.arm && attributes.arm.getX(index.getX(i))>0)continue
       read(a,i)
       read(b,i+1)
       read(c,i+2)
@@ -52,12 +55,30 @@ function project(socket,subject,upper,lower,limit,support) {
         if(u<0 || v<0 || u+v>1)continue
         const h=a.y+b.y*u+c.y*v
         const k=z*N+x
-        upper[k]=Math.max(upper[k],h)
+        if(upper)upper[k]=Math.max(upper[k],h)
         if(lower)lower[k]=Math.min(lower[k],h)
       }
     }
   })
   return first
+}
+
+// The inspector reaches for the back-left cell. Use a tighter patch
+// (1 mm in world space) and test the actual palm against all overlapping
+// goods. The tallest item can be on the other side of the pan. A cover
+// can bridge levels. Neither is represented by a single pile height.
+export function palmHeight(paw,rack,cover,x,z) {
+  const unit=.118
+  const patch={matrixWorld:new T.Matrix4().makeScale(unit,unit,unit).setPosition(x,0,z+.046)}
+  const surface=field().fill(-Infinity),pad=field().fill(Infinity)
+  for(const load of [rack,cover])if(load?.visible){
+    load.updateWorldMatrix(true,true)
+    project(patch,load,surface,null,Infinity)
+  }
+  paw.updateWorldMatrix(true,true)
+  let delta=project(patch,paw,null,pad,Infinity,surface)
+  for(let i=0;i<surface.length;i++)delta=Math.max(delta,surface[i]-pad[i])
+  if(Number.isFinite(delta))return paw.position.y+unit*delta
 }
 
 // Only recompute on a change of contents. Neither a new frame nor a

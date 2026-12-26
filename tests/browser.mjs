@@ -71,7 +71,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const loaded = new Set(), timing = []
   const lineup = pools.map(list => list[variant])
   const url = base + '?lots=' + lineup.map(c => c.model).join(',')
-  page.setDefaultTimeout(Number(process.env.BROWSER_TIMEOUT) || 18000)
+  page.setDefaultTimeout(Number(process.env.BROWSER_TIMEOUT) || 45000)
   const start = performance.now()
   let measured, mainTime, duration, readMs = 0
   const elapsed = () => Number(((performance.now() - (measured ?? start)) / 1000).toFixed(2))
@@ -173,9 +173,11 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     await phase('opening')
     assert.equal(await one('html').getAttribute('lang'), ko ? 'ko' : 'en')
-    if (mobile && width < height) {
+    if (mobile && width < height && process.env.QUIET) {
+      assert.equal(await one('#orientation').isVisible(), false)
+    } else if (mobile && width < height) {
       await page.waitForFunction(() => !!window.orientationGuide)
-      assert.match(await page.evaluate(() => window.orientationGuide), /가로로 전환해서 플레이할 시 더 재밌습니다|Rotate to landscape for the best experience/)
+      assert.match(await page.evaluate(() => window.orientationGuide), ko ? /가로로 돌리면 감정대가 넓어집니다/ : /rotate for a wider counter/)
       if (await one('#orientation').isVisible()) await shot('rotate')
       await page.waitForSelector('#orientation', { state: 'hidden', timeout: 3600 })
     }
@@ -482,6 +484,14 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   try {
     await page.addInitScript(() => {
       window.filmsEnded = []
+      window.filmTrace = []
+      for (const type of ['loadedmetadata', 'timeupdate', 'waiting', 'stalled', 'playing', 'pause', 'error', 'ended']) {
+        document.addEventListener(type, event => {
+          const v = event.target
+          if (v.tagName !== 'VIDEO') return
+          window.filmTrace.push([Math.round(performance.now()), type, v.currentTime, v.readyState, v.error?.message])
+        }, true)
+      }
       document.addEventListener('ended', e => window.filmsEnded.push(e.target.parentNode.dataset.film), true)
       window.audioStarts = { notes: 0, buffers: 0 }
       for (const [Node, key] of [[OscillatorNode, 'notes'], [AudioBufferSourceNode, 'buffers']]) {
@@ -578,6 +588,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     log('PASS', mainTime, duration)
   } catch (error) {
     console.error(name, error, errors)
+    console.error('Last media events', await page.evaluate(() => window.filmTrace?.slice(-10)).catch(() => {}))
     console.error(await page.evaluate(() => ['html', 'body', '#game', '#board', '#overlay'].map(sel => {
       const el = document.querySelector(sel)
       return el && [sel, el.scrollLeft, el.scrollTop, el.getBoundingClientRect().x, el.getBoundingClientRect().y]

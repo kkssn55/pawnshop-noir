@@ -205,6 +205,10 @@ export class Cinema {
       animation = requestAnimationFrame(frame)
       if (document.hidden || video.readyState < 2) return
       caption()
+      // A media pipeline can defer timeupdate while the first WebGL shot
+      // compiles. Sample the media time independently, at most four times
+      // a second once playback starts. Paused frames never rearm the guard.
+      if (video.currentTime - position >= .25) progress()
       if (live && (held || video.currentTime > .16) && root.dataset.state === 'playing') {
         try { projection.draw(video.currentTime,reduce,false,held) }
         catch { original() }
@@ -216,7 +220,7 @@ export class Cinema {
       // Do not compile an entire live film over the Skip button on a CPU
       // renderer. An explicit view choice still wins on the following reel.
       const selected = preference('projection')
-      show(selected ? selected === '3d' : !reduce && !projection.counter?.software)
+      show(selected ? selected === '3d' : !reduce && !projection.counter?.economy)
     }).catch(original)
     animation = requestAnimationFrame(frame)
     const stop = () => {
@@ -280,7 +284,24 @@ export class Cinema {
 
     const watch = () => {
       clearTimeout(watchdog)
-      if (!document.hidden && !held) watchdog = setTimeout(fallback, STALL_MS)
+      if (!document.hidden && !held) watchdog = setTimeout(() => {
+        if (done || still || held || document.hidden) return
+        // Timer tasks may run ahead of queued video or animation events.
+        // Check decoded media time before interrupting a healthy film.
+        if (video.ended) return finish()
+        if (video.paused || !progress()) fallback()
+      }, STALL_MS)
+    }
+    const progress = () => {
+      if (held || done || still || document.hidden || video.readyState < 2 ||
+          !video.videoWidth || video.currentTime <= position) return false
+      position = video.currentTime
+      if (root.dataset.state !== 'playing') {
+        root.dataset.state = 'playing'
+        hold.hidden = false
+      }
+      watch()
+      return true
     }
     const showVolume = () => {
       const on = !video.muted
@@ -308,11 +329,7 @@ export class Cinema {
     video.ontimeupdate = () => {
       if (done || still) return
       caption()
-      if (held || video.readyState < 2 || !video.videoWidth || video.currentTime <= position) return
-      position = video.currentTime
-      root.dataset.state = 'playing'
-      hold.hidden = false
-      watch()
+      progress()
     }
     // Some WebKit media pipelines can stop at the first frames even
     // with the entire MP4 buffered. Retry a fully downloaded clip once as

@@ -32,7 +32,7 @@ try{
     const table={}
     for(const pose of poses){
       const {image,...stats}=await page.evaluate(p=>window.frame(p),pose)
-      console.log(stats.name,stats.stamp||'',stats.gaps.map(v=>v.toFixed(5)).join(' '))
+      console.log(stats.name,stats.stamp||'',stats.gaps.map(v=>v.toFixed(5)).join(' '),stats.finger??'')
       assert.deepEqual(errors,[])
       const path=capture+'/'+(full?'salon-':'spare-')+pose.name+'.jpg'
       const jpg=Buffer.from(image.split(',')[1],'base64')
@@ -46,6 +46,9 @@ try{
     assert.ok(Math.abs(table.level.left-table.level.right)<1e-6)
     assert.ok(Math.abs(table.empty.turn-table.level.turn)>1)
     assert.ok(table.inspection.paw[0]>.2 && table.cloth.paw[1]>table.inspection.paw[1]+.015)
+    for(const {finger} of [table.inspection,table.cloth]){
+      assert.ok(Number.isFinite(finger) && Math.abs(finger)<.001,'fingertip clearance '+finger)
+    }
     assert.equal(table.stamp.stamp,full?'contract_set':'scale')
     assert.ok(Math.abs(table.stamp.seal)<.0001,'stamp missed paper by '+table.stamp.seal)
     assert.equal(table.chest.sources.includes('treasure_pile'),full)

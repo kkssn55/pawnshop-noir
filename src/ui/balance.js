@@ -142,6 +142,17 @@ export class BalanceView {
     const record=state.receipts.at(-1)
     const won=state.status==='won'
     const exact=!record.mistakes&&!record.slips
+    const aftermath = won && (this.hud.stakes === 'ledger'
+      ? l('마지막 도장이 찍혔다. 장부 사본에 세 이름이 떠올랐다.',
+        'One last seal. Three names appear on the copy.')
+      : this.hud.stakes === 'marked'
+      ? l('루비는 챙겼다. 하지만 셔터의 붉은 낙인은 그대로다.',
+        'The rubies are mine. The red mark is still on the shutter.')
+      : this.hud.stakes === 'hook'
+      ? l('루비를 숨기는데 비토가 문을 두드린다. 아직 끝나지 않았다.',
+        'A knock as I hide the rubies. Vito. It isn’t over yet.')
+      : l('마지막 루비가 내 소매로 굴러들었다. 주인은 끝내 눈치채지 못했다.',
+        'The last ruby slips into my sleeve. The boss never looks up.'))
     const title=exact?l('완벽한 사기!', 'Perfect swindle!'):l('거래 성사!', 'Deal sealed!')
     return `<div class="payout result"><div class="lot-label">${l('거래','Deal')} ${state.round+1} / ${ROUNDS}</div>
         <h2>${title}</h2><strong id="gain">+${record.prize}G</strong>
@@ -153,8 +164,7 @@ export class BalanceView {
       </div>
       ${won ? `<div class="teaser">
         <strong>${l('세 번의 거래, 세 개의 도장', 'Three deals, three seals')}</strong>
-        <span>${l('마지막 루비가 내 소매로 굴러들었다. 주인은 끝내 눈치채지 못했다.',
-          'The last ruby slips into my sleeve. The boss never looks up.')}</span>
+        <span>${aftermath}</span>
         <div>${card('retry',l('한 판 더','Play again'),'retry')}${primary('leave',this.exit)}</div>
       </div>` : `<div class="take">${primary('collect',l('챙겨 가자','Pocket the loot'),'coins')}</div>`}`
   }

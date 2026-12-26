@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { panFit } from '../src/scene/pan-fit.js'
+import { panFit, palmHeight } from '../src/scene/pan-fit.js'
 
 // A tilted surface with a separate strip above the dish represents a link.
 // This fixture is only used in the CPU geometry tests.
@@ -62,4 +62,24 @@ test('an empty replacement keeps the fallback and unused vertices cannot lift a 
   socket.add(bar,empty)
   assert.equal(fit.place(empty,.043),.043)
   near(fit.place(bar,0),.103)
+})
+
+test('inspection lands on the reachable goods or the cloth bridging them',()=>{
+  const rack=new T.Group()
+  rack.position.set(.3,.172,-.05)
+  const low=new T.Mesh(new T.BoxGeometry(.053,.054,.059))
+  const high=new T.Mesh(new T.BoxGeometry(.071,.151,.075))
+  low.position.set(-.04,.027,0)
+  high.position.set(.046,.0755,0)
+  rack.add(low,high)
+  const cloth=new T.Mesh(new T.BoxGeometry(.172,.012,.091))
+  cloth.position.set(.3,.344,-.05)
+  const paw=new T.Mesh(new T.BoxGeometry(.062,.036,.047))
+  paw.position.set(.26,0,-.05)
+  cloth.visible=false
+  near(palmHeight(paw,rack,cloth,.26,-.05),.172+.054+.018)
+  cloth.visible=true
+  near(palmHeight(paw,rack,cloth,.26,-.05),.344+.006+.018)
+  paw.position.set(.46,.19,-.05)
+  assert.equal(palmHeight(paw,rack,cloth,.46,-.05),undefined)
 })

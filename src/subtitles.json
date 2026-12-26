@@ -15,13 +15,13 @@
     { "in": 8.1, "out": 11.5, "ko": "계약서에 서명하면 거래 성사다.", "en": "Just sign the contract, and we have a deal." }
   ],
   "marked": [
-    { "in": 0.6, "out": 2.3, "ko": "시간이 없어.", "en": "We're out of time." },
+    { "in": 0.6, "out": 2.3, "ko": "아서, 시간이 없어.", "en": "We're out of time, Arthur." },
     { "in": 2.7, "out": 4.8, "ko": "남은 거 챙겨서 나가.", "en": "Take what's left and get out." },
     { "in": 9.2, "out": 14.4, "ko": "가게 열쇠를 내놓고도 놓아주지 않는다.", "en": "Handing over the keys doesn't buy my freedom." }
   ],
   "teaser": [
     { "in": 0.9, "out": 4.6, "ko": "저울은 거짓말을 하지 않는다.", "en": "The scale never lies." },
     { "in": 5.3, "out": 8.4, "ko": "올리는 손만 거짓말을 한다.", "en": "Only the hand that loads it lies." },
-    { "in": 9.8, "out": 14.6, "ko": "《사기꾼의 저울》. 곧 Steam에서.", "en": "Scales of the Swindler. Coming to Steam." }
+    { "in": 9.8, "out": 14.6, "ko": "주인이 한눈팔 때, 오른쪽 접시에 가짜를 올려라.", "en": "When the boss looks away, put a fake on the right pan." }
   ]
 }

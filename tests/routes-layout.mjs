@@ -31,6 +31,7 @@ const {outputFiles} = await bundle({stdin:{resolveDir:process.cwd(),contents:`
       s.rep = 5
       s.history = s.lineup.map((lot,i) => ({choice:{id:paths[count-1][i]},found:lot.clues.map(c=>c.id),tests:['magnet','acid']}))
       s.ending = paths[count-1].at(-1)
+      s.scaleResult = paths[count-1][3]
     } else if (mode === 'resume') s.index = 2
     if (mode === 'offer') {
       s.start()
@@ -76,7 +77,7 @@ try {
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height})
     for (const lang of ['ko','en']) {
-      for (const [mode,count] of [['ending',1],['ending',4],['archive',3],['resume',1],['offer',0],['offer',1]]) {
+      for (const [mode,count] of [['ending',1],['ending',2],['ending',3],['ending',4],['replay',1],['replay',4],['archive',3],['resume',1],['offer',0],['offer',1]]) {
         const name = [lang, width+'x'+height, mode, count].join('-')
         const info = await page.evaluate(async ([lang,mode,count])=>{
           show(lang,mode,count)
@@ -106,6 +107,9 @@ try {
             if(uv.disabled===!!count || !!root.querySelector('#uv-answer:not([hidden])')!==!!count ||
                 !!root.querySelector('[data-choice=expose]')!==!!count || !uv.innerText.includes(count?'3/3':'2/3'))
               failures.push('UV condition')
+          } else if (mode==='replay') {
+            const text=root.querySelector('.title-block p').innerText
+            if(!text.includes(count===1?'UV':lang==='ko'?'열다섯':'15')) failures.push('replay lead')
           } else if(mode!=='resume'){
             const current=root.querySelectorAll('.route-node.current')
             if(current.length!==5 || root.querySelectorAll('.route-node').length!==22 ||
@@ -113,6 +117,10 @@ try {
             const legend=root.querySelector('.route-legend')
             if(legend.scrollWidth>legend.clientWidth+1 || !legend.querySelector('.route-leaning').textContent)
               failures.push('legend overflow or missing tendency')
+            for (const [key,ko,en] of [['cut','고철','Scrap'],['refuse','신고','Report']]) {
+              const node=root.querySelector('[data-stage="1"][data-key="'+key+'"]')
+              if (!node.textContent.includes(lang==='ko'?ko:en)) failures.push('wrong action '+key)
+            }
             const hint=root.querySelector('.route-note span')
             const note=hint.textContent
             root.querySelector('.route-node.locked').click()

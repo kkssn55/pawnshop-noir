@@ -63,6 +63,9 @@ try {
           await one('[data-choice=refuse]').tap()
           await one('#game[data-phase=receipt]').waitFor()
           assert.match(await one('.receipt-note').innerText(),/이 탭에서만 저장/)
+          // Decorative ink has pointer-events:none, so a tap test alone
+          // cannot detect an obscured receipt.
+          assert.equal(await one('#effects .stamp').isVisible(), false)
           await shot(fault)
           await tap('farewell')
           await tap('next')

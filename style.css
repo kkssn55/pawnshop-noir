@@ -1741,7 +1741,7 @@ dialog.pairing { width: min(92%, 39em) }
 
 .swag {
   display: inline-block; aspect-ratio: 1; flex-shrink: 0;
-  background-image: url('./assets/props/swindler.png'); background-size: 400% 200%;
+  background-image: url('./assets/props/swindler.png?v=3.4.0'); background-size: 400% 200%;
   filter: drop-shadow(.036em .174em .12em #0a03096b);
 }
 .swag-fake_gem { background-position: 0 0 }
@@ -2306,6 +2306,14 @@ button.waiting .icon { visibility: hidden }
 .languages.aids [aria-pressed=true]::before { content: '✓ '; margin-right: .4em }
 #game.still *, #game.still *::before, #game.still *::after { animation: none!important; transition: none!important }
 #game.still #effects i { display: none }
+/* Keep feedback over the item. On a portrait phone the receipt and toolbar
+   occupy the bottom third, even when reduced motion freezes the animation. */
+@container game (max-aspect-ratio: 11/10) {
+  #effects .stamp { bottom: auto; top: 46%; max-width: 88%; font-size: clamp(16px, 3cqh, 21px) }
+  #effects i { bottom: 49% }
+}
+#game.still[data-phase="receipt"] #effects .stamp { display: none }
+#game:is([data-phase="intro"],[data-phase="opening"],[data-phase="handoff"]) #effects { visibility: hidden }
 #game.still #pulse { opacity: 0 }
 #game.still.urgent #pulse { opacity: .21 }
 #game.still #rush:not([hidden]) { opacity: 1 }

@@ -21,6 +21,29 @@ const context = await browser.newContext({
   reducedMotion:env.STILL === '1' ? 'reduce' : 'no-preference',
   ...(movie && {recordVideo:{dir:capture, size:viewport}})
 })
+// Observe the shipped video elements, including playback recovery. A hidden
+// poster fallback must never count as proof that a cutscene actually played.
+await context.addInitScript(()=>{
+  const samples=window.cinemaProbe=[]
+  const clips=new WeakMap()
+  function record(event){
+    const el=event.target
+    if(el.tagName!=='VIDEO'||!el.closest('#cinema')) return
+    if(!clips.has(el)){
+      const clip={id:el.closest('#cinema').dataset.film, start:Math.round(performance.now()),seconds:0,
+        ended:false,playing:false,cc:false,states:[]}
+      clips.set(el,clip)
+      samples.push(clip)
+    }
+    const clip=clips.get(el)
+    if(event.type!=='timeupdate') clip.states.push(event.type)
+    if(event.type==='playing') clip.playing=true
+    if(event.type==='ended') clip.ended=true
+    if(el.closest('#cinema').querySelector('.film-sub')?.textContent.trim()) clip.cc=true
+    clip.seconds=Math.max(clip.seconds,Math.round(el.currentTime*10)/10)
+  }
+  for(const type of ['loadstart','timeupdate','playing','waiting','ended','error']) document.addEventListener(type,record,true)
+})
 const page = await context.newPage()
 const {errors,warnings} = diagnostics(page)
 const start = performance.now()
@@ -75,7 +98,8 @@ async function film(id) {
     await act('skip-film')
   }
   await root.waitFor({state:'hidden'})
-  log('film',id)
+  const sample=await page.evaluate(id=>window.cinemaProbe.filter(s=>s.id===id).at(-1),id)
+  log('film',{id,skip:!(env.FILMS||'').split(',').includes(id),sample})
 }
 async function weigh() {
   await act('talk')
@@ -231,6 +255,15 @@ async function play(plan, n) {
     if(detail || i===2) await shot('offer-'+i,280)
     await press(`[data-choice="${plan[i]}"]`)
     await phase('receipt')
+    if (phone) {
+      const covered=await page.evaluate(()=>{
+        const ink=document.querySelector('#effects .stamp')?.getBoundingClientRect()
+        const receipt=document.querySelector('#ledger').getBoundingClientRect()
+        return ink?.width>0 && ink.bottom>receipt.top && ink.top<receipt.bottom &&
+          ink.right>receipt.left && ink.left<receipt.right
+      })
+      assert.ok(!covered,'receipt hidden by ink stamp')
+    }
     const check=await stored('save')
     assert.deepEqual(check.history.map(h=>h.choice.id), plan.slice(0,i+1))
     if(i===2) {
@@ -297,6 +330,10 @@ async function play(plan, n) {
   await page.reload()
   await phase('opening')
   assert.equal((await stored('routes')).runs.length,n+1)
+  const brief=await visible('.title-block p').innerText()
+  assert.match(brief,/첫 물건|First up/)
+  if(!n) await shot('next-shift',700)
+  log('replay-brief',brief)
   assert.deepEqual(errors,[])
   log('pass',{plan,lots,stats})
 }

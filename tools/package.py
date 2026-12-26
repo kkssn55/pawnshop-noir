@@ -97,7 +97,7 @@ def package_tripo(folder):
         raise ValueError("Check the reference sheet")
     DIST.mkdir(exist_ok=True)
     destination = DIST / "Pawnshop-Noir-v3.4-Tripo.zip"
-    include = ["index.html", "prompts.json", "docs/Tripo-Guide.md", "docs/Cinematic-Assets.md",
+    include = ["index.html", "prompts.json", "docs/Tripo-Guide.md", "docs/Cinematic-Assets.md", "docs/Tripo-Casting.md",
                "docs/model-manifest.json", "docs/dressing-manifest.json", "docs/salon-manifest.json"]
     if pages.get("studio"):
         include.append("studio.html")

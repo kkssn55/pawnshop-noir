@@ -29,6 +29,7 @@ export function jewel(template, red, resources) {
       p.setXYZ(i,Math.cos(a)*k,h,Math.sin(a)*k)
     }
     g.computeVertexNormals()
+    g.computeBoundingBox()
     g.computeBoundingSphere()
     const m=n.material=n.material.clone()
     m.metalness=.374
@@ -102,6 +103,7 @@ function shroud(rug,resources) {
     p.setXYZ(i,x*(1.-.146*fall),d-fall*(.124+.024*thread),-y*(1.-.28*fall))
   }
   g.computeVertexNormals()
+  g.computeBoundingBox()
   g.computeBoundingSphere()
   const m=src.material.clone()
   m.side=T.DoubleSide
@@ -301,6 +303,33 @@ function preview(items,material) {
   }))
 }
 
+// A soft contact shadow follows the pads, including across the draped rug.
+// Use the finished world position so it stays fixed to moving tray contents.
+function touchShadow(piece,paw){
+  piece?.traverse(n=>{
+    if(!n.isMesh)return
+    const m=n.material, finish=m.onBeforeCompile
+    const key=m.customProgramCacheKey()
+    m.customProgramCacheKey=()=>key+'-inspection'
+    m.onBeforeCompile=(shader,renderer)=>{
+      finish.call(m,shader,renderer)
+      shader.uniforms.fingertip=paw
+      shader.vertexShader='varying vec3 underPaw;\n'+shader.vertexShader.replace(
+        '#include <project_vertex>', '#include <project_vertex>\nunderPaw=(modelMatrix*vec4(transformed,1.)).xyz;')
+      shader.fragmentShader='varying vec3 underPaw; uniform vec4 fingertip;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+        if(fingertip.w>.001) {
+          vec3 d=underPaw-fingertip.xyz;
+          vec3 soft=(d+vec3(-.019,.0,.031))*vec3(12.,18.,13.);
+          vec3 point=d*vec3(34.,77.,42.);
+          float shade=.42*exp(-dot(soft,soft))+.43*exp(-dot(point,point));
+          outgoingLight*=1.-fingertip.w*shade;
+        }
+        #include <opaque_fragment>`)
+    }
+  })
+}
+
 export class Loot {
   constructor(rig,goods,bar,library,resources,room,trays) {
     const red=jewel(goods.fake_gem,true,resources)
@@ -344,6 +373,8 @@ export class Loot {
     this.landing=new T.Vector3()
     this.inverse=new T.Matrix4()
     this.cover=shroud(library.rug,resources)
+    this.paw={value:new T.Vector4(0,0,0,0)}
+    for(const piece of [...Object.values(this.items),this.cover])touchShadow(piece,this.paw)
     this.tint=new T.MeshBasicMaterial({transparent:true,opacity:.63,depthWrite:false})
     resources.push(this.tint)
     this.ghosts=preview({...this.items,velvet:this.cover},this.tint)
