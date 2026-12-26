@@ -229,19 +229,29 @@ export const cases = [
 ]
 
 export const endings = {
+  arrested: {
+    number:'IV', title:line('현행범', 'Caught Red-Handed'),
+    text:line('형사는 금고부터 열지 않았다. 사흘 전부터 모아 둔 내 영수증을 한 장씩 펼쳤다. 마지막 장에 찍힌 붉은 지문은 내 것이었다.',
+      'The detective never touched the safe. He laid out three nights of my pawn tickets. The last one bore a red paw print. Mine.')
+  },
+  silenced: {
+    number:'V', title:line('입막음', 'Silenced'),
+    text:line('셔터를 내린 건 나였다. 안에서 빗장을 건 건 다른 놈이었다. 아침 신문엔 전당포 주인이 바뀌었다는 광고만 실렸다.',
+      'I pulled the shutter down. Someone else slid the bolt from inside. The morning paper ran a single notice. Under new management.')
+  },
   clean: {
     number: 'I', title: line('빚 청산 성공', 'Clean Exit'),
-    text: line('새벽 첫 전차가 지날 때 차용증을 태웠다. 열쇠는 내 손에 있다. 주인이 두고 간 황동 저울 밑에서 빈 전당표가 나왔다. 이번엔 내가 값을 부를 차례다.',
-      'I burn my IOU as the first tram rattles past. The keys are mine. Under the brass scale the owner left a blank pawn ticket. This time I name the price.')
+    text: line('새벽 첫 전차가 지날 때 차용증을 태웠다. 열쇠는 내 손에 있다. 금고 안에 빈 전당표가 한 장 남았다. 이번엔 내가 값을 부를 차례다.',
+      'I burn my IOU as the first tram rattles past. The keys are mine. One blank pawn ticket sits in the safe. This time I name the price.')
   },
   hook: {
     number: 'II', title: line('보스의 거래', 'On the Hook'),
-    text: line('장부엔 빚이 없다. 대신 내 발도장이 찍힌 계약서가 있다. “내일부턴 내 물건을 달아.” 첫 번째 손님이 들어오기도 전에 저울은 벌써 기울었다.',
-      'The debt is gone. In its place, a contract bearing my paw print. “Tomorrow, you weigh for me.” The scale tips before the first customer walks in.')
+    text: line('장부엔 빚이 없다. 대신 내 발도장이 찍힌 계약서가 있다. “내일부턴 내 물건만 받아.” 첫 번째 손님이 오기도 전에 장부엔 내 이름이 적혀 있었다.',
+      'The debt is gone. In its place, a contract bearing my paw print. “Tomorrow you work for me.” My name is the first one in his ledger.')
   },
   marked: {
     number: 'III', title: line('붉은 낙인', 'Marked'),
-    text: line('셔터에 찍힌 붉은 발자국. 가게 열쇠를 내놓고도 놓아주지 않는다. 철문 너머에서 주인이 황동 접시를 두드린다. “이제 네 몸값을 달아 볼까?”',
-      'A red paw print on the shutter. Handing over the keys doesn’t buy my freedom. A brass pan rings behind the iron door. “Shall we weigh what you’re worth?”')
+    text: line('셔터에 찍힌 붉은 발자국. 가게 열쇠를 내놓고도 놓아주지 않는다. 철문 너머에서 채권자가 내 주소를 두 번 읽는다.',
+      'A red paw print on the shutter. Handing over the keys doesn’t buy my freedom. Beyond the iron door a collector reads my address twice.')
   }
 }

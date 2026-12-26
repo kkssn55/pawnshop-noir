@@ -24,14 +24,14 @@ async function sample(page,id,errors) {
   await mkdir(folder,{recursive:true})
   const rows=[]
   for(let frame=0;frame<360;frame++) {
-    const {image,ms,eye,triangles,meshes,stones,coins}=await page.evaluate(
+    const {image,ms,eye,triangles,meshes}=await page.evaluate(
       options=>window.frame(options),{id,time:frame/24,economy})
     assert.deepEqual(errors,[])
     assert.ok(eye.every(Number.isFinite) && meshes>15 && triangles>1000)
     const jpg=Buffer.from(image.split(',')[1],'base64')
     if(frame>=10 && frame<=348) assert.ok(jpg.length>width*8,'Black frame '+id+' '+frame)
     await writeFile(folder+'/'+String(frame).padStart(4,'0')+'.jpg',jpg)
-    rows.push({frame,ms,eye,triangles,meshes,stones,coins})
+    rows.push({frame,ms,eye,triangles,meshes})
     if((frame+1)%48===0)console.log(id,frame+1,'of 360')
   }
   await writeFile(folder+'/camera.json',JSON.stringify(rows))
@@ -53,10 +53,6 @@ try {
       const {image,...stats}=await page.evaluate(options=>window.frame(options),{id,time,economy})
       assert.deepEqual(errors,[])
       assert.ok(stats.meshes>15 && stats.triangles>1000)
-      if (id==='teaser') {
-        assert.equal(stats.stones, i===0 ? 2 : 5)
-        assert.equal(stats.coins, i===0 ? 6 : 11)
-      }
       if (id==='clean') {
         assert.equal(stats.notes,15,'Missing payment')
         assert.ok(stats.latch,'Missing shop key')

@@ -23,8 +23,29 @@ function artwork(clue) {
     }
     const art = clue.art || clue.id
     switch (art) {
+      case 'registry': {
+        // Worn fluorescent numerals. A rubbing recovers the missing strokes.
+        ctx.shadowBlur = 9
+        ctx.font = 'bold 230px monospace'
+        ctx.fillText(clue.ink, 256, 262, 390)
+        stroke('M76 135 H435 M76 376 H435 M48 197 V315 M464 197 V315',13)
+        ctx.globalCompositeOperation = 'destination-out'
+        ctx.shadowBlur = 0
+        // The physical stamp is incomplete until developed on paper.
+        ctx.fillRect(46,223,420,63)
+        for (let i=0;i<40;i++) {
+          const y = 114+rng()*282
+          stroke(`M26 ${y} l470 ${-74+rng()*132}`,1+rng()*6)
+        }
+        break
+      }
       case 'seconds':
-        stroke('M112 172L160 129L277 258L383 96 M267 212L301 417', 13, '#924726')
+        stroke('M66 311L133 174L260 259L396 61 M267 217L339 491', 42, '#fff3bb')
+        stroke('M66 311L133 174L260 259L396 61 M267 217L339 491', 27, '#902310')
+        ctx.fillStyle='#ba3826'
+        ctx.beginPath()
+        ctx.arc(259,257,53,0,TAU)
+        ctx.fill()
         break
       case 'powder':
       case 'brine':
@@ -186,15 +207,22 @@ export function makeMark(parent, model, clue, external) {
   const outward = new T.Vector3(), position = new T.Vector3()
   return {
     id: clue.id, normal: normal.toArray(), image: texture.image, ink: object,
-    update(camera, uv, time) {
+    update(camera, uv, time, beam) {
       outward.copy(normal).transformDirection(parent.matrixWorld)
       const facing = outward.z
-      mat.opacity = clue.uv ? uv : 1
-      object.visible = facing > 0.035 && mat.opacity > 0.01
-      if (glow) glow.material.opacity = uv * (0.29 + 0.082 * Math.sin(time * 3))
-      if (facing < 0.67 || mat.opacity < 0.78) return null
+      // Glancing light reveals texture first. A mark comes into focus as
+      // its actual surface turns to the lens. No always-on beacon or halo.
+      const light = clue.uv ? uv : 1-uv
+      const sharpness = T.MathUtils.smoothstep(facing,.48,clue.micro ? .91 : .80)
       object.getWorldPosition(position).project(camera)
-      return { x: (position.x + 1) / 2, y: (1 - position.y) / 2, facing }
+      const x=(position.x+1)/2, y=(1-position.y)/2
+      const distance=beam && clue.uv ? Math.hypot(x*beam.w-beam.x,y*beam.h-beam.y)/beam.radius : 0
+      const exposure=1-.89*T.MathUtils.smoothstep(distance,.48,1.22)
+      mat.opacity = light*exposure*(.12+.88*sharpness)
+      object.visible = facing > .1 && mat.opacity > .02
+      if (glow) glow.material.opacity = mat.opacity*(.096 + .022*Math.sin(time*3))
+      if (facing < .51 || light < .74) return null
+      return { x, y, facing, exposure }
     }
   }
 }

@@ -11,19 +11,21 @@ const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 7
 const capture = process.env.CAPTURE || 'test-results/films-' + engine
 await mkdir(capture, { recursive: true })
 const results = []
-const films = { teaser: 'teaser-scales', clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked' }
+const films = { clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked' }
 
 async function run(name) {
   const failure = name === 'failure'
   const interrupted = name === 'interrupted'
   const damaged = name === 'missing-prop'
-  const ending = failure || interrupted || name === 'skip' ? 'marked' : name === 'compare' || damaged ? 'hook' : name
+  const ending = failure || interrupted || name === 'skip' || name==='stall' || name==='slow' ? 'marked' : name === 'compare' || damaged ? 'hook' : name
   const context = await browser.newContext({
-    ...(mobile ? devices['iPhone 15'] : {}), viewport, locale: mobile ? 'ko-KR' : 'en-US'
+    ...(mobile ? devices['iPhone 15'] : {}), viewport, locale: mobile ? 'ko-KR' : 'en-US',
+    ...(process.env.DPR ? {deviceScaleFactor:Number(process.env.DPR)} : {}),
+    reducedMotion:process.env.REDUCE?'reduce':'no-preference'
   })
   // No response at all. In one run the player skips immediately, in
   // the other they wait for the poster to transition automatically.
-  if (failure || name === 'skip') await context.route('**/teaser-scales.mp4', () => {})
+  if (name==='slow' || name === 'skip') await context.route('**/ending-marked.mp4', () => {})
   if (damaged) await context.route('**/hd_coat_rack.glb',route=>route.fulfill({status:204}))
   const broken = Promise.withResolvers()
   if (failure || interrupted) {
@@ -154,7 +156,7 @@ async function run(name) {
     const audio = el('[data-action=film-sound]')
     const leave = el('[data-action=skip-film]')
     assert.equal(await leave.innerText(), mobile ? '건너뛰기' : 'Skip')
-    const initial = name === 'marked' || (name === 'hook' && id === 'teaser')
+    const initial = name === 'marked' || name==='hook'
     const clips = await page.evaluate(() => {
       const rect = selector => {
         const node = document.querySelector(selector)
@@ -176,7 +178,7 @@ async function run(name) {
     assert.ok(toggle.y < 65 && exit.y > screen.height - 120)
     assert.ok([toggle, exit].every(rect => rect.x > screen.width / 2 && rect.x + rect.width <= screen.width))
     let status, frozenAt
-    if (name === 'skip' && id === 'teaser') {
+    if (name === 'skip') {
       assert.equal(await el('#cinema').getAttribute('data-state'), 'loading')
       await click('skip-film')
       status = 'skipped while loading'
@@ -193,8 +195,8 @@ async function run(name) {
     } else if (interrupted && id === 'marked') {
       broken.resolve()
       status = 'card'
-    } else if (failure || interrupted) {
-      if (interrupted) {
+    } else if (failure || name==='slow' || name==='stall') {
+      if (name==='stall') {
         // Backgrounding must suspend playback. After coming back, simulate
         // a silent decoder freeze with no "error" or "stalled" events.
         await page.waitForSelector('#cinema[data-state=playing]')
@@ -227,13 +229,13 @@ async function run(name) {
         return v?.readyState >= 2 && v.videoWidth && [v.videoWidth,v.videoHeight]
       },null,{ timeout:4500 })
       assert.deepEqual(await size.jsonValue(), [1280, 720])
-      if (name === 'hook' && id === 'teaser') {
+      if (name === 'hook') {
         const firstTwo = await page.evaluate(() => window.cutscenes.plays.slice(0, 2).map(p => p.muted))
         assert.deepEqual(firstTwo, [false, true])
       }
       await click('film-sound')
       assert.equal(await video.evaluate(v => v.muted), !initial)
-      if (name !== 'hook' || id !== 'teaser') await click('film-sound')
+      if (name !== 'hook') await click('film-sound')
       await page.waitForFunction(() => document.querySelector('#cinema video')?.currentTime > .75)
       const live = page.locator('#cinema[data-mode="3d"] #scene')
       await live.waitFor({state:'visible'})
@@ -241,7 +243,7 @@ async function run(name) {
       assert.ok(Math.abs(area.width/area.height - 16/9) < .001)
       assert.ok(Math.abs(area.x-projection.x)<1 && Math.abs(area.y-projection.y)<1)
       if (name === 'compare') {
-        const cueAt = id === 'teaser' ? 2.8 : 2.28
+        const cueAt = 2.28
         await click('hold-frame')
         const stopped = Date.now()
         await page.waitForSelector('#cinema[data-held]')
@@ -283,7 +285,7 @@ async function run(name) {
         await page.mouse.up()
         await photograph(id)
         // A deliberate freeze must outlive the silent decoder watchdog.
-        if (id==='teaser') await page.waitForTimeout(Math.max(0,4950-(Date.now()-stopped)))
+        if (name==='compare') await page.waitForTimeout(Math.max(0,4950-(Date.now()-stopped)))
         assert.equal(await el('#cinema').getAttribute('data-state'),'playing')
         if (mobile) await click('hold-frame')
         else await page.keyboard.press('p')
@@ -302,8 +304,10 @@ async function run(name) {
       assert.ok(frames[id] >= 3, 'expected live 3D throughout '+id)
       assert.ok(cues[id] && /[가-힣]/.test(cues[id]) === mobile, 'caption over 3D in the active language')
     }
-    assert.equal(fades.filter(film => film === id).length, 1, 'One fade for each transition')
+    const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+    assert.equal(fades.filter(film => film === id).length, reduced ? 0 : 1, 'Respect the motion preference on exit')
     const states = transitions.filter(s => s.film === id)
+    assert.equal(states.filter(s => s.state === 'leaving').length, 1, 'A single exit even if animation is off')
     const at = state => states.find(s => s.state === state)?.at
     const elapsed = Math.round(at('leaving') - at('loading'))
     assert.equal(ends.filter(event => event === id).length, Number(status === 'ended' || status === 'original'))
@@ -311,7 +315,7 @@ async function run(name) {
       // A simulated stall starts at pause(), after background/resume and
       // deliberate playback. Count only the stalled interval plus poster.
       const wait = at('poster') - (frozenAt ?? at('loading'))
-      assert.ok(wait < 7000 && (id !== 'teaser' || wait >= 4100),JSON.stringify({states,frozenAt}))
+      assert.ok(wait < 7000 && (!['slow','stall'].includes(name) || wait >= 4100),JSON.stringify({states,frozenAt}))
       assert.ok(at('leaving') - at('poster') >= 1900)
     }
     if (status === 'card') assert.ok(at('leaving') - at('poster') < 1900, 'bad poster goes straight to ledger')
@@ -328,38 +332,49 @@ async function run(name) {
     await click('start')
     await phase('intro')
     if (name === 'marked') await click('sound')
-    const choices = ending === 'clean' ? ['cut', 'refuse', 'confront'] : ['buy', 'refuse', ending === 'hook' ? 'contract' : 'blind']
-    for (const [i, choice] of choices.entries()) {
+    const clean=ending==='clean'
+    for (const [i, choice] of ['refuse','refuse',ending==='hook'?'contract':'refuse'].entries()) {
+      await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
       await click('approach')
       await click('present')
       await phase('inspect')
-      if (ending === 'clean') {
-        await click('magnet')
-        await press(`.sample[data-index="${[2, 2, 1][i]}"]`)
-        await click('apply-tool')
-        await page.waitForSelector('#game:not([data-tool])')
-        await press('[data-action=use-proof][data-proof=magnet]')
-        await press(`[data-action=choose-claim][data-index="${[1, 2, 2][i]}"]`)
-        await click('call-out')
-        assert.equal(await page.locator('.statement:disabled').count(), 1)
+      if (clean) {
+        for (const [tool,part] of [['magnet',[2,2,1][i]],['acid',[0,1,0][i]]]) {
+          await click(tool)
+          await press(`.sample[data-index="${part}"]`)
+          await click('apply-tool')
+          await page.waitForSelector('#game:not([data-tool])')
+        }
       }
       await click('offer')
-      await click('argue')
+      if (clean) {
+        await press('[data-action=choose-proof][data-proof=magnet]')
+        await press(`[data-action=choose-claim][data-index="${[1,2,2][i]}"]`)
+        await click('call-out')
+        await phase('reply')
+      }
       await click('proceed')
       await press(`[data-choice="${choice}"]`)
       await click('farewell')
-      if (i === 2) {
-        assert.equal(seen.size, 0, 'movie fetched during regular play')
-        assert.match(await el('#dialogue p').innerText(), mobile ? /저울/ : /scale/i)
-      }
+      assert.equal(seen.size,0,'movie fetched during the shift')
       await click('next')
+      if (i!==2) {
+        await press(`[data-id="${i?'walk':'shut'}"]`)
+        await click('move-on')
+      }
     }
-    await clip('teaser', name !== 'clean')
-    await phase('secret')
-    await page.waitForSelector('#game[aria-busy=false]')
-    const cash = await el('#funds strong').innerText()
-    const rep = await page.locator('#rep .on').count()
-    await click('leave')
+    await phase('midnight')
+    // The board is invisible beneath the final call. Read its visible
+    // balance and loan from the phone, in either language.
+    const amounts=(await el('.last-call .till').innerText()).match(/−?\$[\d,]+/g)
+    assert.equal(amounts?.length,2)
+    const [cashBefore,debt]=amounts.map(v=>Number(v.replace(/[$,]/g,'').replace('−','-')))
+    assert.equal(debt,1500)
+    const till=cashBefore-debt
+    const cash=(till<0?'−':'')+'$'+Math.abs(till).toLocaleString('en-US')
+    const rep=await page.locator('#rep .on').count()
+    await click('answer-phone')
+    await click('silence')
     await clip(ending, name === 'skip')
     await page.waitForSelector(`#ending[data-ending="${ending}"]`)
     assert.equal(await page.locator('#ending [data-stat]').count(), 4)
@@ -367,7 +382,7 @@ async function run(name) {
     assert.equal(await stat('coins'), cash)
     assert.equal(await stat('star'), rep + ' / 5')
     assert.equal(await stat('eye'), '0')
-    assert.equal(await stat('book'), ending === 'clean' ? '3' : '0')
+    assert.equal(await stat('book'), ending === 'clean' ? '6' : '0')
     assert.equal(await el('#sound').getAttribute('aria-pressed'), String(name !== 'marked'))
     await page.waitForFunction(() => getComputedStyle(document.querySelector('#board')).opacity === '1')
     await page.waitForTimeout(470)
@@ -375,17 +390,17 @@ async function run(name) {
     if (name==='compare') {
       const total=()=>el('#ending dl').innerText()
       const settled=await total()
-      for (const id of [ending,'teaser']) {
+      for (const id of [ending]) {
         await press(`#ending [data-action=replay][data-film="${id}"]`)
         await page.waitForSelector(`#cinema[data-film="${id}"][data-state=playing][data-mode="3d"] #scene`)
         await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>.9)
         await click('hold-frame')
         await page.waitForSelector('#cinema[data-held] .film-lens')
-        await el('#cinema input').fill(id==='teaser'?'7.8':'6.84')
+        await el('#cinema input').fill('6.84')
         await page.waitForFunction(()=>!document.querySelector('#cinema video').seeking)
         await page.waitForTimeout(550)
         await shot(id+'-replay')
-        if (id==='teaser' && process.env.CINEMA_LAYOUT) await checkLens()
+        if (process.env.CINEMA_LAYOUT) await checkLens()
         await click('skip-film')
         await phase('ending')
         assert.equal(await total(),settled,'a replay cannot charge debt a second time')
@@ -396,7 +411,7 @@ async function run(name) {
     await click('restart')
     await phase('opening')
     assert.equal(await el('#cinema').isVisible(), false)
-    assert.deepEqual([...seen].sort(), [films.teaser, films[ending]].flatMap(slug =>
+    assert.deepEqual([...seen].sort(), [films[ending]].flatMap(slug =>
       [slug + '-poster.jpg', slug + '.mp4']).sort())
     assert.deepEqual(errors, [])
     results.push({ engine, viewport, name, watched, photos, replays, layouts, errors, warnings: [...warnings], requests: [...seen] })
@@ -413,7 +428,7 @@ async function run(name) {
   }
 }
 try {
-  for (const name of (process.env.RUNS || 'clean,hook,marked,failure,skip,interrupted,compare,missing-prop').split(',')) await run(name)
+  for (const name of (process.env.RUNS || 'clean,hook,marked,failure,skip,interrupted,slow,stall,compare,missing-prop').split(',')) await run(name)
 } finally {
   await writeFile(capture + '/results.json', JSON.stringify(results, null, 2))
   await close()

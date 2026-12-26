@@ -56,7 +56,7 @@ export const testimony = {
     claims: [
       lie('렌즈는 멀쩡해.', 'The lens is flawless.', ['lens'], '두 줄로 찍히는 건 필름 탓인 줄 알았어.', 'I blamed the double image on the film.'),
       metal('외장은 전부 순은이야.', 'The trim is solid silver.', '떨어뜨렸을 때 외장만 싸게 갈았지.', 'I took the cheapest trim after the fall.'),
-      lie('섬광은 플래시였어.', 'That flash came from here.', ['bulb', 'flash'], '카메라 뒤에 총이 있었어. 내 손엔 필름뿐이었고.', 'There was a gun behind the camera. All I held was film.')
+      lie('섬광은 플래시였어.', 'That flash came from here.', ['bulb', 'flash', 'film'], '카메라 뒤에 총이 있었어. 내 손엔 필름뿐이었고.', 'There was a gun behind the camera. All I held was film.')
     ]
   },
   jewel_box: {
@@ -70,7 +70,7 @@ export const testimony = {
     ],
     claims: [
       lie('주인이 직접 열어 줬어.', 'The owner unlocked it.', ['lock', 'stolen'], '그 사람 손에 열쇠가 있었지. 쓸 기회가 없었을 뿐.', 'He did have the key. Never got to use it.'),
-      lie('세관 검사는 끝났어.', 'Customs cleared it.', ['wax'], '9번 부두에서 검사관을 기다릴 순 없었지.', 'We couldn’t wait for an inspector at Pier Nine.'),
+      lie('세관 검사는 끝났어.', 'Customs cleared it.', ['wax', 'port'], '9번 부두에서 검사관을 기다릴 순 없었지.', 'We couldn’t wait for an inspector at Pier Nine.'),
       metal('장식은 가문의 진품이야.', 'All original family fittings.', '문장까지 통째로 갈았어. 금은 배삯으로 썼지.', 'I replaced the trim, crest and all. The gold paid my fare.', ['crest'])
     ]
   },
@@ -114,8 +114,8 @@ export const testimony = {
       site('original', .5, .088, '받침', 'Foot', '주조된 왕관', 'A cast crown')
     ],
     claims: [
-      lie('금고에서 나온 잔이 아냐.', 'Not from the vault.', ['vault'], '금고의 잔이라도 영수증엔 기념품이라고 써.', 'Then call it a souvenir on the receipt.'),
-      lie('테두리엔 포도주뿐이야.', 'Only wine on the rim.', ['blood', 'sign', 'brine'], '부두 물로도 안 지워지더군. 그게 누구 피인지는 묻지 마.', 'The harbor wouldn’t wash it off. Don’t ask whose blood.'),
+      lie('금고에서 나온 잔이 아냐.', 'Not from the vault.', ['vault', 'time'], '금고의 잔이라도 영수증엔 기념품이라고 써.', 'Then call it a souvenir on the receipt.'),
+      lie('잔에 남은 건 포도주뿐이야.', 'Only wine touched that cup.', ['blood', 'sign', 'brine', 'fiber'], '부두 물로도 안 지워지더군. 그게 누구 피인지는 묻지 마.', 'The harbor wouldn’t wash it off. Don’t ask whose blood.'),
       metal('수리한 곳도 다 순금이지.', 'All repairs are solid gold.', '기둥에 쇳덩이를 넣었지. 저울은 쉽게 속거든.', 'I weighted the stem. Scales are easy to fool.')
     ]
   },
@@ -131,7 +131,7 @@ export const testimony = {
     claims: [
       lie('내 인장은 따로 있어.', 'My real seal is elsewhere.', ['monogram', 'jade'], '자네 집게가 그리 특이한 줄 알았다면 다른 곳에 맡겼겠지.', 'I’d have used another shop if I’d known your pliers left a trace.'),
       metal('밴드는 순금이야.', 'The band is pure gold.', '고리를 바꾸면 무게까지 같을 줄 알았지.', 'I thought the new band would weigh the same.'),
-      lie('금고에 간 적 없어.', 'I was never at the vault.', ['ring_dye', 'pass'], '문에 손은 댔어. 안에 있던 사람 얘긴 접어 두지.', 'I touched the door. Leave the man inside out of it.')
+      lie('금고에도, 흰 장갑에도 손 안 댔어.', 'No vault. No white gloves.', ['ring_dye', 'pass', 'glove', 'ring_blood'], '문에 손은 댔어. 안에 있던 사람 얘긴 접어 두지.', 'I touched the door. Leave the man inside out of it.')
     ]
   },
   mask: {
@@ -144,8 +144,8 @@ export const testimony = {
       site('magnet', .815, .692, '오른쪽 고리', 'Right loop', '녹슨 고리 틈', 'Rust inside the loop')
     ],
     claims: [
-      lie('나만 쓴 가면이야.', 'Only I wore it.', ['silk_cut', 'rouge'], '그 녀석은 나보다 얼굴이 작았지. 삯도 싸고.', 'A smaller face than mine. And very cheap to hire.'),
-      lie('열한 시까지 야회에 있었어.', 'At the ball until eleven.', ['ball_time'], '열 시 십 분에 뒷문을 열었어. 그때부터 가면은 남의 얼굴이지.', 'I opened the back door at ten past ten. Another face took over.'),
+      lie('나만 쓴 가면이야.', 'Only I wore it.', ['silk_cut', 'rouge', 'cord_end'], '그 녀석은 나보다 얼굴이 작았지. 삯도 싸고.', 'A smaller face than mine. And very cheap to hire.'),
+      lie('야회에 등록도 안 했고 열쇠도 없어.', 'No ball pass. No vault key.', ['ball_time', 'pass_dye', 'ruby_seal'], '열 시 십 분에 뒷문을 열었어. 그때부터 가면은 남의 얼굴이지.', 'I opened the back door at ten past ten. Another face took over.'),
       metal('테와 고리는 순금이야.', 'Solid gold trim and loops.', '진짜 테는 녹여서 대역에게 줬어. 됐나?', 'I melted the old trim to pay my double. Satisfied?')
     ]
   }
@@ -174,6 +174,6 @@ export const reactions = {
     damage: l('진품에 흠을 내다니. 손가락 하나면 변상이 될까?', 'You scarred an original. Shall I take a finger in payment?'),
     bluff: l('그럼 고철값만 내게. 거래 기록은 없애고.', 'Pay scrap, then. Burn the ticket.'),
     caught: l('내 물건을 가짜로 둔갑시켜? 문 잠가. 새벽까지 여기 있지.', 'Calling my original a fake? Bolt the door. We’ll be here till dawn.'),
-    exit: l('주인이 자네 솜씨를 보겠다더군. 아래 서랍을 열어. 황동 저울이 있을 거야.', 'The owner wants to see your hands at work. Open the bottom drawer. There’s a brass scale inside.')
+    exit: l('자정이군. 전화벨이 울리면 잘 생각하고 받아.', 'Midnight. Think before you pick up that phone.')
   }
 }

@@ -12,11 +12,11 @@
   <link rel="manifest" id="app-manifest" data-href="./manifest.webmanifest">
   <link rel="icon" href="./assets/emblem.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
-  <link rel="preload" href="./assets/lobby.webp?v=3.3.2" as="image" media="(aspect-ratio > 11/10)">
-  <link rel="preload" href="./assets/lobby-tall.webp?v=3.3.2" as="image" media="(aspect-ratio <= 11/10)">
+  <link rel="preload" href="./assets/lobby.webp?v=4.0.0" as="image" media="(aspect-ratio > 11/10)">
+  <link rel="preload" href="./assets/lobby-tall.webp?v=4.0.0" as="image" media="(aspect-ratio <= 11/10)">
   <script>if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'</script>
-  <link rel="stylesheet" href="./style.css?v=3.3.2">
-  <script defer src="./assets/game.min.js?v=3.3.2"></script>
+  <link rel="stylesheet" href="./style.css?v=4.0.0">
+  <script defer src="./assets/game.min.js?v=4.0.0"></script>
 </head>
 <body>
   <main id="game" data-phase="opening">
@@ -29,6 +29,7 @@
         <div id="play">
           <canvas id="room" hidden aria-hidden="true"></canvas>
           <canvas id="scene" aria-label="3D pawnshop counter"></canvas>
+          <i id="beam" aria-hidden="true" hidden></i>
           <div id="marks"></div>
         </div>
         <div class="vignette" aria-hidden="true"></div>
@@ -67,10 +68,10 @@
         <section id="toolbar" hidden class="bottom-ui"></section>
         <button id="incident" data-action="intercept" hidden></button>
         <div id="tip" role="status" hidden></div>
-        <section id="balance" hidden></section>
         <section id="ending" hidden></section>
         <div id="pulse" aria-hidden="true"></div>
       </div>
+      <div id="wire" hidden aria-hidden="true"><i></i></div>
       <div id="scrim" hidden>
         <dialog class="paper" id="overlay" aria-modal="true" aria-labelledby="modal-title"></dialog>
       </div>

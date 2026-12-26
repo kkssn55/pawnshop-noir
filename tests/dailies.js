@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { Pawnshop } from '../src/scene/set.js'
-import { loadModel, prepareModels } from '../src/scene/models.js'
+import { loadModel, prepareModels, preparedModel } from '../src/scene/models.js'
 import { reflectionMap } from '../src/scene/craft.js'
 import { Reels, cast } from '../src/scene/shots.js'
-import { dressOwner, dressVito } from '../src/scene/wardrobe.js'
+import { dressVito } from '../src/scene/wardrobe.js'
 
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
 renderer.autoClear = false
@@ -12,7 +12,7 @@ renderer.info.autoReset = false
 document.body.appendChild(renderer.domElement)
 const set = new Pawnshop(renderer,reflectionMap())
 const counter = { venue: { set } }
-const prep = ['scale','boss','fake_gem']
+const prep = ['scale','boss']
 const originals = new Set()
 const record = root => root.traverse(n => {
   if (n.isMesh && n.name.startsWith('tripo_node_')) originals.add(n.geometry.uuid)
@@ -25,20 +25,10 @@ window.stage = (async () => {
   counter.enforcer = await loadModel('vito')
   if (!dressVito(counter.enforcer,set.library.coat_rack)) throw Error('Missing fedora')
   record(counter.enforcer)
-  const castForTeaser = await cast(counter,'teaser')
-  Object.values(castForTeaser).forEach(record)
-  dressOwner(castForTeaser.boss)
-  counter.performer = castForTeaser.boss
-  counter.scale = {root:castForTeaser.scale}
-  counter.goods = {fake_gem:castForTeaser.jewel}
-  // Replaying from the ledger must reuse precisely the models from the
-  // first handoff, including the stone before its red finish is applied.
-  const replay = await cast(counter,'teaser')
-  for (const key of ['boss','scale','jewel']) {
-    if (replay?.[key] !== castForTeaser[key]) throw Error('Replay changed '+key)
-  }
+  const films=await Promise.all(prep.map(preparedModel))
+  films.forEach(record)
   ranges = new Map()
-  for (const root of Object.values(castForTeaser)) root.traverse(n => {
+  for (const root of films) root.traverse(n => {
     if (n.geometry) ranges.set(n.geometry,{ ...n.geometry.drawRange })
   })
   return Object.keys(set.library).length
@@ -73,14 +63,12 @@ window.frame = async ({id,time,orbit,economy}) => {
   const image = renderer.domElement.toDataURL('image/jpeg',.94)
   const ms = Math.round(performance.now()-at)
   const {triangles,calls} = renderer.info.render
-  const stones = reels.gems.filter(g=>g.visible).length
-  const coins = reels.tokens.filter(g=>g.visible).length
   const notes = reels.cash?.count ?? 0
   const latch = !!reels.key?.visible
   const signed = !!set.nodes.hand_closeup.visible
   const paws = reels.paws?.length ?? 0
   const ledger = set.nodes.ledger.position.toArray()
-  return {id,time,ms,triangles,calls,meshes:meshes.length,stones,coins,notes,latch,signed,paws,ledger,
+  return {id,time,ms,triangles,calls,meshes:meshes.length,notes,latch,signed,paws,ledger,
     shadow:renderer.shadowMap.autoUpdate, eye:set.camera.position.toArray(), image}
 }
 

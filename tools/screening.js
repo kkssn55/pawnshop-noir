@@ -156,8 +156,8 @@ function draw() {
   }
   if (id!==reels?.id) {
     reels?.close()
-    const {boss,vito,scale,jewel}=actors
-    const cast = {clean:{},hook:{vito,scale},marked:{vito,boss},teaser:{boss,scale,jewel}}
+    const {boss,vito,scale}=actors
+    const cast = {clean:{},hook:{vito,scale},marked:{vito,boss}}
     reels=new StudioReels(set,id,cast[id])
   }
   if(moving) reels.reduceDetail()
@@ -244,7 +244,7 @@ async function mount(files=[],reset=false,toggle=false) {
       const read=name=>readModel(name,preview && custom.has(name) ? custom.get(name).raw : unpack(name))
       set=new Pawnshop(renderer,environment,read)
       if (!await set.prepareSalon()) throw Error(l('세트를 불러오지 못했습니다.','The set could not be loaded.'))
-      actors={vito:await read('vito'),boss:await read('boss'),scale:await read('scale'),jewel:await read('fake_gem')}
+      actors={vito:await read('vito'),boss:await read('boss'),scale:await read('scale')}
       if (Object.values(actors).some(a=>!a)) throw Error(l('모델을 확인하세요.','Check character and prop files.'))
       dressVito(actors.vito,set.library.coat_rack)
       dressOwner(actors.boss)

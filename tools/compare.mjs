@@ -12,7 +12,7 @@ const json = async file => JSON.parse(await readFile(file,'utf8'))
 const {width,height,results,errors} = await json(join(source,'results.json'))
 const films = await json('src/movies.json')
 const lines = await json('src/subtitles.json')
-if (results.length !== 12 || errors.length) throw Error('Run node tests/dailies.mjs on all four sequences first.')
+if (results.length !== 3*Object.keys(films).length || errors.length) throw Error('Run node tests/dailies.mjs on all three sequences first.')
 const views = {}
 for (const {id,time} of results) {
   const poses = views[id] ??= []
@@ -28,7 +28,7 @@ const template = await readFile('tools/compare.html','utf8')
 const data = JSON.stringify({views,width,height,lines}).replaceAll('<','\\u003c')
 let html = template.replace('/* captures */',()=>data)
 if (studio) {
-  const scans = [...Object.keys(await json('src/dressing.json')),...Object.keys(await json('src/salon.json')),'vito','boss','scale','fake_gem']
+  const scans = [...Object.keys(await json('src/dressing.json')),...Object.keys(await json('src/salon.json')),'vito','boss','scale']
   const packed = await embed('tools/screening.js',scans)
   const meter = await readFile('tools/shot-meter.html','utf8')
   html = html.replace('<!-- workbench -->','<section id="studio"></section>')

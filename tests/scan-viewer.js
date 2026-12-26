@@ -1,6 +1,6 @@
 // Browser-only test entry point, never included in the playable bundle.
 import * as T from 'three'
-import { Counter } from '../src/scene/room.js'
+import { Counter } from '../tools/review-counter.js'
 import { Balance, GOODS } from '../src/game/balance.js'
 import { pools } from '../src/game/catalog.js'
 

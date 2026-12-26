@@ -33,7 +33,7 @@ try {
   const stars=rows.filter(r=>r.id==='vito' || r.id==='boss')
   for (const {id,rejected} of stars) {
     assert.equal(rejected,4)
-    assert.ok(requests.some(path=>path.endsWith('/'+id+'.glb?v=3.3.2')),id+' cache key')
+    assert.ok(requests.some(path=>path.endsWith('/'+id+'.glb?v=4.0.0')),id+' cache key')
   }
   assert.deepEqual(errors,[])
   for (const row of rows) {

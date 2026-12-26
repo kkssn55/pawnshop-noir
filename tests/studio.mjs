@@ -191,7 +191,7 @@ try {
     if (process.env.METER) assert.equal(await page.locator('#measurements tbody tr').count(),3)
     await shot('restored')
     assert.equal(await hash(),original)
-    for (const id of ['teaser','clean','marked']) {
+    for (const id of ['clean','marked']) {
       await click('nav [data-value='+id+']')
       await wait(id+'-0')
       await click('#strip [data-value="1"]')

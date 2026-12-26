@@ -132,5 +132,5 @@ export const perfume = {
   },
   replies: [l('이 향은 손에 오래 남아. 거래는 끝났지만.', 'The deal is done. That smell will linger.'),
     l('병 값만 받는 셈이네. 마개는 열지 마.', 'That barely covers the glass. Leave it sealed.'),
-    l('압수당하느니 여기 두고 갈게. 내 이름은 지워 줘.', 'Better here than at customs. Scratch my name out.')]
+    l('가져갈게. 여기 온 것만은 비밀로 해 줘.', 'I’ll take it back. Don’t tell anyone I came in.')]
 }

@@ -8,6 +8,8 @@ const paths = {
   stamp: '<path d="M8 13h8c-2-4 2-5 0-9-1.4-2-6.6-2-8 0-2 4 2 5 0 9ZM4 13h16l2 5H2l2-5Zm0 8h16"/>',
   link: '<path d="m9 15 6-6M8 11 6 9l5-5a5 5 0 0 1 7 7l-2 2m0 0 2 2-5 5a5 5 0 0 1-7-7l2-2"/>',
   warning: '<path d="M12 2 1 21h22L12 2Zm0 7v5m0 3v1"/>',
+  receiver: '<path d="M4 3h4l2 5-3 2a15 15 0 0 0 7 7l2-3 5 2v4c0 1-1 2-2 2C10 21 3 14 2 5c0-1 1-2 2-2Z"/><path d="M14 3a8 8 0 0 1 7 7m-7-3a4 4 0 0 1 3 3"/>',
+  branch: '<circle cx="5" cy="18" r="2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><path d="M5 7v9m14-9c0 7-14 3-14 9"/>',
   phone: '<rect x="5.5" y="2.5" width="11" height="16" rx="2" transform="rotate(-34 11 10.5)"/><path d="M3 15a10 10 0 0 0 15 5l2-2.5M20 22v-4.5h-4.5"/>',
   fullscreen: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/>',
   exit: '<path d="M4 9h5V4m11 5h-5V4m5 11h-5v5m-11-5h5v5"/>',

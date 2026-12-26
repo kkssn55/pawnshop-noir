@@ -20,7 +20,7 @@ export function warmMotion() {
   if (streams || requested) return
   requested = true
   const script = document.createElement('script')
-  script.src = './assets/motion.js?v=3.3.2'
+  script.src = './assets/motion.js?v=4.0.0'
   script.fetchPriority = 'low'
   script.onload = script.onerror = () => {
     try {

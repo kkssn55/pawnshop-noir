@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { fitBuffer, touchDevice } from '../device.js'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
-import { consignment } from './props.js'
 import { Venue } from './venue.js'
 import { dressCaller, dressOwner, dressVito } from './wardrobe.js'
 import { makeDesk } from './desk.js'
@@ -10,13 +9,9 @@ import { makeCustomer } from './customer.js'
 import { makeChain } from './watch.js'
 import { pieces } from './collection.js'
 import { makeMark } from './clues.js'
-import { makeScale, externalScale } from './scale.js'
-import { ScaleBout } from './scale-bout.js'
 import { collect } from './arrival.js'
-import { loadModel, panDetail } from './models.js'
+import { loadModel } from './models.js'
 import { cases } from '../game/cases.js'
-import { GOODS } from '../game/balance.js'
-import { makeGood, pile } from './goods.js'
 import { actor } from './acting.js'
 import { contacts, instruments } from './assay.js'
 import { testimony } from '../game/testimony.js'
@@ -272,47 +267,6 @@ export class Counter {
     this.reveal = Math.min(1, this.reveal + dt / 1.18)
   }
 
-  showScale() {
-    // Vito stays on set for the final reverse angle. Retain this single
-    // actor, not his lot, desk, reaction geometry or inspection textures.
-    const vito = this.tripo && this.performer?.name === 'vito' ? this.performer : null
-    vito?.removeFromParent()
-    this.clear()
-    this.enforcer = vito
-    this.venue?.visit(3)
-    this.renderer.domElement.dataset.item = 'scale'
-    return this.install(['boss', 'scale', ...GOODS], (boss, scale, ...goods) => {
-      this.addCustomer(3, boss)
-      if (boss) {
-        this.bossHead = boss.getObjectByName('Head') || boss
-        this.turnArc = boss.userData.calibrated ? -1.84 : -1.48
-        this.restAngle = this.bossHead.rotation.y
-        this.restPitch = this.bossHead.rotation.x
-      }
-      const library = group(this.focus)
-      library.visible = false
-      this.goods = {}
-      for (const [i, id] of GOODS.entries()) {
-        this.goods[id] = goods[i] || makeGood(id)
-        library.add(this.goods[id])
-      }
-      this.scale = scale ? externalScale(scale, !!goods[0]) : makeScale()
-      if (scale && goods[0]) this.cargo = consignment(this.scale.cargo, goods[0])
-      if (scale?.userData.calibrated) this.pivot.rotation.x = 0.153
-      halo(this.focus, 0, scale ? -1.472 : -1.29, -0.9, 2.61, 0.48, 0x040304, 0.97)
-      this.updatePile = pile(this.scale.dish)
-      this.panDetail = panDetail([scale, ...goods])
-      this.pivot.add(this.scale.root)
-      // Stage the actual scans if the calibrated scale and its moving
-      // sockets are present. Unfamiliar artist rigs use the general pan
-      // fitter below and keep their own proportions and orientation.
-      if (this.tripo && scale?.userData.calibrated && boss && goods.every(g=>g?.userData.calibrated)) {
-        this.bout = new ScaleBout(this)
-      }
-      this.renderer.domElement.dataset.balance = this.bout ? 'salon' : 'counter'
-    }, this.venue?.set.prepareSalon())
-  }
-
   resize() {
     if (this.projecting) return
     const { clientWidth: width, clientHeight: height } = this.renderer.domElement
@@ -423,7 +377,7 @@ export class Counter {
       const r = this.pivot.rotation
       const signature = balance
         ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
-        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress].join('/')
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress, this.beam?.x, this.beam?.y].join('/')
       if (!review && this.lastFrame === signature) return null
       this.lastFrame = signature
     }
@@ -517,7 +471,7 @@ export class Counter {
       this.dishPoint = { x: (pt.x + 1) / 2, y: (1 - pt.y) / 2, width: this.focus.scale.x * 1.38 / this.w }
     }
     const marks = this.marks.map(mark => {
-      const point = mark.update(this.camera, light, t)
+      const point = mark.update(this.camera, light, t, review ? null : this.beam)
       if (review && mark !== review.mark) mark.ink.visible = false
       return point
     })

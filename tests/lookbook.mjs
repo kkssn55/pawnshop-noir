@@ -87,7 +87,8 @@ try {
     await shot('tools')
     assert.match(await page.getAttribute('#image img','src'),/lid\.png/)
     if(info.studio) {
-      assert.equal(info.shots,12)
+      assert.equal(info.shots,9)
+      await fill('hd_balance_scale')
       const [view]=await Promise.all([page.waitForEvent('popup'),page.click('#takes a')])
       const report=diagnostics(view)
       // WebKit can create the figure while the rest of the embedded GLB
@@ -95,8 +96,8 @@ try {
       await view.waitForSelector('#render img[src]')
       await view.locator('#render img').evaluate(im=>im.decode())
       assert.equal(await view.getAttribute('html','lang'),ko?'en':'ko')
-      assert.equal(await view.getAttribute('nav [aria-pressed=true]','data-value'),'teaser')
-      assert.match(await view.textContent('#stamp'),/07\.78/)
+      assert.equal(await view.getAttribute('nav [aria-pressed=true]','data-value'),'hook')
+      assert.match(await view.textContent('#stamp'),/02\.28/)
       assert.deepEqual(report.errors,[])
       await view.close()
     }

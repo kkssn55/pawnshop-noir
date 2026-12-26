@@ -14,8 +14,7 @@ const work = join(output,'slates')
 const titles = {
   hook:['보스의 거래','ON THE HOOK'],
   clean:['빚 청산','CLEAN EXIT'],
-  marked:['붉은 낙인','MARKED'],
-  teaser:['사기꾼의 저울','SCALES OF THE SWINDLER']
+  marked:['붉은 낙인','MARKED']
 }
 const ids=Object.keys(titles)
 const run = (...args)=>execFileSync('ffmpeg',['-nostdin','-loglevel','error','-y',

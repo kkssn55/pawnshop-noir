@@ -3,7 +3,7 @@ import { $ } from './markup.js'
 // iOS can discard a WebContent process under memory pressure. It may then
 // restore the URL without delivering pagehide. Never initiate a reload.
 // A normal navigation clears the marker, including an ordinary refresh.
-const key = 'pawnshop.rendering.3.3.2'
+const key = 'pawnshop.rendering.4.0.0'
 function marker(value) {
   try {
     if (value === undefined) return sessionStorage.getItem(key)

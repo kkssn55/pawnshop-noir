@@ -5,17 +5,12 @@ import mara from '../arrivals/mara.webp'
 import maraTall from '../arrivals/mara-tall.webp'
 import vito from '../arrivals/vito.webp'
 import vitoTall from '../arrivals/vito-tall.webp'
-import boss from '../arrivals/boss.webp'
-import bossTall from '../arrivals/boss-tall.webp'
-import owner from '../arrivals/owner.webp'
-import ownerTall from '../arrivals/owner-tall.webp'
 import shop from '../arrivals/shop.webp'
 import shopTall from '../arrivals/shop-tall.webp'
 
 // These small first frames come from tools/arrivals.mjs. They travel
 // inside the game script so an interrupted GLB cannot leave an empty desk.
-const plates = [[luca,lucaTall],[mara,maraTall],[vito,vitoTall],[boss,bossTall],
-  [owner,ownerTall],[shop,shopTall]]
+const plates = [[luca,lucaTall],[mara,maraTall],[vito,vitoTall],[shop,shopTall]]
 
 export class Arrival {
   constructor(hud) {
@@ -33,7 +28,7 @@ export class Arrival {
     this.mode = 'arrival'
     this.fit()
     this.hud.loading(true)
-    this.progress(0, index===3 ? 5 : 2)
+    this.progress(0, 2)
     this.badge.hidden = false
     this.slow = setTimeout(() => {
       this.skip.hidden = false
@@ -57,7 +52,7 @@ export class Arrival {
 
   fit() {
     if (!this.mode) return
-    const id = this.mode === 'cached' ? 5 : this.mode === 'portrait' && this.index===3 ? 4 : this.index
+    const id = this.mode === 'cached' ? 3 : this.index
     const {clientWidth:w, clientHeight:h} = this.hud.game
     const tall = w <= h*1.1
     const key = plates[id][Number(tall)]

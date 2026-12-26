@@ -86,7 +86,7 @@ async function transfer(slot,limit) {
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=3.3.2')
+    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=4.0.0')
     const deadline = setTimeout(() => finish(null), limit)
     function finish(data, reuse = false) {
       clearTimeout(deadline)
@@ -287,7 +287,7 @@ export function locateClue(model, clue) {
   if (model.userData.bounds) box.setFromArray(model.userData.bounds)
   else box.setFromObject(model)
   const size = box.getSize(new T.Vector3())
-  const probe = calibratedProbe(model, clue.id, box)
+  const probe = calibratedProbe(model, clue.anchor || clue.id, box)
   const normal = vec(...(probe?.n || clue.n)).normalize()
   const center = box.getCenter(new T.Vector3())
   const sample = probe ? probe.point.sub(center) : vec(...clue.p).multiply(size).multiplyScalar(0.42)

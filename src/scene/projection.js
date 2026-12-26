@@ -98,7 +98,9 @@ export class Projection {
     // Never queue up dozens of expensive frames behind an older handset.
     // The soundtrack, controls and accessible captions run independently.
     const still = photo || held && !this.pointer && now-(this.moved || 0)>260
-    const wide = photo ? 1280 : Math.min(still ? 1280 : this.quality,this.canvas.clientWidth*devicePixelRatio)
+    const fill = this.canvas.parentElement?.id==='wire'
+    const width = fill ? Math.max(this.canvas.clientWidth,this.canvas.clientHeight*16/9) : this.canvas.clientWidth
+    const wide = photo ? 1280 : Math.min(still ? 1280 : fill && this.counter.economy ? 992 : this.quality,width*devicePixelRatio)
     const size = Math.max(1,Math.round(wide/16))
     const changed = this.at<this.moved || still !== this.still || this.canvas.width!==16*size
     if (!force && !changed && Math.abs(time-this.time) < 1/30) return

@@ -699,6 +699,7 @@ export class Pawnshop {
     this.dawn.intensity = 0
     this.scene.environmentIntensity = .24
     this.red.position.set(-.11,1.19,-2.37)
+    this.red.color.set(0xff321d)
     this.dawn.color.set(0xffbd71)
     this.dawn.position.set(1.66,.71,-3.6)
     this.rim.position.set(-.98,1.34,-2.53)

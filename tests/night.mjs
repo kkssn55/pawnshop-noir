@@ -1,0 +1,411 @@
+// Exercise the public controls in a fresh browser. No game-state injection,
+// mocked timers or programmatic button events, including the graphite lift.
+import assert from 'node:assert/strict'
+import { mkdir,writeFile } from 'node:fs/promises'
+import { harness,diagnostics } from './setup.mjs'
+import { pools } from '../src/game/catalog.js'
+import { printFor } from '../src/game/ledger.js'
+import { testimony } from '../src/game/testimony.js'
+import { calibratedProbe } from '../src/scene/tripo.js'
+import { Box3,Vector3 } from 'three'
+
+const env=process.env
+const mobile=!!env.IPHONE
+const [width,height]=(env.VIEWPORT||(mobile?'390x844':'1280x720')).split('x').map(Number)
+const locale=env.LOCALE||(mobile?'ko-KR':'en-US')
+const ko=locale.startsWith('ko')
+const variant=Number(env.VARIANT || '0')
+const route=env.ROUTE || 'clean'
+const full=!!env.COMPLETE, paced=!!env.PACED
+const noPrint=['marked','hook','idle','expiry'].includes(route)
+const cast=pools.map(pool=>printFor(pool[variant],'123','123'))
+const {engine,base,browser,close}=await harness()
+const out=env.CAPTURE||'test-results/'+engine+'-'+route+(mobile?'-portrait':'')
+await mkdir(out,{recursive:true})
+const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale,
+  deviceScaleFactor:Number(env.DPR||1),reducedMotion:env.MOTION || paced?'no-preference':'reduce'})
+page.setDefaultTimeout(16000)
+const {errors,warnings}=diagnostics(page)
+const requests=new Set()
+page.on('request',r=>requests.add(new URL(r.url()).pathname))
+page.on('pageerror',e=>console.log('script error',e.message))
+page.on('response',r=>{if (r.status()>=400)console.log('HTTP',r.status(),r.url())})
+const el=q=>page.locator(q).first()
+const wait=q=>page.waitForSelector(q,{state:'attached'})
+const flash=async name=>{
+  if (!env.CAPTURE && !name.startsWith('failure')) return
+  await page.screenshot({path:out+'/'+name+'.jpg',quality:91,timeout:16000})
+}
+const btn=(id,q='')=>el(`[data-action="${id}"]${q}`)
+const touch=async (x,y)=>mobile?page.touchscreen.tap(x,y):page.mouse.click(x,y)
+const select=async node=>{
+  await node.waitFor({state:'visible'})
+  assert.ok(await node.isEnabled(),'Locked '+(await node.innerText()).slice(0,45))
+  await (mobile?node.tap():node.click())
+}
+const hit=(id,q)=>select(btn(id,q))
+const phase=id=>wait(`#game[data-phase="${id}"]`)
+const text=q=>el(q).innerText()
+const key=key=>page.keyboard.press(key)
+const pause=ms=>page.waitForTimeout(ms)
+const index=i=>'[data-index="'+i+'"]'
+const started=Date.now()
+let reading=0,discovered=0,began=started
+const log=(...args)=>console.log(((Date.now()-began)/1000).toFixed(1),...args)
+async function read(...selectors) {
+  if (!paced) return
+  const words=(await Promise.all(selectors.map(text))).join(' ').trim()
+  const units=ko ? words.replace(/\s/g,'').length : words.split(/\s+/).length
+  // Read each selected line once. For timed beats, leave a short margin
+  // for making the choice instead of assuming the player can pause it.
+  let ms=Math.round(units*1000/(ko?8:3.5))
+  const timer=el('#choice-time:visible,#call-time:visible')
+  if(await timer.isVisible())ms=Math.min(ms,Math.max(0,(parseInt(await timer.innerText())-3)*1000))
+  if (ms) await pause(ms)
+  reading+=ms
+}
+async function checkView(step) {
+  const copy=await text('#surface')
+  assert.doesNotMatch(copy,/NaN|undefined|\[object Object\]|Swindler|사기꾼의 저울/,step)
+  assert.equal(await page.locator('html').getAttribute('lang'),ko?'ko':'en')
+  assert.deepEqual(errors,[])
+}
+const axisBox=new Box3(new Vector3(),new Vector3(1,1,1))
+async function face(c) {
+  const n=calibratedProbe({userData:{calibrated:true}},c.anchor||c.id,axisBox)?.n || c.n
+  const [x,y,z]=n
+  await key('r')
+  await key('f')
+  if(z>-.75) {
+    await key('f')
+    const pitch=Math.round(Math.asin(y)*8/Math.PI)
+    const yaw=Math.round(Math.atan2(-x,z)*8/Math.PI)
+    for(let i=0;i<Math.abs(pitch);i++)await key(pitch<0?'ArrowUp':'ArrowDown')
+    for(let i=0;i<Math.abs(yaw);i++)await key(yaw<0?'ArrowLeft':'ArrowRight')
+  }
+  if (c.micro) {await key('=');await key('=')}
+  if (!!c.uv!==await btn('uv').evaluate(n=>n.getAttribute('aria-pressed')==='true')) await hit(c.uv?'uv':'lamp')
+  const mark=el(`[data-clue="${c.id}"].focused`)
+  await mark.waitFor({state:'visible',timeout:6500})
+  if (paced||env.MOTION) await pause(365)
+  return mark
+}
+async function recordPrint(label) {
+  const canvas=el('.trace-paper canvas')
+  await canvas.waitFor()
+  const rect=await canvas.boundingBox()
+  assert.equal(await page.locator('.readings button:disabled').count(),3)
+  if (env.KEYS) {
+    await key('Space')
+    await key('Space')
+  } else {
+    // A continuous crossed stroke, using the real hit area of the canvas.
+    for(const [i,y] of [.32,.66].entries()) {
+      const line=rect.y+rect.height*y
+      await page.mouse.move(rect.x+rect.width*(i?.96:.04),line)
+      if (!i) await page.mouse.down()
+      await page.mouse.move(rect.x+rect.width*(i?.04:.96),line,{steps:paced?21:4})
+    }
+    await page.mouse.up()
+  }
+  await wait('.readings button:enabled')
+  const code=(await canvas.getAttribute('aria-label')).replace(/\D/g,'')
+  assert.match(code,/^\d{3}$/)
+  if (env.MISREAD && !codes.length) {
+    await hit('read-ink','[data-code]:not([data-code="'+code+'"])')
+    assert.match(await text('.rubbing small'),/5/)
+  }
+  await flash(label+'-lift')
+  await read('.rubbing small','.readings')
+  await hit('read-ink','[data-code="'+code+'"]')
+  return code
+}
+async function catchIncident() {
+  if(!await el('#incident').isVisible()) return
+  const box=await el('#incident').boundingBox()
+  if (!box) return
+  await touch(box.x+box.width/2,box.y+box.height/2)
+  if (await btn('witness').isVisible()) log('recorded incident')
+}
+async function collect(lot,clue,idx,stage) {
+  const mark=await face(clue)
+  const label=stage+lot.model+'-'+clue.id
+  const center=async()=>{
+    const box=await mark.boundingBox()
+    return [box.x+box.width/2,box.y+box.height/2]
+  }
+  if(clue.uv)await page.mouse.move(...await center())
+  if(paced || env.ALL_SHOTS) await pause(355)
+  if (env.ALL_SHOTS || clue.id==='registry') await flash(label)
+  await touch(...await center())
+  const code=clue.id==='registry' ? await recordPrint(label) : ''
+  const note=btn('note',index(idx))
+  await note.waitFor({timeout:4100})
+  assert.equal(await page.locator('#overlay[open]').count(),0,'No automatic clue or accusation popup')
+  assert.equal(await text('#ask-price'),'$'+lot.ask.toLocaleString('en-US'))
+  discovered++
+  log(clue.id,code,await text('#patience'))
+  await catchIncident()
+  if(paced && clue.id!=='registry'||env.PROBE && !idx) {
+    await select(note)
+    await read('#modal-title','.exhibit p','blockquote','[data-action=probe]')
+    await hit('probe')
+    await read('blockquote')
+    await hit('close')
+  }
+  return code
+}
+
+async function testTools(lot,tools=['magnet','acid']) {
+  for(const tool of tools) {
+    await hit(tool)
+    const part=testimony[lot.model].sites.findIndex(s=>s.kind===tool)
+    await select(el('.sample'+index(part)))
+    await read('.assay p','.assay .risk')
+    await hit('apply-tool')
+    await wait('#game:not([data-tool])')
+    await wait(`.test-report[data-tool="${tool}"]`)
+    assert.equal(await text('#ask-price'),'$'+lot.ask.toLocaleString('en-US'))
+    discovered++
+    log(tool,await text('#patience'))
+    await catchIncident()
+  }
+}
+
+async function argue(lot,j,proof) {
+  await hit('choose-claim',index(j))
+  await hit('choose-proof','[data-proof="'+proof+'"]')
+  await read('#comparison',...(j===0?['#stakes']:[]))
+  if(env.ALL_SHOTS || paced)await flash(lot.model+'-pair-'+j)
+  await hit('call-out')
+  await phase('reply')
+  assert.ok(await el('.sale-proof').isVisible())
+  assert.ok(await el('del').count()>0)
+  await read('#dialogue p','.cost-line')
+  log('call out',proof)
+}
+async function endScene(stage,act) {
+  await read('#dialogue p',...(stage===1?['#ledger']:['#ledger h2']))
+  if(env.ALL_SHOTS||paced)await flash(stage+'-receipt')
+  await hit('farewell')
+  await read('#dialogue p')
+  await hit('next')
+  if (stage===3 && await el('#game').getAttribute('data-phase')==='midnight') {
+    assert.ok(!env.SHOWDOWN,'Expected the Vault 17 scene')
+    return
+  }
+  if (stage===3)act=env.SHOWDOWN||'quiet'
+  await phase('crossroads')
+  assert.equal(await el('#wire').getAttribute('data-scene'),stage===3?'duel':cast[stage-1].character)
+  await read('.fork-card blockquote','.fork-paths')
+  if(!paced)await pause(1450)
+  const live=await el('#wire').getAttribute('data-ready')
+  log('fork',stage,act,live===null?'still':'3D')
+  await flash(stage+'-crossroads')
+  if (act!=='wait') {
+    await hit('fork','[data-id="'+act+'"]')
+  } else await page.waitForSelector('#game[data-phase=aftermath]',{timeout:21000})
+  await phase('aftermath')
+  await read('.fork-card blockquote')
+  await checkView('crossroads')
+  await hit('move-on')
+  assert.equal(await el('#wire').isVisible(),stage===3)
+  if(stage===3) assert.equal(await el('#wire').getAttribute('data-scene'),'phone')
+}
+
+const wanted=[],codes=[]
+async function visit(lot,i) {
+  const stage=i+1, model=lot.model
+  await phase('intro')
+  await wait('#game[aria-busy=false]')
+  if(mobile&&i===0&&width<height&&await el('#game').getAttribute('data-screen')!=='window') await hit('fullscreen')
+  const models=await el('#scene').getAttribute('data-models')
+  if(!env.FALLBACK) assert.ok(models.split(' ').includes(model),'Expected '+model+', received '+models)
+  log(model,models)
+  await checkView(model)
+  await read('#dialogue')
+  await hit('approach',index(i%2))
+  await read('#dialogue')
+  await hit('present')
+  await phase('inspect')
+  if(route==='expiry') {
+    await page.waitForSelector('#game[data-phase=expired]',{timeout:74000})
+    await hit('ultimatum')
+    if(!i)return
+    await hit('settle','[data-choice=refuse]')
+    return endScene(stage,i===1?'walk':null)
+  }
+  const anchor=lot.clues.at(-1).anchor
+  if (!noPrint) {
+    wanted.push((await text('.bulletin b')).replace(/\D/g,''))
+    if(!i) {
+      await hit('bulletin')
+      await read('.police-file','.wanted > p')
+      await hit('close')
+    }
+    const extra=testimony[model].claims[lot.warrant.sensitive].accepts.find(id=>lot.clues.some(c=>c.id===id))
+    const scan=full?lot.clues:lot.clues.filter(c=>c.id===anchor||c.id==='registry'||env.SHOWDOWN && c.id===extra||
+       (route==='tape'||route==='boat')&&i===0&&c.uv)
+    for(const clue of scan) {
+      const code=await collect(lot,clue,lot.clues.indexOf(clue),stage)
+      if (code)codes.push(code)
+    }
+    if (full) await testTools(lot)
+    else if (paced) await testTools(lot,[i===1?'acid':'magnet'])
+  }
+  await checkView('inspection')
+  await hit('offer')
+  const proof=page.locator('.proofs [data-proof]:enabled')
+  const count=full?lot.clues.length+2:noPrint?0:await page.locator('#ledger ol li button,#ledger .test-report').count()
+  assert.equal(await proof.count(),count,'One unlocked exhibit per discovery')
+  assert.equal(await page.locator('.proofs button.unfound:disabled').count(),lot.clues.length+2-count)
+  assert.equal(await btn('call-out').isEnabled(),false)
+  await read('.quotes',...(i?[]:['#comparison']))
+  if(full||!noPrint) {
+    const claims=testimony[model].claims
+    const j=claims.findIndex(c=>c.accepts.includes(anchor))
+    await argue(lot,j,anchor)
+    if(!full && env.SHOWDOWN && j!==lot.warrant.sensitive) {
+      await hit('resume-table')
+      const k=lot.warrant.sensitive
+      await argue(lot,k,claims[k].accepts.find(id=>lot.clues.some(c=>c.id===id)))
+    }
+    if(full && (paced||env.ARGUE)) {
+      for(const [k,claim] of claims.entries()){
+        if(k===j) continue
+        await hit('resume-table')
+        await argue(lot,k,claim.accepts[0])
+      }
+    }
+  } else assert.equal(await page.locator('[data-action=choose-claim]:enabled').count(),0)
+  await hit('proceed')
+  assert.equal(await btn('settle','[data-choice=report]').isDisabled(),noPrint)
+  assert.equal(await btn('settle','[data-choice=wash]').isDisabled(),noPrint)
+  if (full) {
+    await hit('bluff')
+    await checkView('bluff')
+    await hit('back-offer')
+  }
+  await read('.offer .figures','.ticket-no',...(i ? ['.route-buy','.route-report',i===1?'.route-wash':'.route-contract'] : ['.options','.offer .fine-print']))
+  await checkView('offer')
+  const act=paced && route==='trap' ? [codes[i]===wanted[i]?'report':'buy','wash','contract'][i]:
+    route==='silenced'?'report':route==='arrested'||route==='boat'?'wash':
+    (route==='hook'||route==='tape')&&i===2?'contract':'refuse'
+  log('trade',act)
+  await hit('settle','[data-choice='+act+']')
+  const fork=route==='boat'||paced && route==='trap'?['shelter','boat']:route==='tape'?['wire','tape']:
+    route==='clean'?['shut','betray']:route==='idle'?['wait','wait']:['shut','walk']
+  await endScene(stage,fork[i])
+}
+async function film(id) {
+  const realFilm=['clean','hook','marked'].includes(id)
+  await page.waitForSelector('#cinema[data-film="'+id+'"]')
+  if (realFilm && !env.FAIL_VIDEO) {
+    const video=el('#cinema video')
+    const attrs=await video.evaluate(e=>[e.hasAttribute('playsinline'),e.hasAttribute('webkit-playsinline'),e.preload])
+    assert.deepEqual(attrs,[true,true,'metadata'])
+    await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>.05,null,{timeout:8500})
+  }
+  if (!env.FAIL_VIDEO) {
+    await pause(540)
+    await hit('film-sound')
+    await hit('captions')
+    assert.equal(await btn('captions').getAttribute('aria-pressed'),'false')
+    await hit('captions')
+    await hit('film-sound')
+    await flash('4-film-'+id)
+    log('ending',id,await el('#cinema').getAttribute('data-mode'),await el('#cinema').getAttribute('data-projected')!==null)
+    if(!realFilm && !env.FALLBACK) await wait('#cinema[data-projected]')
+    if(!env.PLAY && !paced)await hit('skip-film')
+  }
+  await page.waitForSelector('#ending[data-ending="'+id+'"]',{timeout:26000})
+  await pause(560)
+  assert.equal(await el('#cinema').isVisible(),false)
+  assert.equal(await text('[data-stat=book]'),String(discovered))
+  await flash('5-result-'+id)
+}
+try {
+  if(env.FAIL_VIDEO)await page.route('**/*.mp4*',r=>r.fulfill({status:200,contentType:'video/mp4',body:'missing'}))
+  if(env.FALLBACK)await page.route('**/assets/models/*.glb*',r=>r.fulfill({status:200,body:'missing'}))
+  const url=base+'?lots='+cast.map(c=>c.model).join(',')+(env.LITE?'&lite=1':'')
+  await page.goto(url)
+  await btn('start').waitFor()
+  began=Date.now()
+  await read('#opening')
+  await hit('start')
+  for(const [i,lot] of cast.entries())await visit(lot,i)
+  await phase('midnight')
+  await read('.last-call')
+  await checkView('midnight')
+  await hit('answer-phone')
+  await phase('phone')
+  await read('.call-line',...(route==='trap'?['.rescue']:['.slips']))
+  await flash('4-phone')
+  if(!noPrint) {
+    const same=codes.findIndex((c,i)=>c===wanted[i])
+    const different=codes.findIndex((c,i)=>c!==wanted[i])
+    assert.ok(same>=0 && different>=0,JSON.stringify({codes,wanted}))
+    if(route==='clean'||route==='false')await hit('witness-deal',index(route==='clean'?same:different))
+    else if(route==='tape'||route==='boat'||route==='trap')await hit('rescue')
+    else await hit('silence')
+  } else if(route!=='idle')await hit('silence')
+  else await page.waitForSelector('#cinema:not([hidden])',{timeout:21000})
+  const end=({idle:'marked',expiry:'marked',false:'arrested',boat:'clean',tape:'clean',trap:'clean'})[route]||route
+  await film(end)
+  const duration=(Date.now()-began)/1000
+  await checkView('ending')
+  await hit('chart')
+  await wait('.chapter-node')
+  assert.equal(await page.locator('.chapter-node').count(),3)
+  await flash('6-chart')
+  await checkView('chart')
+  assert.equal(await page.locator('#overlay [data-action=rewind]').count(),4)
+  if (env.REWIND) {
+    assert.equal(route,'clean')
+    const cash=await text('[data-stat=coins]')
+    for(const id of ['arrested','clean']) {
+      await hit('rewind',index(3))
+      await phase('midnight')
+      await hit('answer-phone')
+      await phase('phone')
+      const copy=await page.locator('.docket-line').allInnerTexts()
+      for(const [i,docket] of copy.entries()) {
+        assert.ok(docket.includes(codes[i]) && docket.includes(wanted[i]))
+      }
+      await hit('witness-deal',index(codes.findIndex((c,i)=>(c===wanted[i])===(id==='clean'))))
+      await film(id)
+      if (id==='clean') assert.equal(await text('[data-stat=coins]'),cash)
+      await hit('chart')
+      await wait('.chapter-node')
+    }
+    assert.equal(await page.locator('.final-nodes span:not(:has(.icon))').count(),2)
+    await flash('7-alternate')
+    await hit('rewind',index(1))
+    await phase('intro')
+    await wait('#game[aria-busy=false]')
+    await hit('approach')
+    await hit('present')
+    await phase('inspect')
+    assert.equal((await text('.bulletin b')).replace(/\D/g,''),wanted[1])
+    assert.equal(await page.locator('#ledger ol li button,#ledger .test-report').count(),0)
+    await flash('8-rewind')
+    await hit('menu')
+    await hit('confirm-restart')
+  }
+  // After revisiting a scene, the old results panel is still mounted
+  // and hidden. Only the open dialog owns this restart action.
+  await select(el('#overlay [data-action=restart]'))
+  await phase('opening')
+  assert.equal([...requests].filter(u=>/teaser-scales|swindler/.test(u)).length,0)
+  assert.deepEqual(errors,[])
+  const result={engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,
+    full,paced,assets:requests.size,errors,warnings:warnings.size}
+  console.log(JSON.stringify(result))
+  await writeFile(out+'/result.json',JSON.stringify(result,null,2))
+} catch(error) {
+  await flash('failure').catch(()=>{})
+  console.error('failure',await el('#game').getAttribute('data-phase'),(await text('#surface')).slice(-640),errors.slice(0,2))
+  throw error
+} finally {
+  await close()
+}

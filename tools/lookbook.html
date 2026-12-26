@@ -80,7 +80,7 @@ header small{display:none}main{padding-top:16px}nav{margin:14px 0;gap:5px}nav bu
 </main>
 <script>
 const {cards,categories,images,closeups,studio,counter}=/* cards */
-const films={hook:['보스의 거래','On the Hook'],teaser:['저울','Scales'],clean:['빚 청산','Clean Exit'],marked:['낙인','Marked']}
+const films={hook:['보스의 거래','On the Hook'],clean:['빚 청산','Clean Exit'],marked:['낙인','Marked']}
 let ko=navigator.language.startsWith('ko'), chosen=cards.find(x=>'#'+x.slot===location.hash)||cards[2]
 let group=-1, angle='quarter', portrait=true, fitted=true
 const $=s=>document.querySelector(s), t=(k,e)=>ko?k:e, title=x=>t(x.ko,x.en)

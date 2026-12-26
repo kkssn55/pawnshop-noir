@@ -13,7 +13,8 @@ async function exercise(mobile) {
   const profile = mobile ? 'phone' : 'desktop'
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1366, height: 795 }
   const context = await browser.newContext({
-    viewport, isMobile: mobile, hasTouch: mobile, locale: mobile ? 'ko-KR' : 'pt-BR'
+    viewport, isMobile: mobile, hasTouch: mobile, locale: mobile ? 'ko-KR' : 'pt-BR',
+    reducedMotion:process.env.REDUCE?'reduce':'no-preference'
   })
   const page = await context.newPage()
   const { errors, warnings } = diagnostics(page)
@@ -130,6 +131,9 @@ async function exercise(mobile) {
     }
     await wait(490)
     await press('[data-clue=powder]')
+    await show('[data-action=note]')
+    assert.equal(await page.locator('dialog[open]').count(),0)
+    await action('note')
     await show('dialog.note[open]')
     await show('[data-action=probe]')
     const clock = await target('#patience').textContent()
@@ -169,6 +173,7 @@ async function exercise(mobile) {
       await wait(400)
       await shot('natural-landscape')
       await press('[data-clue=crack]')
+      await press('[data-action=note][data-index="2"]')
       await show('[data-action=probe]')
       await action('close')
       await page.setViewportSize(viewport)
@@ -179,13 +184,59 @@ async function exercise(mobile) {
       await shot('portrait')
       await action('fullscreen')
       await show('#game.turned')
+      // Use a new, full 60-second inspection for the rubbing. Changing
+      // viewport and orientation repeatedly can consume a customer on
+      // software-rendered CI before this test has even started.
+      await action('menu')
+      await action('confirm-restart')
+      await action('restart')
+      await latch('opening')
+      await action('start')
+      await latch('intro')
+      if (!await target('#game.turned').count())await action('fullscreen')
+      await show('#game.turned')
+      await action('approach')
+      await action('present')
+      await latch('inspect')
+      // Turned screens swap the X and Y axes. Sweep a real touch under
+      // UV, then rub side to side at two heights on the rotated canvas.
+      await action('reset-view')
+      await action('flip')
+      await action('uv')
+      await action('zoom')
+      const label='[data-clue=registry].focused'
+      await show(label)
+      const area=await target(label).boundingBox()
+      const aim=[area.x+area.width/2,area.y+area.height/2]
+      await fire('touchStart',[aim[0],aim[1]+47])
+      await wait(320)
+      await fire('touchMove',aim)
+      await fire('touchEnd')
+      await wait(175)
+      await press(label)
+      const surface='.trace-paper canvas'
+      await show(surface)
+      const q=await target(surface).boundingBox()
+      const trace=(x,y)=>[q.x+q.width*(1-y),q.y+q.height*x]
+      await fire('touchStart',trace(.03,.33))
+      await fire('touchMove',trace(.97,.33))
+      await fire('touchMove',trace(.97,.66))
+      await fire('touchMove',trace(.03,.66))
+      await fire('touchEnd')
+      await show('.readings button:enabled')
+      const code=(await target(surface).getAttribute('aria-label')).replace(/\D/g,'')
+      assert.equal(code.length,3)
+      await shot('turned-print')
+      await press('[data-action=read-ink][data-code="'+code+'"]')
+      await show('.bulletin small')
+      assert.match(await target('.bulletin small').innerText(),new RegExp(code))
     }
     await action('menu')
     await action(mobile ? 'en' : 'ko')
     await action('close')
     await action('offer')
-    await show('dialog.bargain[open]')
-    await action('close')
+    await show('dialog.pairing[open]')
+    await action('inspect-again')
     await latch('inspect')
     await action('menu')
     await action('confirm-restart')

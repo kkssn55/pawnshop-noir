@@ -1,9 +1,11 @@
+import { response, exposure } from './book.js'
+import { HINT_COST, INK } from '../game/ledger.js'
 import { Inquiry } from './inquiry.js'
 import { icon } from './icons.js'
 import { $, money, count, rule, signed, stars, primary, totals } from './markup.js'
 import { cases, endings } from '../game/cases.js'
 import { incidents, deadlines } from '../game/catalog.js'
-import { PRECISION, CHAIN_TIME, ARGUMENT_FEE, INCIDENT_TIME, DEBT } from '../game/session.js'
+import { angleFor, PRECISION, CHAIN_TIME, INCIDENT_TIME, DEBT, ZOOM } from '../game/session.js'
 
 export class HUD {
   constructor(lang) {
@@ -18,7 +20,6 @@ export class HUD {
     this.ledger = $('ledger')
     this.toolbar = $('toolbar')
     this.markers = $('marks')
-    this.balance = $('balance')
     this.end = $('ending')
     this.active = null
     this.markButtons = []
@@ -31,7 +32,7 @@ export class HUD {
   loading(on) {
     this.busy = on
     this.game.setAttribute('aria-busy', String(on))
-    for (const button of this.game.querySelectorAll('[data-action=present],[data-action=start-balance]')) {
+    for (const button of this.game.querySelectorAll('[data-action=present]')) {
       button.disabled = on
     }
   }
@@ -59,9 +60,7 @@ export class HUD {
     $('rep').innerHTML = `<div><small>${l('평판', 'Reputation')}</small>${stars(session.rep)}</div>`
     const index = session.index
     const progress = cases.map((_, i) => `<i class="${i <= index ? 'reached' : ''}"></i>`).join('<b></b>')
-    $('stage').innerHTML = session.phase === 'secret'
-      ? `<span>${l('비밀 거래', 'Secret Deal')}</span>${rule}`
-      : `<span>Stage ${count(index + 1)} <em>/ 03</em></span><div class="track">${progress}</div>`
+    $('stage').innerHTML = `<span>Stage ${count(index + 1)} <em>/ 03</em></span><div class="track">${progress}</div>`
   }
 
   draw(session, muted, uv) {
@@ -71,15 +70,12 @@ export class HUD {
     const opening = session.phase === 'opening'
     this.opening.hidden = !opening
     const isEnd = session.phase === 'ending'
-    const isSecret = session.phase === 'secret'
     this.end.hidden = !isEnd
-    this.balance.hidden = !isSecret
-    this.practice = session.practice
     this.markers.hidden = session.phase !== 'inspect'
     const intro = session.phase === 'intro'
-    this.dialogue.hidden = isEnd || isSecret || opening
+    this.dialogue.hidden = isEnd || opening || ['midnight','phone'].includes(session.phase)
     this.ledger.hidden = this.dialogue.hidden || intro
-    this.toolbar.hidden = this.ledger.hidden || session.phase === 'receipt'
+    this.toolbar.hidden = this.ledger.hidden || !['arrival','inspect'].includes(session.phase)
     $('incident').hidden = true
     this.urgent(false)
     if (opening) {
@@ -90,9 +86,10 @@ export class HUD {
       this.ending(session)
       return
     }
-    if (isSecret) return
+    if (this.dialogue.hidden) return
     this.speak(session)
     if (intro) return
+    if (session.phase==='reply') return response(this,session)
     this.log(session)
     this.lights(uv)
     this.prepareMarkers(session)
@@ -118,10 +115,9 @@ export class HUD {
       <div class="chapter"><span></span><img src="./assets/emblem.svg" alt=""><span></span></div>
       <h1>Pawnshop <strong>Noir</strong></h1>
       <div class="chapter-name">Chapter Zero</div>
-      <p>${l('비 내리는 뒷골목. 자정까지 갚을 빚은 <b>$1,500</b>.<br>서랍 속 <b>$1,200</b>과 주인이 맡긴 전당포 열쇠.<br>오늘 밤, 마피아의 거짓말에 값을 매긴다.<br>서랍 맨 아래엔 손대지 말라던 저울이 있다.',
-        'Rain in the alley. I owe <b>$1,500</b> by midnight.<br>In the drawer, <b>$1,200</b> and the pawnshop keys.<br>Tonight I put a price on the mob’s lies.<br>Under the cash, a scale I was told never to touch.')}</p>
-      ${primary('start', l('카운터에 앉기', 'Begin shift'))}
-      <button class="prologue" data-action="demo">${icon('balance')}${l('사기꾼의 저울 체험판', 'Scales of the Swindler · Demo')}${icon('chevron')}</button>
+      <p>${l('자정까지 갚을 빚 <b>$1,500</b>. 금고엔 <b>$1,200</b>.<br>마피아가 훔친 물건이 내 가게로 들어온다.<br>경찰은 번호를 원하고, 조직은 빈 장부를 원한다.<br><b>세 손님. 한밤의 전당포.</b>',
+        'I owe <b>$1,500</b> by midnight. There’s <b>$1,200</b> in the till.<br>The mob is bringing stolen goods to my door.<br>The cops want serial numbers. The mob wants blank pages.<br><b>Three customers. One night.</b>')}</p>
+      ${primary('start',l('야간 영업을 시작한다','Begin night shift'))}
     </div>`
   }
 
@@ -137,11 +133,12 @@ export class HUD {
       actions = s.question === null ? `<div class="approach">${c.questions.map(([q], i) =>
         `<button class="secondary" data-action="approach" data-index="${i}">${icon('bubble')}${t(q)}${icon('chevron')}</button>`).join('')}</div>`
         : `<div class="present">${primary('present', l('감정 시작', 'Begin inspection') + ' · 60s', 'time')}
-          <small>${l('반짝임을 조사한 뒤, 거짓말을 눌러 증거를 들이미세요. 단서 없이도 협상할 수 있습니다.',
-            'Tap glints, then tap a lie and match it to evidence. You can negotiate without clues.')}</small></div>`
+          <small>${l('빛에 비춰 흠집을 누르세요. UV로 번호를 찾으려면 확대하세요. 반박은 협상에서만 가능합니다.',
+            'Turn the item into the light. Tap flaws. Zoom under UV to lift a serial. Use evidence at the table.')}</small></div>`
     }
     const opening = s.phase === 'intro' && s.question !== null ? `<p class="first-offer">${t(c.opening)}</p>` : ''
     this.dialogue.innerHTML = `<div class="speaker"><h2>${t(c.name)}</h2><i></i><span>${t(c.role)}</span></div>
+      ${s.phase==='intro' && s.question===null && s.echo ? '<p class="echo">“'+t(s.echo)+'”</p>':''}
       <p>${t(s.line)}</p>${opening}${actions}`
     if (this.busy) this.loading(true)
   }
@@ -158,20 +155,26 @@ export class HUD {
       const bluff = choice.id === 'bluff'
       const title = caught ? l('허세 적발', 'Bluff exposed') : bluff ? l('후려치기 성공', 'Bluff paid off') : t(choice.title)
       const note = [
-        caught && l('보스 적대도', 'Hostility') + ' ' + s.hostility,
+        receipt.falseTip && l('허위 신고 −$125','False tip −$125'),
+        receipt.sealed && l('비공개 탁본 보관','Private print kept'),
+        receipt.told && l('금고 진술 기록','Vault testimony filed'),
+        receipt.police>0 && l('경찰 +','Police +')+receipt.police,
+        receipt.mob>0 && l('조직 +','Mob +')+receipt.mob,
+        caught && l('조직의 의심', 'Mob suspicion') + ' ' + s.suspicion,
         advance && l('비토의 대납', 'Vito covers') + ' ' + money(advance),
         damage && l('손상 배상', 'Damage') + ' −' + money(damage)
       ].filter(Boolean).join(' · ')
       this.ledger.innerHTML = `${heading(l('거래 정산', 'Receipt'), 'coins')}<h2>${title}</h2>
         ${note ? `<small class="receipt-note">${note}</small>` : ''}
+        ${exposure(s,l)}
         ${row(l('지불액', 'Paid'), money(cost))}
         ${row(l('회수액', 'Proceeds'), money(income))}
         ${row(l('수당·보너스', 'Fees & bonus'), money(fees))}
         ${row(l('순수익', 'Net'), (net > 0 ? '+' : '') + money(net))}
         ${row(l('평판 변화', 'Reputation'), signed(delta) + ' ' + icon('star'))}
         ${s.departing
-          ? primary('next', s.settlement ? l('서랍을 연다', 'Open the drawer') : l('다음 손님', 'Next customer'))
-          : primary('farewell', t(c.parting), 'bubble')}`
+          ? primary('next', s.showdown ? l('비토가 돌아선다','Vito turns back') : s.settlement ? l('자정의 전화', 'The midnight call') : s.index===0 ? l('문밖을 살핀다','Check the street') : l('마라를 불러 세운다','Stop Mara at the door'))
+          : primary('farewell', l('마지막 한마디', 'One last word'), 'bubble')}`
       return
     }
     const rows = c.clues.map((clue, i) => !found.has(clue.id) ? '' : `<li>
@@ -187,15 +190,15 @@ export class HUD {
         <div class="meter"><i id="patience-fill"></i></div>
       </div>
       <div class="evidence-header">
-        <button class="text-btn" data-action="hint" ${s.complete ? 'hidden' : ''}>${icon('tip')}${l('힌트', 'Hint')}</button>
+        <button class="text-btn" data-action="hint" ${s.complete ? 'hidden' : ''}>${icon('tip')}${l('힌트','Hint')} −${HINT_COST}s</button>
         ${s.witness ? `<button class="text-btn" data-action="witness" aria-label="${l('사건 기록', 'Incident note')}">${icon('eye')}</button>` : ''}
         ${this.inquiry.reports(s)}
         <span class="premium" ${s.fees ? '' : 'hidden'}>+${money(s.fees)}</span>
         <strong id="combo" hidden></strong>
       </div>
       ${s.damage ? `<small class="damaged">${l('손상', 'Damage')} −${money(s.damage)} · ${l('잔존 가치', 'Value')} ${money(s.value)}</small>` : ''}
-      <ol>${rows || `<li class="empty">${s.tests.size ? l('검사 결과를 눌러 대사와 대조하세요.', 'Tap a test result to match it to a claim.') : l('단서를 찾으면 여기에 기록합니다.', 'Your findings will appear here.')}</li>`}</ol>
-      <button class="primary" data-action="offer">${icon('balance')}${l('가격 협상', 'Negotiate')}</button>`
+      <ol>${rows || `<li class="empty">${s.tests.size ? l('검사 결과를 기록했습니다.', 'Test results filed.') : l('흠집이나 잉크를 눌러 기록하세요.', 'Tap a flaw or ink trace to record it.')}</li>`}</ol>
+      <button class="primary" data-action="offer">${icon('balance')}${l('거래 협상', 'Negotiate')}</button>`
     const event = incidents[s.current.model]
     $('incident').innerHTML = `${icon(['eye', 'sound', 'bubble'][s.index])}<span><small>${t(event.title)}</small>${t(event.act)}</span>${icon('chevron')}<i></i>`
     this.inspect(s)
@@ -272,19 +275,45 @@ export class HUD {
     })
   }
 
-  positionMarkers(session, points) {
+  positionMarkers(session, points, zoom, uv) {
+    const l = this.pick
+    let quality = 0, focus = 0, signal = ''
     points.forEach((p, i) => {
       const b = this.markButtons[i]
       if (!b) return
-      const visible = !!p && session.phase === 'inspect' && !session.found.has(b.dataset.clue)
+      const c = session.current.clues[i]
+      const visible = !!p && session.phase==='inspect' && !session.found.has(c.id) && !!c.uv===uv
       b.hidden = !visible
       if (!visible) return
+      const ready = p.facing>=angleFor(c)
+      const tiny = c.micro && zoom<ZOOM
+      const lit=p.exposure>.44
+      const step = !lit ? .5 : ready ? tiny ? 2 : 3 : 1
+      if (step>focus || (step===focus && p.facing>quality)) {
+        quality=p.facing
+        focus=step
+        signal=!lit ? l('빛으로 훑기','Sweep the UV light') : !ready ? l('천천히 기울이기','Tilt slowly') : tiny ? l('미세 흔적 · 확대','Trace · Zoom in') :
+          c.id===INK ? l('숫자 위를 누르기','Tap the digits') : uv ? l('잉크를 누르기','Tap ink') : l('흠집을 누르기','Tap the flaw')
+      }
       b.facing = p.facing
+      b.classList.toggle('focused',ready && !tiny)
+      b.classList.toggle('inscription',c.id===INK)
       b.classList.toggle('precise', p.facing >= PRECISION)
       b.classList.toggle('tiny', !!session.current.clues[i].micro)
       b.style.left = p.x * 100 + '%'
       b.style.top = p.y * 100 + '%'
     })
+    const meter=$('signal')
+    if (meter) {
+      const key = signal + uv + focus
+      if (meter.dataset.key!==key) {
+        meter.dataset.key=key
+        meter.dataset.focus=focus
+        meter.innerHTML=icon(focus===2 ? 'zoom':focus===3 ? 'eye':'rotate')+
+          '<span>'+(signal || l('다른 면 또는 조명','Turn or change light'))+'</span><i></i>'
+      }
+      meter.style.setProperty('--strength',quality)
+    }
   }
 
   notify(text, detail = '', symbol = 'eye') {
@@ -353,7 +382,6 @@ export class HUD {
       <div class="exhibit"><canvas width="150" height="150" aria-hidden="true"></canvas><p>${t(clue.description)}</p></div>
       <blockquote><b>${t(s.current.name)}</b>${t(s.asked.has(clue) ? clue.story : clue.reply)}</blockquote>
       ${clue.id === s.file.original.id && s.canBluff ? `<div class="verified">${icon('tick')}<span>${t(s.file.original.proof)} ${l('협상에서 허세를 부릴 수 있습니다.', 'You can now bluff at the table.')}</span></div>` : ''}
-      ${s.called.size < s.file.claims.length ? `<button class="secondary counter-proof" data-action="use-proof" data-proof="${clue.id}">${icon('link')}${l('이 증거로 반박', 'Call out with this')}</button>` : ''}
       ${s.asked.has(clue) ? '' : primary('probe', t(clue.question), 'bubble')}
       <button class="${s.asked.has(clue) ? 'primary' : 'text-btn'}" data-action="close">${icon('book')}${l('감정 계속', 'Continue inspection')}</button>`)
     const ctx = this.modal.querySelector('canvas').getContext('2d')
@@ -371,79 +399,14 @@ export class HUD {
       <p>${t(event.text)}</p>${primary('ultimatum', t(event.action))}`, false)
   }
 
-  evidence(s) {
-    if (!s.proof && !s.found.size && !s.tests.size) return `<small class="bluff">${this.pick('증거 없음 · 반박으로 가격을 깎을 수 있습니다', 'No evidence · Expose a lie to cut the price')}</small>`
-    const proof = s.current.clues.filter(c => s.found.has(c.id)).map(c => c.title)
-    for (const key of s.tests) proof.push(s.file.sites.find(site => site.kind === key).name)
-    if (s.witness) proof.push(incidents[s.current.model].title)
-    return `<ul class="evidence-list">${proof.map(title => `<li>${icon('tick')}${this.translate(title)}</li>`).join('')}</ul>`
-  }
-
-  bargain(s) {
-    const l = this.pick, t = this.translate
-    const q = s.challenge
-    const cap = l('마지막 질문', 'One last question')
-    if (s.answer !== null) {
-      const good = s.answer === q.best
-      this.open('argument', `${this.title(cap, good ? l('증언 확보', 'On record') + '  +' + money(ARGUMENT_FEE)
-        : l('빈틈을 내줬다', 'They called my bluff'))}
-        <p>${t(q.reason)}</p>
-        <blockquote><b>${t(s.current.name)}</b>${t(good ? q.concession : q.deflect)}</blockquote>
-        ${primary('proceed', l('거래 조건 보기', 'Weigh the deal'))}`, false)
-      return
-    }
-    this.open('bargain', `${this.title(cap, t(q.prompt))}
-      <blockquote><b>${t(s.current.name)}</b>${t(q.claim)}</blockquote>
-      ${this.evidence(s)}
-      <div class="options">${q.answers.map((a, i) => `<button class="offer-btn" data-action="argue" data-index="${i}">
-        <em>${String.fromCharCode(65 + i)}</em>${t(a)}${icon('chevron')}</button>`).join('')}</div>
-      <button class="text-btn" data-action="close">${icon('undo')}${l('감정으로 돌아가기', 'Inspect again')}</button>`)
-  }
-
-  offer(s) {
-    const l = this.pick, t = this.translate
-    const c = s.current
-    const options = s.choices.map(opt => {
-      const q = s.quote(opt)
-      const price = q.cost ? money(q.cost) : l('지불 없음', 'No payment')
-      if (opt.id === 'bluff') return `<button class="offer-btn gambit" data-action="bluff">
-        <span>${t(opt.title)}<small>${l('적발 시 평판 −2 · 적대도 +1', 'Risk −2 stars · +1 hostility')}</small></span>
-        <b>${s.bluffChance}% ${l('성공', 'odds')}</b>${icon('chevron')}</button>`
-      const payout = s.index === 2 ? l('빚 정산 후', 'After debt') : l('거래 후', 'New cash')
-      const detail = opt.id === 'contract' ? l('부족한 돈을 대고 날 고용한다', 'He covers the shortfall. I work for him.')
-        : payout + ' ' + money(q.cash - (s.index === 2 ? DEBT : 0))
-      return `<button class="offer-btn" data-action="settle" data-choice="${opt.id}">
-        <span>${t(opt.title)}<small>${detail}</small></span>
-        <b>${opt.id === 'contract' ? l('서명', 'Sign') : price}</b>${icon('chevron')}</button>`
-    }).join('')
-    const advice = s.rushed ? t(deadlines[s.index].text) : !s.proof
-      ? [l('거짓말과 물증을 짝지어야 값을 깎을 수 있다.', 'Match a lie with evidence to negotiate a cut.'),
-        l('반박에 성공해야 신고 포상금과 평판을 얻는다.', 'Expose a lie before reporting her to earn the bounty and a star.'),
-        l('반박에 성공하지 못한 채 비토를 고발하면 낙인이 찍힌다.', 'Accuse Vito without exposing a lie and you’ll be marked.')][s.index] : t(c.advice)
-    const opportunity = !s.authentic && !s.rushed && !s.damage
-      ? l('진품 부위를 확인하면 후려치기가 열립니다.', 'Authenticate a part to unlock a bluff.') : ''
-    this.open('offer', `${this.title(l('감정 결정', 'Make an offer'), t(c.item))}
-      ${this.evidence(s)}<p>${advice}</p>
-      ${totals(s)}
-      <div class="fee-line">${l('수당', 'Fees')} <b>+${money(s.fees)}</b>
-        ${s.damage ? ` · ${l('손상', 'Damage')} −${money(s.damage)}` : ''}
-        · ${l('보스 적대도', 'Hostility')} ${s.hostility}</div>
-      <div class="options">${options}</div>
-      ${opportunity ? `<small class="opportunity">${opportunity}</small>` : ''}
-      ${s.rushed ? '' : `<button class="text-btn" data-action="close">${icon('undo')}${l('다시 살펴보기', 'Inspect again')}</button>`}`, !s.rushed)
-  }
-
-  menu(secret) {
+  menu() {
     const l = this.pick
-    const sections = secret ? [
-      ['eye', l('주인의 눈을 피하세요. 초록색이면 안전합니다. 경고음이 들리면 물건을 놓으세요.', 'Move on green. Release everything before the boss looks back after the warning.')],
-      ['balance', l('오른쪽 접시로 가짜를 끌어 무게를 맞추세요. 60초에 세 거래를 성사시켜야 합니다.', 'Drag junk onto the right pan. Balance three deals in 60 seconds.')],
-      ['stamp', l('수평을 유지하거나 거래를 확정하세요. 붉은 천으로 물건을 덮으면 35G를 더 받아요.', 'Hold level or seal the deal. Lay velvet over a pile for 35G extra.')],
-      ['coins', l('거래 사이에 무료 특전 하나와 상점이 열립니다. G는 이 판에서만 쓸 수 있어요.', 'Choose one free perk, then shop between lots. Spend G during this run only.')],
-      ['undo', l('1~5 선택 · Space 놓기/확정 · Backspace 빼기 · R 되감기 · Esc 취소', '1–5 select · Space drop/seal · Backspace undo · R rewind · Esc cancel')]
-    ] : [
-      ['rotate', l('드래그로 물건을 돌리고, 휠이나 두 손가락으로 확대하세요. 반짝이는 점을 눌러 조사합니다.', 'Drag to rotate, wheel or pinch to zoom. Press glints to inspect.')],
-      ['stamp', l('손님의 말을 누르고 증거를 들이미세요. 30초 이상 남기고 정밀 단서 2개 이상을 16초 간격으로 연이어 찾은 뒤 반박하면 한 번에 $100~200을 받습니다.', 'Tap a claim and pair it with evidence. With 30s left or more, chain two or more precise finds within 16s of each other and call out a lie for $100–200 once per visitor.')],
+    const sections = [
+      ['rotate',l('드래그로 돌리고 휠·두 손가락으로 확대합니다. 표면을 정면으로 맞추고 흠집이나 UV 잉크를 누르세요.', 'Drag to rotate. Scroll or pinch to zoom. Face the marked surface squarely and tap the flaw or UV ink.')],
+      ['book',l('압인 번호는 UV로 확대해 탁본을 뜹니다. 경찰 수배 번호와 세 자리가 모두 일치해야 합니다.', 'Zoom in under UV and rub the paper. All three digits must match the police bulletin.')],
+      ['stamp',l('협상에서만 진술에 증거를 들이미세요. 틀리면 증거를 잃고 평판 −1. 30초 이상 남겨 정밀 단서를 연달아 찾고 반박하면 최대 $200.', 'In negotiation, pair claims with evidence. Mistakes spend proof and one star. Chain precise finds with 30s left and expose a lie for up to $200.')],
+      ['eye',l('장물 매입은 경찰을, 신고와 위험한 질문은 조직을 부릅니다. 자정에 4칸이면 체포되거나 입막음을 당합니다.', 'Buying wanted goods draws police. Reporting or asking too much alerts the mob. Four bars at midnight mean arrest or a hit.')],
+      ['receiver',l('공개하지 않은 수배품 탁본은 보호와 바꿀 수 있습니다. 번호를 지워 빼돌리면 조직이 장부 사본을 쥡니다.', 'Keep a private matching print for witness protection. Fence the goods and the mob keeps a copy.')],
       ['magnet', l('녹에는 자석, 들뜬 도금에는 시약을 쓰세요. 진품에 쓰면 20초와 물건 가치를 잃습니다.', 'Test rust with the magnet and peeling metal with acid. Touch an original and lose 20s plus its value.')],
       ['warning', l('진품도 가짜라 우겨 싸게 살 수 있습니다. 적발 시 평판과 보스와의 관계가 나빠집니다.', 'Call a real piece fake to buy it cheap. Getting caught costs stars and angers the boss.')],
       ['heart', l('감정 60초. 단서 없이도 협상할 수 있습니다. 수첩을 읽거나 협상하는 동안 시간은 멈춥니다.', 'You have 60 seconds. Negotiate with any evidence, even none. Reading and bargaining pause the clock.')],
@@ -458,8 +421,7 @@ export class HUD {
       <div class="instructions">${sections.map(([name, text]) =>
         `<div>${icon(name)}<span>${text}</span></div>`).join('')}</div>
       ${primary('close', opening ? l('돌아가기', 'Back') : l('계속하기', 'Resume'))}
-      ${opening ? '' : `<button class="text-btn" data-action="${secret ? 'leave' : 'confirm-restart'}">${icon('retry')}
-        ${secret ? this.practice ? l('타이틀로', 'Back to title') : l('거래를 끝내고 결산', 'End deal and settle') : l('처음부터 다시하기', 'Restart')}</button>`}`)
+      ${opening ? '' : `<button class="text-btn" data-action="confirm-restart">${icon('retry')}${l('처음부터 다시하기','Restart')}</button>`}`)
   }
 
   confirmRestart() {
@@ -488,12 +450,12 @@ export class HUD {
       <small class="debt">${l('자정 결산', 'Midnight settlement')} · ${money(session.cash + DEBT)} − ${money(DEBT)}</small>
       <dl class="final-stats">${stats.map(([name, label, value]) =>
         `<div><dt>${icon(name)}${label}</dt><dd data-stat="${name}">${value}</dd></div>`).join('')}</dl>
-      <h3>${l('《사기꾼의 저울》에서 계속됩니다.', 'To be continued in Scales of the Swindler…')}</h3>
+      ${exposure(session,l)}
       <div class="ending-actions">
         ${primary('restart', l('다시하기', 'Play again'), 'retry')}
       </div>
       <div class="ending-reels">
-        <button class="text-btn" data-action="replay" data-film="teaser">${icon('play')}${l('저울 예고편','Replay teaser')}</button>
+        <button class="text-btn" data-action="chart">${icon('branch')}${l('나의 분기표','My choices')}</button>
         <button class="text-btn" data-action="replay" data-film="${session.ending}">${icon('play')}${l('결말 다시 보기','Replay ending')}</button>
       </div>
     </div>`

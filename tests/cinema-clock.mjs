@@ -43,7 +43,7 @@ try {
     document.addEventListener('ended', () => { stats.ended++ }, true)
     const hud = { game: document.getElementById('game'), pick: (ko, en) => en }
     const cinema = new Cinema(hud, { muted: true, pause() {} }, () => {}, () => projection)
-    cinema.play('teaser', () => {
+    cinema.play('clean', () => {
       check.disconnect()
       resolve(stats)
     })

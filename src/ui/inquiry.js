@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import { $, money, primary, count } from './markup.js'
-import { DAMAGE_TIME, MISS_COST } from '../game/session.js'
+import { DAMAGE_TIME } from '../game/session.js'
+import { INK } from '../game/ledger.js'
 
 const letter = index => String.fromCharCode(65 + index)
 const toolName = (l, tool) => tool === 'magnet' ? l('자석', 'Magnet') : l('시약', 'Acid')
@@ -46,101 +47,124 @@ export class Inquiry {
   }
 
   statements(s) {
-    const { pick: l, translate: t } = this.hud
-    const rows = s.file.claims.map((claim, index) => {
-      const solved = s.called.has(index)
-      return `<button class="statement" data-action="claim" data-index="${index}" ${solved ? 'disabled' : ''}>
-        <i>“</i><span>${t(claim.words)}</span>${icon(solved ? 'tick' : 'chevron')}</button>`
-    }).join('')
-    const ask = s.asked.has(s.topic) ? '' :
-      `<button class="text-btn ask" data-action="ask">${icon('bubble')}${t(s.topic.question)}</button>`
-    return `<div class="speaker"><h2>${t(s.current.name)}</h2><i></i><span>${l('대사를 눌러 반박', 'Tap to call out')}</span></div>
-      <div class="statements">${rows}</div>${ask}`
+    const { pick:l, translate:t } = this.hud
+    return `<div class="speaker"><h2>${t(s.current.name)}</h2><i></i><span>${t(s.current.role)}</span></div>
+      <div class="statements"><p>“${t(s.current.opening)}”</p>
+        <button class="bulletin" data-action="bulletin">
+          <span>${icon('eye')}${l('경찰 수배','WANTED')}<b>№ ${s.current.warrant.wanted}</b></span>
+          <small>${s.numbered ? l('내 탁본 ','My print ')+'№ '+s.current.warrant.ink : 'UV · '+t(s.current.warrant.place)+' · '+l('확대','Zoom')} ${icon('chevron')}</small>
+        </button>
+        <div class="reader" id="signal" aria-live="polite"></div>
+      </div>`
   }
 
-  // Either starting point works: tap a spoken line to choose evidence,
-  // or take the exhibit from an open notebook page to the witness.
-  open(s, index = -1, id = '') {
-    const { pick: l, translate: t } = this.hud
-    const evidence = s.current.clues.filter(clue => s.found.has(clue.id))
-      .map(clue => ({ id: clue.id, title: t(clue.title), description: t(clue.description) }))
-    for (const tool of s.tests) evidence.push(testProof(s, tool, t, l))
-    this.index = index
-    this.evidence = evidence
-    this.id = id
-    const words = s.file.claims.map((claim, i) =>
-      `<button data-action="choose-claim" data-index="${i}" aria-pressed="${i === index}" ${s.called.has(i) ? 'disabled' : ''}>
-        <i>${s.called.has(i) ? icon('tick') : '“'}</i>${t(claim.words)}</button>`).join('')
-    const rows = evidence.map(entry =>
-      `<button data-action="choose-proof" data-proof="${entry.id}" aria-pressed="${entry.id === id}">
-        ${icon(s.tests.has(entry.id) ? entry.id : 'book')}${entry.title}</button>`).join('')
-    const penalty = l(`실패 −${MISS_COST}초 · 평판 −1`, `Miss −${MISS_COST}s · −1 star`)
+  report(s,tool) {
+    if (!s.tests.has(tool)) return
+    const {pick:l,translate:t} = this.hud
+    const row = testProof(s,tool,t,l)
+    this.hud.open('test-report',this.hud.title(l('검사 결과','Test report'), row.title)+
+      `<p>${row.description}</p>`+primary('close',l('감정 계속','Continue inspection')))
+  }
+
+  // All proof slots exist only at the bargaining table. Unfound ones
+  // have neither the clue id nor its title/description in the DOM.
+  open(s) {
+    if (s.phase!=='bargain') return
+    const { pick:l, translate:t } = this.hud
+    const slots = [...s.current.clues.map(c=>s.found.has(c.id)
+      ? {id:c.id,title:t(c.title),description:t(c.description)} : null),
+      ...['magnet','acid'].map(tool=>s.tests.has(tool) ? testProof(s,tool,t,l) : null)]
+    this.evidence = slots.filter(entry=>entry && !s.used.has(entry.id) && s.canArgue)
+    this.id = ''
+    this.index = -1
+    const claims = s.claims.map((claim,i)=>{
+      const open = s.canPress(i), done = s.called.has(i)
+      const risk = i===s.current.warrant.sensitive && !s.told
+      return `<button data-action="choose-claim" data-index="${i}" aria-pressed="false" ${open ? '' : 'disabled'}
+        class="${done ? 'refuted' : ''}"><i>${!open ? icon(done?'tick':'lock') : done ? '+' : '“'}</i>
+        <span>${t(claim.words)}${risk && open ? `<small>${l('금고 진술 · 조직 +1','Vault testimony · Mob +1')}</small>` : ''}</span></button>`
+    }).join('')
+    const rows = slots.slice().sort((a,b)=>Number(!!b)-Number(!!a)).map((entry,i)=>{
+      if (!entry) return `<button class="unfound" disabled>${icon('lock')}${l('미확보','Missing')} ${count(i+1)}</button>`
+      const used = s.used.has(entry.id)
+      return `<button data-action="choose-proof" data-proof="${entry.id}" aria-pressed="false"
+        ${used || !s.canArgue ? 'disabled' : ''}>
+        ${icon(used ? 'tick' : s.tests.has(entry.id) ? entry.id : 'book')}${entry.title}</button>`
+    }).join('')
     this.hud.open('pairing', `
       <header class="challenge-head">
-        <h2 id="modal-title">${l('말과 증거', 'Call out a lie')}</h2>
-        <span>${icon('time')}${l('시간 정지', 'Paused')} · ${Math.ceil(s.patience)}${l('초','s')}</span>
+        <h2 id="modal-title">${l('거래 협상','Negotiation')}</h2>
+        <span>${icon('book')}${l('미사용','Unused')} ${this.evidence.length}</span>
+        ${s.canResume ? `<button class="text-btn" data-action="inspect-again">${icon('undo')}${l('다시 감정','Inspect again')}</button>`:''}
       </header>
       <section class="testimony">
-        <div class="speaker"><h2>${t(s.current.name)}</h2><i></i><span>${l('반박할 말', 'Choose a claim')}</span></div>
-        <div class="pair-options quotes">${words}</div>
+        <div class="speaker"><h2>${t(s.current.name)}</h2><i></i><span>${l('진술','Claims')}</span></div>
+        <div class="pair-options quotes">${claims}</div>
       </section>
       <div class="examine" aria-hidden="true"><i hidden></i></div>
       <aside class="docket paper">
         <div class="sale-line"><h3>${t(s.current.item)}</h3>
           <span>${l('요구가','Ask')} <b>${money(s.price)}</b></span></div>
-        ${rows ? `<div class="link-line">${icon('link')}<span>${l('반박할 증거', 'Choose evidence')}</span><b>${count(evidence.length)}</b></div>
-        <div class="exhibits" data-many="${evidence.length > 2}">
-          <button class="proof-step" data-action="proof-step" data-step="-1" aria-label="${l('이전 증거', 'Previous evidence')}">${icon('chevron')}</button>
+        <div class="link-line">${icon('link')}<span>${l('감정 기록','Evidence')}</span><b>${count(s.evidence.length)}</b></div>
+        <div class="exhibits" data-many="true">
+          <button class="proof-step" data-action="proof-step" data-step="-1" aria-label="${l('이전 증거','Previous evidence')}">${icon('chevron')}</button>
           <div class="pair-options proofs">${rows}</div>
-          <button class="proof-step" data-action="proof-step" data-step="1" aria-label="${l('다음 증거', 'Next evidence')}">${icon('chevron')}</button>
-        </div>` : ''}
+          <button class="proof-step" data-action="proof-step" data-step="1" aria-label="${l('다음 증거','Next evidence')}">${icon('chevron')}</button>
+        </div>
         <p id="comparison" aria-live="polite"></p>
-        ${rows ? `<button class="primary" data-action="call-out">${icon('stamp')}${l('들이밀기', 'Call out')}</button>
-          <small class="risk">${s.comboReward ? `<b>${l('콤보', 'Combo')} +${money(s.comboReward)}</b> · ` : ''}${penalty}</small>` :
-          primary('close', l('증거 찾기', 'Find evidence'), 'zoom')}
-      </aside>`)
+        <small class="risk" id="stakes"></small>
+        <div class="table-actions">
+          <button class="secondary" data-action="call-out">${icon('stamp')}${l('반박','Call out')}</button>
+          ${primary('proceed',l('거래 결정','Make a deal'))}
+        </div>
+      </aside>`,false)
     this.stage = this.hud.modal.querySelector('.examine')
-    this.select(s, index, id)
+    this.select(s,-1,'')
   }
 
-  select(s, index = this.index, id = this.id) {
-    const { pick: l, modal } = this.hud
+  select(s,index=this.index,id=this.id) {
+    const {pick:l,modal} = this.hud
+    if (s.phase!=='bargain' || index!==-1 && !s.canPress(index)) return
+    const proof = this.evidence.find(row=>row.id===id)
+    if (id && !proof) return
     this.index = index
     this.id = id
-    const proof = this.evidence.find(row => row.id === id)
-    // Only recorded evidence may be previewed. Camera framing uses the empty
-    // space between the testimony and the ledger, even in rotated fullscreen.
-    const clue = s.current.clues.find(c => c.id === proof?.id)
-    const tool = s.tests.has(proof?.id) ? id : null
+    const clue = s.current.clues.find(c=>c.id===proof?.id)
+    const tool = s.tests.has(proof?.id) ? id:null
     this.preview = {
-      clue, pose: s.current.pose,
-      test: tool && { tool, index: s.file.sites.findIndex(site => site.kind === tool), result: { hit: true }, progress: .41 }
+      clue, pose:s.current.pose,
+      test:tool && {tool,index:s.file.sites.findIndex(site=>site.kind===tool),result:{hit:true},progress:.41}
     }
-    this.stage.dataset.light = clue?.uv ? 'uv' : 'lamp'
+    this.stage.dataset.light = clue?.uv ? 'uv':'lamp'
     this.stage.firstElementChild.hidden = true
-    for (const b of modal.querySelectorAll('[data-action=choose-claim]')) {
-      b.setAttribute('aria-pressed', String(Number(b.dataset.index) === index))
-    }
-    for (const b of modal.querySelectorAll('[data-proof]')) b.setAttribute('aria-pressed', String(b.dataset.proof === id))
-    const position = modal.querySelector('.link-line b')
-    if (position) {
-      const chosen = this.evidence.indexOf(proof)
-      position.textContent = (chosen >= 0 ? count(chosen + 1) + ' / ' : '') + count(this.evidence.length)
-    }
+    for (const b of modal.querySelectorAll('[data-action=choose-claim]')) b.setAttribute('aria-pressed',String(+b.dataset.index===index))
+    for (const b of modal.querySelectorAll('[data-proof]')) b.setAttribute('aria-pressed',String(b.dataset.proof===id))
     const confirm = modal.querySelector('[data-action=call-out]')
-    if (confirm) confirm.disabled = !proof || !s.file.claims[index] || s.called.has(index)
-    $('comparison').textContent = !this.evidence.length
-      ? l('아직 증거가 없습니다. 물건을 돌려 빛나는 곳을 찾거나 자석과 시약을 써 보세요.', 'No evidence yet. Turn the item to find a glint or try the magnet or acid.')
-      : index < 0 ? l('이 증거로 반박할 말을 고르세요.', 'Choose the claim this evidence contradicts.')
-        : proof?.description || l('손님의 말과 맞지 않는 증거를 고르세요.', 'Which piece of evidence contradicts that claim?')
+    confirm.disabled = !proof || index<0
+    confirm.textContent = s.called.has(index) ? l('추가 증거','Reinforce') : l('반박','Call out')
+    $('comparison').textContent = !s.evidence.length
+      ? l('확보한 증거가 없습니다. 감정을 계속하거나 지금 거래하세요.', 'No evidence. Resume inspection or deal with what you know.')
+      : !s.canArgue ? l('손님이 입을 닫았다. 이제 거래를 결정할 때다.', 'No more talk. Time to make a deal.')
+      : proof?.description || (index<0 ? l('진술과 모순되는 증거를 하나씩 고르세요. 자물쇠는 물증이 없다는 뜻입니다.', 'Match a statement to a contradiction. Locks mean you lack proof.')
+        : l('어떤 증거가 이 말을 뒤집을까?', 'Which finding contradicts that claim?'))
+    $('stakes').textContent = !s.canArgue ? '' : id===INK || index===3
+      ? l('탁본을 쓰면 은폐·증인 보호 불가', 'Using the print rules out fencing and protection.')
+      : (s.comboReward ? '+'+money(s.comboReward)+' · ' : '')+l(`오답 시 증거 소진 · 평판 −1 (${2-s.misses}회 남음)`,
+        `Miss costs proof & 1 star · ${2-s.misses} strikes left`)
   }
 
-  step(s, direction) {
-    if (this.evidence.length < 2) return
-    const index = this.evidence.findIndex(row => row.id === this.id)
-    const start = index < 0 && direction < 0 ? 0 : index
-    const next = (start + direction + this.evidence.length) % this.evidence.length
-    this.select(s, this.index, this.evidence[next].id)
+  step(s,direction) {
+    const row = this.hud.modal.querySelector('.proofs')
+    if (row.scrollWidth>row.clientWidth+1) {
+      const end = row.scrollWidth-row.clientWidth
+      row.scrollLeft = direction>0 && row.scrollLeft>=end-1 ? 0 :
+        direction<0 && row.scrollLeft<=1 ? end : row.scrollLeft+direction*row.clientWidth
+      return
+    }
+    const n = this.evidence.length
+    if (!n) return
+    const at = this.evidence.findIndex(row=>row.id===this.id)
+    this.select(s,this.index,this.evidence[(Math.max(at,direction>0 ? -1 : 0)+direction+n)%n].id)
   }
 
   fit() {
@@ -177,7 +201,7 @@ export class Inquiry {
     return [...s.tests].map(tool => {
       const row = testProof(s, tool, t, l)
       return `<button class="text-btn test-report" aria-label="${row.title}" title="${row.title}"
-        data-action="use-proof" data-proof="${tool}">${icon(tool)}${icon('tick')}</button>`
+        data-action="test-report" data-tool="${tool}">${icon(tool)}${icon('tick')}</button>`
     }).join('')
   }
 
@@ -233,10 +257,9 @@ export class Inquiry {
     const { hit, damaged, tool } = result
     if (hit) {
       const report = testProof(s, tool, t, l)
-      this.hud.notify(report.title, l('수첩에 기록했습니다. 손님의 말을 눌러 반박하세요.',
-        'Recorded. Tap their claim to call it out.'), tool)
+      this.hud.notify(report.title, l('감정 수첩에 기록했습니다.', 'Recorded in your notebook.'), tool)
     } else if (damaged) {
-      this.hud.notify(t(s.voice.damage), l('잔존 가치 ', 'Value left ') + money(s.value), 'warning')
+      this.hud.notify(t(s.voice.damage), l('잔존 가치 ', 'Value left ') + money(s.value - s.damage), 'warning')
     } else {
       this.hud.notify(l('반응 없음', 'No reaction'), l('다른 도구를 써 보세요.', 'Try the other tool.'), tool)
     }
@@ -255,14 +278,14 @@ export class Inquiry {
       <blockquote><b>${l('나', 'Me')}</b>“${t(s.file.original.bluff)}”</blockquote>
       <div class="odds"><strong>${s.bluffChance}%</strong><span>${l('성공 확률', 'Chance of success')}</span></div>
       <div class="meter"><i style="transform:scaleX(${s.bluffChance / 100})"></i></div>
-      <div class="quote"><span>${l('진품 부품 매각가', 'Genuine part resale')}</span><b>${money(choice.income)}</b></div>
+      <div class="quote"><span>${l('진품 부품 매각가', 'Genuine part resale')}</span><b>${money(s.value)}</b></div>
       <div class="quote"><span>${l('확보한 수당', 'Fees already earned')}</span><b>+${money(s.fees)}</b></div>
       <div class="quote"><span>${l('성공 시 순수익', 'Profit if it works')}</span><b>${net(false)}</b></div>
       <div class="quote"><span>${l('적발 시 잔여 수당', 'Fees kept if caught')}</span><b>${net(true)}</b></div>
-      <small class="risk">${l('들키면 평판 −2 · 보스 적대도 +1', 'If caught · −2 stars · +1 hostility')}</small>
+      <small class="risk">${l('적발 시 평판 −2 · 조직 +2 / 성공해도 수배품이면 경찰 +3', 'Caught · −2 stars, Mob +2. Bought a match · Police +3.')}</small>
       <p>${l('평판과 반박, 증언은 유리하게 작용합니다. 반박 실수와 보스의 의심은 불리합니다.',
         'Reputation, witnesses and exposed lies help. Bad matches and a hostile boss hurt your odds.')}</p>
-      <button class="primary" data-action="settle" data-choice="bluff">${l('후려치기', 'Risk it')} · ${money(choice.cost)} ${icon('stamp')}</button>
+      <button class="primary" data-action="settle" data-choice="bluff">${l('후려치기', 'Risk it')} · ${money(s.terms.low)} ${icon('stamp')}</button>
       <button class="text-btn" data-action="back-offer">${l('거래 조건으로', 'Back to offers')}</button>`)
   }
 }

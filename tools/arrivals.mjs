@@ -11,7 +11,7 @@ const folder = process.env.CAPTURE || 'src/arrivals'
 try {
   const {outputFiles} = await bundle({
     stdin: { resolveDir:process.cwd(), contents:`
-      import { Counter } from './src/scene/room.js'
+      import { Counter } from './tools/review-counter.js'
       import { Balance } from './src/game/balance.js'
       const stage = new Counter(scene, room, undefined, venue)
       // Capture the actual WebGL paints in a single turn, before the

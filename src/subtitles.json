@@ -14,9 +14,13 @@
     { "in": 2.7, "out": 4.8, "ko": "남은 거 챙겨서 나가.", "en": "Take what's left and get out." },
     { "in": 9.2, "out": 14.4, "ko": "가게 열쇠를 내놓고도 놓아주지 않는다.", "en": "Handing over the keys doesn't buy my freedom." }
   ],
-  "teaser": [
-    { "in": 0.9, "out": 4.6, "ko": "저울은 거짓말을 하지 않는다.", "en": "The scale never lies." },
-    { "in": 5.3, "out": 8.4, "ko": "올리는 손만 거짓말을 한다.", "en": "Only the hand that loads it lies." },
-    { "in": 9.8, "out": 14.6, "ko": "《사기꾼의 저울》. 곧 Steam에서.", "en": "Scales of the Swindler. Coming to Steam." }
+  "arrested": [
+    { "in": 0.5, "out": 3.0, "ko": "항만 경찰이다. 셔터 올려.", "en": "Harbor police. Roll it up." },
+    { "in": 3.4, "out": 6.5, "ko": "장부에 손대지 마. 사본은 이미 있어.", "en": "Hands off the ledger. We already have a copy." }
+  ],
+  "silenced": [
+    { "in": 0.45, "out": 2.9, "ko": "입이 무거운 친구가 필요했는데.", "en": "I needed someone who could keep a secret." },
+    { "in": 3.25, "out": 5.6, "ko": "자넨 너무 많이 알아.", "en": "You know too much." },
+    { "in": 6.5, "out": 7.9, "ko": "［ 총성 한 발 ］", "en": "[ A single shot ]" }
   ]
 }

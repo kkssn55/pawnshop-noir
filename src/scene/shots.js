@@ -4,11 +4,10 @@ import { externalScale } from './scale.js'
 import { dressOwner } from './wardrobe.js'
 import dialogue from '../subtitles.json'
 import { payment, latchKey } from './props.js'
-import { consignment, reveal } from './consignment.js'
 import { vertexFill } from './fill.js'
 import { dressContract } from './still-life.js'
 import { chaseBalance } from './goldsmith.js'
-import { offerLens, dolly } from './contract.js'
+import { offerLens } from './contract.js'
 import { motionDetail } from './motion.js'
 import { preparedModel } from './models.js'
 
@@ -28,8 +27,7 @@ function inflection(t, cues) {
   return stress*(.015+.019*Math.sin(age*6.07+.39)+.007*Math.sin(age*12.18))
 }
 
-// New bones, shared geometry and textures. The scale can be moving while
-// the next playable scene still owns the original skeleton at its rest pose.
+// Animate the shot on its own skeleton while sharing the uploaded buffers.
 function double(source) {
   const model = clone(source)
   model.traverse(n => {
@@ -63,7 +61,10 @@ const requiredFor = {
   clean:['ledger','ashtray_cigar','hand_closeup','key_board'],
   hook:['ledger','coat_rack'],
   marked:['neon_sign','floor'],
-  teaser:['neon_sign']
+  luca:['door','telephone'], mara:['neon_sign','ledger'],
+  phone:['telephone','ledger'],
+  silenced:['ledger','desk_lamp'], duel:['ledger','telephone'],
+  arrested:['telephone','ledger']
 }
 
 // Only the appropriate two or three actors are borrowed. No GLB requests
@@ -71,23 +72,18 @@ const requiredFor = {
 export async function cast(counter, id) {
   const set = counter.venue?.set
   if (!set?.available || !requiredFor[id]?.every(key => set.library[key])) return null
-  await set.prepareSalon()
-  if (id === 'teaser') {
-    // The ledger can replay the handoff after the scale has been unpacked.
-    // Borrow only the matching Tripo models, never the fallback or a stack
-    // of goods left on the pan by the player's last deal.
-    if (counter.scale) {
-      const boss = counter.performer, jewel = counter.goods?.fake_gem, scale = counter.scale.root
-      return boss?.name === 'boss' && jewel?.name === 'fake_gem' && scale?.name === 'scale'
-        ? { scale, jewel, boss } : null
-    }
-    const [scale, jewel, boss] = await Promise.all(['scale','fake_gem','boss'].map(preparedModel))
-    dressOwner(boss,set.library.coat_rack)
-    return scale && jewel && boss ? { scale, jewel, boss } : null
+  if (id==='luca' || id==='mara') {
+    return counter.performer?.name===id ? {caller:counter.performer} : null
   }
-  const vito = counter.enforcer, boss = counter.performer
-  const scale = counter.scale?.root
-  if (id === 'clean') return {}
+  if (id==='marked' || id==='hook') await set.prepareSalon()
+  if (['clean','arrested','phone'].includes(id)) return {}
+  // The final visitor remains at the desk. Never borrow the room's cached
+  // portrait as a cast member. Missing actors leave the fallback intact.
+  const vito = counter.enforcer || (counter.performer?.name==='vito' ? counter.performer : null)
+  if (id==='silenced' || id==='duel') return vito ? {vito} : null
+  const boss = counter.performer?.name==='boss' ? counter.performer : id==='marked' && await preparedModel('boss')
+  if (boss) dressOwner(boss,set.library.coat_rack)
+  const scale = id==='hook' && await preparedModel('scale')
   if (id === 'hook') return vito && scale?.name === 'scale' ? { vito, scale } : null
   return vito && boss ? { vito, boss } : null
 }
@@ -100,12 +96,9 @@ export class Reels {
     this.set = set
     this.id = id
     this.materials = []
-    this.gems = []
-    this.tokens = []
     set.reset()
     set.nodes.slip.value = set.receipts[Number(id === 'clean')]
     for (const [name, model] of Object.entries(cast)) {
-      if (name === 'jewel') continue
       const copy = this[name] = double(model)
       set.props.add(copy)
     }
@@ -126,8 +119,6 @@ export class Reels {
     }
     if (this.scale) {
       const model = this.scale.children[0]
-      // The playable version may already have a consignment on the plates.
-      for (const socket of ['CargoAnchor','WeightAnchor']) model.getObjectByName(socket)?.clear()
       model.traverse(n => {
         if (!n.isMesh) return
         n.material = n.material.clone()
@@ -137,8 +128,7 @@ export class Reels {
         this.materials.push(n.material)
       })
       this.balance = externalScale(model,true)
-      this.gilt=chaseBalance(model,false,set.library.balance_scale,id==='teaser')
-      if (cast.jewel) this.pour=consignment(this,cast.jewel,set.library.loupe_tools)
+      this.gilt=chaseBalance(model,false,set.library.balance_scale)
     }
     if (economy) {
       this.reduceDetail()
@@ -177,7 +167,7 @@ export class Reels {
     this.set.lighting()
     const t = Math.min(15,Math.max(0,time))
     const freeze = {
-      teaser: t < 4.8 ? 3.2 : t < 9.4 ? 8.47 : 13.26,
+      luca: 7.6, mara: 5.8, duel:4.63, phone: 2.4, arrested: t<3.1 ? 1.8 : 5.6, silenced:t<3 ? 1.8 : 4.6,
       clean: t < 4.8 ? 1.24 : t < 9.66 ? 6.9 : 13.03,
       hook: t < 4.74 ? 2.4 : t < 8.05 ? 6.7 : 11.8,
       marked: t < 5.14 ? 2.01 : 10.12
@@ -205,52 +195,131 @@ export class Reels {
     this.set.expose(options)
   }
 
-  // The beam drops and takes a handful of jewels. Their downward arcs
-  // are in pan space so none slide away when the balance settles.
-  teaser(t) {
-    const s = this.set
-    const { ledger, loupe_tools, telephone, ashtray_cigar, uv_lamp } = s.nodes
-    ledger.visible = loupe_tools.visible = telephone.visible = ashtray_cigar.visible = uv_lamp.visible = false
-    s.nodes.neon_sign.visible=false
-    s.nodes.armchair.visible=false
-    s.nodes.lettering.value=4
-    // Lay the scanned runner across the counter with fringe on both sides.
-    const cloth = s.nodes.rug
-    cloth.scale.set(1.68,1.66,.297)
-    cloth.position.set(.851,.014,-.101)
-    cloth.rotation.set(-Math.PI/2,0,Math.PI/2+.027)
-    s.nodes.window_rain.position.set(.951,-1.608,-2.676)
-    s.nodes.window_rain.scale.set(5.813,4.826,2.6)
-    s.nodes.window_rain.rotation.y=-.267
-    s.nodes.desk_lamp.visible=false
-    lower(s.nodes.ceiling_lamp,-.251,1.103,-1.136,.416,.17)
-    s.nodes.ceiling_lamp.rotation.set(-.587,.031,-.388)
-    s.pool.position.set(-.463,1.32,.008)
-    s.pool.intensity = 2.723
-    s.key.position.set(.326,.587,-.473)
-    s.key.intensity = 2.077
-    s.top.intensity = 7.3
-    s.rim.intensity = .793
-    s.red.intensity = 1.78
-    s.wash.intensity = .16
-    s.scene.environmentIntensity = .38
-    lower(this.boss,-1.24-1.937*ramp(t,.159,2.15),-.146,-1.897,.291,.54)
-    look(this.boss,-.36+.23*ramp(t,10.,13.),.24-.26*ramp(t,10.,13.),.026)
-    const settle = Math.max(0,t-1.63)
-    const landing = Math.max(0,1-t/1.63)**1.38 * .94 +
-      Math.abs(Math.sin(settle*14)) * Math.exp(-settle*7)*.075
-    lower(this.scale,0,.566+landing,-.093,.379,.12*(1-ramp(t,0,1.72)))
-    const angle=this.pour(t)+.019+.067*Math.sin(settle*7.5)*Math.exp(-settle*1.21)
-    this.balance.update({angle})
-    s.foot.value.set(0,-.093,.334*Math.max(0,1-landing*6))
-    const [,x,y,z,u,v,fov]=dolly(t,reveal)
-    const focus=s.aim([x,y,z],[u,v,-.093],fov,aspect)
-    const bulb=s.nodes.ceiling_lamp.localToWorld(new T.Vector3(0,.061,0))
-    const close=ramp(t,3.12,7.42)
-    return { focus:focus-mix(.017,.052,close), iris:.029, dust:.217, warmth:.148, lift:1.011,
-      diffusion:.53,neon:null,
-      table:new T.Vector4(mix(1.074,.521,close),mix(.009,.016,close),mix(.401,.661,close),.93),
-      practical:[bulb,2.37] }
+  // A witness turns towards the knock. The close reverse angle on Mara
+  // follows her gaze towards the stairs. Keep each painted face rigid.
+  luca(t) { return this.witness(t,false) }
+  mara(t) { return this.witness(t,true) }
+  witness(t,mara) {
+    const s=this.set,n=s.nodes
+    n.uv_lamp.visible=n.loupe_tools.visible=n.cat_bed.visible=false
+    n.armchair.visible=n.coat_rack.visible=n.cash_register.visible=false
+    lower(n.desk_lamp,mara?-1.02:1.06,.002,-.41,.867,mara?.86:-.78)
+    lower(n.ledger,.28,.008,.32,.94,.161)
+    lower(n.telephone,-1.45,.008,-.32,.78,.84)
+    n.neon_sign.position.x=mara ? .09 : -1.45
+    const pull=ramp(t,0,7.83)
+    const watch=ramp(t,1.02,1.79)-ramp(t,2.66,3.39)
+    const beat=this.beat || 0
+    const lean=ramp(t,6.35,7.71)-ramp(t,9.52,12.8)+(.76*beat)
+    const glance=(this.betrayed ? -.46:.27)*beat
+    const shift=.017*Math.sin(t*1.34)
+    lower(this.caller,-.243,-.031+shift*.29,-1.34+.071*lean,mara?.346:.327,mara?.24:-.159)
+    look(this.caller,(mara?-.163:.22)+shift+(mara?-.56:.62)*watch+glance,
+      (mara?.042:.065)+.041*lean+.03*Math.sin(t*3.13),.013+.078*lean)
+    s.key.position.set(mara?-.89:.59,.993,-.183)
+    s.key.intensity=mara ? 2.61 : 1.94
+    s.pool.position.set(mara?.568:-.88,1.053,.037)
+    s.pool.color.set(0xbfdfff)
+    s.red.position.set(-1.12,.91,-2.54)
+    s.red.intensity=3.59
+    s.rim.intensity=5.78
+    s.rim.color.set(0xa4eeff)
+    s.pool.intensity=mara ? 1.61 : 1.27
+    s.top.intensity=5.15
+    const orbit=mara?.66:-.64
+    const eye=[orbit-.16*pull,.811+.125*pull,2.56-.48*pull]
+    const target=[.176,(mara?.579:.69)-.021*pull,-1.316]
+    const focus=s.aim(eye,target,30.26-2.19*pull,aspect,mara?.027:-.031)
+    return {focus:focus-.258,iris:.018,dust:.61,lift:1.22,warmth:mara?-.19:.006}
+  }
+
+  // Vito leans across the line of sight between the ledger and the
+  // receiver. The camera returns to that receiver after the decision.
+  duel(t) {
+    const s=this.set,n=s.nodes
+    n.armchair.visible=n.uv_lamp.visible=n.loupe_tools.visible=n.cat_bed.visible=false
+    n.coat_rack.visible=n.cash_register.visible=n.ashtray_cigar.visible=false
+    lower(n.ledger,.071,.002,.014,.95,-.31)
+    lower(n.desk_lamp,-1.289,0,-.48,.966,.69)
+    lower(n.telephone,.586,.006,-.29,.666,-.42)
+    n.neon_sign.position.x=-1.31
+    const lean=ramp(t,1.7,4.99)-.51*ramp(t,6.21,8.17)
+    const glance=ramp(t,.3,1.53)-ramp(t,1.92,2.91)
+    const beat=this.beat||0
+    lower(this.vito,-.292,.118,-1.366+.13*lean,.311,.078)
+    look(this.vito,-.156+.48*glance+(this.betrayed?-.19:.42)*beat,
+      .058+.109*glance+.062*lean-.11*beat+.012*Math.sin(t*4.17),.07*lean,.42*glance)
+    s.key.position.set(-.791,.97,-.37)
+    s.key.intensity=1.54
+    s.pool.position.set(.56,.963,-.28)
+    s.pool.color.set(0xadcefa)
+    s.pool.intensity=1.42
+    s.red.position.set(-1.33,1.18,-2.76)
+    s.red.intensity=5.07+beat*1.74
+    s.rim.color.set(0xa2e9ff)
+    s.rim.intensity=5.427
+    s.top.intensity=2.46
+    const press=ramp(t,.33,8.41)
+    const focus=s.aim([.846-.86*press,.703+.12*press,2.522-.49*press],
+      [.125,.607+.071*press,-1.165],30.68-2.79*press,aspect,-.033)
+    return {focus:focus-.076,iris:.016,dust:.48,lift:1.18,warmth:-.061}
+  }
+
+  // All the new shots are physical camera moves in the same set. The
+  // telephone and the ledger stay in place through the decision and raid.
+  phone(t, raid=false) {
+    const s=this.set,n=s.nodes
+    n.uv_lamp.visible=n.loupe_tools.visible=n.cat_bed.visible=false
+    n.armchair.visible=n.ashtray_cigar.visible=n.cash_register.visible=false
+    lower(n.desk_lamp,-1.18,0,-.32,.93,.77)
+    lower(n.ledger,.64,.002,.28,1.16,-.32)
+    const tremor=raid ? 0 : Math.sin(t*54)*.004*(1-ramp(t,0,3))
+    lower(n.telephone,-.26+tremor,.009,.26,.94,.26)
+    s.key.position.set(-1.14,.72,-.29)
+    s.key.color.set(0xffbc68)
+    s.key.intensity=1.55
+    s.pool.intensity=1.62
+    s.rim.intensity=4.35
+    const red = .5+.5*Math.sin(5.67*t)
+    if (raid) {
+      s.red.position.set(-1.1,.63,-2.49)
+      s.red.color.set(0xff0831)
+      s.red.intensity=1+red*8
+      s.rim.color.set(0x1f6fff)
+      s.rim.intensity=3+15*(1-red)
+      s.hinge.rotation.y=1.13*ramp(t,.7,2.86)
+      s.top.intensity=.36
+    }
+    const sweep=ramp(t,-1.5,8)
+    const cut = raid && t<3.1
+    const focus=cut ? s.aim([.36,.77,1.72],[1.28,.31,-3.29],28.6,aspect,-.036)
+      : s.aim([.36-.46*sweep,.73+.47*sweep,1.97-.41*sweep],[-.08+(raid?.41:.14)*sweep,.28,.13],34.6,aspect,raid ? -.13:-.028)
+    return {focus:focus-.08,iris:.017,dust:.43,lift:1.12,warmth:raid ? -.39:.073}
+  }
+
+  arrested(t) { return this.phone(t,true) }
+
+  silenced(t) {
+    const s=this.set,n=s.nodes
+    n.armchair.visible=n.uv_lamp.visible=n.loupe_tools.visible=n.cat_bed.visible=false
+    n.coat_rack.visible=n.cash_register.visible=n.telephone.visible=false
+    lower(n.ledger,.08,.001,.41,.91,-.183)
+    lower(n.desk_lamp,-.977,.003,-.293,.915,.62)
+    const lean=ramp(t,2.73,5.67)
+    lower(this.vito,.071,.191,-1.308+.157*lean,.328,-.108-.025*lean)
+    look(this.vito,-.054,.045+.072*lean+inflection(t,dialogue.silenced),.059*lean)
+    s.key.position.set(-.824,.734,-.22)
+    s.key.intensity=1.25
+    s.red.position.set(-1.56,1.24,-2.47)
+    s.red.intensity=5.6
+    s.top.intensity=1.81
+    s.rim.intensity=5.43
+    s.rim.color.set(0xa2e8ff)
+    s.pool.intensity=.95
+    const near=t>3.05, sweep=ramp(t,0,6.22)
+    const focus=s.aim(near ? [-.12,.816,1.41-.44*sweep] : [-.586+.42*sweep,.91,3.46-.51*sweep],
+      [.052,near ? .796:.649,-1.28+.17*lean],near ? 21.4:25.8,aspect,-.027)
+    return {focus:focus-.133,iris:.016,dust:.4,lift:1.02,warmth:-.153}
   }
 
   // A single retreat from the receipt to the door. Keep the paper,

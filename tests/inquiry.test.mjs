@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { probeLabels } from '../src/ui/inquiry.js'
 import { pools } from '../src/game/catalog.js'
 import { reactions, testimony } from '../src/game/testimony.js'
-import { DEBT, Session } from '../src/game/session.js'
+import { Session } from '../src/game/session.js'
 
 test('physical labels separate colliding targets and preserve the exact contact points', () => {
   for (const [w, h, floor] of [[390, 844, 528], [652, 394, 315], [320, 568, 344]]) {
@@ -68,54 +68,16 @@ test('a genuine test can expire the clock, but the reimbursement still applies o
   assert.equal(s.history.length, 1)
 })
 
-test('a single detected lowball still binds a solvent player to the boss', () => {
-  const s = new Session(undefined, () => .99)
-  for (const choice of ['bluff', 'refuse', 'confront']) {
-    s.start()
-    s.approach(0)
-    s.present()
-    s.arrive()
-    for (const c of s.current.clues) s.discover(c.id, true, 1, 1.35)
-    const index = s.file.claims.findIndex(q => q.accepts.some(k => s.found.has(k)))
-    s.callOut(index, s.file.claims[index].accepts.find(k => s.found.has(k)))
-    s.offer()
-    s.argue(s.challenge.best)
-    s.proceed()
-    assert.ok(s.settle(choice))
-    s.next()
-  }
-  assert.equal(s.detections, 1)
-  assert.equal(s.hostility, 1)
-  assert.ok(s.cash > 0)
-  assert.ok(s.history.at(-1).cash > DEBT)
-  assert.ok(s.secret())
-  assert.ok(s.leaveSecret('won'))
-  assert.equal(s.ending, 'hook')
-})
 
-test('every relic and deal gives Vito a spoken handoff to the brass scale', () => {
-  for (const relic of pools[2]) {
-    for (const id of ['blind', 'confront', 'contract', 'bluff']) {
-      const s = new Session([pools[0][0], pools[1][0], relic], () => .1)
-      for (const option of ['buy', 'refuse', id]) {
-        s.start()
-        s.approach(0)
-        s.present()
-        s.arrive()
-        assert.ok(s.discover(s.file.original.id, true, 1, 1.3))
-        s.offer()
-        s.argue(0)
-        s.proceed()
-        assert.ok(s.settle(option))
-        s.farewell()
-        if (s.current === relic) {
-          assert.match(s.line.ko, /저울/)
-          assert.match(s.line.en, /scale/)
-        }
-        s.next()
-      }
-      assert.equal(s.phase, 'handoff')
-      assert.ok(s.secret())
+test('every trace and chemical test can support at least one genuine argument',()=>{
+  for (const c of pools.flat()) {
+    const s=new Session([c])
+    for (const id of [...s.current.clues.map(a=>a.id),'magnet','acid']) {
+      assert.ok(s.claims.some(q=>q.accepts.includes(id)),c.model+' / '+id)
+    }
+    for (const claim of s.claims) for (const lang of ['en','ko']) {
+      assert.ok(claim.reply[lang])
+      assert.ok(claim.words[lang])
     }
   }
 })

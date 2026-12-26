@@ -65,8 +65,8 @@ export const signet = {
   ],
   parting: l('반지 두 개 얘긴 어떻게 할까?', 'What becomes of that second ring?'),
   farewell: {
-    confront: l('두 개를 구별했다고? 주인장, 황동 저울 꺼내 봐. 무게도 맞히는지 보자고.', 'You can tell two seals apart? Bring out the brass scale, boss. Let’s see if you can match their weight.'),
-    blind: l('사본 값은 받았네. 원본까지 원하나? 주인장, 서랍에서 저울 좀 꺼내 줘.', 'That paid for the copy. Want the original? Boss, get the scale out of the drawer.')
+    confront: l('내 인장 맞아. 그런데 그걸 고쳐 준 사람이 누군지도 물어볼걸.', 'My seal, yes. They’ll ask who repaired it, too.'),
+    blind: l('반지는 두 개야. 둘 다 네 장부에 찍혀 있지.', 'Two rings. Both stamped in your ledger.')
   },
   replies: [l('수리공 하나가 내게 등을 돌리는군. 대부에게 직접 설명해 봐.', 'A repairman turns on me. Explain it to the Don.'),
     l('복제품 한 개. 잉크가 마를 때까지 손 떼.', 'One replica. Keep your paws off until the ink dries.')]
@@ -137,8 +137,8 @@ export const mask = {
   ],
   parting: l('이제 가면을 벗을 시간인가?', 'Is it time to unmask?'),
   farewell: {
-    confront: l('대역을 알아보다니, 눈썰미가 좋군. 주인장, 저울 꺼내. 저 손도 좀 보자고.', 'Good eye, spotting my double. Boss, bring out the scale. Let’s test those hands.'),
-    blind: l('이젠 자네가 가면을 써. 내 몫까지 달아야지. 주인장, 황동 저울을 꺼내게.', 'Your turn to wear the mask. Weigh my share for me. Bring out the brass scale, boss.')
+    confront: l('내 대역은 이미 배를 탔지. 자넨 어디로 갈 텐가?', 'My double’s on a ship. Where will you go?'),
+    blind: l('이젠 자네가 그 가면을 써. 나 대신 문을 열어 줘.', 'Your turn to wear it. Answer the door for me.')
   },
   replies: [l('가면 안쪽까지 들여다본 대가는 곧 알게 되겠지.', 'Soon you’ll learn what it costs to look inside.'),
     l('오늘 날짜를 빼. 그럼 오늘 밤의 주인공도 자네가 되는 거야.', 'Leave off the date. That makes you tonight’s guest of honor.')]

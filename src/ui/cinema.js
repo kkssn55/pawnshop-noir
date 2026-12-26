@@ -24,7 +24,7 @@ export class Cinema {
     const l = hud.pick
     const base = './assets/video/' + movies[id]
     const poster = base + '-poster.jpg'
-    const label = id === 'teaser' ? l('사기꾼의 저울', 'Scales of the Swindler') : l('결말', 'Epilogue')
+    const label = l('결말','Epilogue')
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     root.setAttribute('aria-label', label)
     root.dataset.film = id
@@ -254,7 +254,7 @@ export class Cinema {
         sound.pause(document.hidden)
         next()
         board.inert = !!hud.active
-        board.querySelector('#ending:not([hidden]) button, #balance:not([hidden]) [data-action=talk]')?.focus({ preventScroll: true })
+        board.querySelector('#ending:not([hidden]) button')?.focus({ preventScroll: true })
       }
       root.onanimationend = e => { if (e.animationName === 'film-out') release() }
       root.dataset.state = 'leaving'
@@ -390,7 +390,7 @@ export class Cinema {
 
   key(e) {
     if (e.key === 'Escape') this.root.querySelector('[data-action=skip-film]').click()
-    else if (e.key.toLowerCase() === 'p' && !e.repeat) this.root.querySelector('[data-action=hold-frame]').click()
+    else if (e.key.toLowerCase() === 'p' && !e.repeat) this.root.querySelector('[data-action=hold-frame]')?.click()
     else if (e.key === 'Tab') {
       const buttons = [...this.root.querySelectorAll('button,input')].filter(el=>el.offsetWidth)
       const i = buttons.indexOf(document.activeElement)

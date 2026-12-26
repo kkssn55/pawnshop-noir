@@ -99,14 +99,14 @@ export const deadlines = [
   },
   {
     title: line('마지막 배가 떠난다', 'Last boat out'),
-    text: line('“협상은 끝이야. 당장 돈을 내든가 신고하든가.” 감정료를 놓쳤다. 반박에 성공했어야 포상금을 받는다.',
-      '“No more bargaining. Pay up or turn me in.” Your fees are gone. Only a successful call-out earns a bounty.'),
+    text: line('“협상은 끝이야. 당장 돈을 내든가 신고하든가.” 감정료는 사라졌다. 남은 탁본으로는 신고만 가능하다.',
+      '“No more bargaining. Pay up or turn me in.” No fee. You can still report a serial, but not erase it.'),
     action: line('최후통첩에 답한다', 'Answer her ultimatum')
   },
   {
     title: line('자정의 강요', 'The midnight ultimatum'),
-    text: line('비토가 물건을 빼앗고 장부를 내민다. “이제 서명해.” 감정료와 증언 보상은 사라졌다. 거짓말을 밝혀내지 못한 채 맞섰다간 낙인이 찍힌다.',
-      'Vito grabs the relic and thrusts the ledger at you. “Sign.” No fees or witness payment. Accuse him without a successful call-out and you’ll be marked.'),
+    text: line('비토가 장부를 내민다. “이제 서명해.” 감정료를 놓쳤다. 더는 가격을 깎거나 번호를 지울 수 없다.',
+      'Vito slides the ledger over. “Sign.” No fees. Too late to drive down the price or erase the serial.'),
     action: line('결단을 내린다', 'Make the call')
   }
 ]

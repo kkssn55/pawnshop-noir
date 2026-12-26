@@ -4,10 +4,10 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { serve } from '../tools/serve.mjs'
 
-test('the local server streams all four films and supports iOS byte-range probes', async t => {
+test('the local server streams the three ending films and supports iOS byte-range probes', async t => {
   const films = JSON.parse(await readFile('src/movies.json', 'utf8'))
   assert.deepEqual(films, {
-    clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked', teaser: 'teaser-scales'
+    clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked'
   })
   const server = serve().listen(0, '127.0.0.1')
   t.after(() => server.close())
@@ -32,5 +32,17 @@ test('the local server streams all four films and supports iOS byte-range probes
     const poster = await fetch(base + name + '-poster.jpg')
     assert.equal(poster.headers.get('Content-Type'), 'image/jpeg')
     assert.deepEqual(Buffer.from(await poster.arrayBuffer()), await readFile(`assets/video/${name}-poster.jpg`))
+  }
+})
+
+test('distribution launches only the crime story, with six real-time fallbacks and no demo assets', async () => {
+  const game=(await Promise.all(['index.html','style.css','assets/game.min.js'].map(name=>readFile(name,'utf8')))).join('\n')
+  assert.doesNotMatch(game,/teaser-scales|swindler\.png|demo=scales|start-balance|Coming to Steam|Scales of the Swindler|사기꾼의 저울/i)
+  const images=new Set([...game.matchAll(/night-([a-z]+)\.webp/g)].map(match=>match[1]))
+  assert.deepEqual([...images].sort(),['arrested','duel','luca','mara','phone','silenced'])
+  for (const key of images) {
+    const buffer=await readFile('assets/night-'+key+'.webp')
+    assert.equal(buffer.toString('ascii',8,12),'WEBP')
+    assert.ok(buffer.byteLength<180*1024)
   }
 })

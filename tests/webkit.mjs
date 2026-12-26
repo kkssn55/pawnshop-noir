@@ -68,61 +68,62 @@ async function colorCheck(png) {
       return n
     }
     return {
-      fur: samples(121, 120, 105, 78, (r, g, b) => r > 104 && r > g + 22 && g > b + 10),
-      brass: samples(291, 100, 152, 118, (r, g, b) => r > 113 && g > 73 && g > b + 45)
+      fur: samples(42, 65, 164, 147, (r, g, b) => r > 102 && r > g + 6 && g > b + 4),
+      brass: samples(262, 122, 186, 154, (r, g, b) => r > 113 && g > 73 && g > b + 25)
     }
   }, png.toString('base64'))
 }
 
 try {
-  await page.goto(base + '?lots=watch,jewel_box,chalice')
+  // Old bookmarks should land on the crime story, with no demo shortcut.
+  await page.goto(base + '?demo=scales&lots=watch,jewel_box,chalice')
+  assert.equal(await page.locator('[data-action=start-balance],#balance').count(),0)
   await page.waitForSelector('#orientation', { state: 'hidden' })
   await action('start')
   await wait('#game[data-phase=intro][aria-busy=false]')
   const turned = await page.locator('#game').evaluate(el => el.classList.contains('turned'))
-  for (const [i, choice] of ['buy', 'refuse', 'confront'].entries()) {
+  let color
+  for (const [i, choice] of ['buy', 'refuse', 'refuse'].entries()) {
     const lot = pools[i][0]
     await wait('#scene[data-models~="' + lot.model + '"]')
     await action('approach')
     await action('present')
     await wait('#game[data-phase=inspect]')
-    if (!i) await photo('inspect')
+    if (!i) {
+      await photo('inspect')
+      await page.setViewportSize(landscape)
+      await wait('#game:not(.turned)')
+      await page.waitForFunction(() => document.getElementById('scene').width > document.getElementById('scene').height)
+      await page.waitForTimeout(550)
+      color = await colorCheck(await photo('luca', true))
+      await page.setViewportSize(portrait)
+      await wait('#game:not(.turned)')
+    }
     await action('offer')
-    await action('argue')
     await action('proceed')
     await tap('[data-choice="' + choice + '"]')
     await action('farewell')
     await action('next')
+    if(i!==2) {
+      await wait('#wire:not([hidden])')
+      await tap('[data-id="'+(i?'walk':'shut')+'"]')
+      await action('move-on')
+    }
   }
-  await wait('#cinema[data-film=teaser]')
-  await action('skip-film')
-  await page.waitForSelector('#cinema', { state: 'hidden' })
-  await wait('#game[data-phase=secret]')
-  await wait('#scene[data-models~="boss"][data-models~="scale"]')
-  await action('talk')
-  await action('start-balance')
-  await wait('#balance[data-gaze=watching]')
+  await wait('#game[data-phase=midnight]')
   await photo('phone')
-  await page.setViewportSize(landscape)
-  await wait('#game:not(.turned)')
-  await page.waitForFunction(() => document.getElementById('scene').width > document.getElementById('scene').height)
-  await page.waitForFunction(() => document.querySelector('#balance[data-gaze=watching]') &&
-    parseFloat(document.getElementById('turn-clock').textContent) > 1.2)
-  await page.waitForTimeout(300)
-  const color = await colorCheck(await photo('watching', true))
-  await page.waitForFunction(() => document.querySelector('#balance[data-gaze=away]') &&
-    parseFloat(document.getElementById('turn-clock').textContent) > 3)
-  await photo('away', true)
-  await tap('[data-good=fake_gem]')
-  await action('drop')
-  await wait('#balance[data-pieces~="fake_gem"]')
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await action('answer-phone')
+  await action('silence')
+  await wait('#cinema[data-film=marked]')
+  await action('skip-film')
+  await wait('#ending[data-ending=marked]')
+  assert.equal(await page.locator('[data-action=start-balance]').count(),0)
   const uploads = await page.evaluate(() => window.uploads)
   const result = { turned, color, uploads, errors, warnings: [...warnings] }
   await writeFile(capture + '/result.json', JSON.stringify(result, null, 2))
   console.log(result)
-  assert.ok(color.fur > 900 && color.brass > 300, 'Lost the boss’s fur or brass texture')
-  assert.ok(uploads.rgba >= 27 && !uploads.black, 'Expected three RGBA maps on each visible scan')
+  assert.ok(color.fur > 900 && color.brass > 300, 'Lost Luca’s fur or watch texture')
+  assert.ok(uploads.rgba >= 18 && !uploads.black, 'Expected three RGBA maps on each visible scan')
   assert.equal(turned, false, 'Fullscreen denial must leave a portrait page upright')
   assert.deepEqual(errors, [])
 } finally {

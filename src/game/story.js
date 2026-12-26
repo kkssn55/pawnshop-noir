@@ -160,10 +160,8 @@ export const story = {
       }
     ],
     farewell: {
-      confront: line('말솜씨는 인정하지. 이젠 손이 얼마나 빠른지 보겠어. 주인장, 맨 아래 서랍에서 저울 좀 꺼내 줘.',
-        'You’ve got a quick tongue. Let’s see how quick your hands are. Boss, get the scales from the bottom drawer.'),
-      blind: line('이제 장물 주인은 자네야. 입막음 값도 달아야지. 주인장, 맨 아래 서랍에서 저울 좀 꺼내.',
-        'Now you own stolen goods. We’ll weigh the price of my silence. Boss, fetch the scale from the bottom drawer.')
+      confront: line('그 잔에 누가 입을 댔는지… 경찰이 자네보다 먼저 알았어.', 'The police know who drank from that cup. They knew before you did.'),
+      blind: line('아침이면 깨끗한 잔이 되겠지. 자네 손은 어떨까?', 'The cup will be clean by morning. What about your paws?')
     },
     parting: line('자정 종이 울리네. 이제 어쩔 셈이지?', 'There’s the midnight bell. What happens now?')
   }

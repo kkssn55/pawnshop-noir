@@ -1,7 +1,7 @@
 // Local dress rehearsal. Use the game's real visitors, beams, rig, camera,
 // UV material and front contacts, with time and cash rules left outside.
 import * as T from 'three'
-import { Counter } from '../src/scene/room.js'
+import { Counter } from './review-counter.js'
 import { readModel } from '../src/scene/models.js'
 import { disposeObject } from '../src/scene/craft.js'
 import { pools } from '../src/game/catalog.js'

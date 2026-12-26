@@ -14,9 +14,9 @@
 3. 새 GLB는 먼저 수첩의 **감정대** 또는 **컷신에서 확인**으로 열어 보세요. 받은 파일의 노드 ID와 다르면 기존 고양이의 어깨·손목 위치를 강제로 적용하지 않습니다. 새로운 T자 자세라면 해당 모델용 리깅이 필요합니다. 자체 리그는 `Head`, `Jacket`을 회전축으로 쓸 수 있습니다.
 4. 피부와 털을 확인할 때는 광택을 줄이고 털 흐름이 남는지 보세요. 빛이나 눈을 색상 맵 위에 덧칠하지 마세요. 게임이 조명, 비, 담뱃불과 그림자를 처리합니다.
 
-### 01 · 체험판 주인 · boss.glb
+### 01 · 전당포 주인 · boss.glb
 
-황금색 안경 뒤로 초록색 두 눈이 보이고, 장부와 시계는 얼굴에서 떨어져 있어야 합니다. 플레이 중에는 몸을 숙여 오른쪽 접시를 확인합니다.
+황금색 안경 뒤로 초록색 두 눈이 보이고, 장부와 시계는 얼굴에서 떨어져 있어야 합니다. 진열장과 ‘붉은 낙인’의 창 너머 장면에서 모자와 안경의 형태를 확인합니다.
 
 > A single adult SILVER SHORTHAIR CAT, the proprietor of a 1940s pawnshop. Preserve the high pointed ears, apple-green almond eyes, pink nose, pale muzzle, angular cheek tufts and thin hexagonal wire spectacles in aged gold. Clear lenses reveal a single pair of eyes. White cotton collar, deep emerald silk tie, cocoa-black striped wool overcoat, fine brass waistcoat chain. The paw on the viewer’s left clasps the spine of a closed brown debt ledger. The paw on the right suspends one brass pocket watch from its bow. Both shoulders at the same height. Show the complete upright figure in a clean frontal T-pose, paws below the eyes, head upright, no hat. Keep the tail behind the coat. Dark leather brogues. Fine directional fur, quiet textile grain, brushed metal with controlled reflections. Neutral studio illumination, cool grey background, clear silhouette and margin all around. No letters, desk, cigar or other character.
 

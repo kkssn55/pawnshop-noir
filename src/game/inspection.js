@@ -14,6 +14,7 @@ export class Inspection {
     this.discover = discover
     this.point = point
     this.pointers = new Map()
+    this.spot = surface.querySelector('#beam')
     this.reset([0, 0, 0])
     // Discovery runs on pointerup. A synthetic click at the same touch
     // coordinate would otherwise activate the newly opened evidence sheet.
@@ -39,6 +40,34 @@ export class Inspection {
     this.pointers.clear()
     this.hasMoved = false
     this.lastTap = null
+    this.centerLamp()
+  }
+
+  centerLamp() {
+    this.aim = null
+    this.counter.beam = null
+    if (this.spot) this.spot.hidden = true
+  }
+
+  // Quick drags rotate as usual. On a touch screen the player can tap
+  // to light a spot, or hold for a moment and slowly sweep the lamp.
+  illuminate(on) {
+    if (!this.spot) return
+    if (!on) {
+      if (!this.spot.hidden) this.centerLamp()
+      return
+    }
+    const w=this.surface.clientWidth, h=this.surface.clientHeight
+    const {focus,camera}=this.counter
+    const center = this.aim ? null : focus.position.clone().project(camera)
+    const x = Math.round(this.aim?.x ?? (1+center.x)*w/2)
+    const y = Math.round(this.aim?.y ?? (1-center.y)*h/2)
+    const radius = clamp(Math.min(w,h)*.162,68,134)
+    const last = this.counter.beam
+    if (last && Math.abs(x-last.x)<3 && Math.abs(y-last.y)<3 && w===last.w && h===last.h) return
+    this.counter.beam={x,y,w,h,radius}
+    this.spot.hidden=false
+    this.spot.style.cssText=`width:${2*radius}px;height:${2*radius}px;transform:translate3d(${x-radius}px,${y-radius}px,0)`
   }
 
   zoomBy(multiplier) {
@@ -53,6 +82,7 @@ export class Inspection {
   }
 
   face(normal) {
+    this.aim=null
     const [x, y, z] = normal
     this.target = [Math.asin(clamp(y, -1, 1)), Math.hypot(x, z) < 1e-6 ? 0 : Math.atan2(-x, z), 0]
     // Take the shorter way around, even after multiple complete turns.
@@ -67,7 +97,8 @@ export class Inspection {
     if (!this.active() || e.button !== 0) return
     if (this.pointers.size === 0) this.hasMoved = false
     const { x, y } = this.point(e)
-    this.pointers.set(e.pointerId, { x, y, startX: x, startY: y })
+    if (this.counter.beam) this.aim = {x,y}
+    this.pointers.set(e.pointerId, { x, y, startX: x, startY: y, start:performance.now() })
     this.surface.setPointerCapture(e.pointerId)
     if (this.pointers.size === 2) {
       this.hasMoved = true
@@ -77,7 +108,11 @@ export class Inspection {
 
   move(e) {
     const point = this.pointers.get(e.pointerId)
-    if (!point || !this.active()) return
+    if (!this.active()) return
+    if (!point) {
+      if (!this.pointers.size && this.counter.beam && e.pointerType==='mouse') this.aim = this.point(e)
+      return
+    }
     const { x, y } = this.point(e)
     const dx = x - point.x
     const dy = y - point.y
@@ -88,8 +123,13 @@ export class Inspection {
       if (this.pinch > 1 && next > 1) this.zoomBy(next / this.pinch)
       this.pinch = next
     } else if (this.pointers.size === 1) {
-      if (Math.hypot(point.x - point.startX, point.y - point.startY) > 5) this.hasMoved = true
+      if (!this.hasMoved && Math.hypot(point.x - point.startX, point.y - point.startY) > 5) {
+        this.hasMoved = true
+        point.sweep = this.counter.beam && performance.now()-point.start>230
+      }
       if (!this.hasMoved) return
+      if (point.sweep) { this.aim={x,y}; return }
+      this.aim=null
       const step = Math.PI / clamp(this.surface.clientWidth * 0.24, 150, 360)
       this.rotate(dx * step, dy * step)
       this.angles = [...this.target]

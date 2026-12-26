@@ -41,7 +41,7 @@ async function visit(mode) {
   await page.addInitScript(mode=>{
     Object.defineProperty(document,'fullscreenEnabled',{value:false})
     Object.defineProperty(document,'webkitFullscreenEnabled',{value:false})
-    if (mode === 'memory') sessionStorage.setItem('pawnshop.rendering.3.3.2','1')
+    if (mode === 'memory') sessionStorage.setItem('pawnshop.rendering.4.0.0','1')
     // Some WebKit views expose only the coarse pointer capability.
     if (mode === 'late') Object.defineProperty(navigator,'maxTouchPoints',{value:0})
     window.metrics = { decodes:0, blank:0 }
@@ -185,12 +185,14 @@ async function visit(mode) {
       await page.waitForSelector('#game[data-phase=inspect]:not([data-tool]) .test-report')
       const notice=page.locator('[data-action=dismiss-tip]')
       if (await notice.isVisible()) await notice.tap()
-      await page.locator('[data-action=claim][data-index="1"]:visible').first().tap()
+      assert.equal(await page.locator('[data-action=claim]').count(),0)
+      await tap('offer')
+      await page.locator('[data-action=choose-claim][data-index="1"]:visible').first().tap()
       await tap('choose-proof')
       const before=await page.evaluate(()=>metrics.matrices)
       await tap('call-out')
-      await page.waitForSelector('.statement:disabled')
-      assert.equal(await page.locator('#ask-price').innerText(),'$210')
+      await page.waitForSelector('#game[data-phase=reply]')
+      assert.equal(await page.locator('#ledger h2 b').innerText(),'$225')
       await page.waitForFunction(n=>metrics.matrices>n,before)
       await shot('reaction')
       assert.equal(await page.evaluate(()=>metrics.invalid),0)

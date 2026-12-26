@@ -1,4 +1,4 @@
-"""Verify the distributions and the web updates from v2.1, v3.0, v3.1 and v3.2 against the checked-in files."""
+"""Verify the distributions and the web updates from v2.1, v3.0, v3.1, v3.2 and v3.3.x against the checked-in files."""
 
 import base64
 import hashlib
@@ -22,13 +22,15 @@ extra.update(salon_scans)
 assert not manifest.keys() & extra.keys()
 slots.update(dressing)
 manifest.update(extra)
-app = {"assets/motion.js", "assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+app = {"assets/motion.js", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
        "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
+plates = {f"assets/night-{name}.webp" for name in ("luca", "mara", "phone", "duel", "arrested", "silenced")}
+app.update(plates)
 media = {f"assets/video/{slug}{ext}" for slug in (
-    "ending-clean-exit", "ending-on-the-hook", "ending-marked", "teaser-scales"
+    "ending-clean-exit", "ending-on-the-hook", "ending-marked"
 ) for ext in (".mp4", "-poster.jpg")}
 for offline, suffix in [(True, ""), (False, "-web")]:
-    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.3.2" + suffix + ".zip")
+    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v4.0" + suffix + ".zip")
     with ZipFile(path) as archive:
         files = set(archive.namelist())
         assert len(archive.namelist()) == len(files)
@@ -38,7 +40,14 @@ for offline, suffix in [(True, ""), (False, "-web")]:
         version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
         for asset in ("style.css", "assets/game.min.js"):
             assert f'./{asset}?v={version}"'.encode() in archive.read("index.html")
-        assert f'./assets/props/swindler.png?v={version}'.encode() in archive.read("style.css")
+        for name in plates:
+            assert name.encode() in archive.read("style.css")
+            data = archive.read(name)
+            assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+        assert not any("teaser" in n or "swindler" in n for n in files)
+        for name in ("index.html", "style.css", "assets/game.min.js"):
+            assert b"teaser-scales" not in archive.read(name)
+            assert b"Scales of the Swindler" not in archive.read(name)
         assert {n for n in files if n.endswith(".glb")} == {"assets/models/" + n for n in manifest}
         assert all(n.startswith("assets/") or n in {"index.html", "style.css", "manifest.webmanifest"} for n in files)
         assert app <= files
@@ -67,7 +76,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
                 assert base64.b64decode(script[len(prefix):-2], validate=True) == data
         print(path.name, len(files) - 1, "files + 1 directory", hashlib.sha256(path.read_bytes()).hexdigest())
 
-update = root / "dist/Pawnshop-Noir-v3.3.2-update.zip"
+update = root / "dist/Pawnshop-Noir-v4.0-update.zip"
 with ZipFile(update) as patch:
     additions = app | media | {"assets/models/" + n for n in (*extra, "boss.glb", "vito.glb")}
     assert len(patch.namelist()) == len(additions) + 4
@@ -77,11 +86,11 @@ with ZipFile(update) as patch:
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3"):
+    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2"):
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue
-        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v3.3.2-web.zip") as web:
+        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v4.0-web.zip") as web:
             for name in web.namelist():
                 source = patch if name in patch.namelist() else old
                 assert source.read(name) == web.read(name), (previous, name)

@@ -149,7 +149,7 @@ const probes = {
 }
 
 const sizes = {
-  seconds: [0.223, 0.223], glass: [0.3, 0.295], port: [0.286, 0.25],
+  seconds: [0.315, 0.315], glass: [0.3, 0.295], port: [0.286, 0.25],
   plate: [0.135, 0.342], cord: [0.185, 0.268], blade_crown: [0.192, 0.234],
   manifest: [0.188, 0.187], blade_dye: [0.228, 0.147], monogram: [0.512, 0.532],
   ring_dye: [0.327, 0.241], ring_blood: [0.215, 0.216], silk_cut: [0.12, 0.191],

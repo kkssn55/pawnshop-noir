@@ -108,14 +108,14 @@ const $ = id=>document.querySelector(id)
 const photos = data.views
 let ko=navigator.language.startsWith('ko'), current='hook', index=0, mode='pair'
 // Open a specific model's reference angle directly from its Tripo sheet.
-const mark=/^#(hook|teaser|clean|marked)-([012])-(ko|en)$/.exec(location.hash)
+const mark=/^#(hook|clean|marked)-([012])-(ko|en)$/.exec(location.hash)
 if(mark){
  current=mark[1]
  index=Number(mark[2])
  ko=mark[3]==='ko'
 }
 const labels={
-  hook:['보스의 거래','On the Hook'],teaser:['사기꾼의 저울','Scales of the Swindler'],
+  hook:['보스의 거래','On the Hook'],
   clean:['빚 청산','Clean Exit'],marked:['낙인','Marked'],
   solo:['3D만','3D only'],wipe:['겹쳐 보기','Wipe'],pair:['나란히','Side by side']
 }

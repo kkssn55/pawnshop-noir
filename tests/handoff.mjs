@@ -1,4 +1,4 @@
-// Reproduce the phone report at the receipt → scales boundary. The
+// Reproduce the phone report at the last call → contract boundary. The
 // portrait counter still contains Vito and the chalice, and the projector
 // is ready before its MP4. Never show the old pixels over a 16:9 poster.
 import assert from 'node:assert/strict'
@@ -18,7 +18,7 @@ const page=await browser.newPage({
 const { errors } = diagnostics(page)
 const shot=name=>page.screenshot({path:folder+'/'+name+'.jpg',quality:92,scale:'css'})
 const resume=Promise.withResolvers()
-await page.route('**/teaser-scales.mp4',async r=>{
+await page.route('**/ending-on-the-hook.mp4',async r=>{
   await resume.promise
   await r.continue().catch(()=>{})
 })
@@ -57,7 +57,6 @@ try {
     const models=await page.locator('#scene').getAttribute('data-models')
     assert.equal(models,expected)
     await act('offer')
-    await act('argue')
     await act('proceed')
     await tap('[data-choice="'+choice+'"]')
     await act('farewell')
@@ -65,9 +64,14 @@ try {
       await page.waitForSelector('#scene[data-salon~="hd_balance_scale"]')
       await shot('counter')
     }
-    if (i===2) await Promise.all([page.waitForRequest('**/teaser-scales.mp4'),act('next')])
-    else await act('next')
+    await act('next')
+    if(i<2) {
+      await tap('[data-id="'+(i?'walk':'shut')+'"]')
+      await act('move-on')
+    }
   }
+  await act('answer-phone')
+  await Promise.all([page.waitForRequest('**/ending-on-the-hook.mp4'),act('silence')])
   await page.waitForSelector('#cinema[data-state=loading] [data-action=film-mode]')
   await page.waitForTimeout(420)
   await shot('waiting')
@@ -83,7 +87,7 @@ try {
   assert.ok(await cover.isVisible())
   const box=await cover.boundingBox()
   assert.ok(Math.abs(box.width-box.height*16/9)<1)
-  assert.match(await cover.evaluate(el=>getComputedStyle(el).backgroundImage),/teaser-scales-poster\.jpg/)
+  assert.match(await cover.evaluate(el=>getComputedStyle(el).backgroundImage),/ending-on-the-hook-poster\.jpg/)
   assert.ok(await page.locator('[data-action=skip-film]').isVisible())
   // Check the composed image too. A backing-store or layer ordering bug
   // can show an incorrect frame even when the DOM looks right.
@@ -130,14 +134,14 @@ try {
     await shot('resumed')
     await act('skip-film')
   }
-  await page.waitForSelector('#game[data-phase=secret][aria-busy=false]')
+  await page.waitForSelector('#game[data-phase=ending]')
   assert.equal(await page.locator('#play #scene').count(),1)
   assert.equal(await page.locator('#cinema #scene').count(),0)
   await page.waitForFunction(()=>getComputedStyle(document.getElementById('board')).opacity==='1')
-  await page.waitForSelector('#balance [data-action=talk]:visible')
+  await page.waitForSelector('#ending [data-action=chart]:visible')
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
-  await shot('scales')
-  assert.equal(await page.locator('#scene').getAttribute('data-balance'),'salon')
+  await shot('ending')
+  assert.equal(await page.locator('#ending').getAttribute('data-ending'),'hook')
   stats.final=await page.evaluate(()=>window.presented)
   assert.equal(stats.final.early,0)
   assert.equal(stats.final.stretched,0)

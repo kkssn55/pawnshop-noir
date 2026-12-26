@@ -236,6 +236,22 @@ export class Sound {
         this.tone(289, 49, 0, 0.78, 0.36, 'triangle')
         this.tone(288, 52, 0.115, 0.9, 0.32, 'triangle')
         break
+      case 'pencil':
+        this.hit(4200,0,.11,.125)
+        this.hit(1900,.025,.086,.09)
+        break
+      case 'shot':
+        this.hit(2600,0,.084,.66)
+        this.hit(680,.002,.23,.7)
+        this.tone(172,37,0,.47,.42,'triangle')
+        this.hit(343,.16,.86,.235)
+        break
+      case 'siren':
+        for (const t of [0,.92,1.84]) {
+          this.tone(450,720,t,.55,.093,'triangle')
+          this.tone(720,450,t+.44,.58,.086,'triangle')
+        }
+        break
       case 'phone':
         for (let i = 0; i < 6; i++) this.tone(914, 900, 0.086 * i, 0.15, 0.132, 'triangle')
         break
