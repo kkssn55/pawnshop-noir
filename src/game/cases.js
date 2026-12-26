@@ -239,6 +239,11 @@ export const endings = {
     text: line('장부엔 빚이 없다. 대신 내 발도장이 찍힌 계약서가 있다. “내일부턴 내 물건을 달아.” 첫 번째 손님이 들어오기도 전에 저울은 벌써 기울었다.',
       'The debt is gone. In its place, a contract bearing my paw print. “Tomorrow, you weigh for me.” The scale tips before the first customer walks in.')
   },
+  ledger: {
+    number: 'IV', title: line('진실의 장부', 'The True Ledger'),
+    text: line('새벽이 올 때까지 장부를 썼다. 루카, 마라, 비토. 세 이름 옆에 진실을 한 줄씩 적었다. 빚을 갚고도 내 손엔 저울이 남았다.',
+      'I write until dawn. Luca, Mara, Vito. A line of truth beside each name. The debt is gone and the scales are still mine.')
+  },
   marked: {
     number: 'III', title: line('붉은 낙인', 'Marked'),
     text: line('셔터에 찍힌 붉은 발자국. 가게 열쇠를 내놓고도 놓아주지 않는다. 철문 너머에서 주인이 황동 접시를 두드린다. “이제 네 몸값을 달아 볼까?”',

@@ -15,7 +15,7 @@ const quarter = PI/2
 // Per-scan work is applied to the exported PBR material, preserving UVs,
 // metal/roughness, normal maps and Apple's RGBA upload path. The coordinates
 // below are in the artist's unscaled, Y-up Tripo object space.
-function receipt(paid) {
+function receipt(paid, complete = false) {
   // Die-stamped type on the existing Tripo paper. No extra quad or prop.
   return painted(384,384,ctx => {
     ctx.fillStyle = '#f9efda'
@@ -43,9 +43,16 @@ function receipt(paid) {
       ctx.strokeRect(x-6,334,13,10)
     }
     ctx.font = 'bold 54px Georgia'
-    ctx.fillText('$1,500',191,235)
+    if (complete) {
+      ctx.fillStyle = '#096051'
+      ctx.font = 'bold 36px Georgia'
+      ctx.fillText('15 / 15',191,217)
+      ctx.font = 'bold 20px Georgia'
+      ctx.fillText('LUCA  ·  MARA  ·  VITO',191,243,256)
+    } else ctx.fillText('$1,500',191,235)
     for (const y of [147,158,169,255,303,315,327]) ctx.fillRect(60,y,264,2)
-    ctx.translate(295,279)
+    ctx.translate(295,complete ? 302 : 279)
+    if (complete) ctx.scale(.86,.86)
     ctx.rotate(-.23)
     ctx.lineWidth=8
     ctx.strokeStyle=paid ? '#078970' : '#ac180e'
@@ -593,7 +600,7 @@ export class Pawnshop {
     }]))
     this.mask = new T.Group()
     this.mask.add(nodes.counter.clone(), nodes.telephone.clone(), nodes.desk_lamp.clone())
-    this.receipts = [receipt(false),receipt(true)]
+    this.receipts = [receipt(false),receipt(true),receipt(true,true)]
     nodes.slip = { value:this.receipts[0] }
     nodes.pawn = { value:typeOnGlass() }
     nodes.gilding = { value:goldLeaf() }

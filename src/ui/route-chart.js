@@ -1,0 +1,120 @@
+import { alignment, stages } from '../game/routes.js'
+import { endings } from '../game/cases.js'
+import { icon } from './icons.js'
+import { count } from './markup.js'
+
+// A row is a fork with a shared entry and exit. Drawing each half with the
+// same normalized x coordinates as the CSS grid keeps paths joined on rotation.
+const rows = [
+  ['루카', 'Luca'], ['마라', 'Mara'], ['비토', 'Vito'],
+  ['저울', 'Scale'], ['결말', 'Finale']
+]
+const titles = {
+  buy: ['매입', 'Buy'], cut: ['감가', 'Cut price'], refuse: ['거절', 'Refuse'],
+  bluff: ['허세', 'Bluff'], tip: ['제보', 'Tip'],
+  confront: ['반박', 'Confront'], blind: ['묵인', 'Cover up'], contract: ['서명', 'Sign'],
+  expose: ['장부 압박', 'Expose'], won: ['성공', 'Win'], left: ['철수', 'Leave'],
+  timeout: ['시간 초과', 'Timeout'], caught: ['적발', 'Caught']
+}
+const hints = {
+  buy: ['손님이 처음 부른 가격을 그대로 받아들인다.', 'Accept the visitor’s asking price.'],
+  cut: ['시간이 다 가기 전에 증거로 거짓말 하나를 반박한다.', 'Disprove a claim with evidence before time runs out.'],
+  refuse: ['거래를 거절한다. 마라의 위조품은 증명해야 포상금을 받는다.', 'Refuse the deal. Prove Mara’s forgery to earn a bounty.'],
+  bluff: ['진품 부위를 손상 없이 확인하고 가짜라고 우긴다.', 'Authenticate the genuine part without damaging it, then bluff.'],
+  tip: ['루카에게 매입·감가 후 마라의 UV 흔적을 찾고 거짓말을 반박한다.', 'Buy or cut Luca’s price. Find a UV mark and disprove Mara’s story.'],
+  confront: ['비토에게 증거를 제시한다. 증거 없이 고발하면 낙인이 찍힌다.', 'Challenge Vito. An accusation without proof will get you marked.'],
+  blind: ['비토가 부른 값을 지불하고 비밀을 지킨다.', 'Pay Vito’s price and keep his secret.'],
+  contract: ['계약서에 서명해 부족한 돈을 비토에게 빌린다.', 'Sign Vito’s contract to cover any shortfall.'],
+  expose: ['정직한 거래 2회와 평판 3 이상. 비토의 UV 흔적을 찾고 거짓말을 반박한다.', 'Two honest deals and 3 stars. Find a UV mark and disprove Vito’s claim.'],
+  won: ['들키지 않고 제한 시간 안에 저울 거래 세 건을 성사시킨다.', 'Seal all three deals before time runs out without getting caught.'],
+  left: ['저울 거래를 거절하거나 도중에 정산한다.', 'Decline the scales or settle before finishing.'],
+  timeout: ['저울 거래 시간이 끝나면 재시도 없이 정산한다.', 'Run out of time at the scales, then settle without retrying.'],
+  caught: ['저울에서 들킨 뒤 되감거나 재시도하지 않고 정산한다.', 'Accept a bust at the scales without rewinding or retrying.'],
+  clean: ['조직에 얽히지 않고 빚을 갚는다. 저울 거래는 거절해도 된다.', 'Pay off the debt on your own. You can decline the scales.'],
+  hook: ['비토의 계약을 받아들이고 저울에서 들키지 않는다.', 'Take Vito’s contract and avoid a bust at the scales.'],
+  marked: ['빚을 다 갚지 못하거나 저울에서 들킨 채로 정산한다.', 'Fall short on the debt or accept a bust at the scales.'],
+  ledger: ['정직한 거래 3회, 단서 15개, 적발 없이 빚을 갚고 저울에서 승리한다.', 'Three honest deals, all 15 clues, zero busts. Pay the debt and win at the scales.']
+}
+
+function fork(nodes, end) {
+  // Paint the active path last so it always crosses the junction on top.
+  const paths = ['locked', 'seen', 'current'].map(state => nodes.map(({status}, i) => {
+    if (state !== status) return ''
+    const x = 1000 * (i + .5) / nodes.length
+    return `<path class="${state}" d="M500 0 C500 52 ${x} 33 ${x} 100"/>`
+  }).join('')).join('')
+  return `<svg class="fork${end ? ' merge' : ''}" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>`
+}
+
+function row(stage, book, path, l) {
+  const final = stage === stages.length - 1
+  const name = l(...rows[stage])
+  const nodes = stages[stage].map(id => {
+    const status = path[stage] === id ? 'current' : book.seen[stage].has(id) ? 'seen' : 'locked'
+    const label = final ? endings[id].number : l(...titles[id])
+    const title = final && status !== 'locked' ? endings[id].title : null
+    const desc = status === 'locked' ? l('미발견', 'Locked') :
+      status === 'current' ? l('선택한 경로', 'Selected path') : l('발견한 경로', 'Discovered')
+    return {status, html: `<button type="button" class="route-node ${status}"
+      data-action="route-hint" data-stage="${stage}" data-key="${id}" aria-pressed="false"
+      aria-label="${name} · ${label}${title ? ' ' + l(title.ko, title.en) : ''} · ${desc}">
+      ${status === 'current' ? '<i class="diamond"></i>' : icon(status === 'seen' ? 'tick' : 'lock')}
+      <span>${label}</span></button>`}
+  })
+  const missing = path[stage] === 'legacy'
+  return `<div class="route-row${final ? ' finale' : ''}">
+    <div class="route-stage"><small>${missing ? '—' : count(stage + 1)}</small>${name}</div>
+    <div class="branch">${fork(nodes, false)}
+      <div class="route-options">${nodes.map(n => n.html).join('')}</div>
+      ${final ? '' : fork(nodes, true)}
+    </div>
+  </div>`
+}
+
+export function chart(book, index, l, archived = false) {
+  const path = book.runs[index]
+  const end = endings[path.at(-1)]
+  const score = alignment(path)
+  const leaning = score === null ? '' : score > 0 ? l('양심','Conscience') + ' +' + score :
+    score < 0 ? l('탐욕','Greed') + ' +' + Math.abs(score) : l('중립','Neutral')
+  const heading = archived ? l(end.title.ko, end.title.en) : l('오늘 밤의 선택', 'Tonight’s choices')
+  const pager = (step, enabled, title) =>
+    `<button class="turn" data-action="page-run" data-step="${step}" aria-label="${title}" ${enabled ? '' : 'disabled'}>${icon('chevron')}</button>`
+  const number = l(`${index + 1}회차`, `Run ${index + 1}`)
+  return `<section class="route-chart" data-run="${index + 1}" aria-label="${l('분기 기록','Branch history')}">
+    <header class="route-caption">
+      <div><small>${archived ? l('분기 기록', 'Archive') : number} · CHAPTER ZERO</small>
+        <h2 ${archived ? 'id="modal-title"' : ''}>${heading}</h2></div>
+      ${archived ? `<div class="page-controls">
+        ${pager(-1, index > 0, l('이전 회차', 'Previous run'))}
+        <output>${number} / ${book.count}</output>
+        ${pager(1, index < book.count - 1, l('다음 회차', 'Next run'))}</div>` :
+      `<button class="archive-link" data-action="archive">${icon('book')} ${l('결말','Endings')} ${book.unlocked} / 4 ${icon('chevron')}</button>`}
+    </header>
+    <div class="route-legend">
+      <span><i class="diamond"></i>${l('이번 경로', 'This run')}</span>
+      <span>${icon('tick')}${l('발견', 'Found')}</span>
+      <span>${icon('lock')}${l('미발견', 'Locked')}</span>
+      <strong class="route-leaning">${leaning}</strong>
+    </div>
+    <div class="route-tree">${rows.map((_, i) => row(i, book, path, l)).join('')}</div>
+    <div class="route-note" role="status">${icon('tip')}<span>${book.temporary
+      ? l('브라우저가 저장을 차단해 이 창에서만 기록이 유지됩니다.', 'Storage blocked. Runs are kept only in this tab.')
+      : l('각 선택을 누르면 다음 회차의 실마리가 보입니다.', 'Select a branch for a hint about another route.')}</span></div>
+  </section>`
+}
+
+export function showHint(root, stage, key, l) {
+  if (!stages[stage]?.includes(key)) return
+  const nodes = root.querySelectorAll('.route-node')
+  for (const el of nodes) {
+    const chosen = Number(el.dataset.stage) === stage && el.dataset.key === key
+    el.setAttribute('aria-pressed', String(chosen))
+    if (!chosen) continue
+    const title = endings[key]?.title
+    const prefix = title && !el.classList.contains('locked') ? l(title.ko, title.en) + ' · ' : ''
+    const note = root.querySelector('.route-note')
+    note.querySelector('span').textContent = prefix + l(...hints[key])
+    note.scrollIntoView({block:'nearest'})
+  }
+}

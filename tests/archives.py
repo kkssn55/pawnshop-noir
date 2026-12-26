@@ -1,4 +1,4 @@
-"""Verify the distributions and the web updates from v2.1, v3.0 and v3.1 against the checked-in files."""
+"""Verify both distributions and the updates from v2.1, v3.0, v3.1, and v3.2."""
 
 import base64
 import hashlib
@@ -21,8 +21,10 @@ app = {"assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-1
 media = {f"assets/video/{slug}{ext}" for slug in (
     "ending-clean-exit", "ending-on-the-hook", "ending-marked", "teaser-scales"
 ) for ext in (".mp4", "-poster.jpg")}
+ledger_poster = "assets/video/ending-ledger-poster.jpg"
+media.add(ledger_poster)
 for offline, suffix in [(True, ""), (False, "-web")]:
-    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.2" + suffix + ".zip")
+    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.3" + suffix + ".zip")
     with ZipFile(path) as archive:
         files = set(archive.namelist())
         assert len(archive.namelist()) == len(files)
@@ -57,7 +59,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
                 assert base64.b64decode(script[len(prefix):-2], validate=True) == data
         print(path.name, len(files) - 1, "files + 1 directory", hashlib.sha256(path.read_bytes()).hexdigest())
 
-update = root / "dist/Pawnshop-Noir-v3.2-update.zip"
+update = root / "dist/Pawnshop-Noir-v3.3-update.zip"
 with ZipFile(update) as patch:
     additions = app | media | {"assets/models/" + n for n in extra}
     assert len(patch.namelist()) == len(additions) + 3
@@ -71,8 +73,24 @@ with ZipFile(update) as patch:
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue
-        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v3.2-web.zip") as web:
+        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v3.3-web.zip") as web:
             for name in web.namelist():
                 source = patch if name in patch.namelist() else old
                 assert source.read(name) == web.read(name), (previous, name)
             print(f"v{previous} + update matches all {len(web.namelist())} web ZIP entries")
+
+compact = root / "dist/Pawnshop-Noir-v3.3-from-v3.2.zip"
+with ZipFile(compact) as patch:
+    assert sorted(patch.namelist()) == ["assets/game.min.js", ledger_poster, "index.html", "style.css"]
+    for name in patch.namelist():
+        assert patch.read(name) == (root / name).read_bytes()
+    print(compact.name, len(patch.namelist()), "entries", hashlib.sha256(compact.read_bytes()).hexdigest())
+    for suffix in ("", "-web"):
+        previous = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v3.2{suffix}.zip"
+        if previous.exists():
+            with ZipFile(previous) as baseline, ZipFile(root / "dist" / previous.name.replace("3.2", "3.3")) as current:
+                assert set(baseline.namelist()) | set(patch.namelist()) == set(current.namelist())
+                for name in current.namelist():
+                    source = patch if name in patch.namelist() else baseline
+                    assert source.read(name) == current.read(name), name
+                print(previous.name, "+ compact patch matches", len(current.namelist()), "entries")

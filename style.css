@@ -1952,3 +1952,271 @@ dialog.pairing { width: min(92%, 39em) }
   #balance * { animation: none!important; transition: none!important }
   #balance #rush:not([hidden]) { opacity: 1 }
 }
+
+/* Branch archive. Stage positions and glowing segments are shared by the
+   epilogue and the shift viewer, including the manually rotated phone. */
+.opening-tools { z-index: 1;
+  position: absolute; top: max(var(--top),env(safe-area-inset-top)); left: var(--margin);
+  display: flex; align-items: center; gap: .65em;
+}
+.opening-tools .vault-open { position: static }
+.archive-open {
+  min-height: max(42px,2.6em); padding: .56em .94em; font-size: max(12px,.91em); gap: .52em;
+  background: #0b1819df; border-radius: 2em; border: 1px solid #85d6c77d; color: #d0f6ea
+}
+.archive-open b { color: #88f1cc; font: 600 1em var(--display) }
+.archive-open:hover { background: #153836 }
+.title-block:has(.resume) p { margin: 1em auto .7em }
+.title-block .resume { display: flex; align-items: center; justify-content: center; gap: .85em; font-size: max(.86em,12px); color: #a5e7d1; margin: .4em 0 .64em }
+.resume button { min-height: 34px; color: #f6d499; text-decoration: underline; text-underline-offset: .34em }
+#ending {
+  --shade: #081010;
+  background: radial-gradient(ellipse at 75% 45%, #142b2caa, #061010c9 60%,#050809f7), #071113c9;
+  padding: max(5.7em,calc(var(--top) + 55px)) var(--margin) var(--bottom);
+  scrollbar-color: #87714c transparent; overscroll-behavior: contain;
+}
+.ending-spread {
+  display: grid; grid-template-columns: minmax(0, .84fr) minmax(0, 1.38fr);
+  gap: clamp(26px,4cqw,6em); margin: auto; width: min(100%,85em); align-items: center;
+}
+.ending-spread .ending-content { width: 100%; isolation: isolate; position: relative; padding: 0; text-align: left }
+.ending-still {
+  height: clamp(108px,21cqh,15em); position: relative; z-index: -1;
+  background-size: cover; background-position: center 58%; margin-bottom: -2.05em;
+  mask-image: linear-gradient(black 40%,transparent 100%);
+}
+.ending-spread .subtitle { display: flex; align-items: center; gap: 1em; text-shadow: 0 1px 7px #04090c }
+.ending-spread .subtitle::after { content:''; height: 1px; flex: 1; background: linear-gradient(90deg,#d4af709e,transparent) }
+.ending-spread .ending-content h2 { font-size: clamp(1.8em, min(3.6cqw,5.7cqh),3.8em); margin: .16em 0 .25em; line-height: 1.28; text-wrap: balance }
+#ending[data-ending=ledger] .ending-content h2 { color: #aaf6db; text-shadow: 0 2px 22px #42dbac35 }
+.ending-spread .ending-content p { font-size: 1.08em; line-height: 1.78; max-width: none; margin: 0; text-align: left }
+.ending-spread .debt { display: block; margin-top: 1em; font-size: .9em; color: #deb883 }
+.ending-spread .ending-content h3 { margin: .65em 0 1em; font-size: .96em; letter-spacing: .02em; color: #d4c2a8; text-align: center }
+.ending-spread .final-stats { grid-template-columns: repeat(4,1fr); padding: .78em 0; margin: .73em 0; text-align: center }
+.ending-spread .final-stats dt { gap: .21em; font-size: max(.82em,11px) }
+.ending-spread .final-stats dd { font-size: 1.31em }
+.ending-spread .ending-actions { width: 100%; max-width: 23em }
+.ending-spread .ending-reels { margin: .26em auto 0 }
+.route-chart {
+  --mint: #87f8d4; --current: #5ef1bd; --history: #e6bb77;
+  --wire: #506062; --row-h: clamp(74px,12.4cqh,8.2em); --gap: clamp(4px,.68cqw,12px);
+  --label-w: clamp(48px,5.4cqw,5.5em);
+  position: relative; min-width: 0; color: #e9e4cc; text-align: left;
+}
+.route-caption, .route-legend, .route-note, .route-legend span, .page-controls { display:flex; align-items:center }
+.route-caption { justify-content: space-between; gap: .4em; padding-bottom: .72em; border-bottom: 1px solid #ba945555 }
+.route-caption small { text-transform: uppercase; letter-spacing: .21em; color: #cda971; font: 600 max(.76em,11px)/1.3 var(--display) }
+.route-caption h2 { color: var(--cream); font-size: 1.88em; line-height: 1.3; margin: .1em 0 0; letter-spacing: -.02em }
+.route-caption .archive-link {
+  min-height: 42px; font-size: max(.91em,13px); letter-spacing: .05em; color: var(--mint);
+  background: #142e298c; border: 1px solid #5af9be52; border-radius: 3px; padding: .44em .83em;
+}
+.archive-link .icon:last-child { width: .91em }
+.archive-link:hover, .turn:enabled:hover { background: #1f4d41 }
+.route-legend { gap: 1.4em; font-size: max(.84em,12px); padding: .84em 0 1.23em; color: #c1cac7 }
+.route-legend span { gap: .42em }
+.route-leaning { margin-left: auto; color: var(--cream); font-weight: 500; white-space: nowrap }
+@container game (max-width: 640px) {
+  .route-chart .route-legend { gap: .7em; font-size: 11px }
+  .route-legend span { gap: .25em }
+}
+.route-legend .icon { width: 1em; height: 1em }
+.route-legend span:first-child { color: var(--mint) }
+.route-legend span:nth-child(2) { color: var(--history) }
+.route-tree { position: relative; isolation: isolate }
+.route-tree::before {
+  content:''; position:absolute; inset:0 0 0 var(--label-w); z-index:-1;
+  background:radial-gradient(ellipse,#8cbcb329 .75px,transparent 1.1px) center/17px 17px;
+  mask-image:linear-gradient(90deg,transparent,black 18%,black 82%,transparent);
+}
+.route-row { display: grid; grid-template-columns: var(--label-w) minmax(0,1fr); align-items: center }
+.route-stage { display: flex; flex-direction: column; font: 600 max(.96em,13px)/1.2 var(--serif); color: #e4c391 }
+.route-stage small { margin-bottom: .29em; font: 600 max(.76em,10px)/1.1 var(--display); letter-spacing: .13em; color: #bda57d }
+.branch {
+  position: relative; height: var(--row-h); display: grid; align-items: stretch;
+  grid-template-rows: 1fr max(39px,46%) 1fr;
+}
+.fork { width: 100%; height: 100%; display: block; overflow: visible; min-height: 0; fill: none }
+.fork.merge { transform: scaleY(-1) }
+.fork path { vector-effect: non-scaling-stroke; stroke: var(--wire); stroke-width: 1.2; stroke-linecap: round }
+.fork .seen { stroke: var(--history); stroke-width: 1.45 }
+.fork .current { stroke: var(--current); stroke-width: 2.2; filter: drop-shadow(0 0 2px #4bffaab3) }
+.branch::before {
+  content: ''; position: absolute; top: 0; left: 50%; transform: translate(-50%,-50%) rotate(45deg);
+  width: .39em; height: .39em; background: #d4ffef; border: 1px solid var(--current); box-shadow: 0 0 7px #3afcc6ad; z-index: 1;
+}
+.route-options { display: flex; gap: var(--gap); margin-inline: calc(var(--gap) / 2) }
+.route-node {
+  position: relative; min-width: 0; flex: 1 1 0; line-height: 1.14; gap: .45em; padding-inline: 1px;
+  font-size: clamp(12px,1.08cqw,1.05em); background: #142024; color: #bac5c6;
+  border: 1px solid #4b595d; border-radius: 3px; transition: background .16s, color .16s;
+}
+.route-node .icon { height: 1.12em; width: 1.12em }
+.route-node.seen { color: #f5d294; background: #302719; border-color: #b49355 }
+.route-node.current {
+  color: #d4fff2; border-color: #80f5d1;
+  background: linear-gradient(180deg,#1d5149,#12372f);
+  box-shadow: inset 0 0 9px #5cfdc325,0 0 12px #45ffba2e;
+}
+.route-chart .diamond { width: .52em; height: .52em; display: inline-block; background: var(--mint); transform: rotate(45deg); box-shadow: 0 0 5px #7dffd4; margin: 0 .22em }
+.route-node:hover, .route-node[aria-pressed=true] { background: #2d4043; color: white }
+.route-node[aria-pressed=true] { outline: 1px solid #f4e2b8; outline-offset: 2px }
+.route-node:focus-visible { outline: 2px solid white; outline-offset: 2px; z-index: 1 }
+.finale .branch { height: calc(var(--row-h)*.8); grid-template-rows: 34% 66% }
+.finale .route-stage { transform: translateY(25%) }
+.finale .route-node { font: 600 1.27em/1.1 var(--display); letter-spacing: .05em }
+.finale .route-node .icon { width: .94em; height: .94em }
+.finale .route-node.current { color: #0d2d27; background: linear-gradient(165deg,#bbffe6,#6bdfbc); box-shadow: 0 0 22px #3afcc62e }
+.finale .route-node.current .diamond { background: currentColor; box-shadow: none }
+.route-note {
+  color: #e3d5ba; min-height: 3.84em; line-height: 1.42; gap: .75em; margin-top: .95em;
+  font-size: max(.93em,12px); border-top: 1px solid #b0915f50; padding-top: .42em;
+}
+.route-note .icon { color: var(--gold) }
+#overlay.archive {
+  width: min(52em,94cqw); max-width: 95%; max-height: 94cqh;
+  padding: 1.65em 2em 1em; background: radial-gradient(ellipse at top,#112928,#091112 72%);
+  border-color: #937a4f; box-shadow: inset 0 0 0 4px #0a1414,inset 0 0 0 5px #ae8b534a, 0 8px 60px #0007;
+}
+#overlay.archive .close { z-index: 1; top: .95em; right: .95em; width: 40px; height: 40px }
+.archive .route-caption { padding-right: 3em }
+.page-controls { gap: .67em; color: var(--mint); font-size: max(.95em,12px) }
+.turn { min-width: 40px; height: 40px; border: 1px solid #65968870; border-radius: 50% }
+.turn:disabled { opacity: .36 }
+.turn[data-step="-1"] .icon { transform: rotate(180deg) }
+@media (prefers-reduced-motion: no-preference) {
+  .ending-spread .route-row { animation: route-in .36s ease-out both }
+  .ending-spread .route-row:nth-child(2) { animation-delay: .07s }
+  .ending-spread .route-row:nth-child(3) { animation-delay: .14s }
+  .ending-spread .route-row:nth-child(4) { animation-delay: .21s }
+  .ending-spread .route-row:nth-child(5) { animation-delay: .28s }
+  @keyframes route-in { from { transform: translateY(.5em); opacity: 0 } }
+}
+@container game (max-width: 1080px) {
+  .ending-spread { grid-template-columns: minmax(0, .8fr) minmax(0, 1.45fr); gap: 2.8cqw }
+  .route-node { gap: .25em }
+  .route-caption h2 { font-size: 1.65em }
+  .ending-spread .final-stats .icon { display: none }
+  .ending-spread .ending-content p { font-size: 1em; line-height: 1.65 }
+  .ending-spread .ending-reels { gap: 0 .85em }
+  .ending-spread .ending-content h3 { font-size: .91em }
+}
+@container game (max-width: 910px) {
+  .route-chart { --label-w: 48px }
+  .route-node { flex-direction: column; font-size: 11.8px; gap: 2px }
+  .route-node .icon { height: 1em }
+  .route-node .diamond { margin-block: 2px }
+  .finale .route-node { flex-direction: row; gap: .4em; font-size: 1.08em }
+  .route-caption small { letter-spacing: .105em }
+  .ending-spread .ending-content h2 { font-size: 1.8em }
+  .ending-spread .ending-reels button { font-size: 12px }
+}
+/* Compact landscape keeps the selected path, controls and all locks visible. */
+@container game (min-aspect-ratio: 11/10) and (max-height: 650px) {
+  #ending { padding-top: max(3.8em,calc(var(--top) + 44px)); padding-bottom: 5px; padding-inline: 2.3cqw }
+  .ending-still { height: 18cqh; margin-bottom: -1.8em }
+  .ending-spread { font-size: clamp(12px,2.45cqh,15px) }
+  .ending-spread .ending-content h2 { font-size: min(5.9cqh,2.2em) }
+  .ending-spread .ending-content p { font-size: 1em; line-height: 1.5 }
+  .ending-spread .debt { margin-top: .45em }
+  .ending-spread .final-stats { padding: .45em 0; margin-block: .4em }
+  .ending-spread .final-stats dd { font-size: 1.12em }
+  .ending-spread .ending-content h3 { margin: .54em 0 }
+  .ending-spread .ending-actions button { min-height: 38px; padding: .44em }
+  .ending-spread .ending-reels button { min-height: 34px }
+  .route-chart { --row-h: clamp(53px,12.9cqh,84px); font-size: 13px }
+  .route-legend { padding: .45em 0 .93em }
+  .route-caption { padding-bottom: .46em }
+  .route-caption h2 { font-size: 1.49em }
+  .route-caption .archive-link { min-height: 35px }
+  .branch { grid-template-rows: 1fr max(32px,54%) 1fr }
+  .route-note { margin-top: .55em; min-height: 3.5em }
+  #overlay.archive { padding: .85em 1.5em .4em }
+}
+@container game (min-aspect-ratio: 11/10) and (max-height: 490px) {
+  #game[data-phase=ending] .settings .round { width: 31px; height: 31px; background: #091112db }
+  .ending-spread { margin-top: 0; grid-template-columns: minmax(0, .85fr) minmax(0, 1.37fr) }
+  #ending { padding-top: 1.6cqh }
+  .ending-spread .ending-still { height: 15cqh; margin-bottom: -1.35em }
+  .ending-spread .ending-content p { font-size: 12px; line-height: 1.44 }
+  .ending-spread .ending-content h3 { font-size: 11px; margin: .44em 0 }
+  .ending-spread .ending-content h2 { font-size: clamp(19px,5.7cqh,27px) }
+  .ending-spread .debt { display: none }
+  .ending-spread .ending-reels { gap: 0 .56em; margin: 0 }
+  .ending-spread .ending-reels .icon { display: none }
+  .ending-spread .ending-actions button { min-height: 34px }
+  .route-chart { --row-h: max(50px,13.75cqh); --label-w: 41px; font-size: 12px }
+  .route-caption { min-height: 43px; padding-bottom: 0 }
+  .ending-spread .route-caption { padding-right: 125px }
+  .route-caption h2 { font-size: 1.35em; margin: 0 }
+  .route-caption small { display: none }
+  .route-caption .archive-link { padding: .3em .62em; min-height: 31px; font-size: 12px }
+  .route-legend { font-size: 11px; padding: .33em 0 .58em }
+  .route-note { font-size: 11.5px; margin-top: .21em; padding-top: .22em; min-height: 3.19em }
+  .route-stage { font-size: 11.5px }
+  .route-stage small { font-size: 10px; margin-bottom: .15em }
+  .route-node { font-size: 11.4px; gap: .24em }
+  #overlay.archive { padding: .52em 1.2em .18em; max-height: 98cqh }
+  #overlay.archive .close { z-index: 1; top: .48em; right: .76em }
+  .turn { min-width: 32px; height: 32px }
+  .title-block:has(.resume) p { margin-block: .45em; font-size: max(11px,1em) }
+  .title-block .resume { margin-block: 0 .34em }
+  .resume button { min-height: 28px }
+}
+@container game (max-aspect-ratio: 11/10) {
+  #ending { padding: 0 max(14px,3.8cqw) var(--bottom) }
+  .ending-spread { width: min(100%,44em); margin-top: 0; display: flex; flex-direction: column; align-items: stretch; gap: 1.36em }
+  .ending-still { height: clamp(130px,20cqh,220px); margin: 0 -4cqw -2.24em }
+  .ending-spread .ending-content h2 { font-size: clamp(26px,6.7cqw,42px) }
+  .ending-spread .ending-content p { font-size: 1em; line-height: 1.62 }
+  .ending-spread .debt { font-size: .86em; margin-top: .48em }
+  .ending-spread .final-stats { padding: .62em 0; margin: .62em 0; row-gap: 0 }
+  .ending-spread .final-stats div + div { border-left: 1px solid var(--line) }
+  .ending-spread .final-stats dt { font-size: .88em }
+  .ending-spread .final-stats dd { font-size: 1.12em }
+  .ending-spread .ending-content h3 { margin: .6em 0 }
+  .ending-spread .ending-reels { margin: 0 }
+  .ending-spread .ending-reels button { font-size: 13px }
+  .route-chart { --gap: 4px; --label-w: clamp(39px,11cqw,60px); --row-h: clamp(76px,10cqh,102px) }
+  .route-stage { font-size: 12px }
+  .route-caption h2 { font-size: 1.52em }
+  .route-caption .archive-link { font-size: 12px; min-height: 40px }
+  .route-legend { gap: 1.17em }
+  .route-node { font-size: 11.4px; overflow-wrap: anywhere }
+  .branch { grid-template-rows: 1fr 44px 1fr }
+  .finale .branch { height: calc(var(--row-h)*.81); grid-template-rows: 26% 74% }
+  .route-note { font-size: 13px }
+  .title-block:has(.resume) p { font-size: max(12px,1em); line-height: 1.5; margin: .9em 0 .3em }
+  .opening-tools { gap: 5px; left: max(10px,env(safe-area-inset-left)) }
+  .opening-tools button { font-size: 12px; gap: 5px; min-height: 39px; padding: .42em .66em }
+  .opening-tools:has(.archive-open) .vault-open .icon { display: none }
+  #overlay.archive { padding: 1em .77em .6em; width: min(97cqw,44em); max-width: 97% }
+  #overlay.archive .close { right: .42em; top: .9em }
+  .archive .route-caption { padding-right: 2.5em }
+  .archive .route-caption h2 { font-size: 1.19em }
+  .archive .route-caption small { font-size: 10px; letter-spacing: .04em }
+  .page-controls { gap: 5px; font-size: 11.5px }
+  .turn { min-width: 32px; height: 32px }
+}
+@container game (max-width: 370px) {
+  .opening-tools button { padding-inline: .46em; font-size: 11px }
+  .archive-open .icon { display: none }
+  .route-legend { font-size: 11px }
+  .route-node { font-size: 10.5px }
+  .route-stage { font-size: 11px }
+  .route-chart { --gap: 3px; --label-w: 36px }
+  .branch { grid-template-rows: 1fr 46px 1fr }
+}
+
+/* The UV question stays in the offer, alongside the evidence it refers to. */
+.uv-line { margin: 0 0 .72em }
+.uv-line button {
+  display: flex; width: 100%; gap: .52em; padding: .67em .9em; min-height: 2.96em;
+  border: 1px solid #79d9d575; background: #14323687; color: #a1ebe5; text-align: left
+}
+.uv-line button:enabled:hover, .uv-line button[aria-expanded=true] { background: #1b464c; border-color: #a5f3e8 }
+.uv-line button:disabled { opacity: 1; background: #151919; border-color: #75665477; color: #c1b7a5 }
+.uv-line .icon { width: 1.15em; height: 1.15em; flex: none }
+.uv-line button small { font-size: .86em; font-weight: 400; line-height: 1.35 }
+.uv-line button b { margin-left: auto; font-size: .86em; white-space: nowrap }
+.uv-line blockquote { margin: .5em 0; text-align: left }

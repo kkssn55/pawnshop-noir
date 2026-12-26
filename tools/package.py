@@ -12,9 +12,10 @@ SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
 DRESSING = json.loads((ROOT / "src/dressing.json").read_text(encoding="utf-8"))
 SLOTS.update({slot: [] for slot in DRESSING})
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
-MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
+MEDIA = [f"assets/video/{slug}{ext}" for slug in dict.fromkeys(MOVIES.values()) for ext in (".mp4", "-poster.jpg")]
+LEDGER_POSTER = "assets/video/ending-ledger-poster.jpg"
 ADDITIONS = [
-    *MEDIA, "assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+    *MEDIA, LEDGER_POSTER, "assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
     "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"
 ]
 FILES = [
@@ -38,12 +39,19 @@ def write(archive, name, data):
 def package_update():
     """Web host update with the Tripo set, app manifest and optional original films."""
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v3.2-update.zip"
+    destination = DIST / "Pawnshop-Noir-v3.3-update.zip"
     with ZipFile(destination, "w") as archive:
         models = [f"assets/models/{slot}.glb" for slot in DRESSING]
         for name in ("assets/game.min.js", "index.html", "style.css", *ADDITIONS, *models):
             write(archive, name, (ROOT / name).read_bytes())
     print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0 or v3.1)")
+
+    # Reuse the original models and movies on both 3.2 distributions.
+    compact = DIST / "Pawnshop-Noir-v3.3-from-v3.2.zip"
+    with ZipFile(compact, "w") as archive:
+        for name in ("index.html", "style.css", "assets/game.min.js", LEDGER_POSTER):
+            write(archive, name, (ROOT / name).read_bytes())
+    print(f"{compact} ({compact.stat().st_size:,} bytes, requires v3.2)")
 
 
 def package_tripo(folder):
@@ -65,7 +73,7 @@ def package_tripo(folder):
     if len(images) != len(set(images)) or len(images) != pages["images"] + pages["closeups"]:
         raise ValueError("Check the reference sheet")
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v3.2-Tripo.zip"
+    destination = DIST / "Pawnshop-Noir-v3.3-Tripo.zip"
     include = ["index.html", "prompts.json", "docs/Tripo-Guide.md", "docs/Cinematic-Assets.md",
                "docs/model-manifest.json", "docs/dressing-manifest.json"]
     if pages.get("studio"):
@@ -84,7 +92,7 @@ def package_tripo(folder):
 def package(http_only=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.2{suffix}.zip"
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.3{suffix}.zip"
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in FILES:
@@ -121,7 +129,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1, v3.0 or v3.1 distribution to v3.2")
+    mode.add_argument("--update-only", action="store_true", help="Build the web update from 2.1/3.0/3.1 and the compact patch from 3.2")
     mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:

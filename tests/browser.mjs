@@ -29,6 +29,7 @@ const lots = [
 ]
 const runs = {
   desktop: { choices: clean, ending: 'clean' },
+  diamond: { choices: ['cut', 'tip', 'expose'], ending: 'clean', locale: 'ko-KR' },
   mobile: { mobile: true, locale: 'ko-KR', choices: ['buy', 'buy', 'blind'], ending: 'marked' },
   second: { variant: 1, choices: ['refuse', 'buy', 'contract'], ending: 'hook' },
   third: { variant: 2, choices: clean, ending: 'clean', locale: 'ko-KR' },
@@ -58,7 +59,8 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const shots = process.env.SHOTS !== '0'
   const iphone = mobile && !!process.env.IPHONE
   const context = await browser.newContext({
-    ...(iphone ? devices['iPhone 15'] : {}), viewport, locale, hasTouch: mobile, isMobile: mobile && engine !== 'firefox'
+    ...(iphone ? devices['iPhone 15'] : {}), viewport, locale, hasTouch: mobile, isMobile: mobile && engine !== 'firefox',
+    reducedMotion: process.env.QUIET ? 'reduce' : 'no-preference'
   })
   if (iphone) await context.addInitScript(() => {
     Object.defineProperty(document, 'fullscreenEnabled', { value: false })
@@ -69,7 +71,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const loaded = new Set(), timing = []
   const lineup = pools.map(list => list[variant])
   const url = base + '?lots=' + lineup.map(c => c.model).join(',')
-  page.setDefaultTimeout(18000)
+  page.setDefaultTimeout(Number(process.env.BROWSER_TIMEOUT) || 18000)
   const start = performance.now()
   let measured, mainTime, duration, readMs = 0
   const elapsed = () => Number(((performance.now() - (measured ?? start)) / 1000).toFixed(2))
@@ -109,7 +111,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     const overlay = `#cinema[data-film="${id}"]`
     const video = one(overlay + ' video')
     await video.waitFor({ state: 'visible' })
-    const slug = { teaser: 'teaser-scales', clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked' }[id]
+    const slug = { teaser: 'teaser-scales', clean: 'ending-clean-exit', ledger: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked' }[id]
     assert.equal(await video.getAttribute('src'), './assets/video/' + slug + '.mp4')
     const watch = paced || !!process.env.WATCH
     if (!watch) await click('skip-film')
@@ -154,13 +156,27 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     }
   }
   const title = async () => {
-    await page.goto(url, { waitUntil: 'load' })
+    if (mobile && width < height) {
+      // Loading the 3D set can outlast the 2.1-second guide. Observe it
+      // while loading so we also catch short but valid appearances.
+      await page.addInitScript(() => {
+        const observer = new MutationObserver(() => {
+          const hint = document.querySelector('#orientation:not([hidden])')
+          if (hint?.getClientRects().length && hint.innerText) {
+            window.orientationGuide = hint.innerText
+            observer.disconnect()
+          }
+        })
+        observer.observe(document, {childList:true, subtree:true, attributes:true, attributeFilter:['hidden']})
+      })
+    }
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
     await phase('opening')
     assert.equal(await one('html').getAttribute('lang'), ko ? 'ko' : 'en')
     if (mobile && width < height) {
-      await page.waitForSelector('#orientation', { state: 'visible' })
-      assert.match(await one('#orientation').innerText(), /가로로 전환해서 플레이할 시 더 재밌습니다|Rotate to landscape for the best experience/)
-      await shot('rotate')
+      await page.waitForFunction(() => !!window.orientationGuide)
+      assert.match(await page.evaluate(() => window.orientationGuide), /가로로 전환해서 플레이할 시 더 재밌습니다|Rotate to landscape for the best experience/)
+      if (await one('#orientation').isVisible()) await shot('rotate')
       await page.waitForSelector('#orientation', { state: 'hidden', timeout: 3600 })
     }
     await shot('title')
@@ -201,7 +217,12 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     await read('blockquote')
     await click('close')
     if (await one('#incident').isVisible()) {
-      await click('intercept')
+      const notice = one('#incident')
+      // Keyboard activation does not wait for the eight-second event's
+      // entrance animation on slow drivers. Touch still uses the center.
+      if (!mobile && process.env.KEYBOARD) await notice.press('Enter')
+      else if (mobile) await notice.tap()
+      else await notice.click()
       await one('[data-action=witness]').waitFor({ state: 'visible' })
       if (paced) await read('#tip')
     }
@@ -310,9 +331,26 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     }
     await page.waitForSelector('dialog.offer[open]')
     await read('dialog p', '.options')
+    if (!expire) {
+      const ask = one('[data-action=interrogate]')
+      assert.equal(await ask.isDisabled(), !!early)
+      if (name === 'diamond') {
+        assert.ok((await ask.innerText()).includes('UV ' + (i + 1) + '/3'))
+        await click('interrogate')
+        assert.equal(await one('#uv-answer').isVisible(), true)
+        if (i === 2) await page.screenshot({ path: capture + '/' + name + '-uv.jpg', quality: 90 })
+        await click('interrogate')
+        assert.equal(await one('#uv-answer').isVisible(), false)
+      }
+    }
     await shot('offer-' + i)
     await press(`[data-choice="${choices[i]}"]`)
     await phase('receipt')
+    if (i < 2) {
+      const save = await page.evaluate(() => JSON.parse(localStorage.getItem('pawnshop.save')))
+      assert.equal(save.index, i + 1)
+      assert.deepEqual(save.history.map(h => h.choice.id), choices.slice(0, i + 1))
+    }
     await read('#dialogue p', '#ledger h2', '#ledger .primary')
     await shot('receipt-' + i)
     await click('farewell')
@@ -326,7 +364,10 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const solve = async () => {
     const fields = () => page.evaluate(() => {
       const b = document.querySelector('#balance')
-      return { ...b.dataset, round: Number(document.querySelector('#round')?.textContent), left: parseFloat(document.querySelector('#turn-clock')?.textContent) }
+      const kg = selector => parseFloat(b.querySelector(selector)?.textContent)
+      return { ...b.dataset, round: Number(b.querySelector('#round')?.textContent),
+        left: parseFloat(b.querySelector('#turn-clock')?.textContent),
+        missing: Math.round(5 * (kg('.ruler span:first-child b') - kg('#weight'))) }
     })
     let last = 0, guess = 2
     // A short poll-count cap can expire while the player still has
@@ -365,7 +406,14 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
         await time(115)
         continue
       }
-      if (ui.tilt === 'heavy') {
+      if (process.env.KEYBOARD && !mobile) {
+        // Use the two weights on the beam and the inventory shortcuts.
+        if (ui.missing < 0) await key('Backspace')
+        else if (ui.missing > 0) {
+          await key(ui.missing >= 4 ? '3' : ui.missing >= 2 ? '2' : '1')
+          await key('Enter')
+        }
+      } else if (ui.tilt === 'heavy') {
         await click('undo')
         guess = Math.max(0, guess - 1)
       } else {
@@ -485,6 +533,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     if (!process.env.NO_BONUS) await bonus()
     else await click('leave')
     if (caught) ending = 'marked'
+    else if (ending === 'clean' && !story && !process.env.NO_BONUS) ending = 'ledger'
     await film(ending)
     await phase('ending')
     await page.waitForSelector(`#ending[data-ending="${ending}"]`)
@@ -496,8 +545,31 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     duration = elapsed()
     log('ending', ending)
     await shot(ending)
+    const path = [...choices, caught ? 'caught' : process.env.NO_BONUS ? 'left' : 'won', ending]
+    const readPath = root => page.locator(root + ' .route-node.current').evaluateAll(nodes => nodes.map(n => n.dataset.key))
+    const history = () => page.evaluate(() => JSON.parse(localStorage.getItem('pawnshop.routes')).runs)
+    assert.deepEqual(await readPath('#ending'), path)
+    assert.deepEqual(await history(), [path])
+    assert.equal(await page.evaluate(() => !!localStorage.getItem('pawnshop.save')), false)
+    if (process.env.ROUTES) {
+      await page.evaluate(() => document.fonts.ready)
+      await time(450)
+      await page.screenshot({ path: capture + '/' + name + '-' + ending + '.jpg', quality: 92 })
+      await press('#ending [data-action=archive]')
+      assert.deepEqual(await readPath('#overlay'), path)
+      await press('#overlay .route-node.locked')
+      assert.equal(await one('#overlay .route-node.locked').getAttribute('aria-pressed'), 'true')
+      await press('#overlay .close')
+      await press(`#ending [data-action=replay][data-film=${ending}]`)
+      await film(ending)
+      await phase('ending')
+      assert.deepEqual(await history(), [path], 'a replay cannot count as a new ending')
+    }
     await press('#ending [data-action=restart]')
     await phase('opening')
+    await press('#opening [data-action=archive]')
+    assert.deepEqual(await readPath('#overlay'), path)
+    await press('#overlay .close')
     const audio = await page.evaluate(() => window.audioStarts)
     assert.ok(audio.notes > 0 && audio.buffers > 0)
     assert.deepEqual(errors, [])

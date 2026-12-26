@@ -49,7 +49,10 @@ try {
   assert.equal(await page.evaluate(()=>window.stage),28)
   for (const id of (process.env.RUNS || Object.keys(times).join(',')).split(',')) {
     let last, first, book
-    for (const [i,time] of times[id].entries()) {
+    // The artist comparison set keeps the four recorded clips. The fourth
+    // ending is available separately through RUNS=clean,ledger.
+    const marks = times[id === 'ledger' ? 'clean' : id]
+    for (const [i,time] of marks.entries()) {
       const {image,...stats}=await page.evaluate(options=>window.frame(options),{id,time,economy})
       assert.deepEqual(errors,[])
       assert.ok(stats.meshes>15 && stats.triangles>1000)
@@ -57,7 +60,7 @@ try {
         assert.equal(stats.stones, i===0 ? 0 : 3)
         assert.equal(stats.coins, i===0 ? 1 : 4)
       }
-      if (id==='clean') {
+      if (id==='clean' || id==='ledger') {
         assert.equal(stats.notes,15,'Missing payment')
         assert.ok(stats.latch,'Missing shop key')
         assert.equal(stats.signed,i===0,'Receipt should leave the frame with the hand')
@@ -76,11 +79,11 @@ try {
       assert.ok(jpg.length>width*8,'Black frame')
       await writeFile(capture+'/'+id+'-'+i+'.jpg',jpg)
     }
-    const {eye}=await page.evaluate(options=>window.frame(options),{id,time:times[id][2],economy,orbit:{x:.75,y:-.6}})
+    const {eye}=await page.evaluate(options=>window.frame(options),{id,time:marks[2],economy,orbit:{x:.75,y:-.6}})
     assert.notDeepEqual(eye,last,'Orbit did not move the camera')
     // A seek backwards must undo turns, casts, the beam, dawn and camera
     // offsets. The unedited view should be reproducible down to its pixels.
-    const again=await page.evaluate(options=>window.frame(options),{id,time:times[id][0],economy})
+    const again=await page.evaluate(options=>window.frame(options),{id,time:marks[0],economy})
     assert.ok(first===again.image,'First pose changed after seek in '+id)
     if(id==='hook') {
       grip=await page.evaluate(()=>window.grip())

@@ -60,6 +60,10 @@ function lower(root, x, y, z, scale, yaw=0) {
 
 // A missing background ornament can go unnoticed. A blank close-up cannot.
 // For damage to a featured scan, play the intact original for that reel.
+// Both debt-free endings use the dawn set. The true ledger gets its own
+// stamped receipt, closing camera move and subtitles on the shared film clock.
+function debtFree(id) { return id === 'clean' || id === 'ledger' }
+
 const requiredFor = {
   clean:['ledger','ashtray_cigar','hand_closeup','key_board'],
   hook:['ledger','coat_rack'],
@@ -71,7 +75,7 @@ const requiredFor = {
 // are made at the final blackout or on a change of projection.
 export async function cast(counter, id) {
   const set = counter.venue?.set
-  if (!set?.available || !requiredFor[id]?.every(key => set.library[key])) return null
+  if (!set?.available || !requiredFor[debtFree(id) ? 'clean' : id]?.every(key => set.library[key])) return null
   if (id === 'teaser') {
     // The ledger can replay the handoff after the scale has been unpacked.
     // Borrow only the matching Tripo models, never the fallback or a stack
@@ -87,7 +91,7 @@ export async function cast(counter, id) {
   }
   const vito = counter.enforcer, boss = counter.performer
   const scale = counter.scale?.root
-  if (id === 'clean') return {}
+  if (debtFree(id)) return {}
   if (id === 'hook') return vito && scale?.name === 'scale' ? { vito, scale } : null
   return vito && boss ? { vito, boss } : null
 }
@@ -99,18 +103,19 @@ export class Reels {
   constructor(set, id, cast, economy = false) {
     this.set = set
     this.id = id
+    this.trueLedger = id === 'ledger'
     this.delivery = expression(cast.vito)
     this.materials = []
     this.gems = []
     this.tokens = []
     set.reset()
-    set.nodes.slip.value = set.receipts[Number(id === 'clean')]
+    set.nodes.slip.value = set.receipts[this.trueLedger ? 2 : Number(id === 'clean')]
     for (const [name, model] of Object.entries(cast)) {
       if (name === 'jewel') continue
       const copy = this[name] = double(model)
       set.props.add(copy)
     }
-    if (id==='clean') {
+    if (debtFree(id)) {
       this.cash=payment(set.library.hand_closeup)
       this.key=latchKey(set.library.key_board)
       if (this.cash) set.props.add(this.cash)
@@ -197,7 +202,8 @@ export class Reels {
       hook: t < 4.74 ? 2.4 : t < 8.05 ? 6.7 : 11.8,
       marked: t < 5.14 ? 2.01 : 10.12
     }
-    const options = this[this.id](reduce ? freeze[this.id] : t)
+    const cameraPath = this.trueLedger ? 'clean' : this.id
+    const options = this[cameraPath](reduce ? freeze[cameraPath] : t)
     options.time = reduce ? 0 : t
     options.fade = orbit?.inspect ? 0 : 1-ramp(t,0,.37)+ramp(t,14.55,15)
     if (orbit && (Math.abs(orbit.x)+Math.abs(orbit.y) > .002)) {
@@ -336,8 +342,9 @@ export class Reels {
     n.nextDoor.position.set(4.92,-1.03,-10.62)
     lower(n.post,2.656,-1.02,-7.276,1.354,.733)
     n.box.visible=false
-    const retreat=ramp(t,-.156,10.194)
-    const final=ramp(t,8.14,15.71)
+    // End on the book and the recovered key for the fourth ending.
+    const retreat=this.trueLedger ? .52*ramp(t,1,9.5)*(1-ramp(t,9.5,15)) : ramp(t,-.156,10.194)
+    const final=this.trueLedger ? 0 : ramp(t,8.14,15.71)
     const sun=ramp(t,10.426,14.946)
     s.key.position.set(-1.324,.641,.41)
     s.key.intensity=1.47
@@ -352,7 +359,7 @@ export class Reels {
     const eye=line([-.624,.671,2.216],[.21,.734,3.637],retreat)
     const target=line([-.433,.134,.688],[-.241,.396,-1.207],retreat)
     const range=s.aim(line(eye,[-.122,.806,3.272],final),line(target,[.023,.38,-1.221],final),33.42+2.1*retreat,aspect)
-    const focus=range-.179-1.253*retreat+1.559*ramp(t,7.48,11.673)
+    const focus=range-.179-1.253*retreat+(this.trueLedger ? 0 : 1.559*ramp(t,7.48,11.673))
     return {focus,iris:.019-.016*retreat,dust:.34,warmth:.012+sun*.231,dawn:sun*.236,lift:1.124,
       neon:null, sun:new T.Vector3(1.553,1.216,-4.23),
       ember:[n.ashtray_cigar.localToWorld(new T.Vector3(.114,.244,-.076)),1.02]}

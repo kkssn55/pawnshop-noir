@@ -16,7 +16,8 @@ function inspect(s) {
   s.arrive()
   assert.equal(s.phase, 'inspect')
   assert.equal(s.found.size, 0)
-  assert.equal(s.patience, 60)
+  assert.equal(s.patience, s.limit)
+  assert.equal(s.limit, INSPECTION_TIME + s.goodwill * 8)
 }
 
 function negotiate(s, correct = true) {
@@ -321,7 +322,7 @@ test('60s deadlines snatch a lot or give a final ultimatum, then lead into the s
   for (let i = 0; i < 3; i++) {
     inspect(s)
     s.discover(s.current.clues[0].id, true, 1, 1.3)
-    s.advance(INSPECTION_TIME - 0.5)
+    s.advance(s.limit - 0.5)
     assert.equal(s.phase, 'inspect')
     s.advance(0.5)
     assert.equal(s.phase, 'expired')
@@ -349,7 +350,7 @@ test('60s deadlines snatch a lot or give a final ultimatum, then lead into the s
 })
 
 test('all 27 lineups, every base choice, no-clue routes and scale resolutions settle debt once', () => {
-  let full = 0, empty = 0
+  let full = 0, empty = 0, runs = 0
   const seen = new Set()
   for (const a of pools[0]) for (const b of pools[1]) for (const c of pools[2]) {
     for (const discover of [false, true]) {
@@ -381,7 +382,7 @@ test('all 27 lineups, every base choice, no-clue routes and scale resolutions se
         if (!discover && z.id !== 'contract') assert.equal(s.settlement, 'marked')
         assert.ok(s.secret())
         assert.equal(s.secret(), false)
-        assert.ok(s.leaveSecret('won'))
+        assert.ok(s.leaveSecret(runs++ % 2 ? 'timeout' : 'won'))
         assert.equal(s.leaveSecret('caught'), false)
         assert.equal(s.phase, 'ending')
         assert.ok(endings[s.ending])
@@ -391,5 +392,5 @@ test('all 27 lineups, every base choice, no-clue routes and scale resolutions se
       }
     }
   }
-  assert.deepEqual([full, empty, seen.size], [729, 324, 3])
+  assert.deepEqual([full, empty, seen.size], [729, 324, 4])
 })

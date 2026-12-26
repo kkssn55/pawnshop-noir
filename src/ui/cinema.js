@@ -4,6 +4,10 @@ import subtitles from '../subtitles.json'
 import { icon } from './icons.js'
 import { $ } from './markup.js'
 
+// The two dawn endings share a media clock. A still from the ledger
+// camera also identifies the fourth ending when playback isn't available.
+export const posterFor = id => './assets/video/' + (id === 'ledger' ? 'ending-ledger' : movies[id]) + '-poster.jpg'
+
 const STALL_MS = 4500
 const STILL_MS = 2000
 const FADE_GUARD_MS = 2500
@@ -23,7 +27,7 @@ export class Cinema {
     const { root, hud, sound } = this
     const l = hud.pick
     const base = './assets/video/' + movies[id]
-    const poster = base + '-poster.jpg'
+    const poster = posterFor(id)
     const label = id === 'teaser' ? l('사기꾼의 저울', 'Scales of the Swindler') : l('결말', 'Epilogue')
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     root.setAttribute('aria-label', label)

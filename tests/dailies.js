@@ -61,6 +61,10 @@ window.frame = async ({id,time,orbit,economy}) => {
     reels = new Reels(set,id,await cast(counter,id),economy)
     renderer.shadowMap.autoUpdate = !economy
   }
+  if (reels.id !== id) throw Error('Wrong reel ' + reels.id)
+  if (id === 'ledger' || id === 'clean') {
+    if (set.nodes.slip.value !== set.receipts[id === 'ledger' ? 2 : 1]) throw Error('Wrong receipt')
+  }
   renderer.info.reset()
   const at = performance.now()
   reels.draw(time,false,orbit)

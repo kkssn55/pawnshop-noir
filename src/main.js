@@ -5,6 +5,7 @@ import { prepareModels } from './scene/models.js'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
 import { Cinema } from './ui/cinema.js'
+import { RouteBook, readSave } from './game/routes.js'
 import { BalanceView } from './ui/balance.js'
 import { Display, preference } from './ui/display.js'
 import { $, money } from './ui/markup.js'
@@ -20,7 +21,8 @@ const now = () => performance.now()
 
 class Game {
   constructor() {
-    this.hud = new HUD(initialLanguage(navigator.language))
+    this.book = new RouteBook(preference('routes'))
+    this.hud = new HUD(initialLanguage(navigator.language), this.book)
     this.scaleUI = new BalanceView(this.hud)
     this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted),
@@ -30,7 +32,7 @@ class Game {
     this.lastClock = this.lastFrame = now()
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
-    this.restart()
+    this.restart(true)
     if (new URLSearchParams(location.search).get('demo') === 'scales') this.openSecret(true)
     this.display.sync()
     this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
@@ -124,15 +126,24 @@ class Game {
     this.action('close')
   }
 
-  restart() {
+  save() {
+    const s = this.session
+    const between = s.history.length > 0 && s.history.length < s.lineup.length
+    preference('save', between ? JSON.stringify(s) : '')
+  }
+
+  restart(resume = false) {
     this.cancelDrag()
     this.bench?.close(this.session)
     this.counter?.clear()
     this.hud.loading(false)
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
     const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
-    this.session = new Session(drawCases(previous, preset))
-    this.prepareVisit(0)
+    const saved = resume && readSave(preference('save'))
+    const wanted = !preset.some(Boolean) && Array.isArray(saved?.lots) ? saved.lots : preset
+    this.session = new Session(drawCases(previous, wanted))
+    if (saved && !this.session.restore(saved)) preference('save', '')
+    this.prepareVisit(this.session.index)
     this.layoutCounter()
     this.counter.venue.lobby()
     this.hud.close()
@@ -290,8 +301,14 @@ class Game {
 
   leaveSecret() {
     this.cancelDrag()
-    if (this.balance && this.session.practice) return this.restart()
+    if (this.balance && this.session.practice) return this.restart(true)
     if (!this.balance || !this.session.leaveSecret(this.balance.status)) return
+    // Commit once before playback. Skip, a failed video, language changes and
+    // a replay of the final reel must not count as another completed shift.
+    if (this.book.record(this.session)) {
+      this.book.temporary = preference('routes', JSON.stringify(this.book)) === null
+    }
+    preference('save', '')
     this.hud.close()
     this.balance = null
     this.cinema.play(this.session.ending, () => {
@@ -443,6 +460,15 @@ class Game {
     if (this.bench?.applying && action !== 'sound') return
     if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
     switch (action) {
+      case 'archive':
+        if (this.book.count && (s.phase === 'opening' || s.phase === 'ending')) hud.archive(this.book.count - 1)
+        return
+      case 'page-run':
+        if (hud.active === 'archive') hud.archive(hud.runIndex + Number(data.step))
+        return
+      case 'route-hint':
+        hud.routeHint(Number(data.stage), data.key)
+        return
       case 'replay':
         if (s.phase === 'ending' && (data.film === 'teaser' || data.film === s.ending)) {
           // Settlement has already run. Only repaint the existing ledger.
@@ -501,7 +527,7 @@ class Game {
         if (this.counter) this.counter.lastFrame = null
         this.draw()
         if (this.balance) {
-          this.scaleUI.build(this.balance)
+          this.scaleUI.build(this.balance, this.session.practice)
           this.scaleUI.position(this.counter.dishPoint)
         }
         hud.menu(!!this.balance)
@@ -515,7 +541,7 @@ class Game {
         this.lastClock = this.lastFrame = now()
         return
       case 'confirm-restart': hud.confirmRestart(); return
-      case 'restart': this.restart(); return
+      case 'restart': preference('save', ''); this.restart(); return
       case 'farewell':
         s.farewell()
         hud.speak(s)
@@ -525,6 +551,7 @@ class Game {
       case 'next':
         if (s.phase !== 'receipt') return
         s.next()
+        this.save()
         if (s.phase === 'handoff') this.cinema.play('teaser', () => this.openSecret())
         else this.begin()
         return
@@ -554,6 +581,7 @@ class Game {
         return
       case 'ultimatum':
         s.ultimatum()
+        this.save()
         hud.close()
         hud.urgent(false)
         hud.game.dataset.phase = s.phase
@@ -570,6 +598,7 @@ class Game {
         if (s.phase === 'offer') hud.offer(s)
         else hud.bargain(s)
         return
+      case 'interrogate': hud.toggleInterrogation(s); return
       case 'bluff':
         if (s.phase === 'offer') hud.inquiry.bluff(s)
         return
@@ -578,6 +607,7 @@ class Game {
         return
       case 'settle': {
         if (!s.settle(data.choice)) return
+        this.save()
         if (s.settlement) prepareModels(['boss', 'scale', ...GOODS])
         else this.prepareVisit(s.index + 1)
         hud.close()
@@ -690,6 +720,11 @@ class Game {
       return
     }
     if (this.hud.active) {
+      if (this.hud.active === 'archive' && (key === 'arrowleft' || key === 'arrowright')) {
+        e.preventDefault()
+        this.action('page-run', { step: key === 'arrowleft' ? -1 : 1 })
+        return
+      }
       if (this.hud.active === 'vault') {
         const action = {arrowleft:'earlier',arrowright:'later','+':'larger','-':'smaller',r:'recenter'}[key]
         if (action) { e.preventDefault(); this.vault.action(action); return }
