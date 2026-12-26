@@ -1,0 +1,493 @@
+import * as T from 'three'
+import { fitBuffer, touchDevice } from '../device.js'
+import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
+import { Venue } from './venue.js'
+import { dressCaller, dressOwner, dressVito } from './wardrobe.js'
+import { makeDesk } from './desk.js'
+import { makeLamp } from './lamp.js'
+import { makeCustomer } from './customer.js'
+import { makeChain } from './watch.js'
+import { pieces } from './collection.js'
+import { makeMark } from './clues.js'
+import { collect } from './arrival.js'
+import { loadModel } from './models.js'
+import { cases } from '../game/cases.js'
+import { actor } from './acting.js'
+import { contacts, instruments } from './assay.js'
+import { testimony } from '../game/testimony.js'
+
+const violet = new T.Color(0xb796ff)
+const uvLamp = new T.Color(0x9c78ff)
+
+function light(scene, color, intensity, x, y, z) {
+  const sun = new T.DirectionalLight(color, intensity)
+  sun.position.set(x, y, z)
+  scene.add(sun)
+  return sun
+}
+
+export class Counter {
+  constructor(canvas, background, load = loadModel, venue = null, startup) {
+    this.startup = startup
+    this.load = load
+    this.renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+    this.renderer.autoClear = false
+    this.renderer.setClearColor(0x000000, 0)
+    this.background = background
+    this.cache = new Map()
+    this.touch = touchDevice()
+    const gl = this.renderer.getContext()
+    const label = gl.getParameter(gl.RENDERER)
+    const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
+    this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.venue?.invalidate()
+      this.invalidate()
+    })
+    this.env = reflectionMap()
+    this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
+    this.camera.position.z = 24
+    this.room = new T.Scene()
+    this.room.environment = this.env
+    this.room.environmentIntensity = 0.36
+    this.room.add(new T.HemisphereLight(0xc2d6ff, 0x814932, 0.28))
+    this.key = light(this.room, 0xffc480, 2.1, 5, 4, 3)
+    this.fill = light(this.room, 0x59deed, 2.8, -4, 2, -3)
+    this.edge = light(this.room, 0xff622f, 1.4, 4, 3, -4)
+    this.company = group(this.room)
+    this.visitor = group(this.company)
+    this.venue = venue ? new Venue(this, venue) : null
+    this.evidence = new T.Scene()
+    this.evidence.environment = this.env
+    this.evidence.environmentIntensity = 1.48
+    this.evidence.add(new T.HemisphereLight(0xffebda, 0x916754, 0.53))
+    this.itemKey = light(this.evidence, 0xffdd9f, 2.53, 3, 6, 5)
+    light(this.evidence, 0x94e1e6, 1.24, -4, 1, 1)
+    light(this.evidence, 0xffc877, 2.14, 3, 2, -5)
+    this.focus = group(this.evidence)
+    this.pivot = group(this.focus)
+    this.version = 0
+    this.marks = []
+    this.ledgerFloor = -Infinity
+    this.clearance = 0
+    this.mood = 0
+    this.reveal = 1
+    this.uv = 0
+    this.zoom = 1
+    this.lift = 1
+    this.enter = 1
+    this.shadow = halo(this.evidence,0,0,-3,4.1,.51,0x090408,.84)
+    this.resize()
+  }
+
+  invalidate() {
+    for (const layer of this.cache.values()) layer.width = layer.height = 0
+    this.cache.clear()
+    this.lastFrame = null
+    this.cachedLight = -1
+  }
+
+  clear() {
+    this.invalidate()
+    this.version++
+    this.flight?.finish()
+    this.flight = this.receiving = null
+    this.quick = this.still = false
+    delete this.renderer.domElement.dataset.backdrop
+    this.bout?.close()
+    this.bout = null
+    delete this.renderer.domElement.dataset.balance
+    if (this.enforcer) disposeObject(this.enforcer)
+    this.enforcer = this.performer = null
+    this.updatePile?.([], this.goods)
+    this.cargo = this.updatePile = this.goods = this.dishPoint = this.bossHead = null
+    this.panDetail = null
+    this.turn = 0
+    this.reveal = 1
+    this.acting = this.reaction = this.assay = this.kit = this.subject = this.sites = this.sitePoints = null
+    this.camera.zoom = 1
+    this.camera.position.set(0, 0, 24)
+    this.focus.rotation.set(0, 0, 0)
+    this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+    for (const node of [...this.visitor.children, ...this.focus.children]) disposeObject(node)
+    this.pivot = group(this.focus)
+    this.cat = this.scale = this.chain = null
+    this.marks = []
+    this.zoom = 1
+    this.uv = 0
+    this.mood = 0
+    this.enter = this.lift = 1
+    this.renderer.domElement.dataset.models = ''
+    delete this.renderer.domElement.dataset.portrait
+  }
+
+  // Install a scene atomically. A stale load (restart, next visit, exit
+  // from the boss's dialogue) can neither change a clue nor start a clock.
+  async install(slots, show, backdrop = this.venue?.entrance, upgrade) {
+    const version = this.version
+    const current = () => version === this.version
+    const flight = this.flight = collect(slots, this.load, backdrop, {
+      // The interactive counter has a shorter deadline than the gallery.
+      limit: this.startup ? (slots.length === 2 ? 6000 : 10000) : 30000,
+      release: disposeObject,
+      progress: (done, total) => { if (current()) this.startup?.progress(done, total) },
+      late: (model,i) => {
+        if (!current() || !upgrade || !this.receiving) return false
+        // Never swap geometry, clue sockets or the selected tool under a
+        // player's fingers. A delayed scan can still join the conversation.
+        upgrade(model,i)
+        models[i] = model
+        this.record(slots,models)
+        return true
+      }
+    })
+    const { models, backdrop:ready } = await flight.ready
+    if (!current()) {
+      for (const model of models) if (model) disposeObject(model)
+      return
+    }
+    this.flight = null
+    this.still = !!this.startup && !models[0]
+    this.tripo = !this.still && !!(ready || this.venue?.set.available)
+    this.quick = !this.tripo && !!this.startup
+    if (!this.tripo && !this.quick && !this.alternate) {
+      this.alternate = group(this.room)
+      this.desk = makeDesk(this.alternate)
+      this.lamp = makeLamp(this.alternate)
+      this.resize()
+    }
+    if (this.alternate) this.alternate.visible = !this.tripo && !this.quick
+    this.receiving = !!upgrade
+    show(...models)
+    // A late room may join the conversation on desktop. Once the lot is
+    // on the mat, keep the active backdrop as well as the clue sockets
+    // fixed. A full room redraw must never spend the player's minute.
+    if (this.venue && !this.tripo && !this.startup?.priority) this.venue.ready.then(ok => {
+      if (!ok || !current() || this.still || (upgrade && !this.receiving)) return
+      this.tripo = true
+      this.quick = false
+      if (this.alternate) this.alternate.visible = false
+      if (this.venue.index === 2) dressVito(this.performer,this.venue.set.library.coat_rack)
+      if (this.venue.index === 3) dressOwner(this.performer,this.venue.set.library.coat_rack)
+      this.record(slots,models)
+    })
+    this.record(slots,models)
+  }
+
+  record(slots,models) {
+    this.invalidate()
+    const data = this.renderer.domElement.dataset
+    data.models = slots.filter((_, i) => models[i]).join(' ')
+    data.backdrop = this.still ? 'portrait' : this.quick ? 'cached' : this.tripo ? 'live' : 'standalone'
+  }
+
+  addCustomer(index, model) {
+    if (index < 2) dressCaller(model)
+    if (index === 2 && (this.tripo || this.quick)) dressVito(model, this.venue.set.library.coat_rack)
+    if (index === 3 && (this.tripo || this.quick)) dressOwner(model,this.venue.set.library.coat_rack)
+    if (!model && this.still) return
+    this.performer = model
+    if (model?.userData.portrait) this.renderer.domElement.dataset.portrait = model.userData.portrait
+    if (model) this.visitor.add(model)
+    else {
+      this.cat = makeCustomer(index)
+      this.visitor.add(this.cat.root)
+    }
+    if (index < 3) this.acting = actor(index, this.visitor, model, this.cat)
+  }
+
+  showCase(index, current = cases[index]) {
+    this.clear()
+    this.venue?.visit(index)
+    this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
+    this.renderer.domElement.dataset.item = current.model
+    const exhibit = item => {
+      if (this.subject) {
+        disposeObject(this.pivot)
+        if (this.chain) disposeObject(this.chain.root)
+        this.chain = null
+        this.pivot = group(this.focus)
+      }
+      const model = item || pieces[current.model]()
+      this.subject = model
+      this.siteSpecs = testimony[current.model].sites
+      this.marks = current.clues.map(c => makeMark(this.pivot, model, c, !!item))
+      const bottom = model.userData.bounds?.[1] ?? 0
+      this.clearance = Math.max(1.1, -bottom, ...this.marks.map(mark => mark.ink.position.length()))
+      this.pivot.add(model)
+      if (!item && current.model === 'watch') {
+        this.chain = makeChain()
+        this.focus.add(this.chain.root)
+      }
+      this.pivot.rotation.set(...current.pose)
+    }
+    return this.install([current.character, current.model], (visitor, item) => {
+      this.addCustomer(index, visitor)
+      exhibit(item)
+    }, this.venue?.entrance, this.startup && ((model, i) => {
+      if (i === 1) return exhibit(model)
+      this.still = false
+      this.addCustomer(index, model)
+    }))
+  }
+
+  react(kind, reduced = false) {
+    this.reaction = { kind, reduced, time: 0, duration: kind === 'wait' ? 2 : 1.65 }
+    this.lastFrame = null
+  }
+
+  assayMode(tool, index = -1, result = null) {
+    this.lastFrame = null
+    this.assay = tool ? { tool, index, result, progress: 0 } : null
+    if (!tool) {
+      if (this.kit) this.kit.root.visible = false
+      return
+    }
+    if (!this.sites) {
+      // Cast with the prop at its original calibrated pose. Restore the
+      // player's orbit afterwards without mutating the mesh or its UVs.
+      this.subject.removeFromParent()
+      this.sites = contacts(this.subject, this.siteSpecs)
+      this.pivot.add(this.subject)
+    }
+    this.kit ??= instruments(this.pivot, this.venue?.set.library.loupe_tools)
+    this.kit.root.visible = index >= 0
+  }
+
+  advanceFX(dt) {
+    if (this.reaction) {
+      this.reaction.time += dt
+      if (this.reaction.time >= this.reaction.duration) {
+        this.reaction = null
+        this.lastFrame = null
+      }
+    }
+    this.reveal = Math.min(1, this.reveal + dt / 1.18)
+  }
+
+  resize() {
+    if (this.projecting) return
+    const { clientWidth: width, clientHeight: height } = this.renderer.domElement
+    if (!width || !height) return
+    this.invalidate()
+    this.venue?.invalidate()
+    this.w = width * 10 / height
+    const w = this.w
+    this.compact = w <= 11
+    const compact = this.compact
+    const factor = compact ? Math.min(0.615, w / 7.6) : clamp(w / 16.5, 0.79, 1.08)
+    const y = compact ? 0.87 : -0.853
+    const center = compact ? 0 : 0.018 * w
+    const budget = this.startup?.light ? 550000 : this.touch ? 1000000 : 2200000
+    this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(budget / (width * height)))
+    this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
+    this.setResolution(this.fullRatio)
+    this.camera.left = -w / 2
+    this.camera.right = w / 2
+    this.camera.updateProjectionMatrix()
+    this.desk?.layout(w, y, center, factor, compact)
+    this.lamp?.layout(w, factor, compact)
+    this.home = new T.Vector3((compact ? -0.237 : -0.252) * w, y + 0.27, -1.48)
+    this.visitor.scale.setScalar(factor * 1.041)
+    const deskCenter = 0.085 + clamp((height - 555) / 270, 0, 1) * (w >= 6.5 ? 0.238 : 0.399)
+    this.itemHome = new T.Vector3(center, compact ? -deskCenter : -0.952, 0)
+    this.baseSize = compact ? Math.min(w * 0.276, clamp(1.038 + (height - 540) * 0.0015, 1.03, 1.32)) : Math.min(1.685, w * 0.105)
+  }
+
+  fitLedger(top) {
+    const height = this.renderer.domElement.clientHeight
+    // Map the top of the ledger to the orthographic camera. Leave enough
+    // room for the glint at any angle, including the bottom of a long grip.
+    this.ledgerFloor = this.compact && top && height ? 5 - 10 * (top - 14) / height : -Infinity
+    this.lastFrame = null
+  }
+
+  setResolution(ratio) {
+    const canvas = this.renderer.domElement
+    fitBuffer(this.renderer, canvas.clientWidth, canvas.clientHeight, ratio)
+  }
+
+  drawVisitor() {
+    // The customer keeps the same silhouette during a drag and at rest.
+    this.renderer.render(this.room, this.visitorCamera)
+  }
+
+  // On software WebGL, keep a real render of each light setting behind
+  // the canvas. Only the manipulated object needs to be drawn while dragging.
+  drawRoom(motion, light) {
+    const key = light + '/' + this.turn + '/' + motion
+    if (this.cachedLight === key) return
+    const canvas = this.renderer.domElement
+    let layer = this.cache.get(key)
+    if (!layer) {
+      const ratio = motion && motion !== 'review' ? this.motionRatio : this.fullRatio
+      if (this.renderer.getPixelRatio() !== ratio) this.setResolution(ratio)
+      this.renderer.clear()
+      this.drawVisitor()
+      layer = document.createElement('canvas')
+      layer.width = canvas.width
+      layer.height = canvas.height
+      layer.getContext('2d').drawImage(canvas, 0, 0)
+      // A reaction is transient. Never retain a screen buffer per pose.
+      if (!motion) this.cache.set(key, layer)
+    }
+    const background = this.background
+    background.width = layer.width
+    background.height = layer.height
+    background.getContext('2d').drawImage(layer, 0, 0)
+    background.hidden = false
+    this.cachedLight = key
+  }
+
+  // Re-stage a recorded exhibit in the free space between the two controls.
+  // The player's inspection target, orbit, zoom and lamp setting stay intact.
+  review(t, view, region) {
+    const { clue, test, pose } = view
+    const mark = this.marks.find(m => m.id === clue?.id)
+    const original = this.pivot.rotation.clone()
+    if (mark) {
+      const [x, y, z] = mark.normal
+      this.pivot.rotation.set(Math.asin(clamp(y, -1, 1)), Math.atan2(-x, z), 0)
+    } else if (test) this.pivot.rotation.set(0, 0, 0)
+    else this.pivot.rotation.set(...pose)
+    if (this.kit) this.kit.root.visible = !!test
+    const points = this.render(t, null, false, { ...view, ...region, mark })
+    this.pivot.rotation.copy(original)
+    if (this.kit) this.kit.root.visible = false
+    return points?.[this.marks.indexOf(mark)]
+  }
+
+  render(t, balance, dragging, review = null) {
+    if (balance && this.bout) return this.bout.present(balance,t,this.reducedMotion,dragging)
+    const act = review ? null : this.reaction
+    const age = act ? act.time / act.duration : 0
+    const pose = act && this.economy ? age < .58 ? .23 : .81 : age
+    const reveal = this.economy ? Math.floor(this.reveal * 6) / 6 : this.reveal
+    // The owner looks down as he puts the scale on the mat. Hold one
+    // transient nod on slower GPUs, then restore the normal gaze exactly.
+    const nod = reveal < 1 ? (this.economy ? .19 : .27 * Math.sin(Math.PI * reveal)) : 0
+    const motion = review ? 'review' : act ? act.kind + pose : nod ? 'nod' : ''
+    const test = review ? review.test : this.assay
+    const moving = dragging || !!act || (!review && !!test?.result) || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
+    const reducePan = balance && (this.economy || moving || balance.goods.length > 3)
+    const resolution = moving ? this.motionRatio : this.fullRatio
+    if (this.economy) {
+      const r = this.pivot.rotation
+      const signature = balance
+        ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress, this.beam?.x, this.beam?.y].join('/')
+      if (!review && this.lastFrame === signature) return null
+      this.lastFrame = signature
+    }
+    this.visitor.position.copy(this.home)
+    if (review && !this.compact) this.visitor.position.x = -.312 * this.w
+    this.visitor.position.y -= (1 - this.enter) * 0.48
+    this.visitor.position.x -= (1 - this.enter) * 1.9
+    this.cat?.update(t, this.mood, this.turn)
+    // A cached portrait has no skeleton. Keep its reaction camera finite
+    // so exposing a lie cannot hide the live lot or its clue markers.
+    const weight = this.acting?.(act?.kind, pose, act?.reduced) ?? 0
+    const push = act?.kind === 'lie' && !act.reduced ? weight * .18 : 0
+    if (this.camera.zoom !== 1 + push) {
+      this.camera.zoom = 1 + push
+      this.camera.position.x = this.home.x * push * .63
+      this.camera.position.y = (this.compact ? 2.45 : 1.2) * push
+      this.camera.updateProjectionMatrix()
+      this.camera.updateMatrixWorld()
+    }
+    if (this.bossHead) {
+      this.bossHead.rotation.y = this.restAngle + this.turnArc * this.turn
+      this.bossHead.rotation.x = this.restPitch + nod
+    }
+    if (!this.cat) {
+      this.visitor.position.z = -2.58
+      this.visitor.rotation.y = Math.sin(t * 0.67) * 0.034 + (this.bossHead ? 0 : 0.079)
+      this.visitor.position.y += Math.sin(t * 1.69) * 0.016 + this.mood * 0.048
+    } else this.visitor.rotation.y = 0
+    const light = review ? Number(!!review.clue?.uv) : this.uv
+    const visit = this.tripo || this.quick ? this.venue.index : 0
+    this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, light)
+    this.fill.color.set([0x59deed,0x81c2ff,0x46bace,0x72ded9][visit])
+    this.fill.intensity = visit === 1 ? 3.4 : 2.8
+    this.edge.color.set(visit === 2 ? 0xff2716 : 0xff622f)
+    this.edge.intensity = visit === 2 ? 4.19 : 1.4
+    this.key.intensity = (visit === 2 ? 2.12 : 2.42) - light * 1.36
+    this.visitorCamera = this.tripo || this.quick ? this.venue.block(light,push) : this.camera
+    if (!this.tripo && !this.quick) {
+      this.desk.update(light, this.lift)
+      this.lamp.update(t, light)
+    }
+    if (this.scale) {
+      this.panDetail(reducePan)
+      this.scale.update(balance)
+      this.cargo?.(balance.round)
+      this.updatePile(balance.goods.map(id=>id==='gilt_bar'?'scrap_iron':id), this.goods)
+      this.focus.position.set(this.compact ? 0 : this.w * 0.068, this.compact ? -0.36 : -0.09, 0)
+      this.focus.scale.setScalar(this.compact ? Math.min(this.w * 0.212, 1.33) : Math.min(this.w * 0.128, 1.69))
+      const travel = (1 - reveal) ** 3
+      this.focus.position.x += travel * (this.home.x * .7)
+      this.focus.position.y += travel * 1.28 - Math.sin(reveal * Math.PI * 2) * .14
+      this.focus.scale.multiplyScalar(1 - travel * .68)
+      this.focus.rotation.y = -travel * .7
+    } else {
+      this.chain?.update(this.pivot.quaternion)
+      this.focus.position.copy(this.itemHome)
+      this.focus.position.y += (this.zoom - 1) * 0.85 + (1 - this.lift) * 0.94
+      this.focus.position.x -= (1 - this.lift) * 1.29
+      this.focus.scale.setScalar(this.baseSize * this.itemScale * this.zoom * (0.48 + this.lift * 0.52))
+      const minY = this.ledgerFloor + this.clearance * this.focus.scale.y
+      this.focus.position.y = Math.max(this.focus.position.y, minY)
+      if (review) {
+        let size = review.size * this.itemScale
+        let offset = 0
+        if (test) {
+          // A dropper over the chalice lip or a magnet above the perfume
+          // stopper also needs to fit beneath the dialogue on small phones.
+          const top = this.sites[test.index].position.y + (test.tool === 'magnet' ? .88 : 1.37)
+          const bottom = this.subject.userData.bounds?.[1] ?? -1.11
+          size = Math.min(size, review.roomHeight / (top - bottom + .17))
+          offset = Math.min(0, review.roomHeight / 2 - (top + .08) * size)
+        }
+        this.focus.position.set(review.x, review.y + offset, 0)
+        this.focus.scale.setScalar(size)
+      }
+      this.focus.visible = this.lift > 0
+      if (test?.index >= 0) this.kit.place(this.sites[test.index].position, test.tool, test.result, test.progress)
+    }
+    this.shadow.visible = !!((this.tripo || this.quick) && !review && !this.scale && this.lift > 0)
+    if (this.shadow.visible) {
+      const y = this.focus.position.y-this.focus.scale.y*1.12
+      this.shadow.position.set(this.focus.position.x, Math.max(y,this.ledgerFloor-.04), -3)
+      this.shadow.scale.setScalar(this.baseSize*.65)
+    }
+    this.itemKey.color.set(0xffdfb6).lerp(uvLamp, light)
+    this.itemKey.intensity = 2.53 - 0.66 * light
+    this.evidence.environmentIntensity = 1.47 - 1.07 * light
+    this.evidence.updateMatrixWorld(true)
+    if (this.scale) {
+      const pt = this.scale.dish.getWorldPosition(new T.Vector3()).project(this.camera)
+      this.dishPoint = { x: (pt.x + 1) / 2, y: (1 - pt.y) / 2, width: this.focus.scale.x * 1.38 / this.w }
+    }
+    const marks = this.marks.map(mark => {
+      const point = mark.update(this.camera, light, t, review ? null : this.beam)
+      if (review && mark !== review.mark) mark.ink.visible = false
+      return point
+    })
+    if (test) {
+      for (const mark of this.marks) mark.ink.visible = false
+      this.sitePoints = this.kit.points(this.sites, this.camera)
+    }
+    if (this.economy) {
+      this.drawRoom(motion, light)
+      if (resolution !== this.renderer.getPixelRatio()) this.setResolution(resolution)
+      this.renderer.clear()
+    } else {
+      this.renderer.clear()
+      this.drawVisitor()
+      this.renderer.clearDepth()
+    }
+    this.renderer.render(this.evidence, this.camera)
+    return marks
+  }
+}

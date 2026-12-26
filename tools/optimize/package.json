@@ -1,0 +1,15 @@
+{
+  "name": "pawnshop-tripo-pipeline",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pack-glbs": "node pack.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "draco3dgltf": "1.5.9",
+    "meshoptimizer": "0.22.0",
+    "sharp": "0.35.6"
+  }
+}

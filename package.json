@@ -1,0 +1,22 @@
+{
+  "name": "pawnshop-noir",
+  "version": "4.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pawnshop Noir: Chapter Zero — a branching crime noir about three customers and one night behind the counter",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:webkit": "node tests/webkit.mjs",
+    "package": "npm run build && python3 tools/package.py"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.62.1"
+  }
+}

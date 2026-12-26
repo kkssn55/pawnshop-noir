@@ -1,0 +1,837 @@
+import { Vault } from './ui/vault.js'
+import { Counter } from './scene/room.js'
+import { prepareModels } from './scene/models.js'
+import { Rain } from './scene/rain.js'
+import { HUD } from './ui/hud.js'
+import { Arrival } from './ui/arrival.js'
+import { Graphics } from './ui/graphics.js'
+import { Cinema } from './ui/cinema.js'
+import { Rubbing } from './ui/rubbing.js'
+import { bulletin, chart, deal, fileNight, nightCall, phoneClock, fork, forkClock } from './ui/book.js'
+import { FinalAct } from './ui/finale.js'
+import { Display, preference } from './ui/display.js'
+import { $, money } from './ui/markup.js'
+import { Session, initialLanguage, angleFor, ZOOM } from './game/session.js'
+import { drawCases, incidents } from './game/catalog.js'
+import { Inspection } from './game/inspection.js'
+import { INK, HINT_COST } from './game/ledger.js'
+import { Bench } from './bench.js'
+import { Sound } from './sound.js'
+
+const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3)
+const now = () => performance.now()
+
+class Game {
+  constructor() {
+    this.hud = new HUD(initialLanguage(navigator.language))
+    this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
+    this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
+    this.display = new Display(() => this.resize())
+    this.incoming = new Arrival(this.hud)
+    this.rubbing = new Rubbing(this.hud,this.display,this.sound)
+    this.finale = new FinalAct(this.hud, this.sound)
+    this.graphics = new Graphics(this.hud, this.display.mobile)
+    this.graphics.onRestore = () => {
+      this.lastClock = this.lastFrame = now()
+      this.counter.resize()
+      this.sound.pause(document.hidden || this.cinema.active)
+    }
+    this.motion = matchMedia('(prefers-reduced-motion: reduce)')
+    this.lastClock = this.lastFrame = now()
+    this.elapsed = this.slowFrames = this.lastBeat = 0
+    this.bind()
+    this.restart()
+    this.display.sync()
+    this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
+  }
+
+  layoutCounter(primary) {
+    if (this.counter) return
+    const priority = this.display.mobile
+      ? primary.then(() => new Promise(resolve => setTimeout(resolve, 250)))
+      : null
+    this.counter = new Counter($('scene'), $('room'), undefined, $('venue'), {
+      priority, light:this.graphics.light, progress:this.incoming.progress
+    })
+    // A translated clue or another row can raise the notebook while the
+    // viewport stays put. Measure it on reflow, never inside the render loop.
+    const ledger = this.hud.ledger
+    this.fitLedger = () => this.counter.fitLedger(
+      ledger.hidden || ledger.classList.contains('settled') ? null : ledger.offsetTop)
+    this.ledgerObserver = new ResizeObserver(this.fitLedger)
+    this.ledgerObserver.observe(ledger)
+    this.rain = new Rain($('rain'))
+    this.inspection = new Inspection($('play'), this.counter,
+      () => this.session.phase === 'inspect' && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
+    this.bench = new Bench(this.counter, this.inspection, this.hud, this.sound)
+  }
+
+  resize() {
+    this.hud.fullscreen(this.display.active, this.display.rotationButton)
+    const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + this.display.turned
+    if (size === this.size) return
+    this.size = size
+    this.inspection?.pointers.clear()
+    this.inspection?.centerLamp()
+    this.lastExhibit = null
+    this.counter?.resize()
+    this.incoming?.fit()
+    this.fitLedger?.()
+    this.rain?.resize()
+  }
+
+  bind() {
+    // Mouse presses may activate audio on down. Safari grants touch
+    // activation at release, and a keyboard or switch may send just a click.
+    for (const type of ['pointerdown', 'touchend', 'pointerup', 'keydown', 'click']) {
+      document.addEventListener(type, event => {
+        if (type === 'pointerdown' && event.pointerType !== 'mouse') return
+        this.sound.unlock()
+      }, { capture: true, passive: true })
+    }
+    document.addEventListener('click', event => {
+      if (this.cinema.active) return
+      const button = event.target.closest('[data-action]')
+      if (!button || button.disabled) return
+      if (this.hud.active && !this.hud.modal.contains(button)) return
+      if (button.dataset.action === 'discover' && event.detail !== 0) return
+      this.action(button.dataset.action, button.dataset)
+    })
+    document.addEventListener('keydown', e => this.key(e))
+    $('scrim').addEventListener('click', e => {
+      if (e.target === $('scrim') && this.hud.active!=='pairing') this.dismiss()
+    })
+    document.addEventListener('visibilitychange', () => {
+      if (this.cinema.active) this.cinema.visibility?.()
+      else this.sound.pause(document.hidden)
+      this.lastClock = this.lastFrame = now()
+    })
+  }
+
+  dismiss() {
+    const {active} = this.hud
+    if (['expired','last-call','crossroads'].includes(active)) return
+    if (active==='pairing') return this.action(this.session.canResume?'inspect-again':'proceed')
+    if (active==='offer') return this.action('resume-table')
+    if (active==='lowball') return this.action('back-offer')
+    this.action('close')
+  }
+
+  restart() {
+    this.bench?.close(this.session)
+    this.counter?.clear()
+    this.incoming.clear()
+    const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
+    const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
+    this.session = new Session(drawCases(previous, preset))
+    const primary = this.prepareVisit(0)
+    this.layoutCounter(primary)
+    this.counter.venue.hide()
+    this.hud.close()
+    this.hud.setLight(false)
+    this.hud.tip.hidden = true
+    this.uv = false
+    this.draw()
+  }
+
+  prepareVisit(index) {
+    const c = this.session.lineup[index]
+    if (c) return prepareModels([c.character, c.model])
+  }
+
+  expose() {
+    this.exposure = this.counter.renderer.domElement.dataset.backdrop
+    this.incoming.painted(this.exposure)
+  }
+
+  async loadScene(pending) {
+    const { counter } = this
+    const version = counter.version
+    this.incoming.begin(this.session.index)
+    try {
+      await pending
+      // A finished download is not a presented scene. Keep the current
+      // guest in view through GPU upload and the first shader compilation.
+      await new Promise(requestAnimationFrame)
+      if (counter.version !== version) return
+      if (!this.graphics.paused && !this.cinema.active && this.session.phase !== 'ending') {
+        counter.render(0,null,false)
+      }
+      this.expose()
+      this.lastClock = this.lastFrame = now()
+    } catch (error) {
+      if (counter.version !== version) return
+      this.incoming.clear()
+      this.graphics.problem(false)
+      console.error('Could not stage the counter',error)
+    }
+  }
+
+  begin() {
+    const { session, hud } = this
+    hud.close()
+    hud.tip.hidden = true
+    this.waitShown = false
+    this.uv = false
+    hud.setLight(false)
+    this.draw()
+    this.loadScene(this.counter.showCase(session.index, session.current))
+    this.finale.prepare(session.index<2 ? [session.current.character] : ['phone',...(session.admissions?['duel']:[])])
+    this.inspection.reset(session.current.pose)
+    this.arrival = .63
+    this.counter.enter = 1
+    this.counter.lift = 0
+    this.lastClock = this.lastFrame = now()
+  }
+
+  draw() {
+    this.hud.draw(this.session, this.sound.muted, this.uv)
+    this.schedule()
+  }
+
+  finishArrival() {
+    if (this.session.phase !== 'arrival') return
+    this.session.arrive()
+    this.counter.enter = this.counter.lift = 1
+    this.sound.play('wood')
+    this.hud.game.dataset.phase = 'inspect'
+    this.hud.markers.hidden = false
+    this.lastClock = now()
+  }
+
+  setMuted(muted) {
+    this.sound.setMuted(muted)
+    preference('muted', String(muted))
+    this.hud.sound(muted)
+  }
+
+  setUV(uv) {
+    this.bench.close(this.session)
+    if (this.uv !== uv) {
+      this.sound.play(uv ? 'uv' : 'light')
+      this.inspection.centerLamp()
+    }
+    this.uv = uv
+    this.hud.setLight(uv)
+  }
+
+  discover(index) {
+    this.tick()
+    const { session: s, hud } = this
+    const l = hud.pick
+    const clue = s.current.clues[index]
+    const marker = hud.markButtons[index]
+    if (this.bench.tool || !clue || !marker || marker.hidden || hud.active || s.phase !== 'inspect') return
+    const zoom = this.counter.zoom
+    if (marker.facing<angleFor(clue)) {
+      hud.notify(l('비스듬한 흔적','Oblique trace'),l('빛이 가장 선명할 때까지 천천히 기울이세요.', 'Turn the mark square to the light.'),'rotate')
+      return
+    }
+    if (clue.micro && zoom < ZOOM) {
+      hud.notify(l('미세한 흔적', 'A tiny trace'), l('확대한 뒤 다시 눌러 보세요.', 'Zoom in, then tap again.'), 'zoom')
+      this.sound.play('click')
+      return
+    }
+    if (clue.id===INK) {
+      if (s.startPrint(this.uv,marker.facing,zoom)) {
+        this.inspection.pointers.clear()
+        this.rubbing.open(s)
+        this.sound.play('cloth')
+      }
+      return
+    }
+    if (s.discover(clue.id,this.uv,marker.facing,zoom)) this.record(index)
+  }
+
+  record(index) {
+    const { session:s, hud } = this
+    const l = hud.pick, clue=s.current.clues[index]
+    const marker=hud.markButtons[index]
+    const { fee, precise, multiplier } = s.lastFind
+    const labels = {
+      crest: l('위조 적발', 'Forgery'), stolen: l('장물 적발', 'Stolen'),
+      blood: l('혈흔 확인', 'Blood trace'), wax: l('밀수 적발', 'Contraband'),
+      spill: l('밀수 적발', 'Contraband'), bubbles: l('가짜 보석', 'Fake stone'),
+      sign: l('인장 확인', 'Seal traced'), '09': l('밀수 적발', 'Contraband'),
+      makeup: l('대역 단서', 'Disguise')
+    }
+    const label = labels[clue.art || clue.id]
+    this.sound.play('clue', s.streak)
+    if (label) this.sound.play('impact')
+    this.counter.mood = 1
+    this.counter.lastFrame = null
+    marker.hidden = true
+    hud.speak(s)
+    hud.log(s)
+    const title = hud.translate(clue.title)
+    if (clue.id===s.file.original.id && s.authentic)
+      hud.notify(l('진품 확인','Original part')+' +'+money(s.terms.premium),
+        l('매각가 상승 · 수배품 매입 시 경찰 +3','Higher resale · Buying a wanted original adds 3 police'),'coins')
+    hud.stamp(label || (precise ? l('정밀 감정', 'Precise') : l('단서 기록', 'Recorded')),
+      title+' · '+(multiplier > 1 ? '×' + multiplier.toFixed(1) + '  ' : '') + '+' + money(fee),
+      label ? 'red' : 'gold', !!label || multiplier === 2)
+  }
+
+  callOut() {
+    const { session: s, hud, sound, counter } = this
+    const outcome = s.callOut(hud.inquiry.index, hud.inquiry.id)
+    if (!outcome) return
+    hud.close()
+    counter.lastFrame=null
+    this.draw()
+    this.lastClock = this.lastFrame = now()
+    const { correct, before, after, bonus } = outcome
+    const l = hud.pick
+    if (correct) {
+      counter.react('lie', this.motion.matches)
+      sound.play('impact')
+      if (bonus) sound.play('combo')
+      const price = money(before) + ' → ' + money(after)
+      const reward = bonus ? `×${s.multiplier.toFixed(1)}  +${money(bonus)}` : ''
+      hud.stamp(l('반박 성공', 'Lie exposed'), price, 'red', true)
+      if (bonus) hud.notify(l('정밀 감정 연속 성공','Precision streak'),reward,'coins')
+    } else {
+      sound.play('miss')
+      counter.react('caught',this.motion.matches)
+      hud.stamp(l('반박 실패','Bad match'),l('평판 −1','Reputation −1'),'red',true)
+    }
+  }
+
+  expire() {
+    const { session: s, hud } = this
+    this.bench.close(s)
+    this.sound.play('caught')
+    this.inspection.pointers.clear()
+    this.counter.lift = s.index === 1 ? 1 : 0
+    hud.game.dataset.phase = 'expired'
+    hud.markers.hidden = true
+    hud.expired(s)
+  }
+
+  afterChoice() {
+    const {session:s,hud}=this
+    hud.game.dataset.phase=s.phase
+    fork(hud,s)
+    const id=s.history.at(-1).branch.id
+    this.finale.react(id)
+    this.sound.play(({shut:'knock',shelter:'wood',wire:'phone',boat:'horn',tape:'uv',betray:'coins',walk:'bell',
+      trap:'phone',bribe:'coins',quiet:'clank'})[id])
+  }
+
+  midnight() {
+    this.hud.close()
+    this.draw()
+    nightCall(this.hud,this.session)
+    this.sound.play('phone')
+    this.finale.ring()
+  }
+
+  showFilm() {
+    this.finale.closeLine()
+    this.hud.close()
+    this.hud.tip.hidden = true
+    this.hud.urgent(false)
+    const {session:s} = this
+    fileNight(s)
+    this.cinema.play(s.ending,()=>{
+      if (s.ending==='clean') this.sound.play('ending')
+      this.draw()
+    })
+  }
+
+  // Time-critical decisions share a real clock with input. A late
+  // click cannot beat the timer while the last 3D frame is being drawn.
+  tick() {
+    const clock = now()
+    const dt = (clock - this.lastClock) / 1000
+    this.lastClock = clock
+    if (this.graphics.paused || this.hud.busy || document.hidden || this.bench?.applying || this.cinema.active) return
+    const { session:s, hud, sound } = this
+    if (s.phase==='crossroads') {
+      if (s.hesitate(dt)) return this.afterChoice()
+      forkClock(hud,s)
+      if (s.remaining<=7) this.beat(1-s.remaining/7)
+      return
+    }
+    if (s.phase==='phone') {
+      if (s.phoneTick(dt)) return this.showFilm()
+      phoneClock(hud,s)
+      this.beat(1-s.remaining/18)
+      return
+    }
+    if (hud.active && hud.active!=='rubbing') return
+    if (s.phase === 'inspect') {
+      const before = s.eventSeen
+      s.advance(dt)
+      hud.inspect(s)
+      if (!before && s.eventSeen) sound.play(incidents[s.current.model].sound)
+      if (s.rushed) return this.expire()
+      if (s.rubbing) {
+        this.rubbing.clock(s)
+        return
+      }
+      if (!this.waitShown && hud.tip.hidden && !this.bench.tool && !this.counter.reaction && !s.incident &&
+          (s.idle >= 12 || s.patience <= 28)) {
+        this.waitShown = true
+        this.counter.react('wait', this.motion.matches)
+        hud.notify(hud.translate(s.voice.wait), '', 'time')
+      }
+      if (s.patience <= 15) this.beat(1 - s.patience / 15)
+    }
+  }
+
+  beat(tension) {
+    if (now() - this.lastBeat > 1150 - tension * 676) {
+      this.lastBeat = now()
+      this.sound.heartbeat(tension)
+    }
+  }
+
+  action(action, data = {}) {
+    const { session: s, hud, sound, inspection } = this
+    const t = hud.translate, l = hud.pick
+    const modal = hud.active
+    this.tick()
+    if (this.graphics.paused || this.cinema.active || hud.active!==modal) return
+    if (this.bench?.applying && action !== 'sound') return
+    if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
+    switch (action) {
+      case 'replay':
+        if (s.phase === 'ending' && data.film === s.ending) {
+          // Settlement has already run. Only repaint the existing ledger.
+          this.cinema.play(data.film, () => this.draw())
+        }
+        return
+      case 'chart':
+        if (s.phase==='ending') chart(hud,s)
+        return
+      case 'rewind':
+        if (modal!=='chart' || !s.rewind(Number(data.index))) return
+        this.lastClock=this.lastFrame=now()
+        if (s.phase==='midnight') this.midnight()
+        else {
+          this.prepareVisit(s.index)
+          sound.play('bell')
+          this.begin()
+        }
+        return
+      case 'vault':
+        if (s.phase !== 'opening') return
+        this.vault ??= new Vault(hud,this.counter,this.display.point)
+        this.vault.open()
+        return
+      case 'start':
+        if (s.phase !== 'opening') return
+        if (this.display.mobile) this.display.enter({ automatic: true })
+        s.start()
+        preference('last-lots', s.lineup.map(c => c.model).join(','))
+        sound.play('bell')
+        this.begin()
+        return
+      case 'fullscreen':
+        if (this.display.active) this.display.exit()
+        else this.display.enter()
+        return
+      case 'approach':
+        s.approach(Number(data.index))
+        hud.speak(s)
+        this.counter.mood = 1
+        sound.play('click')
+        return
+      case 'quick':
+        if (hud.busy) this.counter.flight?.finish()
+        return
+      case 'present':
+        if (hud.busy) return
+        this.counter.receiving = false
+        s.present()
+        this.arrival = 0
+        this.draw()
+        return
+      case 'dismiss-tip':
+        hud.tip.hidden = true
+        return
+      case 'sound':
+        this.setMuted(!sound.muted)
+        sound.play('light')
+        return
+      case 'menu':
+        this.inspection?.pointers.clear()
+        this.inspection?.centerLamp()
+        this.bench?.close(s)
+        sound.play('click')
+        hud.menu()
+        return
+      case 'ko':
+      case 'en':
+        hud.lang = action
+        if (hud.busy) this.incoming.translate()
+        if (this.counter) this.counter.lastFrame = null
+        this.draw()
+        hud.menu()
+        return
+      case 'close':
+        if (hud.active === 'vault') this.vault.close()
+        if (['pairing','offer','last-call','expired'].includes(modal)) return
+        if (s.rubbing) s.rubbing=null
+        hud.close()
+        hud.game.dataset.phase = s.phase
+        if (this.counter) this.counter.lastFrame = null
+        this.lastClock = this.lastFrame = now()
+        return
+      case 'confirm-restart': hud.confirmRestart(); return
+      case 'restart': this.restart(); return
+      case 'farewell':
+        s.farewell()
+        hud.speak(s)
+        hud.log(s)
+        sound.play('click')
+        return
+      case 'next':
+        if (s.phase !== 'receipt') return
+        s.next()
+        if (s.phase==='midnight') {
+          this.midnight()
+        } else if (s.phase==='crossroads') {
+          hud.game.dataset.phase=s.phase
+          fork(hud,s)
+          this.finale.ring(s.index===2?'duel':s.current.character)
+          sound.play(['knock','horn','clank'][s.index])
+          this.lastClock=now()
+        } else this.begin()
+        return
+      case 'fork':
+        if (s.choose(data.id)) this.afterChoice()
+        return
+      case 'move-on':
+        if (s.moveOn()) {
+          this.finale.closeLine()
+          if (s.phase==='midnight') this.midnight()
+          else this.begin()
+        }
+        return
+      case 'answer-phone':
+        if (!s.answerPhone()) return
+        sound.play('click')
+        hud.game.dataset.phase=s.phase
+        nightCall(hud,s)
+        this.lastClock=now()
+        return
+      case 'rescue':
+        if (s.finish('rescue')) {
+          sound.play(s.lifeline==='boat'?'horn':'clank')
+          this.showFilm()
+        }
+        return
+      case 'witness-deal':
+      case 'sell-book':
+      case 'silence':
+        if (s.finish(action==='witness-deal'?'witness':action==='sell-book'?'sell':'silence',Number(data.index ?? -1))) this.showFilm()
+        return
+      case 'read-ink':
+        if (modal!=='rubbing' || !s.rubbing?.developed) return
+        if (s.readPrint(data.code)) {
+          hud.close()
+          this.record(s.current.clues.length-1)
+          this.lastClock=now()
+        } else if (s.rushed) this.expire()
+        else this.rubbing.miss()
+        return
+      case 'ultimatum':
+        s.ultimatum()
+        hud.close()
+        hud.urgent(false)
+        hud.game.dataset.phase = s.phase
+        if (s.phase === 'offer') deal(hud,s)
+        else this.begin()
+        return
+      case 'choose-claim': hud.inquiry.select(s,Number(data.index)); return
+      case 'proof-step': hud.inquiry.step(s,Number(data.step)); return
+      case 'choose-proof': hud.inquiry.select(s,undefined,data.proof); return
+      case 'call-out':
+        if (modal==='pairing') this.callOut()
+        return
+      case 'inspect-again':
+        if (s.takeBack()) {
+          hud.close()
+          this.counter.lastFrame=null
+          this.draw()
+          this.lastClock=this.lastFrame=now()
+        }
+        return
+      case 'resume-table':
+        if (s.returnToTable()) {
+          hud.game.dataset.phase=s.phase
+          hud.inquiry.open(s)
+        }
+        return
+      case 'proceed':
+        if (!s.proceed()) return
+        hud.game.dataset.phase=s.phase
+        deal(hud,s)
+        return
+      case 'bluff':
+        if (s.phase === 'offer') hud.inquiry.bluff(s)
+        return
+      case 'back-offer':
+        if (s.phase === 'offer') deal(hud,s)
+        return
+      case 'settle': {
+        if (!s.settle(data.choice)) return
+        if (!s.settlement) this.prepareVisit(s.index + 1)
+        hud.close()
+        this.setUV(false)
+        inspection.reset(s.current.pose)
+        this.counter.mood = 1
+        const { caught, net } = s.history.at(-1)
+        sound.play('stamp')
+        if (caught) {
+          this.counter.react('caught', this.motion.matches)
+          sound.play('caught')
+          hud.stamp(l('허세 적발', 'Bluff exposed'), l('조직 +2', 'Mob +2'), 'red', true)
+        } else {
+          const bluff = data.choice === 'bluff'
+          const label = bluff ? l('후려치기 성공', 'Bluff paid off') : l('거래 확정', 'Deal sealed')
+          if (net > 0) sound.play(bluff ? 'combo' : 'coins')
+          hud.stamp(label, (net > 0 ? '+' : '') + money(net), net >= 0 ? 'gold' : 'red', true)
+        }
+        this.draw()
+        return
+      }
+    }
+    if (s.phase === 'arrival') this.finishArrival()
+    if (s.phase !== 'inspect') return
+    switch (action) {
+      case 'magnet':
+      case 'acid': this.bench.pick(s, action, this.uv); return
+      case 'site': this.bench.select(s, Number(data.index)); return
+      case 'apply-tool': this.bench.apply(s); return
+      case 'put-away': this.bench.close(s); return
+      case 'lamp': this.setUV(false); return
+      case 'uv': this.setUV(true); return
+    }
+    if (this.bench.tool) return
+    switch (action) {
+      case 'test-report': hud.inquiry.report(s,data.tool); break
+      case 'bulletin': bulletin(hud,s); break
+      case 'ask':
+      case 'probe': {
+        const topic = action === 'probe' ? hud.lastNote : s.topic
+        if (!s.ask(topic)) return
+        hud.tip.hidden = true
+        hud.speak(s)
+        if (action === 'probe') {
+          const i = s.current.clues.indexOf(topic)
+          hud.note(s, i, this.counter.marks[i])
+        } else {
+          hud.open('story', hud.title(t(s.current.name), t(topic.question)) +
+            `<p>${t(topic.story)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
+        }
+        this.counter.mood = 1
+        sound.play('click')
+        break
+      }
+      case 'intercept':
+        if (!s.seizeChance()) return
+        sound.play('combo')
+        hud.log(s)
+        hud.notify(t(incidents[s.current.model].title) + '  +$20', t(incidents[s.current.model].result))
+        break
+      case 'witness': {
+        if (!s.witness) return
+        const record = incidents[s.current.model]
+        hud.open('story', hud.title(l('사건 기록', 'Incident note'), t(record.title)) +
+          `<p>${t(record.result)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
+        break
+      }
+      case 'flip': inspection.flip(); sound.play('click'); break
+      case 'zoom':
+        if (inspection.magnification > 1.11) inspection.magnification = 1
+        else inspection.magnification = this.counter.compact ? 1.29 : 1.4
+        break
+      case 'reset-view': inspection.reset(s.current.pose); break
+      case 'note': {
+        const i = Number(data.index)
+        hud.note(s, i, this.counter.marks[i])
+        break
+      }
+      case 'hint': {
+        const next = s.current.clues.find(c => !s.found.has(c.id))
+        if (next) {
+          s.penalize(HINT_COST)
+          if (s.rushed) return this.expire()
+          hud.notify(l('감정사의 직감','Appraiser’s instinct')+' · −'+HINT_COST+'s', t(next.hint), 'tip')
+        }
+        break
+      }
+      case 'discover': this.discover(Number(data.index)); break
+      case 'offer':
+        if (!s.offer()) return
+        hud.urgent(false)
+        sound.play('click')
+        hud.game.dataset.phase = s.phase
+        hud.inquiry.open(s)
+        break
+    }
+  }
+
+  key(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return
+    if (this.cinema.active) return this.cinema.key(e)
+    const key = e.key.toLowerCase()
+    if (key === 'escape') {
+      e.preventDefault()
+      if (this.hud.active) this.dismiss()
+      else if (this.bench?.tool) this.action('put-away')
+      else if (this.display.active) this.display.exit()
+      else this.action('menu')
+      return
+    }
+    if (this.hud.active) {
+      if (this.hud.active==='rubbing' && key===' ' && !e.target.closest('button')) {
+        e.preventDefault()
+        if (!e.repeat) this.rubbing.sweep(this.session)
+        return
+      }
+      if (this.hud.active === 'vault') {
+        const action = {arrowleft:'earlier',arrowright:'later','+':'larger','-':'smaller',r:'recenter'}[key]
+        if (action) { e.preventDefault(); this.vault.action(action); return }
+      }
+      if (key === 'tab') {
+        const list = [...this.hud.modal.querySelectorAll('button:not([disabled])')].filter(b => b.offsetWidth)
+        const at = list.indexOf(document.activeElement)
+        e.preventDefault()
+        list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
+      }
+      return
+    }
+    if (this.session.phase !== 'inspect' || this.bench.applying) return
+    if (this.bench.tool && !['1', '2', '3', '4', 'u'].includes(key)) {
+      if (/^[abc]$/.test(key)) {
+        this.action('site', { index: 'abc'.indexOf(key) })
+        this.hud.ledger.querySelector('[data-action=apply-tool]')?.focus({ preventScroll: true })
+      } else if (key === 'enter' && !e.repeat && !e.target.closest('button')) this.action('apply-tool')
+      else return
+      e.preventDefault()
+      return
+    }
+    const step = Math.PI / 8
+    switch (key) {
+      case 'arrowleft': this.inspection.rotate(-step, 0); break
+      case 'arrowright': this.inspection.rotate(step, 0); break
+      case 'arrowup': this.inspection.rotate(0, -step); break
+      case 'arrowdown': this.inspection.rotate(0, step); break
+      case '-': this.inspection.zoomBy(0.87); break
+      case '=':
+      case '+': this.inspection.zoomBy(1.15); break
+      case 'r': this.action('reset-view'); break
+      case 'u': if (!e.repeat) this.setUV(!this.uv); break
+      case '1': this.action('lamp'); break
+      case '2': this.action('uv'); break
+      case '3': if (!e.repeat) this.action('magnet'); break
+      case '4': if (!e.repeat) this.action('acid'); break
+      case 'f': if (!e.repeat) this.action('flip'); break
+      default: return
+    }
+    e.preventDefault()
+  }
+
+  // Only the counter and timed choices need the game clock. The gallery
+  // owns its own loop. A film, title or results card schedules no draws.
+  schedule() {
+    if (this.frameId != null || this.cinema.active ||
+        this.session.phase === 'opening' || this.session.phase === 'ending') return
+    this.frameId = requestAnimationFrame(() => this.frame())
+  }
+
+  frame() {
+    this.frameId = null
+    this.schedule()
+    if (this.frameId == null) return
+    const clock = now()
+    const dt = (clock - this.lastFrame) / 1000
+    const { counter, session: s, hud } = this
+    if (this.graphics.paused) {
+      this.lastClock = this.lastFrame = clock
+      return
+    }
+    if (hud.active==='last-call' || hud.active==='rubbing' || hud.active==='crossroads') {
+      if (dt < 1/30) return
+      this.lastFrame=clock
+      this.tick()
+      return
+    }
+    if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
+      // Inspecting a recorded test must never repeat it or consume patience.
+      this.lastClock = clock
+      const reduced = counter.economy || this.motion.matches
+      const changed = this.lastExhibit !== hud.inquiry.preview || counter.lastFrame === null && counter.economy
+      if (!changed && (reduced || dt < 1 / 30)) return
+      this.lastFrame = clock
+      if (changed) {
+        this.lastExhibit = hud.inquiry.preview
+        hud.inquiry.fit()
+      }
+      if (!reduced) this.elapsed += Math.min(dt, .1)
+      this.rain.draw(reduced ? 0 : this.elapsed, counter.venue.weather)
+      hud.inquiry.point(counter.review(reduced ? 0 : this.elapsed, this.lastExhibit, hud.inquiry.region))
+      return
+    }
+    this.lastExhibit = null
+    if (document.hidden || hud.active || hud.busy) {
+      this.lastClock = this.lastFrame = clock
+      return
+    }
+    if (dt < 1 / 62) return
+    this.lastFrame = clock
+    this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
+    if (this.slowFrames >= 6) counter.economy = true
+    const reduced = this.motion.matches || counter.economy
+    const speed = reduced ? 1 : 1 - Math.exp(-dt * 13)
+    this.elapsed += Math.min(0.12, dt)
+    this.tick()
+    if (this.bench.applying) {
+      this.bench.advance(s, dt, this.motion.matches)
+      if (!this.bench.applying && s.rushed) this.expire()
+    }
+    counter.advanceFX(Math.min(.28, dt))
+    const presenting = s.phase === 'arrival'
+    if (s.phase === 'intro') {
+      this.arrival += dt
+      counter.enter = reduced ? 1 : ease(this.arrival / 0.63)
+    } else if (presenting) {
+      this.arrival += dt
+      counter.enter = 1
+      counter.lift = ease(this.arrival / 0.45)
+      if (this.arrival >= 0.45 || reduced) this.finishArrival()
+    }
+    counter.mood *= 1 - Math.min(1, dt * 1.03)
+    counter.uv += (Number(this.uv && !this.bench.tool) - counter.uv) * speed
+    this.inspection.update(dt, reduced)
+    counter.reducedMotion = this.motion.matches
+    this.inspection.illuminate(s.phase==='inspect' && this.uv && !this.bench.tool)
+    const points = counter.render(reduced ? 0 : this.elapsed, null, this.inspection.pointers.size > 0)
+    // Shader compilation on the first visible inspection frame belongs
+    // to the entrance, never to the player's sixty seconds.
+    if (presenting && s.phase === 'inspect') this.lastClock = now()
+    if (this.exposure !== counter.renderer.domElement.dataset.backdrop) this.expose()
+    this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
+    if (s.phase === 'inspect' && points) {
+      if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
+      else hud.positionMarkers(s,points,counter.zoom,this.uv)
+    }
+  }
+}
+
+// The manifest is useful on a web origin. WebKit rejects a file: manifest
+// as a cross-origin request even when index.html sits right beside it.
+const manifest = $('app-manifest')
+if (manifest && /^https?:$/.test(location.protocol)) manifest.href = manifest.dataset.href
+
+if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
+  alpha: true, antialias: true, powerPreference: 'high-performance'
+})) {
+  new Game()
+} else {
+  $('unsupported').hidden = false
+}

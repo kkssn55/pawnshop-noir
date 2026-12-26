@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1314">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pawnshop Noir">
+  <title>Pawnshop Noir — Chapter Zero</title>
+  <link rel="manifest" id="app-manifest" data-href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/emblem.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="./assets/lobby.webp?v=4.1.0" as="image" media="(aspect-ratio > 11/10)">
+  <link rel="preload" href="./assets/lobby-tall.webp?v=4.1.0" as="image" media="(aspect-ratio <= 11/10)">
+  <script>if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'</script>
+  <link rel="stylesheet" href="./style.css?v=4.1.0">
+  <script defer src="./assets/game.min.js?v=4.1.0"></script>
+</head>
+<body>
+  <main id="game" data-phase="opening">
+    <div id="surface">
+      <div id="board">
+        <div id="district" aria-hidden="true"></div>
+        <img id="arrival" alt="" hidden>
+        <canvas id="venue" hidden aria-hidden="true"></canvas>
+        <canvas id="rain" aria-hidden="true"></canvas>
+        <div id="play">
+          <canvas id="room" hidden aria-hidden="true"></canvas>
+          <canvas id="scene" aria-label="3D pawnshop counter"></canvas>
+          <i id="beam" aria-hidden="true" hidden></i>
+          <div id="marks"></div>
+        </div>
+        <div class="vignette" aria-hidden="true"></div>
+        <div class="shade" aria-hidden="true"></div>
+        <section id="opening">
+          <div id="launch" class="title-block">
+            <h1>Pawnshop <strong>Noir</strong></h1>
+            <div class="chapter-name">Chapter Zero</div>
+            <p role="status"><span lang="ko">전당포 문을 여는 중…</span><span lang="en">Opening the shop…</span></p>
+            <a href=""><span lang="ko">연결이 끊겼다면 다시 시도</span><span lang="en">Lost connection? Try again</span></a>
+          </div>
+        </section>
+        <header class="top">
+          <div class="brand">
+            <img src="./assets/emblem.svg" width="62" height="62" alt="">
+            <h1>Pawnshop Noir <span>Chapter Zero</span></h1>
+          </div>
+          <div id="stage"></div>
+          <div class="status">
+            <div id="funds" class="stat"></div>
+            <i class="divider"></i>
+            <div id="rep" class="stat"></div>
+          </div>
+          <nav class="settings">
+            <button id="sound" data-action="sound" class="round"></button>
+            <button id="fullscreen" data-action="fullscreen" class="round"></button>
+            <button id="menu" data-action="menu" class="round" aria-label="설정 / Settings"></button>
+          </nav>
+        </header>
+        <div id="preparing" hidden>
+          <span id="preparing-text" role="status"></span>
+          <button id="quick" data-action="quick" hidden></button>
+        </div>
+        <section id="dialogue" hidden class="bottom-ui" aria-live="polite"></section>
+        <aside id="ledger" hidden class="paper bottom-ui"></aside>
+        <section id="toolbar" hidden class="bottom-ui"></section>
+        <button id="incident" data-action="intercept" hidden></button>
+        <div id="tip" role="status" hidden></div>
+        <section id="ending" hidden></section>
+        <div id="pulse" aria-hidden="true"></div>
+      </div>
+      <div id="wire" hidden aria-hidden="true"><i></i></div>
+      <div id="scrim" hidden>
+        <dialog class="paper" id="overlay" aria-modal="true" aria-labelledby="modal-title"></dialog>
+      </div>
+      <div id="effects" aria-live="polite"></div>
+      <section id="cinema" role="dialog" aria-modal="true" hidden></section>
+      <div id="orientation" hidden>
+        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 48a44 44 0 0 1 44-42m-8 9 9-9-10-4m53 50a44 44 0 0 1-44 42m8-9-9 9 10 4"/>
+          <g><rect x="32" y="16" width="36" height="68" rx="6"/><path d="M46 22h8m-7 55h6"/></g>
+        </svg>
+        <span></span>
+      </div>
+      <section id="recovery" role="alert" hidden>
+        <h2>Pawnshop Noir</h2>
+        <p></p><a id="lighter-version" href="?lite=1"></a>
+      </section>
+      <section id="unsupported" hidden>
+        <h2>Pawnshop Noir</h2>
+        <p>3D 화면을 열 수 없습니다. WebGL 2와 하드웨어 가속을 켜고 새로고침해 주세요.</p>
+        <p>Enable WebGL 2 and hardware acceleration, then reload the game.</p>
+      </section>
+      <noscript>플레이하려면 JavaScript를 켜 주세요. Please enable JavaScript to play.</noscript>
+    </div>
+  </main>
+</body>
+</html>

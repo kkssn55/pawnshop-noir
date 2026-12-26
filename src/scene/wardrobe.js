@@ -1,0 +1,263 @@
+import * as T from 'three'
+import { sleeveAxis } from './silhouette.js'
+import { stylePortrait } from './portrait.js'
+
+// Luca and Mara keep their scanned facial contours, UVs and normal maps.
+// Only tailor the clothes, tapering to zero below the neck seam.
+export function dressCaller(root) {
+  const body=root?.children[0]?.children[0]
+  if(!root?.userData.calibrated || !body || body.userData.tailored) return
+  body.userData.tailored=true
+  const mara=root.name==='mara'
+  const p=body.geometry.attributes.position
+  const limit=mara?.422:.571
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i)
+    if(y>=limit) continue
+    const shoulder=T.MathUtils.smoothstep(y,limit-.41,limit-.173)*(1-T.MathUtils.smoothstep(y,limit-.12,limit))
+    p.setX(i,x*(1+shoulder*(mara?.42:.257)))
+  }
+  p.needsUpdate=true
+  body.geometry.computeBoundingBox()
+  body.geometry.computeBoundingSphere()
+}
+
+// Reuse the rounded end of Vito's scanned paw as the distal pad of
+// each digit. The smaller copies curl down into short horn tips. UVs
+// travel with their original triangles, including across atlas seams.
+function articulatePaw(points,faces,uv) {
+  const cs=Math.cos(1.175),sn=Math.sin(1.175)
+  const src=points.slice(), base=faces.slice()
+  const part=Array(src.length/3).fill(0)
+  const basis=(i)=>[cs*src[i]-sn*src[i+1],sn*src[i]+cs*src[i+1],src[i+2]]
+  const write=(i,x,y,z)=>{
+    points[i]=cs*x+sn*y
+    points[i+1]=-sn*x+cs*y
+    points[i+2]=z
+  }
+  const step=T.MathUtils.smoothstep
+  for(let i=0;i<src.length;i+=3) {
+    const [x,y,z]=basis(i)
+    const palm=step(z,.218,.294)
+    const fold=.062*Math.sin(175*z+x*16)*(1.-palm)
+    const sleeve=1-step(z,.223,.241)
+    const elbow=1-step(z,.029,.186)
+    write(i,x*(1.27+fold+.181*sleeve)+palm*.005-.009*elbow,
+      Math.max(-.029+y*.081,y*(1.15+fold+.304*sleeve)-palm*.003)+elbow*.059,
+      z-.613*Math.max(0,z-.271))
+  }
+  for (let j=0;j<4;j++) {
+    const offset=j-1.5
+    const reach=[-.006,.01,.012,-.008][j]
+    for (const nail of [false,true]) {
+      const start=nail ? .326 : .308
+      const lookup=new Map()
+      for (let i=0;i<src.length;i+=3) {
+        if(src[i+2]<start)continue
+        const [x,y,z]=basis(i)
+        const t=(z-start)/(.348-start)
+        const across=offset*(.033+.006*t)+.001*Math.cos(21*j)
+        lookup.set(i/3,part.length)
+        uv.push(uv[i/3*2],uv[i/3*2+1])
+        if(nail) {
+          const point=1.-.63*t
+          write(points.length,offset*.039+(x+.002)*.274*point-.001*t,
+            -.009+(y+.009)*.438*point-.017*t*t,.316+reach+.035*t)
+        } else {
+          write(points.length,across+(x+.004)*.539,
+            (y+.006)*.795+.009-.012*t*t-.0024*offset*offset,.267+reach*t+.071*t)
+        }
+        part.push(nail?2:1)
+      }
+      for(let i=0;i<base.length;i+=3) {
+        const a=lookup.get(base[i]),b=lookup.get(base[i+1]),c=lookup.get(base[i+2])
+        if(a!==undefined && b!==undefined && c!==undefined)faces.push(a,b,c)
+      }
+    }
+  }
+  return new T.Float32BufferAttribute(part,1)
+}
+
+// Vito was scanned in a T-pose, a key on one side. For the
+// seated angle, take the sleeve, cuff and paw from the unobstructed side
+// of the same scan. The open seam is buried in the shoulder. Mirroring it
+// keeps the key out of the contract shot.
+function sleeves(vito, body) {
+  const g=body.geometry
+  const p=g.attributes.position
+  const vertices=[],triangles=[]
+  const index=new Map()
+  const scan=g.attributes.pattern
+  for (let i=0;i<p.count;i++) {
+    const x=scan.getX(i), y=scan.getY(i), z=scan.getZ(i)
+    if (x<.139 || y<.61) continue
+    const [cy,cz]=sleeveAxis(x)
+    const length=(x-.139)*1.143
+    const gain=1.074+.32*(1-T.MathUtils.smoothstep(length,.026,.221))
+    index.set(i,index.size)
+    vertices.push((y-cy)*gain,(z-cz)*gain,length)
+  }
+  const a=g.index.array
+  for (let i=0;i<a.length;i+=3) {
+    const x=index.get(a[i]),y=index.get(a[i+1]),z=index.get(a[i+2])
+    if (x!==undefined && y!==undefined && z!==undefined) triangles.push(x,y,z)
+  }
+  if (triangles.length<300) return
+  const geo=new T.BufferGeometry()
+  const uv=[]
+  for (const i of index.keys()) uv.push(g.attributes.uv.getX(i),g.attributes.uv.getY(i))
+  geo.setAttribute('part',articulatePaw(vertices,triangles,uv))
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(triangles)
+  geo.computeVertexNormals()
+  const cloth=body.material.clone()
+  cloth.userData.sharedMaps=true
+  cloth.customProgramCacheKey=()=>'sleeve'
+  cloth.onBeforeCompile=shader=>{
+    const pose='varying vec3 seam; varying float digit;\n'
+    shader.vertexShader=pose+'attribute float part;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nseam=position;digit=part;')
+    shader.fragmentShader=pose+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),.0,1.),3.);
+      float stripe=pow(.5+.5*sin(seam.x*580.),6.);
+      float fibers=fract(sin(dot(floor(seam.xy*1549.),vec2(.7112,4.819)))*7166.);
+      float sideLight=max(0.,dot(normal,normalize(vec3(-.62,.73,.57))));
+      float band=smoothstep(.227,.235,seam.z)*(1.-smoothstep(.24,.248,seam.z));
+      float bellows=.49+.51*sin(seam.z*156.+seam.x*74.+sin(seam.y*85.));
+      vec3 wool=vec3(.0123,.0124,.0126)*(.31+1.39*sideLight+.21*fibers)*(.479+.796*bellows);
+      vec3 shirt=vec3(.472,.367,.238)*(.29+.83*sideLight);
+      outgoingLight=mix(wool,shirt,band)*(.91+.175*fibers);
+      float pad = smoothstep(.257,.296,seam.z);
+      outgoingLight+=vec3(.016,.017,.019)*(.7*edge+stripe*(1.-smoothstep(.21,.24,seam.z)));
+      if (digit>.5) {
+        vec3 eye=normalize(vViewPosition);
+        float key=max(0.,dot(normal,normalize(vec3(-.43,.65,.73))));
+        float side=.394*seam.x-.919*seam.y;
+        float strand=pow(.5+.5*sin(side*1567.+71.*seam.z+.75*fibers),3.);
+        float glow=pow(max(.0,dot(reflect(-eye,normal),normalize(vec3(-.46,.772,.55)))),22.);
+        outgoingLight=vec3(.031,.029,.026)*(.146+key*2.013)*(.43+.565*fibers+.177*strand)*pad;
+        outgoingLight+=vec3(.011,.013,.015)*edge*key;
+        if(digit>1.5)outgoingLight=vec3(.0032,.0037,.0041)+vec3(.328,.277,.217)*glow+vec3(.023,.032,.036)*edge;
+      }
+      #include <opaque_fragment>
+    `)
+  }
+  const rest=new T.Group()
+  rest.name='SeatedPaws'
+  rest.visible=false
+  const paw=new T.Mesh(geo,cloth)
+  paw.name=body.name+'_sleeve'
+  rest.add(paw,paw.clone())
+  vito.add(rest)
+}
+
+// The shop's felt hat is part of the coat-stand scan. Its brim rests on a
+// sloping plane. Take the connected cap above that plane, level it and
+// parent it to the calibrated neck so it follows every nod and recoil.
+function feltHat(head,rack) {
+  const stock = rack?.children[0]
+  if (!head || !stock?.name.startsWith('tripo_node_daea9047')) return false
+  if (head.getObjectByName(stock.name+'_fedora')) return true
+  const source = stock.geometry
+  const pos = source.attributes.position
+  const index = source.index.array
+  const keep = i => pos.getY(i) - .1046*pos.getX(i) + .196*pos.getZ(i) > .844
+  const selected = []
+  for (let i=0;i<index.length;i+=3) {
+    if (keep(index[i]) && keep(index[i+1]) && keep(index[i+2])) {
+      selected.push(index[i],index[i+1],index[i+2])
+    }
+  }
+  if (selected.length < 120) return false
+  const geo = source.clone()
+  geo.setIndex(selected)
+  geo.translate(.012,-.87,.012)
+  const normal = new T.Vector3(-.1046,1,.196).normalize()
+  geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(normal,new T.Vector3(0,1,0)))
+  // Roll the brim and pinch the two sides of the felt crown. The
+  // fitted crown is kept low enough to cast across the brow.
+  const cap=geo.attributes.position
+  for(let i=0;i<cap.count;i++) {
+    const x=cap.getX(i),y=cap.getY(i),z=cap.getZ(i)
+    const radius=Math.hypot(x,z*.927)
+    const crown=T.MathUtils.smoothstep(y,.011,.047)
+    const high=T.MathUtils.smoothstep(y,.023,.111)
+    const brim=T.MathUtils.smoothstep(radius,.089,.154)
+    const pinch=high*Math.exp(-((Math.abs(x)-.051)**2+((z-.051)*.79)**2)/.00057)
+    const roll=brim*(.017*(1-T.MathUtils.smoothstep(z,-.16,.014))+.172*x*x)
+    const taper=.092-.008*high
+    const band=1+.62*crown*(1-T.MathUtils.smoothstep(y,.081,.11))*
+      T.MathUtils.smoothstep(radius,.038,.081)*(taper/Math.max(radius,.025)-1)
+    const fold=.017*Math.exp(-((x/.045)**2+((z-.02)/.082)**2))
+    const height=T.MathUtils.lerp(y,.111-fold-.043*Math.abs(x),T.MathUtils.smoothstep(y,.089,.129))
+    cap.setXYZ(i,x*band*(1.+high*.133-.129*pinch),height-.005*pinch+roll,z*band-.012*pinch)
+  }
+  geo.computeVertexNormals()
+  const felt = stock.material.clone()
+  felt.color.set(0xb3b6c6)
+  felt.roughnessMap = felt.metalnessMap = null
+  felt.roughness = 1
+  felt.metalness = 0
+  felt.customProgramCacheKey = () => 'hat'
+  felt.onBeforeCompile = shader => {
+    const shell='varying vec3 shell; varying vec3 radial;\n'
+    shader.vertexShader=shell+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      shell=position;
+      radial=normalMatrix*vec3(position.x,.013+.039*smoothstep(.089,.114,position.y),.87*position.z);
+      `)
+    shader.fragmentShader=shell+shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float tall=smoothstep(.008,.022,shell.y);
+      vec3 surface=normalize(mix(normal,normalize(radial),.781*tall));
+      float rim=pow(1.-clamp(dot(surface,normalize(vViewPosition)),.0,1.),2.);
+      float stitch=fract(sin(dot(floor((shell.xy+.36*shell.z)*1726.),vec2(.71,4.819)))*7166.);
+      float line=shell.y+.023*shell.x;
+      float band=smoothstep(.009,.012,line)*(1.-smoothstep(.034,.036,line));
+      float hem=1.-smoothstep(.0,.0016,abs(line-.036));
+      float side=1.-smoothstep(-.112,.029,shell.x);
+      float felt=max(0.,dot(surface,normalize(vec3(-.943,.372,.229))));
+      float depth=smoothstep(.024,.087,shell.z);
+      float dent=exp(-length(vec2((abs(shell.x)-.056)*51.,(shell.y-.089)*71.)))*depth;
+      float pinch=exp(-length(vec2((abs(shell.x)-.065)*61.,(shell.y-.087)*39.)))*depth;
+      float soft=.0053+.036*felt+.0042*rim;
+      vec3 lit=vec3(.975,.981,1.)*(soft+side*.013)*(1.-.95*dent+.67*pinch);
+      lit+=min(vec3(.007),outgoingLight*.091);
+      lit+=vec3(.061,.024,.019)*rim*side;
+      lit*=1.-.24*band-.488*hem;
+      lit*=1.-.38*smoothstep(.031,.082,shell.x);
+      lit*=1.-.675*(1.-tall)*smoothstep(.02,.41,-normal.y);
+      lit+=vec3(.105,.079,.063)*side*(1.-smoothstep(.0,.004,abs(length(shell.xz*vec2(1.,1.014))-.157)));
+      outgoingLight=lit*(.906+.183*stitch);
+      #include <opaque_fragment>
+    `)
+  }
+  felt.userData.sharedMaps = true
+  const hat = new T.Mesh(geo,felt)
+  hat.name = stock.name + '_fedora'
+  hat.position.set(0,.215,.022)
+  hat.rotation.set(.102,-.078,.106)
+  hat.scale.set(1.05,1,1.084)
+  head.add(hat)
+  return true
+}
+
+function fitPortrait(root,rack) {
+  const head=root.getObjectByName('Head')
+  const body=root.children[0].children[0]
+  const hat=root.name==='boss' || feltHat(head,rack)
+  if (!body.userData.tailored) {
+    body.userData.tailored=true
+    if(root.name==='vito') sleeves(root,body)
+    stylePortrait(body,root.name==='boss')
+  }
+  return hat
+}
+
+export function dressVito(vito,rack) {
+  return !!vito?.userData.portrait && fitPortrait(vito,rack)
+}
+
+export function dressOwner(root,rack) {
+  if (root?.userData.portrait) return fitPortrait(root,rack)
+}

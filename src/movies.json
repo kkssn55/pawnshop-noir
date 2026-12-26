@@ -1,0 +1,7 @@
+{
+  "clean": "ending-clean-exit",
+  "hook": "ending-on-the-hook",
+  "marked": "ending-marked",
+  "arrested": "ending-arrested",
+  "silenced": "ending-silenced"
+}

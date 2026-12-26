@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Pawnshop Noir · Tripo</title>
+<style>
+:root{color-scheme:dark;--base:#0b1112;--gold:#f1ca88;--mint:#9fe0d4;--paper:#ffefdc;--dim:#a7b7b4;--line:#39433f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);font:15px/1.54 system-ui,sans-serif;color:var(--paper);word-break:keep-all}
+main{max-width:1720px;margin:auto;padding:21px clamp(16px,2.6vw,44px) 35px}
+header,nav,.row,footer,.group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.row,footer{justify-content:space-between}
+h1{font:normal clamp(22px,2.15vw,35px) Georgia,serif;letter-spacing:.065em;margin:0;text-transform:uppercase}
+em{font-style:normal;color:#ec795c}
+h2{font-size:16px;margin:0 0 9px;font-weight:600;color:var(--gold)}
+small,footer{font-size:13px;color:var(--dim)}
+p{margin:7px 0;font-size:14px;color:var(--dim)}
+code{font:13px/1.6 ui-monospace,monospace;color:var(--gold)}
+button,select{min-height:40px;font:500 14px/1.35 system-ui,sans-serif;color:inherit;background:#182123;border:1px solid var(--line);border-radius:5px;padding:7px 12px;cursor:pointer}
+select{max-width:100%;background:#101719}
+button:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button:enabled:hover,select:hover{border-color:var(--gold)}
+[aria-pressed=true],.main{background:var(--gold);color:#281e10;border-color:var(--gold);font-weight:650}
+[data-uv][aria-pressed=true]{background:#d7c4ff;border-color:#d7c4ff}
+button:disabled,select:disabled{opacity:.47;cursor:default}
+[hidden]{display:none!important}
+nav{margin:15px 0 17px;padding:12px 0;border-block:1px solid var(--line)}
+#slot{margin-right:auto;min-width:210px}#drop{border-color:#bc9357;color:var(--gold)}
+#desk{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,25vw,370px);gap:clamp(18px,2vw,35px)}
+#plate{background:#120f0e;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:3px;touch-action:none;user-select:none;-webkit-user-select:none}
+#plate>canvas{position:absolute;width:100%;height:100%;inset:0}
+#scene{cursor:grab}
+#scene:active{cursor:grabbing}
+#plate.placing #scene{cursor:crosshair}
+#plate.placing{outline:2px solid var(--gold)}
+#plate #loading{position:absolute;inset:0;display:grid;place-items:center;background:#101719ad;z-index:2;color:var(--gold)}
+#pin{position:absolute;transform:translate(-50%,-50%);border:1.5px solid var(--mint);width:24px;height:24px;border-radius:50%;box-shadow:0 0 2px 1px #0009;pointer-events:none}
+#pin::before{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:3px;border-radius:50%;background:var(--mint);box-shadow:0 0 2px #021c18}
+#pin.uv{--mint:#e2c9ff}
+#present{margin:12px 0}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+#choices button{font-size:13px;text-align:left;overflow-wrap:anywhere;padding:6px 9px;line-height:1.25;min-height:48px}
+#choices b{display:block;color:var(--mint);font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:650;padding-bottom:3px}
+#choices [data-uv] b{color:#ceb1ff}
+#choices [aria-pressed=true] b{color:#45371d}
+#choices button.saved b::before{content:'✓ '}
+#buttons{padding-top:13px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:7px}
+#buttons button{flex-grow:1}
+#download{width:100%}
+#status{color:var(--mint);margin:.65em 0;display:block;min-height:1.6em;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+#status.error{color:#ff9e8b}
+#details{margin-top:10px;white-space:pre-line;overflow-wrap:anywhere}
+#anchor{min-height:1.5em;overflow-wrap:anywhere;display:block}
+#subtitle{letter-spacing:.1em}
+footer{margin-top:20px;border-top:1px solid var(--line);padding-top:15px}
+body.drag::before{position:fixed;content:'';inset:5px;border:3px dashed var(--gold);background:#cfa75613;z-index:9;pointer-events:none}
+@media(max-width:930px){#desk{display:block}aside{margin-top:21px}#choices{grid-template-columns:repeat(3,1fr)}nav{gap:6px}#subtitle{display:none}}
+@media(max-width:600px){#choices{grid-template-columns:1fr 1fr}main{padding-top:16px}button,select{padding:6px 9px;font-size:13px;min-height:42px}#slot{width:100%}nav{margin:10px 0 14px}#plate{aspect-ratio:1/1.04}#present{gap:6px}footer{font-size:12px}h1{letter-spacing:.04em}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Pawnshop <em>Noir</em></h1><code>CHAPTER ZERO &nbsp; / &nbsp; TRIPO &nbsp; 3.3</code></div>
+<code id="subtitle"></code><button id="lang"></button>
+</header>
+<nav>
+<select id="slot"></select>
+<input id="input" type="file" multiple accept=".glb,model/gltf-binary" hidden>
+<button id="drop"></button>
+<button id="compare"></button>
+<button id="reset"></button>
+</nav>
+<div id="desk">
+<section>
+<div id="plate" aria-busy="true">
+<canvas id="venue" hidden></canvas>
+<canvas id="room" hidden></canvas>
+<canvas id="scene"></canvas>
+<div id="pin" hidden></div>
+<div id="loading"></div>
+</div>
+<div id="present" class="row">
+<div class="group" id="light"><button id="lamp"></button><button id="uv" data-uv>UV</button><button id="flip"></button><button id="zoomOut">−</button><button id="zoomIn">+</button></div>
+<div class="group"><button id="act"></button><button id="rest"></button><button id="photo"></button></div>
+</div>
+<p id="operate"></p>
+<output id="status" role="status"></output>
+<small id="details"></small>
+</section>
+<aside>
+<h2 id="key"></h2>
+<div id="choices"></div>
+<code id="anchor"></code>
+<p id="help"></p>
+<div id="buttons"><button id="place"></button><button id="cancel"></button><button id="undo"></button><button id="download" class="main"></button></div>
+</aside>
+</div>
+<footer><span></span><code>THREE.JS &nbsp; / &nbsp; WEBGL 2</code></footer>
+</main>
+<!-- stage -->
+</body>
+</html>

@@ -1,0 +1,280 @@
+{
+  "luca.glb": {
+    "original": {
+      "bytes": 22335136,
+      "sha256": "f215c3d64811f6fbd93056ac18b8de564852040d87502294b30c6accee5f66f2"
+    },
+    "web": {
+      "bytes": 2269148,
+      "sha256": "da34660031a3ff051e41d1ced262e74a634f9359b05c939153782c2196cbc681"
+    },
+    "triangles": 193656,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "watch.glb": {
+    "original": {
+      "bytes": 20433188,
+      "sha256": "c04e4149cd30dd95594e0ad30d410dcccb6b27e79d98201d544fdce19004c9a3"
+    },
+    "web": {
+      "bytes": 2154928,
+      "sha256": "24651207ddebd4874a946d47b53ea09d15a823c18402ddf8bd7582384d9fe4f3"
+    },
+    "triangles": 196906,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "lighter.glb": {
+    "original": {
+      "bytes": 23547500,
+      "sha256": "5a843bf112c8bd05de2ea2da731cf47877f5cb3d1333424c54f0ddb4d5911b0f"
+    },
+    "web": {
+      "bytes": 2551676,
+      "sha256": "baa5f4cc0eb01a1979fe32553f8d8d9689f8f235642726bfba5c0d2f88ecd1c0"
+    },
+    "triangles": 198438,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "camera.glb": {
+    "original": {
+      "bytes": 21739380,
+      "sha256": "a224bcacdb764ddf7b871b5ad72fc4894461fef2dfc42db6535740e1832d30a7"
+    },
+    "web": {
+      "bytes": 2395692,
+      "sha256": "01a682d7fcf23675405d2260acedb366404f2e741c85888918c8dc817368e7d3"
+    },
+    "triangles": 198248,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "mara.glb": {
+    "original": {
+      "bytes": 26525436,
+      "sha256": "288f4d15eacfe36017b50472b0ad299f2fb576140339c3096bd3e1d95e73f6db"
+    },
+    "web": {
+      "bytes": 2445968,
+      "sha256": "8a18a24f75ec9ce9ed5033287cc3fe651e145730e37569d4d33b21fdc5f30cc9"
+    },
+    "triangles": 196544,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "jewel_box.glb": {
+    "original": {
+      "bytes": 18735948,
+      "sha256": "5f34be89ec2a4020a0689dfaae64e224093e63c0ca6a11b9f3c0c403897faf29"
+    },
+    "web": {
+      "bytes": 2147824,
+      "sha256": "c4be1b5b5f5b175993975f3c4231281f5c7b69de8083a7ed4c8e520999a9e817"
+    },
+    "triangles": 199438,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "dagger.glb": {
+    "original": {
+      "bytes": 19158604,
+      "sha256": "204433413d10dcf7b81583e8913d45afb5e673920a946b9550c358b1e20d5a45"
+    },
+    "web": {
+      "bytes": 2093404,
+      "sha256": "713d8f2f00e36a10f737e5bd00295d9bfbcef34b273c7738ff869ada1faf7daf"
+    },
+    "triangles": 198014,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "perfume.glb": {
+    "original": {
+      "bytes": 17980792,
+      "sha256": "e817fbbc96f8c5e11f714cda960d5043370f464fef57140ddd4d80194ae472c4"
+    },
+    "web": {
+      "bytes": 1900716,
+      "sha256": "5243452c0bc5b5f32b4c10aad6a0f1dc4249a2b60530989ae5d14cc53f1325c8"
+    },
+    "triangles": 199668,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "vito.glb": {
+    "original": {
+      "bytes": 4410272,
+      "sha256": "15553e3aff892c7f383c98bfe87cebde99c9042f91616c44f544908761525367",
+      "file": "hd_vito.glb"
+    },
+    "web": {
+      "bytes": 1037872,
+      "sha256": "f4fdf28a7b31cac39a65c3cd3a2af7b57331adcd27298814747cfcf9e9295d46"
+    },
+    "triangles": 4812,
+    "mapWidths": [
+      2048,
+      1024,
+      1024
+    ]
+  },
+  "chalice.glb": {
+    "original": {
+      "bytes": 19811924,
+      "sha256": "f2e3cef6d286f38ea0ff1accebe8fafdafb366ed2fc4eb24404a0c49812489ac"
+    },
+    "web": {
+      "bytes": 2000504,
+      "sha256": "18850894e2a32fbe2cd41b68114a5371cb02b3ff0b58a211fc39960e505ea15a"
+    },
+    "triangles": 190896,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "ring.glb": {
+    "original": {
+      "bytes": 16863852,
+      "sha256": "53792a1f699cbb50c2384767bdc97ae8ceb6e7cce1be838dcbd7d0b1f1cc24f2"
+    },
+    "web": {
+      "bytes": 1671212,
+      "sha256": "7a6d72ca564c2d91217e16c6a173c8cc32ed51d6717d50ebf64153d2bdae8209"
+    },
+    "triangles": 193966,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "mask.glb": {
+    "original": {
+      "bytes": 20303912,
+      "sha256": "baf6002c07c01fbc4b218b74986e1fbdae7baf7b1940409161bc886a3713b934"
+    },
+    "web": {
+      "bytes": 4022176,
+      "sha256": "a44b4d6677eb40471172bc0eb6a85dd5650cf4e26d2f8defb6297f2d46c73705"
+    },
+    "triangles": 198644,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "boss.glb": {
+    "original": {
+      "bytes": 4690436,
+      "sha256": "54fb33df711c5db78503f1c7fe7c80af1558d5b6e009a686378e18ca69875e92",
+      "file": "hd_owner.glb"
+    },
+    "web": {
+      "bytes": 1117176,
+      "sha256": "a1e844c9e6ee41e690548c4989418e21661e40f91a3611eb18fedef02cc992d7"
+    },
+    "triangles": 4338,
+    "mapWidths": [
+      2048,
+      1024,
+      1024
+    ]
+  },
+  "scale.glb": {
+    "original": {
+      "bytes": 17902548,
+      "sha256": "20862af4668cfbfd23967f72cb612a64cc685cf01e6abb9bbeff0c798311b4b6"
+    },
+    "web": {
+      "bytes": 1995016,
+      "sha256": "aaea0a1d2cc4058bd1c63cfb3604ae04cdfcb26108c5fb016036eff11384f340"
+    },
+    "triangles": 199100,
+    "panTriangles": 46000,
+    "mapWidths": [
+      2048,
+      1536,
+      1024
+    ]
+  },
+  "fake_gem.glb": {
+    "original": {
+      "bytes": 21293860,
+      "sha256": "d8295bc18561cc0ed45f192d18cfbb7329ab69e769422ea8b47f8a8606e6b5da"
+    },
+    "web": {
+      "bytes": 1214084,
+      "sha256": "bd504b26c6bea1644d4f1822454f7c42060b253a9720fb917270e101a8278bc7"
+    },
+    "triangles": 194914,
+    "panTriangles": 4494,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ]
+  },
+  "broken_watch.glb": {
+    "original": {
+      "bytes": 17885860,
+      "sha256": "f93a9cf266670ce9da3cbff83f2182688006b93b003459d08c96832a91fded75"
+    },
+    "web": {
+      "bytes": 1277200,
+      "sha256": "540d6f3c8540caab4b2b0167024db65c4da30829a74a50aeeefacaec6c1ba919"
+    },
+    "triangles": 196574,
+    "panTriangles": 4499,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ]
+  },
+  "scrap_iron.glb": {
+    "original": {
+      "bytes": 24419308,
+      "sha256": "f9d1101ca4c4289cee110cabddb3eb5c49460f4b09d31acd8babb2b93273f2db"
+    },
+    "web": {
+      "bytes": 1457348,
+      "sha256": "2b0f117691168925322ab7fe25f5739b2b82378a93727ae7f110734c49637320"
+    },
+    "triangles": 198952,
+    "panTriangles": 4495,
+    "mapWidths": [
+      1024,
+      768,
+      512
+    ]
+  }
+}

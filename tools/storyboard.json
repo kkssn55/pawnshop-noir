@@ -1,0 +1,17 @@
+{
+  "hook": [
+    [2.28, "vito", "scale", "hd_balance_scale", "hd_ledger", "hd_debt_ledger", "hd_telephone", "hd_telephone_book", "hd_shelf_goods_a", "hd_window_rain", "hd_counter"],
+    [6.82, "vito", "hd_coat_rack", "scale"],
+    [11.4, "vito", "hd_coat_rack"]
+  ],
+  "clean": [
+    [1.47, "hd_hand_closeup", "hd_ledger", "hd_key_board", "hd_ashtray_cigar", "hd_counter"],
+    [7.48, "hd_hand_closeup", "hd_telephone", "hd_ledger", "hd_ashtray_cigar", "hd_window_rain", "hd_door", "hd_key_board"],
+    [12.48, "hd_door", "hd_window_rain", "hd_street_exterior", "hd_shelf_goods_c", "hd_key_board"]
+  ],
+  "marked": [
+    [2.9, "boss", "vito", "hd_window_rain", "hd_desk_lamp", "hd_counter", "hd_telephone", "hd_ledger"],
+    [8.93, "hd_ceiling_lamp", "hd_wall_panel", "hd_floor", "hd_window_rain", "hd_rain_props", "hd_street_exterior"],
+    [13.38, "hd_floor", "hd_window_rain", "hd_wall_panel", "hd_street_exterior"]
+  ]
+}

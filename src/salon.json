@@ -1,0 +1,8 @@
+{
+  "hd_balance_scale": [64800, 1536],
+  "hd_contract_set": [27600, 1536],
+  "hd_debt_ledger": [26200, 1536],
+  "hd_telephone_book": [24500, 1024],
+  "hd_treasure_pile": [35500, 1280],
+  "hd_fake_treasure": [28700, 1024]
+}

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Tripo · Pawnshop Noir</title>
+<style>
+:root{color-scheme:dark;--ink:#101719;--gold:#f2cf8e;--dim:#a4b7b1;--line:#31403e;--lit:#e9f1ee}
+*{box-sizing:border-box}body{font:15px/1.54 system-ui,sans-serif;color:var(--lit);background:#0b1113;margin:0;word-break:keep-all}
+main{width:min(1540px,100%);padding:25px clamp(16px,3vw,50px) 36px;margin:auto}
+header,nav,.row,.buttons,footer,label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row,footer{justify-content:space-between}h1{font:normal clamp(24px,2.3vw,35px) Georgia,serif;letter-spacing:.07em;margin:0;text-transform:uppercase}
+em{color:#e17956;font-style:normal}h2{font-size:24px;font-weight:600;line-height:1.3;margin:6px 0}h3{font-size:14px;font-weight:600;margin:8px 0;color:var(--gold)}
+code,label b{font:13px/1.55 ui-monospace,monospace;letter-spacing:.02em;color:var(--gold)}
+button,a,input{font:500 14px/1.45 system-ui,sans-serif;color:inherit;background:#172022;border:1px solid var(--line);border-radius:5px;padding:8px 13px;cursor:pointer;min-height:40px}
+a{text-decoration:none}button:hover,a:hover{border-color:var(--gold)}button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#201b14;font-weight:600}
+:focus-visible{outline:2px solid #9ce4d4;outline-offset:2px}p{margin:7px 0 14px}small,footer,#tip{color:var(--dim);font-size:13px}#tip{font-size:14px}
+nav{border-block:1px solid var(--line);gap:7px;padding:12px 0;margin:20px 0 22px}
+input{width:100%;margin-bottom:9px;cursor:text;padding-left:15px}
+#layout{display:grid;grid-template-columns:minmax(178px,1.15fr) minmax(278px,2.27fr) minmax(356px,2.68fr);gap:clamp(18px,2.2vw,34px)}
+section,aside,article{min-width:0}
+#list{display:grid;gap:4px;overflow:auto;max-height:max(420px,calc(100svh - 320px));scrollbar-color:#74664f var(--ink);scrollbar-width:thin}
+#list button{display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border-color:transparent;font-size:14px;line-height:1.35}
+#list [aria-pressed=true]{color:var(--gold);border-color:#907851;background:#252319}
+#list span{font:12px ui-monospace,monospace;opacity:.63}
+#image{aspect-ratio:1;background:#8c9193;border-radius:6px;overflow:hidden;display:block;padding:0;border:0;margin:0 0 10px}
+#image img{width:100%;height:100%;display:block}
+#angles,#crop{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#angles:has(:nth-child(5)){grid-template-columns:repeat(3,1fr)}
+#crop{grid-template-columns:repeat(2,1fr);margin-bottom:8px}
+#angles button,#crop button{padding:7px 3px;font-size:13px}
+#takes{margin:18px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+#takes .buttons{gap:6px}#takes a{font-size:13px;min-height:36px;padding:8px 10px}
+#takes small{margin-top:8px;display:block}
+#counter{display:block;padding:10px 8px;text-align:center;background:#162822;color:#bbe4d2;border-color:#496d5f;margin-top:12px}
+#counter:hover{border-color:var(--gold)}
+#spec{margin:14px 0 4px}#spec,#tip,#note{line-height:1.62}
+#tip,#note{margin-top:16px}#switch{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+article>div.prompt{background:var(--ink);padding:12px 16px 3px;margin-top:10px;border:1px solid var(--line);border-radius:6px}
+.prompt button{font-size:13px;min-height:35px;color:var(--gold)}
+.prompt p{font-size:14px;line-height:1.62;user-select:text;cursor:text;word-break:normal}
+#negative{color:#b3c1bb;font-size:13px}
+footer{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+@media(max-width:900px){
+#layout{grid-template-columns:1fr 1.16fr}aside{grid-column:1/-1;display:flex;gap:8px}
+input{width:145px;margin:0}#list{display:flex;max-height:none;overflow:auto}#list button{white-space:nowrap}
+}
+@media(max-width:680px){#layout{display:block}aside{margin-bottom:16px;display:block}input{width:100%;margin-bottom:5px}
+header small{display:none}main{padding-top:16px}nav{margin:14px 0;gap:5px}nav button{font-size:13px;padding:6px 9px}article{margin-top:18px}#angles button{min-height:44px}
+#image{max-width:420px;margin-inline:auto}h1{letter-spacing:.03em}#note{font-size:14px}h2{font-size:21px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Pawnshop <em>Noir</em></h1><code>CHAPTER ZERO &nbsp; / &nbsp; TRIPO &nbsp; 3.3</code></div><small></small><button id="lang"></button></header>
+<nav></nav>
+<div id="layout">
+<aside><input type="search"><div id="list"></div></aside>
+<section>
+<div id="crop"></div>
+<a id="image" target="_blank" rel="noopener"><img alt=""></a>
+<div id="angles"></div>
+<a id="counter" hidden target="_blank" rel="noopener"></a>
+<p id="spec"></p><small id="tip"></small>
+<div id="takes" hidden><h3></h3><div class="buttons"></div><small></small></div>
+</section>
+<article>
+<code id="file"></code>
+<h2></h2>
+<p id="note"></p>
+<div id="switch"></div>
+<div class="prompt"><div class="row"><h3 id="p-title"></h3><button data-copy="#prompt"></button></div><p id="prompt" lang="en"></p></div>
+<div class="prompt"><div class="row"><h3 id="n-title"></h3><button data-copy="#negative"></button></div><p id="negative" lang="en"></p></div>
+<p id="feedback" role="status"></p>
+</article>
+</div>
+<footer><span></span><div class="buttons"><a download href="prompts.json">JSON</a><a href="docs/Tripo-Guide.md">17 · GLB</a><a href="docs/Cinematic-Assets.md">34 · GLB</a><a href="docs/Tripo-Casting.md">Casting</a></div></footer>
+</main>
+<script>
+const {cards,categories,images,closeups,studio,counter}=/* cards */
+const films={hook:['보스의 거래','On the Hook'],clean:['빚 청산','Clean Exit'],marked:['낙인','Marked']}
+let ko=navigator.language.startsWith('ko'), chosen=cards.find(x=>'#'+x.slot===location.hash)||cards[2]
+let group=-1, angle='quarter', portrait=true, fitted=true
+const $=s=>document.querySelector(s), t=(k,e)=>ko?k:e, title=x=>t(x.ko,x.en)
+const names={front:['정면','Front'],quarter:['사선','¾ view'],side:['측면','Side'],back:['후면','Back'],lid:['위','Top'],base:['아래','Base']}
+function buttons(target,options,current,handler) {
+  const el=$(target)
+  el.replaceChildren()
+  for(const [key,label,index] of options){
+    const b=document.createElement('button')
+    if(index){
+      const n=document.createElement('span')
+      n.textContent=String(index).padStart(2,'0')
+      b.append(n)
+    }
+    b.append(label)
+    b.setAttribute('aria-pressed',String(current===key))
+    b.onclick=()=>handler(key)
+    el.append(b)
+  }
+}
+const filter=()=>{
+ const q=$('input').value.toLowerCase().trim()
+ return cards.filter(c=>(group===-1||c.group===group) && [c.slot+'.glb',c.ko,c.en].some(n=>n.toLowerCase().includes(q)))
+}
+function listing(){
+ const found=filter()
+ buttons('#list',found.map(c=>[c,title(c),cards.indexOf(c)+1]),chosen,select)
+ if(!found.length)$('#list').textContent=t('검색 결과 없음','No match')
+}
+function select(c){
+ chosen=c
+ if(!chosen.views.includes(angle))angle='quarter'
+ location.hash=c.slot
+ render()
+}
+function showAngle(key){
+ angle=key
+ const c=chosen
+ const cropped=fitted&&c.fitted.length>0
+ const views=cropped?c.fitted:c.views
+ $('#crop').hidden=!c.fitted.length
+ buttons('#crop',[[true,t('인게임 상반신','In-game portrait')],[false,t('원본 전신','Full scan')]],fitted,x=>{fitted=x;showAngle(angle)})
+ $('#image img').alt=title(c)+' · '+(cropped?t('인게임 상반신','In-game portrait')+' · ':'')+t(...names[key])
+ $('#image img').src=$('#image').href='references/'+c.slot+'/'+(cropped?'fitted/':'')+key+'.png'
+ buttons('#angles',views.map(k=>[k,t(...names[k])]),angle,showAngle)
+ $('#tip').textContent=cropped?
+   t('게임의 의상과 체형을 흰 조명에서 확인하세요. 얼굴을 다듬을 때는 이 사진을, 전신을 만들 때는 원본 전신을 쓰세요.','The current in-game fit under white light. Use this for facial detail. Switch to Full scan when generating a whole figure.'):
+   t('사진을 누르면 배포 모델로 렌더링한 PNG 한 장을 엽니다. Tripo에는 각도를 한 장씩 나눠 넣으세요.','Open a view for the PNG rendered from the web model. Give Tripo a separate file for each angle.')
+}
+function render(){
+ const c=chosen
+ document.documentElement.lang=t('ko','en')
+ $('#lang').textContent=t('EN','한국어')
+ $('header small').textContent=t('모델 '+cards.length+'종 · 각도별 이미지 '+(images+closeups)+'장 · 1024 × 1024',cards.length+' models · '+(images+closeups)+' views · 1024 × 1024')
+ $('input').placeholder=t('이름 또는 파일명','Name or filename')
+ $('input').setAttribute('aria-label',$('input').placeholder)
+ buttons('nav',[[ -1,t('전체','All')],...categories.map((cat,i)=>[i,t(...cat)])],group,i=>{
+   group=i
+   $('input').value=''
+   select(filter()[0])
+   $('#list').scrollTop=$('#list').scrollLeft=0
+ })
+ listing()
+ showAngle(angle)
+ $('h2').textContent=title(c)
+ $('#file').textContent='assets/models/'+c.slot+'.glb'
+ $('#counter').hidden=!counter||c.slot.startsWith('hd_')
+ $('#counter').href='counter.html#'+c.slot+'-'+t('ko','en')
+ $('#counter').textContent=(c.group===1?t('감정대에서 단서 위치 편집','Edit placements on the counter'):t('감정대에서 GLB 교체','Try GLB on the counter'))+' ↗'
+ $('#spec').textContent=(c.bytes/1048576).toFixed(2)+' MiB  ·  '+c.triangles.toLocaleString('en-US')+t(' 삼각형',' triangles')
+ $('#takes').hidden=!studio||!c.cuts.length
+ $('#takes h3').textContent=t('컷신에서 확인','Inspect in the scene')
+ $('#takes small').textContent=t('새 창에서 원본 영상과 3D를 비교합니다. '+c.slot+'.glb 파일을 그 창에 놓으면 같은 구도에서 새 모델을 볼 수 있습니다.',
+   'Compare the film with the game in a new tab. Drop '+c.slot+'.glb there to try a replacement under the same light.')
+ $('#takes .buttons').replaceChildren(...c.cuts.map(({id,index,time})=>{
+   const link=document.createElement('a')
+   link.target='_blank'
+   link.rel='noopener'
+   link.href='studio.html#'+id+'-'+index+'-'+t('ko','en')
+   link.textContent=t(...films[id])+' · '+time.toFixed(2)+'s ↗'
+   return link
+ }))
+ $('#note').textContent=ko&&c.note?c.note:t('단일 물체, 회색 배경과 흰 조명으로 만드세요. 녹과 무늬는 재질에 살리고 조명은 게임에서 비춥니다.','Use grey studio references under white light. Keep wear in the material. The game supplies the coloured light.')
+ if(c.portrait && portrait)$('#note').textContent=t('현재 모습과 비교하며 성묘 비율로 재제작할 때 쓰는 문구입니다. 목과 옷깃을 분리하고 눈을 작게 유지하세요.','The image shows the current model. This prompt proposes an adult silhouette for close-ups. Separate the neck and collar and keep the eyes in proportion.')
+ $('#switch').hidden=!c.portrait
+ const modes=[[true,t('컷신용 성묘','Adult for close-ups')],[false,t('기존 인물','Original design')]]
+ if(c.casting)modes.splice(1,0,['cat',t('이미지 → 3D','Image → 3D')])
+ const casting=portrait==='cat' && c.casting
+ if(casting)$('#note').textContent=t('Tripo에 references/'+c.slot+'/front.png 한 장을 넣으세요. 원본 전신의 정면입니다.',
+  'Use references/'+c.slot+'/front.png as the single front-view input in Tripo.')
+ buttons('#switch',modes,casting?'cat':!!portrait,x=>{portrait=x;render()})
+ $('#p-title').textContent=casting?t('Tripo 입력 문구','Tripo input'):t('이미지 생성 프롬프트','Image prompt')
+ $('#n-title').textContent=t('네거티브 전용 입력란','Negative field only')
+ $('#prompt').textContent=casting?casting.prompt:(portrait&&c.portrait||c.prompt)
+ $('#negative').textContent=casting?casting.negative:c.negative
+ for(const b of document.querySelectorAll('[data-copy]'))b.textContent=t('복사','Copy')
+ $('#feedback').textContent=''
+ $('footer span').textContent=t('웹 GLB 규격은 +Y 위, +Z 앞입니다. 회전축과 단서 좌표는 교체 후 게임에서 확인하세요.','Use Y up and Z forward. Verify the pivot and clue positions in the game after swapping a GLB.')
+}
+$('input').oninput=listing
+$('input').onkeydown=e=>{if(e.key==='Enter' && filter().length)select(filter()[0])}
+$('#lang').onclick=()=>{ko=!ko;render()}
+for(const b of document.querySelectorAll('[data-copy]'))b.onclick=async()=>{
+ const target=$(b.dataset.copy)
+ let ok=false
+ try{await navigator.clipboard.writeText(target.textContent);ok=true}catch{
+  const r=document.createRange(),s=getSelection()
+  r.selectNodeContents(target)
+  s.removeAllRanges()
+  s.addRange(r)
+  try{ok=document.execCommand('copy')}catch{}
+  if(ok)s.removeAllRanges()
+ }
+ $('#feedback').textContent=ok?t('복사했습니다.','Copied.'):t('문구를 선택했습니다. 기기에서 복사를 눌러 주세요.','Text selected. Use Copy on your device.')
+}
+render()
+</script>
+</body>
+</html>
