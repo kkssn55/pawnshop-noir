@@ -1,3 +1,5 @@
+import { touchDevice } from '../device.js'
+
 // All game geometry lives in the same coordinate space, even on phones
 // where the browser won't rotate its viewport or enter native fullscreen.
 export function preference(key, value) {
@@ -19,7 +21,7 @@ export class Display {
   constructor(resize) {
     this.game = document.getElementById('game')
     this.hint = document.getElementById('orientation')
-    this.mobile = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
+    this.mobile = touchDevice()
     this.active = this.native = this.turned = this.manual = false
     this.resize = resize
     this.generation = 0

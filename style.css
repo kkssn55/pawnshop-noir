@@ -541,13 +541,23 @@ html, body, #game, #board { overflow: clip }
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/lobby.webp?v=3.3.1") 75% center / cover no-repeat;
+  background: #070f10 url("./assets/lobby.webp?v=3.3.2") 75% center / cover no-repeat;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(90deg, #02080985, #03080a6e 32%, transparent 58%),
     linear-gradient(180deg, #03070a6e, transparent 23%, transparent 80%, #0408088c);
 }
+/* Only the pre-script notice uses system text. Do not compete with the
+   game download for both Korean typefaces before the title can respond. */
+body:has(#launch) { --ui: system-ui, sans-serif; --serif: system-ui, sans-serif }
+#board:has(#launch) .top, html[lang=ko] #launch [lang=en], html[lang=en] #launch [lang=ko] { display:none }
+#launch p { margin:2em auto .55em; font:500 1.1em var(--serif) }
+#launch a {
+  display:inline-grid; align-items:center; min-height:44px; color:var(--gold);
+  animation: launch-retry .25s 8s both
+}
+@keyframes launch-retry { from { visibility:hidden; opacity:0 } to { visibility:visible; opacity:1 } }
 .title-block {
   text-align: center; width: min(43cqw, 71cqh); margin-left: max(6.2cqw, (54cqw - 71cqh)/2);
   color: #fff2d3; font-size: min(1.37cqw, 2.19cqh); animation: titleEnter .74s ease-out;
@@ -593,7 +603,7 @@ html, body, #game, #board { overflow: clip }
 html[lang="en"] .title-block .primary { font-size: .95em; text-transform: uppercase; letter-spacing: .103em }
 @keyframes titleEnter { from { opacity: 0; translate: 0 8px } to { opacity: 1; translate: 0 } }
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=3.3.1") center 32% / cover no-repeat }
+  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=3.3.2") center 32% / cover no-repeat }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
@@ -886,17 +896,41 @@ blockquote b { color: var(--gold); margin-right: .87em }
 }
 
 
-/* Keep the hand-off on the counter seamless. Never show the previous
-   visitor, a flash of placeholder art or a running timer during decode. */
-#game[aria-busy="true"] #play { visibility: hidden }
-#game[aria-busy="true"] #board::before {
-  content: "Preparing the counter…"; position: absolute; z-index: 4;
-  color: var(--gold); font: 600 1.02em var(--serif); letter-spacing: .035em;
-  left: 25%; top: 33%; translate: -50% -50%; text-shadow: 0 1px 6px #000;
-  animation: arrive .28s .38s both;
+/* Draw the matching Tripo frame during transfer, then hand the whole
+   counter to WebGL in a single paint. The questions stay accessible. */
+#arrival {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  object-position: center top; pointer-events: none
 }
-html[lang="ko"] #game[aria-busy="true"] #board::before { content: "카운터 준비 중…" }
-#game[aria-busy="true"] .primary:disabled { opacity: .58; cursor: progress }
+#game[aria-busy="true"] :is(#play,#venue) { visibility: hidden }
+#game[aria-busy="true"] .primary:disabled { opacity: .68; cursor: progress }
+#preparing {
+  position: absolute; z-index: 4; right: var(--margin); top: 17cqh;
+  display: flex; align-items: flex-end; flex-direction: column; gap: 5px;
+  color: var(--cream); font: 500 .97em var(--ui); animation: arrive .2s .24s both
+}
+#preparing-text, #quick {
+  background: #0a1112eb; border: 1px solid #aa8857a8; padding: .55em .9em;
+  box-shadow: 0 3px 16px #0006; line-height: 1.4
+}
+#preparing-text::before { content: "◆"; color: var(--gold); margin-right: .6em; font-size: .75em }
+#quick { min-height:44px; color:#241914; font-weight:600; background:#ecc583 }
+#quick::after { content: " ›"; padding-left: .4em }
+#quick:is(:hover,:focus-visible) { background:#ffe4b6 }
+#preparing:has(#quick:not([hidden])) #preparing-text { display:none }
+.ultraviolet #arrival { filter: brightness(.71) hue-rotate(-38deg) saturate(.77) }
+#recovery {
+  position:absolute; z-index:80; inset:0; padding: 10%; background:#091011ed; color:var(--cream);
+  display:flex; flex-direction:column; gap:1.2em; justify-content:center; align-items:center; text-align:center
+}
+#recovery h2 { font: 600 1.8em var(--display); color:var(--gold) }
+#recovery a { color:#261808; background:var(--gold); text-decoration:none; padding:1em 1.5em }
+@container game (max-aspect-ratio: 11/10) {
+  #preparing { top: 20cqh; font-size: .88em }
+}
+@container game (min-aspect-ratio: 11/10) and (max-height: 510px) {
+  #preparing { top:auto; right:auto; left:var(--margin); bottom:5cqh }
+}
 
 /* Chapter Zero · statements and cross-examination */
 .prologue {
@@ -1141,10 +1175,12 @@ dialog.pairing { width: min(92%, 39em) }
 #cinema[data-state="leaving"] { animation: film-out .36s ease-in-out both }
 @keyframes lights-out { from { opacity: 0 } to { opacity: 1 } }
 @keyframes film-out { from { opacity: 1 } to { opacity: 0 } }
-#cinema :is(video,img) {
+#cinema :is(video,img,.film-cover) {
   display: block; position: absolute; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
   object-fit: contain; pointer-events: none; background: black;
 }
+#cinema .film-cover { background-position:center; background-size:contain; background-repeat:no-repeat }
+#cinema:not([data-state="loading"]) .film-cover { display:none }
 #cinema[data-state="poster"] video, #cinema:has(img) video { display: none }
 #cinema button {
   position: absolute; right: var(--margin); min-height: 44px; min-width: 44px;
@@ -1369,7 +1405,10 @@ dialog.pairing { width: min(92%, 39em) }
   inset: auto; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
   pointer-events: none;
 }
-#cinema[data-mode="film"] #scene { visibility: hidden }
+/* Never scale the counter's transparent drawing buffer on top of a
+   poster. Keep layout dimensions available to the projector while hidden. */
+#cinema #scene { visibility: hidden; opacity: 0; background: #000 }
+#cinema[data-mode="3d"][data-projected] #scene { visibility: visible; opacity: 1 }
 #cinema :is([data-action="film-mode"],[data-action="captions"]) {
   left: var(--margin); top: max(var(--top), env(safe-area-inset-top)); right: auto;
 }
@@ -1502,9 +1541,9 @@ dialog.pairing { width: min(92%, 39em) }
   .vault-tools { gap: .31em }
 }
 
-#cinema[data-mode="3d"] #scene { pointer-events: auto; touch-action: none; cursor: grab }
+#cinema[data-mode="3d"][data-projected] #scene { pointer-events: auto; touch-action: none; cursor: grab }
 #cinema[data-mode="3d"] #scene:active { cursor: grabbing }
-#cinema:not([data-mode="3d"][data-state="playing"]) .film-drag { display: none }
+#cinema:not([data-mode="3d"][data-state="playing"][data-projected]) .film-drag { display: none }
 .film-drag {
   position: absolute; bottom: max(var(--top),env(safe-area-inset-bottom)); left: var(--margin);
   min-height: 44px; display: flex; align-items: center; gap: .61em; pointer-events: none;
@@ -1709,7 +1748,7 @@ dialog.pairing { width: min(92%, 39em) }
 
 .swag {
   display: inline-block; aspect-ratio: 1; flex-shrink: 0;
-  background-image: url('./assets/props/swindler.png?v=3.3.1'); background-size: 400% 200%;
+  background-image: url('./assets/props/swindler.png?v=3.3.2'); background-size: 400% 200%;
   filter: drop-shadow(.036em .174em .12em #0a03096b);
 }
 .swag-fake_gem { background-position: 0 0 }

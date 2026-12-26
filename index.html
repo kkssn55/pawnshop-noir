@@ -12,16 +12,18 @@
   <link rel="manifest" id="app-manifest" data-href="./manifest.webmanifest">
   <link rel="icon" href="./assets/emblem.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
-  <link rel="preload" href="./assets/lobby.webp?v=3.3.1" as="image" media="(aspect-ratio > 11/10)">
-  <link rel="preload" href="./assets/lobby-tall.webp?v=3.3.1" as="image" media="(aspect-ratio <= 11/10)">
-  <link rel="stylesheet" href="./style.css?v=3.3.1">
-  <script defer src="./assets/game.min.js?v=3.3.1"></script>
+  <link rel="preload" href="./assets/lobby.webp?v=3.3.2" as="image" media="(aspect-ratio > 11/10)">
+  <link rel="preload" href="./assets/lobby-tall.webp?v=3.3.2" as="image" media="(aspect-ratio <= 11/10)">
+  <script>if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'</script>
+  <link rel="stylesheet" href="./style.css?v=3.3.2">
+  <script defer src="./assets/game.min.js?v=3.3.2"></script>
 </head>
 <body>
   <main id="game" data-phase="opening">
     <div id="surface">
       <div id="board">
         <div id="district" aria-hidden="true"></div>
+        <img id="arrival" alt="" hidden>
         <canvas id="venue" hidden aria-hidden="true"></canvas>
         <canvas id="rain" aria-hidden="true"></canvas>
         <div id="play">
@@ -31,7 +33,14 @@
         </div>
         <div class="vignette" aria-hidden="true"></div>
         <div class="shade" aria-hidden="true"></div>
-        <section id="opening"></section>
+        <section id="opening">
+          <div id="launch" class="title-block">
+            <h1>Pawnshop <strong>Noir</strong></h1>
+            <div class="chapter-name">Chapter Zero</div>
+            <p role="status"><span lang="ko">전당포 문을 여는 중…</span><span lang="en">Opening the shop…</span></p>
+            <a href=""><span lang="ko">연결이 끊겼다면 다시 시도</span><span lang="en">Lost connection? Try again</span></a>
+          </div>
+        </section>
         <header class="top">
           <div class="brand">
             <img src="./assets/emblem.svg" width="62" height="62" alt="">
@@ -49,9 +58,13 @@
             <button id="menu" data-action="menu" class="round" aria-label="설정 / Settings"></button>
           </nav>
         </header>
-        <section id="dialogue" class="bottom-ui" aria-live="polite"></section>
-        <aside id="ledger" class="paper bottom-ui"></aside>
-        <section id="toolbar" class="bottom-ui"></section>
+        <div id="preparing" hidden>
+          <span id="preparing-text" role="status"></span>
+          <button id="quick" data-action="quick" hidden></button>
+        </div>
+        <section id="dialogue" hidden class="bottom-ui" aria-live="polite"></section>
+        <aside id="ledger" hidden class="paper bottom-ui"></aside>
+        <section id="toolbar" hidden class="bottom-ui"></section>
         <button id="incident" data-action="intercept" hidden></button>
         <div id="tip" role="status" hidden></div>
         <section id="balance" hidden></section>
@@ -70,6 +83,10 @@
         </svg>
         <span></span>
       </div>
+      <section id="recovery" role="alert" hidden>
+        <h2>Pawnshop Noir</h2>
+        <p></p><a id="lighter-version" href="?lite=1"></a>
+      </section>
       <section id="unsupported" hidden>
         <h2>Pawnshop Noir</h2>
         <p>3D 화면을 열 수 없습니다. WebGL 2와 하드웨어 가속을 켜고 새로고침해 주세요.</p>

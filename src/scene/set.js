@@ -443,7 +443,7 @@ function lightSurface(root, id, bulb, nodes) {
 // A single physical set, in metres. The top of the walnut counter is Y=0.
 // Additional shots stage actors on this set, never on a flat still.
 export class Pawnshop {
-  constructor(renderer, environment, read = loadModel) {
+  constructor(renderer, environment, read = loadModel, startup = {}) {
     this.renderer = renderer
     this.lens = new Lens(renderer)
     this.scene = new T.Scene()
@@ -462,7 +462,11 @@ export class Pawnshop {
     this.scene.add(this.street, this.interiors, this.props)
     this.light()
     this.read = read
-    this.ready = this.load()
+    this.streams = startup.priority ? 2 : 3
+    // The ready promise deliberately resolves to a boolean. It must not
+    // retain the first guest or let a refused asset block the foreground.
+    this.ready = startup.light ? Promise.resolve(false) :
+      Promise.resolve(startup.priority).then(() => this.load()).catch(() => false)
   }
 
   // The salon is behind the third customer. Opening the title or the
@@ -488,7 +492,7 @@ export class Pawnshop {
         if (model) this.library[key.slice(3)] = model
       }
     }
-    await Promise.all([stream(), stream(), stream()])
+    await Promise.all(Array.from({ length: this.streams }, stream))
   }
 
   async load() {
@@ -750,9 +754,18 @@ export class Pawnshop {
     const n = this.nodes
     return {
       panes: [pane(n.window_rain,.21,.61,.301,.08),pane(n.door,.512,.862,.138,.04)],
+      lamp:project(n.desk_lamp,-.054,.766,.101),
       neon:project(n.neon_sign,0,.5,.14),
       ember:project(n.ashtray_cigar,.12,.24,-.08)
     }
+  }
+
+  // Both the streamed set and the initial cached exposure use this lens.
+  frameCounter(aspect, visit) {
+    const tall = aspect <= 1.1
+    const offset = tall ? 0 : [0,.284,-.181,.056][visit]
+    return this.aim([.04+offset,tall ? 1.73 : 1.38,3.42], [0,tall ? -.174 : .254,-.76],
+      tall ? 46.5 : 32.1, aspect)
   }
 
   counter(aspect, uv, visit) {
@@ -794,9 +807,7 @@ export class Pawnshop {
     }
     this.mask.children[2].position.copy(this.nodes.desk_lamp.position)
     this.mask.children[2].scale.copy(this.nodes.desk_lamp.scale)
-    const offset = tall ? 0 : [0,.284,-.181,.056][visit]
-    const focus = this.aim([.04+offset,tall ? 1.73 : 1.38,3.42], [0,tall ? -.174 : .254,-.76],
-      tall ? 46.5 : 32.1, aspect)
+    const focus = this.frameCounter(aspect,visit)
     const lift = [1.,.95,.89,.71][visit]
     this.expose({ focus:focus*.86, iris:tall ? .012 : .009, lift:uv ? .72 : lift,
       warmth:[0,-.37,.22,.14][visit], ember:null })

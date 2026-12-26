@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { touchDevice } from '../device.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -6,6 +7,7 @@ import dracoWrapper from 'decoder:draco_wasm_wrapper.js'
 import dracoWasm from 'decoder:draco_decoder.wasm'
 import { disposeObject, vec } from './craft.js'
 import slots from '../slots.json'
+import { bounded } from './arrival.js'
 import { GOODS } from '../game/balance.js'
 import { calibrate, calibratedProbe, repairTangents, visitorFit } from './tripo.js'
 import { useAppleTextures, hasScanColors } from './apple-textures.js'
@@ -25,7 +27,7 @@ function decoder() {
   // Prime the embedded decoder before GLTFLoader starts any image work.
   // Safari can revoke blob access during navigation. Avoid starting new
   // decoder workers for a model whose textures have already been cancelled.
-  const loader = new DRACOLoader(manager).setWorkerLimit(2)
+  const loader = new DRACOLoader(manager).setWorkerLimit(touchDevice() ? 1 : 2)
   draco = new Promise((resolve, reject) => {
     manager.onLoad = () => {
       for (const url of urls.values()) URL.revokeObjectURL(url)
@@ -43,7 +45,15 @@ function decoder() {
 // counter and races WebKit's document teardown on a quick reload.
 const idle = []
 let offlineSlots
-export async function requestSlot(slot) {
+export function requestSlot(slot) {
+  // Two multi-megabyte scans may share a slow cellular connection.
+  // Their transfer can finish during dialogue, independently of the
+  // shorter playable deadline. Also bound file: scripts and suspended rAF.
+  const limit = touchDevice() && !slot.startsWith('hd_') ? 30000 : 15000
+  return bounded(transfer(slot,limit), limit+3000)
+}
+
+async function transfer(slot,limit) {
   const names = [slot, ...(slots[slot] || [])]
   if (location.protocol === 'file:') {
     // Skip the potentially large embedded data on ordinary HTTP hosts.
@@ -76,17 +86,21 @@ export async function requestSlot(slot) {
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=3.3.1')
-    const deadline = setTimeout(() => finish(null), 15000)
+    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=3.3.2')
+    const deadline = setTimeout(() => finish(null), limit)
     function finish(data, reuse = false) {
       clearTimeout(deadline)
-      worker.onmessage = worker.onerror = null
+      worker.onmessage = worker.onmessageerror = worker.onerror = null
       if (reuse && idle.length < 3) idle.push(worker)
       else worker.terminate()
       resolve(data)
     }
     worker.onmessage = event => finish(event.data, true)
-    worker.onerror = () => finish(null)
+    worker.onerror = event => {
+      event.preventDefault()
+      finish(null)
+    }
+    worker.onmessageerror = () => finish(null)
     worker.postMessage(names)
   })
 }
@@ -146,6 +160,8 @@ export function prepareModels(slots) {
     promise.then(model => { if (model) disposeObject(model) })
   }
   for (const id of slots) if (!upcoming.has(id)) upcoming.set(id, readModel(id))
+  // A scheduler can wait without retaining any resolved scene.
+  return Promise.all(slots.map(id => upcoming.get(id))).then(() => {})
 }
 
 export function loadModel(slot) {
@@ -199,9 +215,13 @@ export function panDetail(roots) {
 }
 
 export async function readModel(slot, buffer) {
+  const data = buffer ?? await requestSlot(slot)
+  if (!data) return null
+  return bounded(unpack(slot, data), 10000, disposeObject)
+}
+
+async function unpack(slot, data) {
   try {
-    const data = buffer ?? await requestSlot(slot)
-    if (!data) return null
     const view = new DataView(data)
     if (data.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
         view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||

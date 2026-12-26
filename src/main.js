@@ -4,6 +4,8 @@ import { Counter } from './scene/room.js'
 import { prepareModels } from './scene/models.js'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
+import { Arrival } from './ui/arrival.js'
+import { Graphics } from './ui/graphics.js'
 import { Cinema } from './ui/cinema.js'
 import { BalanceView } from './ui/balance.js'
 import { Display, preference } from './ui/display.js'
@@ -26,20 +28,33 @@ class Game {
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted),
       id => new Projection(this.counter,id))
     this.display = new Display(() => this.resize())
+    this.incoming = new Arrival(this.hud)
+    this.graphics = new Graphics(this.hud, this.display.mobile)
+    this.graphics.onRestore = () => {
+      this.lastClock = this.lastFrame = now()
+      this.counter.resize()
+      this.sound.pause(document.hidden)
+    }
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.lastClock = this.lastFrame = now()
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
-    this.restart()
-    if (new URLSearchParams(location.search).get('demo') === 'scales') this.openSecret(true)
+    const demo = new URLSearchParams(location.search).get('demo') === 'scales'
+    this.restart(demo)
+    if (demo) this.openSecret(true)
     this.display.sync()
     this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
     requestAnimationFrame(() => this.frame())
   }
 
-  layoutCounter() {
+  layoutCounter(primary) {
     if (this.counter) return
-    this.counter = new Counter($('scene'), $('room'), undefined, $('venue'))
+    const priority = this.display.mobile
+      ? primary.then(() => new Promise(resolve => setTimeout(resolve, 250)))
+      : null
+    this.counter = new Counter($('scene'), $('room'), undefined, $('venue'), {
+      priority, light:this.graphics.light, progress:this.incoming.progress
+    })
     this.counter.venue.point = this.display.point
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
@@ -63,6 +78,7 @@ class Game {
     this.inspection?.pointers.clear()
     this.lastExhibit = null
     this.counter?.resize()
+    this.incoming?.fit()
     this.fitLedger?.()
     this.rain?.resize()
   }
@@ -130,17 +146,17 @@ class Game {
     this.action('close')
   }
 
-  restart() {
+  restart(demo = false) {
     this.cancelDrag()
     this.bench?.close(this.session)
     this.counter?.clear()
-    this.hud.loading(false)
+    this.incoming.clear()
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
     const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
     this.session = new Session(drawCases(previous, preset))
-    this.prepareVisit(0)
-    this.layoutCounter()
-    this.counter.venue.lobby()
+    const primary = demo ? prepareModels(['boss','scale',...GOODS]) : this.prepareVisit(0)
+    this.layoutCounter(primary)
+    if (!demo) this.counter.venue.lobby()
     this.hud.close()
     this.hud.setLight(false)
     this.hud.tip.hidden = true
@@ -151,16 +167,35 @@ class Game {
 
   prepareVisit(index) {
     const c = this.session.lineup[index]
-    if (c) prepareModels([c.character, c.model])
+    if (c) return prepareModels([c.character, c.model])
+  }
+
+  expose() {
+    this.exposure = this.counter.renderer.domElement.dataset.backdrop
+    this.incoming.painted(this.exposure)
   }
 
   async loadScene(pending) {
-    const version = this.counter.version
-    this.hud.loading(true)
-    await pending
-    if (this.counter.version !== version) return
-    this.hud.loading(false)
-    this.lastClock = this.lastFrame = now()
+    const { counter } = this
+    const version = counter.version
+    this.incoming.begin(this.balance ? 3 : this.session.index)
+    try {
+      await pending
+      // A finished download is not a presented scene. Keep the current
+      // guest in view through GPU upload and the first shader compilation.
+      await new Promise(requestAnimationFrame)
+      if (counter.version !== version) return
+      if (!this.graphics.paused && !this.cinema.active && this.session.phase !== 'ending') {
+        counter.render(0,this.balance,false)
+      }
+      this.expose()
+      this.lastClock = this.lastFrame = now()
+    } catch (error) {
+      if (counter.version !== version) return
+      this.incoming.clear()
+      this.graphics.problem(false)
+      console.error('Could not stage the counter',error)
+    }
   }
 
   begin() {
@@ -174,8 +209,9 @@ class Game {
     this.counter.venue.leaveLobby()
     this.loadScene(this.counter.showCase(session.index, session.current))
     this.inspection.reset(session.current.pose)
-    this.arrival = 0
-    this.counter.enter = this.counter.lift = 0
+    this.arrival = .63
+    this.counter.enter = 1
+    this.counter.lift = 0
     this.lastClock = this.lastFrame = now()
   }
 
@@ -321,7 +357,7 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastClock) / 1000
     this.lastClock = clock
-    if (this.hud.active || document.hidden || this.bench?.applying) return
+    if (this.graphics.paused || this.hud.busy || this.hud.active || document.hidden || this.bench?.applying) return
     const { session: s, hud, balance: b, sound } = this
     if (s.phase === 'inspect') {
       const before = s.eventSeen
@@ -447,7 +483,7 @@ class Game {
     const t = hud.translate, l = hud.pick
     const modal = hud.active
     this.tick()
-    if (hud.active && !modal) return
+    if (this.graphics.paused || hud.active && !modal) return
     if (this.bench?.applying && action !== 'sound') return
     if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
     switch (action) {
@@ -483,8 +519,12 @@ class Game {
         this.counter.mood = 1
         sound.play('click')
         return
+      case 'quick':
+        if (hud.busy) this.counter.flight?.finish()
+        return
       case 'present':
         if (hud.busy) return
+        this.counter.receiving = false
         s.present()
         this.arrival = 0
         this.draw()
@@ -506,6 +546,7 @@ class Game {
       case 'ko':
       case 'en':
         hud.lang = action
+        if (hud.busy) this.incoming.translate()
         if (this.counter) this.counter.lastFrame = null
         this.draw()
         if (this.balance) {
@@ -765,6 +806,10 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastFrame) / 1000
     const { counter, session: s, hud } = this
+    if (this.graphics.paused) {
+      this.lastClock = this.lastFrame = clock
+      return
+    }
     if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
       // Inspecting a recorded test must never repeat it or consume patience.
       this.lastClock = clock
@@ -805,10 +850,11 @@ class Game {
     const before = counter.reveal
     counter.advanceFX(Math.min(.28, dt))
     if (before < .65 && counter.reveal >= .65) this.sound.play('clank')
+    const presenting = s.phase === 'arrival'
     if (s.phase === 'intro') {
       this.arrival += dt
       counter.enter = reduced ? 1 : ease(this.arrival / 0.63)
-    } else if (s.phase === 'arrival') {
+    } else if (presenting) {
       this.arrival += dt
       counter.enter = 1
       counter.lift = ease(this.arrival / 0.45)
@@ -824,6 +870,10 @@ class Game {
     } else this.inspection.update(dt, reduced)
     counter.reducedMotion = this.motion.matches
     const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.balance ? !!this.pointer : this.inspection.pointers.size > 0)
+    // Shader compilation on the first visible inspection frame belongs
+    // to the entrance, never to the player's sixty seconds.
+    if (presenting && s.phase === 'inspect') this.lastClock = now()
+    if (this.exposure !== counter.renderer.domElement.dataset.backdrop) this.expose()
     if (!counter.bout) this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)

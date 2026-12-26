@@ -18,6 +18,10 @@ export class Projection {
     if (!this.canvas.isConnected || this.home || !this.shots) return
     this.home = this.canvas.nextSibling
     this.counter.projecting = true
+    // Discard both the receipt and its depth buffer while still hidden.
+    // Even a same-size landscape canvas may contain an earlier tabletop.
+    this.renderer.setRenderTarget(null)
+    this.renderer.clear(true,true,true)
     before.before(this.canvas)
     this.quality = this.counter.economy ? 512 : this.counter.touch ? 1152 : 1536
     if (this.counter.touch) this.shots.reduceDetail()
@@ -145,6 +149,7 @@ export class Projection {
     this.at = now
     this.time = time
     this.count++
+    return true
   }
 
   close() {

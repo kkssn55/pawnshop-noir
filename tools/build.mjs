@@ -1,14 +1,18 @@
 import { resolve } from "node:path"
-import { readFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 
-export const bundle = options => build({
+export const bundle = ({ deferMotion=false, ...options }) => build({
   bundle: true,
-  loader: { '.bin': 'binary' },
+  loader: { '.bin': 'binary', '.webp': 'dataurl' },
   plugins: [{
     name: "embedded-draco",
     setup(builder) {
+      // Cutscene/scale simplification does not participate in the first
+      // inspection. Authoring tools remain single-file offline bundles.
+      if (deferMotion) builder.onLoad({ filter: /[/\\]motion\.bin$/ },
+        () => ({ contents: 'export default null' }))
       builder.onResolve({ filter: /^decoder:/ }, args => ({
         path: resolve("node_modules/three/examples/jsm/libs/draco/gltf", args.path.slice(8)),
         namespace: "decoder"
@@ -30,5 +34,7 @@ export const bundle = options => build({
 })
 
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
-  await bundle({ entryPoints: ['src/main.js'], outfile: 'assets/game.min.js' })
+  const bytes = await readFile('src/motion.bin')
+  await writeFile('assets/motion.js', 'document.currentScript.motionBytes="' + bytes.toString('base64') + '"\n')
+  await bundle({ entryPoints: ['src/main.js'], outfile: 'assets/game.min.js', deferMotion:true })
 }

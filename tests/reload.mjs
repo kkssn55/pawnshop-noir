@@ -29,9 +29,10 @@ try {
   await page.locator('[data-action=start]').tap()
   await page.waitForSelector('#scene[data-models~="luca"][data-models~="watch"]')
   await page.waitForSelector('#scene[data-set=tripo]')
-  // Three opening scans, three maps each, plus 27 three-map furnishings,
-  // one single-map floor and the retried image decode.
-  assert.equal(await page.evaluate(() => window.decodes), 9+27*3+1+1)
+  // Entering immediately cancels the mobile title guest. Only Luca and
+  // the watch, then 27 three-map furnishings, a floor and one retry.
+  assert.equal(await page.evaluate(() => window.decodes), 6+27*3+1+1)
+  assert.equal(await page.locator('#game').getAttribute('data-quality'), 'standard')
   assert.deepEqual(errors, [])
   console.log('WebKit repeated navigation and interrupted RGBA decode PASS')
 } finally {

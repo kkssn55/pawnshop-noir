@@ -2,7 +2,7 @@
 
 > 비가 그치면 빚쟁이가 온다. 자정 전까지 남은 손님은 셋. 그들의 거짓말에서 300달러를 벌어야 내일도 이 가게 문을 연다.
 
-**Tripothon S1.5 Game Jam · Chapter Zero v3.3.1 · 한국어 / English · 1인칭 3D 감정 게임**
+**Tripothon S1.5 Game Jam · Chapter Zero v3.3.2 · 한국어 / English · 1인칭 3D 감정 게임**
 
 《사기꾼의 저울》의 프롤로그입니다. 손님은 마피아 고양이 셋, 각자 물건 세 가지 중 하나를 들고 옵니다. 물건을 돌려 보고, 빛을 바꾸고, 손님의 말과 증거를 대조하세요. 돈이 모자라면 진품을 가짜라고 우겨도 됩니다. 비토가 마지막 서랍을 열면 전당포 주인이 황동 천칭을 꺼냅니다. 주인이 등을 돌린 틈에 마지막 거래까지 마쳐야 합니다.
 
@@ -12,8 +12,8 @@
 
 v3.3에서는 시작 화면과 세 번째 감정대에 붉은 넥타이의 **비토**가, 비밀 거래에는 금테 안경에 초록 넥타이를 맨 **전당포 주인**이 나옵니다. 주인공 네 명의 얼굴을 같은 조명에서 확인하려면 [원본과 회전 비교표](docs/cast.jpg)를 보세요.
 
-- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.3.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.3-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 모델 51개와 영상·포스터 8개를 모두 포함합니다.
+- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.3.2.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.3.2-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 모델 51개와 영상·포스터 8개를 모두 포함합니다.
 - **Git 저장소**에는 빌드된 번들과 51개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
 
 ```sh
@@ -25,6 +25,15 @@ node tools/serve.mjs
 You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspection. Drag to rotate, scroll or pinch to zoom and tap glints under the lamp or UV. Try a magnet on rust and acid on flaking metal. Damaging an original costs time and money. Tap a statement, match a piece of evidence and choose **Call out** to lower the ask. Chain precise finds and call out a lie with 30 seconds left to earn a bonus. Identify a genuine part to unlock a risky lowball. After Vito’s visit, switch the goods on the brass scale when the owner looks away. This is the prologue to *Scales of the Swindler*.
 
 **Play the demo** — Use the title screen or visit [localhost:3000/?demo=scales](http://localhost:3000/?demo=scales). Match the rubies on the left with fakes on the right while the owner looks away. Lift your hand before he turns back. Three deals share 60 seconds. Choose one reward between deals and spend your gold in the backroom shop. The demo has its own purse.
+
+### 휴대폰에서 연결이 느릴 때
+
+- 첫 대화에는 해당 손님의 Tripo 모델에서 미리 촬영한 화면이 나옵니다. 손님과 감정품을 먼저 불러오고, 3D 장면을 한 번 그린 뒤 조작을 엽니다. 배경 장식이 도착할 때까지 기다릴 필요가 없습니다.
+- 대화 중 **기다리지 않고 진행**을 누르면 준비된 모델로 바로 진행합니다. 누르지 않아도 감정은 6초, 비밀 거래는 10초를 기준으로 대기를 끝냅니다. 이 시간은 감정 제한 시간이나 저울 거래 시간에 포함되지 않습니다. 기기에 따라 첫 화면을 그리는 시간이 추가될 수 있습니다.
+- 연결이 끊기면 같은 손님의 사진과 기기에서 생성한 3D 소품을 쓸 수 있습니다. 대화 중에 늦게 도착한 손님과 감정품은 교체하되, 감정을 시작한 물건과 단서 위치는 고정합니다.
+- 3D 화면이 끊기면 게임 시계를 멈추고 복구를 기다립니다. 복구가 지연되면 **가벼운 모드로 다시 시작**을 누르세요. [가벼운 모드](http://localhost:3000/?lite=1)는 손님과 감정품을 3D로 유지하면서 배경 스캔을 생략하고 원본 영상을 재생합니다. 모바일 브라우저가 페이지를 비정상 종료했다가 복원하면 이 모드로 열릴 수 있습니다. 다시 시작하면 진행 중 거래는 초기화됩니다.
+
+**Slow connection** — Choose **Continue now** to use the models already available. The inspection and deal clocks stay paused during setup. If the browser loses its graphics context, wait for it to recover or restart with `?lite=1` to keep the interactive lots, use lighter scenery and play the original films. Restarting begins a new shift.
 
 ### 이번 빌드에서 먼저 볼 장면
 
@@ -48,9 +57,9 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 
 **Explore the set** — Open the 3D collection from the title screen. Rotate and inspect the 51 Tripo scans. The teaser and three endings are filmed live on that same 3D set. Pause to inspect a shot, drag to orbit, or select **Film** to see the supplied clip at the same time. **CC** toggles the captions. While paused in 3D, pinch, scroll or tap the zoom factor. Use **JPG** to save a 1280×720 still without the interface. Replay the teaser or your ending from the final ledger.
 
-### 웹 v2.1·v3.0·v3.1·v3.2에서 업데이트
+### 웹 v2.1·v3.0·v3.1·v3.2·v3.3에서 업데이트
 
-기존 웹 배포 폴더에 `Pawnshop-Noir-v3.3-update.zip`을 덮어씁니다. 56개 파일에는 실행 파일 4개, 인물 2개와 소품·환경 모델 34개, 저울 아이콘 시트, 영상·포스터 8개, 매니페스트와 아이콘 4개, WebP 3개가 들어 있습니다. HTML과 워커가 새 모델 URL을 요청하므로 두 파일도 함께 갱신하세요. 파일로 직접 열 때는 모델 사본까지 포함한 전체 ZIP을 새 폴더에 풉니다.
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.3.2-update.zip`을 덮어씁니다. 57개 파일에는 HTML·CSS와 스크립트 등 실행 파일 5개, 인물 2개와 소품·환경 모델 34개, 저울 아이콘 시트, 영상·포스터 8개, 매니페스트와 아이콘 4개, WebP 3개가 들어 있습니다. HTML과 워커가 새 모델 URL을 요청하므로 두 파일도 함께 갱신하세요. 파일로 직접 열 때는 모델 사본까지 포함한 전체 ZIP을 새 폴더에 풉니다.
 
 Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. 감정품 9종의 단서 위치는 그대로입니다. 터치 기기의 환경 모델은 거리에 따라 색상 맵의 긴 변을 384·512·768px로 제한하고, 노멀 및 재질 맵에는 절반 크기를 사용합니다.
 
@@ -94,6 +103,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 **3D가 기본입니다.** [카메라와 배우](src/scene/shots.js)는 원본의 시간을 읽어 같은 순간의 동작을 그립니다. 저울에 루비가 떨어지고, 비토가 몸을 기울이고, 빚을 갚으면 가게 문이 열립니다. 창밖에서 보는 장면은 같은 가게의 반대편에 카메라를 둡니다. 소리와 한·영 [자막](src/subtitles.json)은 어느 쪽으로 보든 같은 시각을 따릅니다.
 
+- 영상이 도착하기 전에는 해당 장면의 16:9 포스터를 표시합니다. 새 3D 프레임을 그린 뒤에만 감정대에서 쓰던 캔버스를 보여 줍니다. 이때도 **건너뛰기**를 사용할 수 있습니다.
 - 왼쪽 위의 **원본 영상 / 3D**, **CC** 선택은 기기에 저장됩니다. 실시간 컷신과 감정 장면은 하나의 WebGL 캔버스를 공유합니다. 3D 장면에 필요한 모델을 쓸 수 없으면 원본이 재생됩니다.
 - 탁자 위에 놓인 것들도 같은 스캔에서 나옵니다. 비토는 옷걸이의 모자를 씁니다. 접시의 금화는 루페 세트에서 떼어낸 다이얼입니다. 영수증의 종이를 펴서 지폐 묶음을 만들고, 열쇠판 가운데 열쇠를 장부에 올렸습니다. [어느 면을 떼어 썼는지](docs/Cinematic-Assets.md)를 정리했습니다.
 - **일시 정지** 상태에서 시간 막대를 옮기고 화면을 끌면 피사체 주위를 둘러볼 수 있습니다. 손을 떼면 원본 메시로 멈춥니다. 두 손가락과 휠 또는 배율 버튼으로 2.5배까지 확대하세요. 재생을 이어 가면 원래 구도로 돌아옵니다.
@@ -258,11 +268,31 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v3.3.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v3.3-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v3.3-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2 폴더에 덮어쓰는 56개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.3.2.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.3.2-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v3.3.2-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3 폴더에 덮어쓰는 57개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
-`npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품에 우선권을 주고, 환경 GLB는 최대 3개씩 불러옵니다. 이후 방문 모델은 앞선 거래를 정산할 때 준비합니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
+`npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 터치 기기는 손님과 감정품을 먼저 받고, 이후 배경 GLB를 2개씩 받습니다. 데스크톱은 최대 3개씩 배경을 준비합니다. 카메라가 움직일 때 쓰는 경량 메시 인덱스는 `assets/motion.js`로 분리했습니다. 이후 방문 모델은 앞선 거래를 정산할 때 준비합니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
+
+### 모바일 로딩과 컷신 전환 테스트
+
+`src/arrivals/`에는 실제 게임 카메라로 촬영한 첫 화면이 있습니다. 인물이나 방의 구도를 바꿨다면 기본 리그와 스캔을 갖춘 작업 폴더에서 `node tools/arrivals.mjs`로 다시 촬영한 뒤 `npm run build`를 실행하세요.
+
+```sh
+node tests/mobile-start.mjs
+BROWSER=webkit node tests/mobile-start.mjs
+BROWSER=webkit node tests/reload.mjs
+SPEED=2.5 RTT=160 node tests/cellular.mjs
+SPEED=2.5 RTT=160 WAIT_REAL=1 node tests/cellular.mjs
+node tests/streaming.mjs
+node tests/handoff.mjs
+BROWSER=webkit node tests/handoff.mjs
+BROWSER=webkit SKIP_PENDING=1 node tests/handoff.mjs
+```
+
+- `mobile-start`는 이미지 디코딩 중단, 빈 픽셀, GLB 지연, 대화 중 복구, 감정에 들어간 뒤 도착한 모델, 반박 연출, 재시도와 경량 모드를 검사합니다. Chromium에서는 그래픽 중단과 복구도 재현합니다.
+- `cellular`는 WebKit에서 모든 요청이 하나의 회선(`SPEED` Mbps, 요청당 `RTT` ms)을 공유하도록 제한합니다. 기본 동작은 감정이 열리면 바로 시작하는 것이며 `WAIT_REAL=1`이면 대화 중 루카와 시계의 GLB가 모두 도착할 때까지 기다립니다.
+- `handoff`는 3단계 거래 후 티저 응답을 지연시키고, 화면에 합성된 픽셀과 포스터를 비교한 뒤 비밀 거래까지 진행합니다. 영상 재생에는 H.264와 AAC를 지원하는 브라우저가 필요합니다.
 
 ### 저울 체험판 테스트
 

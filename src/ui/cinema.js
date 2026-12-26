@@ -29,8 +29,10 @@ export class Cinema {
     root.setAttribute('aria-label', label)
     root.dataset.film = id
     root.dataset.state = 'loading'
+    delete root.dataset.projected
     root.innerHTML = `
       <video playsinline webkit-playsinline preload="metadata" poster="${poster}" disablepictureinpicture></video>
+      <div class="film-cover" style="background-image:url('${poster}')"></div>
       <div class="film-sub"></div>
       <div class="film-drag">${icon('rotate')}${l('드래그로 시점 이동','Drag to move the camera')}</div>
       <span role="status"></span>
@@ -57,7 +59,7 @@ export class Cinema {
     const seek = root.querySelector('input')
     const projection = this.project?.(id)
     let captions = preference('captions') !== 'false'
-    let live = false, animation
+    let live = false, attached = false, animation
     root.dataset.mode = 'film'
     cc.setAttribute('aria-pressed',String(captions))
     const board = $('board')
@@ -76,8 +78,8 @@ export class Cinema {
       zoom.setAttribute('aria-label',zoom.title+' '+zoom.textContent)
     }
     const lens = () => {
-      tools.hidden = !live || !held || still
-      if (!live) return
+      tools.hidden = !live || !held || still || !attached
+      if (!live || !attached) return
       projection.inspect(held)
       if (!held) return
       projection.onZoom = magnification
@@ -159,26 +161,39 @@ export class Cinema {
     }
     const original = () => {
       live = false
+      delete root.dataset.projected
       root.dataset.mode = 'film'
       mode.hidden = true
       tools.hidden = true
       projection?.close()
     }
+    // The canvas is shared with the portrait counter. Keep it in the
+    // hidden board until the video clock actually runs. Readiness of
+    // the Tripo models alone says nothing about the current GPU pixels.
+    const draw = force => {
+      if (!live || still || done || document.hidden || video.readyState < 2 ||
+          root.dataset.state !== 'playing' || !held && video.currentTime <= .16) return
+      try {
+        if (!attached) {
+          projection.attach(sub)
+          attached = true
+          lens()
+          force = true
+        }
+        if (projection.draw(video.currentTime,reduce,force,held)) {
+          root.toggleAttribute('data-projected',true)
+        }
+      } catch { original() }
+    }
     const show = useSet => {
+      delete root.dataset.projected
       live = useSet
       root.dataset.mode = live ? '3d' : 'film'
       mode.setAttribute('aria-pressed',String(live))
       mode.textContent = live ? l('원본 영상','Film') : '3D'
       mode.setAttribute('aria-label',live ? l('원본 영상 보기','Show original film') : l('실시간 3D 보기','Show live 3D'))
-      if (live) {
-        try {
-          projection.attach(sub)
-          lens()
-          // Let the media clock and controls paint first. Compiling the
-          // first skinned shader can otherwise stall play() on software GL.
-          if (video.currentTime > .2 && video.readyState >= 2) projection.draw(video.currentTime,reduce,true,held)
-        } catch { original() }
-      } else lens()
+      lens()
+      if (live) draw(true)
     }
     mode.onclick = () => {
       if (!done && !still) {
@@ -197,10 +212,7 @@ export class Cinema {
       // compiles. Sample the media time independently, at most four times
       // a second once playback starts. Paused frames never rearm the guard.
       if (video.currentTime - position >= .25) progress()
-      if (live && (held || video.currentTime > .16) && root.dataset.state === 'playing') {
-        try { projection.draw(video.currentTime,reduce,false,held) }
-        catch { original() }
-      }
+      draw(false)
     }
     projection?.ready.then(ok => {
       if (done || still || !ok) return
@@ -228,6 +240,7 @@ export class Cinema {
         root.hidden = true
         root.replaceChildren()
         delete root.dataset.held
+        delete root.dataset.projected
         delete root.dataset.mode
         delete root.dataset.film
         delete root.dataset.state
@@ -336,6 +349,7 @@ export class Cinema {
           localURL = URL.createObjectURL(bytes)
           ++attempt
           hold.hidden = true
+          delete root.dataset.projected
           root.dataset.state = 'loading'
           // The replacement source briefly has zero dimensions. Do not
           // advertise playback again until this decoder advances the clock.
@@ -359,8 +373,13 @@ export class Cinema {
     this.visibility = () => {
       if (done || still) return
       watch()
-      if (document.hidden || held) video.pause()
-      else start()
+      if (document.hidden) {
+        delete root.dataset.projected
+        video.pause()
+      } else {
+        draw(true)
+        if (!held) start()
+      }
     }
     video.muted = sound.muted
     showVolume()

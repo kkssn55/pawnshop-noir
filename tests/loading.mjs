@@ -36,6 +36,9 @@ try {
     await page.locator('[data-action=approach]').first().click()
     await page.locator('[data-action=present]').click()
     await page.waitForSelector('#game[data-phase=inspect] #patience')
+    // The first inspection may precede a peripheral prop. Count the full
+    // room separately, outside the timed start-to-interactive interval.
+    await page.waitForSelector('#scene[data-set=tripo]')
     const first = new URL(base)
     assert.ok(requests.every(url => new URL(url).origin === first.origin))
     const offline = first.protocol === 'file:'
@@ -47,7 +50,7 @@ try {
       .map(path => path.split('/').pop().split('.')[0])
     if (!offline) {
       const star = requests.find(url => new URL(url).pathname.endsWith('/vito.glb'))
-      assert.equal(new URL(star).searchParams.get('v'),'3.3.1')
+      assert.equal(new URL(star).searchParams.get('v'),'3.3.2')
     }
     const ids = [...new Set(models)]
     assert.deepEqual(ids.filter(id => !id.startsWith('hd_')).sort(), ['luca','vito','watch'])

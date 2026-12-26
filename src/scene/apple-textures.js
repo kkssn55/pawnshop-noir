@@ -1,4 +1,5 @@
 import { DataTexture } from 'three'
+import { touchDevice } from '../device.js'
 import { GOODS } from '../game/balance.js'
 
 // WebKit can accept an ImageBitmap upload without a GL error and sample black
@@ -11,8 +12,29 @@ async function pixels(url, maxSide) {
   const image = new Image()
   const canvas = document.createElement('canvas')
   try {
-    image.src = url
-    await image.decode()
+    // WebKit can fire load while drawImage() still returns only black.
+    // Prefer decode(), with a short grace period for a JPEG that loaded
+    // but never settles its decode promise. Bound the no-event case too.
+    await new Promise((resolve, reject) => {
+      let settled = false, grace
+      const timer = setTimeout(() => finish(image.complete), 2400)
+      function finish(ok, error) {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        clearTimeout(grace)
+        image.onload = image.onerror = null
+        if (ok && image.naturalWidth && image.naturalHeight) resolve()
+        else reject(error || new DOMException('Image did not load', 'EncodingError'))
+      }
+      image.onload = () => {
+        if (!image.decode) finish(true)
+        else grace = setTimeout(() => finish(true), 320)
+      }
+      image.onerror = () => finish(false)
+      image.src = url
+      image.decode?.().then(() => finish(true), error => finish(false, error))
+    })
     const factor = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight))
     const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * factor))
     const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * factor))
@@ -30,17 +52,28 @@ async function pixels(url, maxSide) {
   }
 }
 
+function hasColor(rgba) {
+  for (let i = 0; i < rgba.length; i += 4 * 257) {
+    if (rgba[i] || rgba[i + 1] || rgba[i + 2]) return true
+  }
+  return false
+}
+
 async function decode(url, maxSide) {
   try {
-    return await pixels(url, maxSide)
+    const texture = await pixels(url, maxSide)
+    if (hasColor(texture.image.data)) return texture
+    // Retry a blank readback once. Keep a deliberately solid black map
+    // on an artist replacement if the second readback is identical.
+    texture.dispose()
   } catch (error) {
     // WebKit cancels in-flight decode() calls when navigating away,
     // before pagehide. Retry once after a paint if this document survives.
     // Keep the queue serial and propagate persistent errors to GLTFLoader.
     if (error.name !== 'EncodingError') throw error
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    return pixels(url, maxSide)
   }
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  return pixels(url, maxSide)
 }
 
 // The shop remains resident across four scenes. Limit its staging textures
@@ -62,13 +95,16 @@ export function mobileSide(slot, albedo = true) {
 
 export function useAppleTextures(loader, slot) {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
-  const touch = ios || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
+  const touch = ios || touchDevice()
   if (!ios && !navigator.vendor?.startsWith('Apple') && !(touch && slot.startsWith('hd_'))) return
   const pixelLoader = maxSide => ({
     load(url, done, progress, fail) {
       // The five-model scene can request fifteen JPEG decodes at once.
       const image = decoded.then(() => decode(url, maxSide))
-      decoded = image.then(done, fail)
+      image.then(done, fail)
+      // Keep a rejected image or an exception in a caller from poisoning
+      // the independent queue used by the next customer's textures.
+      decoded = image.then(() => {}, () => {})
     }
   })
   loader.register(parser => ({
@@ -89,10 +125,6 @@ export function hasScanColors(material) {
   return [material.map, material.normalMap, material.metalnessMap].every(texture => {
     if (!texture?.image?.width) return false
     if (!texture.isDataTexture) return true
-    const rgba = texture.image.data
-    for (let i = 0; i < rgba.length; i += 4 * 257) {
-      if (rgba[i] || rgba[i + 1] || rgba[i + 2]) return true
-    }
-    return false
+    return hasColor(texture.image.data)
   })
 }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { motionDetail } from './motion.js'
+import { motionDetail, warmMotion } from './motion.js'
 import { Pawnshop } from './set.js'
 import { disposeObject } from './craft.js'
 import { dressVito } from './wardrobe.js'
@@ -14,7 +14,13 @@ export class Venue {
     this.counter = counter
     // A fitting session may supply its own local GLBs. Read the set and
     // cast through the same loader so a rehearsal never needs a server.
-    this.set = new Pawnshop(counter.renderer, counter.env, counter.load)
+    const startup = counter.startup
+    this.set = new Pawnshop(counter.renderer, counter.env, counter.load, startup)
+    // On a phone the first two transfers belong to this visit. The film
+    // index buffer and the lobby actor have no role in examining a lot.
+    if (startup && !startup.light) {
+      Promise.resolve(startup.priority).then(warmMotion)
+    }
     this.camera = new T.PerspectiveCamera()
     this.cache = new Map()
     this.sequence = 0
@@ -35,12 +41,20 @@ export class Venue {
     })
     // A slow peripheral prop shouldn't replace an already loaded Tripo
     // counter. The telephone is the only optional scan in its depth mask.
-    this.entrance = Promise.race([this.ready, new Promise(resolve => setTimeout(() =>
-      resolve(enter(!!this.set.library.telephone && this.set.open())), 7000))])
+    if (startup?.priority || startup?.light) {
+      // Use the matching Tripo exposure as soon as the active lot arrives.
+      this.entrance = false
+    } else {
+      this.entrance = Promise.race([this.ready, new Promise(resolve => setTimeout(() => {
+        try { resolve(enter(!!this.set.library.telephone && this.set.open())) }
+        catch { resolve(false) }
+      }, startup ? 2500 : 7000))])
+    }
   }
 
   invalidate() {
     delete this.counter.renderer.domElement.dataset.lobby
+    for (const canvas of this.cache.values()) canvas.width = canvas.height = 0
     this.cache.clear()
     this.titleDrawn = this.last = null
   }
@@ -62,7 +76,11 @@ export class Venue {
     this.canvas.hidden = true
     // The opening is Vito's calling card. Never substitute a different
     // visitor when loading is slow, or borrow the first customer's rig.
-    Promise.all([this.ready, this.counter.load('vito')]).then(([ok, star]) => {
+    if (this.counter.startup?.light) return
+    const pending = this.counter.startup?.priority
+      ? this.ready.then(ok => ok && session === this.sequence ? this.counter.load('vito') : null)
+      : this.counter.load('vito')
+    Promise.all([this.ready, pending]).then(([ok, star]) => {
       if (!star) return
       if (!ok || this.sequence !== session) return disposeObject(star)
       dressVito(star, this.set.library.coat_rack)
@@ -145,6 +163,11 @@ export class Venue {
     if (uv === this.last) return
     const { set, counter, canvas } = this
     let cached = this.cache.get(uv)
+    // A second synchronous readback of the entire room can block pointer
+    // input for seconds on software WebGL. Shade only the photograph of
+    // the set. The guest, lot, ink and raycasts still use their 3D pass.
+    const reuse = !cached && uv && counter.economy && counter.startup && !counter.scale && this.weather?.lamp && this.cache.has(false)
+    if (reuse) cached = this.cache.get(false)
     if (!cached) {
       const ratio = Math.min(counter.fullRatio, Math.sqrt((counter.economy ? 650000 : 1400000)/(counter.renderer.domElement.clientWidth*counter.renderer.domElement.clientHeight)))
       if (counter.renderer.getPixelRatio() !== ratio) counter.setResolution(ratio)
@@ -157,19 +180,47 @@ export class Venue {
     }
     canvas.width = cached.width
     canvas.height = cached.height
-    canvas.getContext('2d', { alpha: false }).drawImage(cached,0,0)
+    const ctx = canvas.getContext('2d', { alpha: false })
+    ctx.drawImage(cached,0,0)
+    if (reuse) {
+      const { width, height } = canvas
+      const x = this.weather.lamp.x*width, y = this.weather.lamp.y*height
+      const shade = ctx.createRadialGradient(x,y,.065*height,x,y,.55*height)
+      shade.addColorStop(0,'#302455')
+      shade.addColorStop(.42,'#7979db')
+      shade.addColorStop(1,'#c1ccff')
+      ctx.globalCompositeOperation = 'multiply'
+      ctx.fillStyle = shade
+      ctx.fillRect(0,0,width,height)
+      ctx.globalCompositeOperation = 'source-over'
+    }
     canvas.hidden = false
     this.last = uv
   }
 
   block(uv, push) {
     const { counter, camera } = this
-    this.set.mask.visible = true
-    this.background(uv >= .5)
+    if (this.set.mask) this.set.mask.visible = !counter.quick
+    if (counter.quick) {
+      // The desktop and portrait room plates are rendered from this same
+      // camera. Only a depth occluder is needed to seat a live visitor.
+      if (!this.edge) {
+        this.edge = new T.Mesh(new T.BoxGeometry(9,1.25,3),
+          new T.MeshBasicMaterial({ colorWrite:false }))
+        this.edge.position.set(0,-.625,.48)
+        this.edge.renderOrder = -5
+        counter.room.add(this.edge)
+      }
+      this.canvas.hidden = true
+      this.weather = null
+      this.set.frameCounter(counter.w/10,0)
+      this.camera.copy(this.set.camera)
+    } else this.background(uv >= .5)
+    if (this.edge) this.edge.visible = counter.quick
     const factor = counter.compact ? .413 : .293
     counter.company.scale.setScalar(factor)
     counter.company.position.set(0, counter.compact ? -.414 : .032, -1.46+2.58*factor)
-    if (camera.zoom !== 1+push) {
+    if (camera.zoom !== 1+push || counter.quick) {
       camera.zoom = 1+push
       camera.updateProjectionMatrix()
       this.canvas.style.transform = push ? 'scale(' + (1+push) + ')' : ''

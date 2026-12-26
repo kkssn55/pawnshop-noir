@@ -43,7 +43,7 @@ const runs = {
   legacy: { models: 'legacy', choices: clean, ending: 'clean' }
 }
 
-async function run(name, { mobile = false, variant = 0, choices, ending, locale = 'en-US', models = 'drive', early, expire }) {
+async function run(name, { mobile = false, variant = 0, choices, ending, locale = 'en-US', models = process.env.NO_SCANS ? 'absent' : 'drive', early, expire }) {
   const [width, height] = (process.env.VIEWPORT || (mobile ? '390x844' : '1280x720')).split('x').map(Number)
   const viewport = { width, height }
   const ko = locale.startsWith('ko')
@@ -72,7 +72,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const { errors, warnings } = diagnostics(page)
   const loaded = new Set(), timing = []
   const lineup = pools.map(list => list[variant])
-  const url = base + '?lots=' + lineup.map(c => c.model).join(',')
+  const url = base + '?lots=' + lineup.map(c => c.model).join(',') + (process.env.LITE ? '&lite=1' : '')
   page.setDefaultTimeout(30000)
   const start = performance.now()
   let measured, mainTime, duration, readMs = 0

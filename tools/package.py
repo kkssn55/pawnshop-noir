@@ -15,7 +15,7 @@ SLOTS.update({slot: [] for slot in DRESSING})
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
 ADDITIONS = [
-    *MEDIA, "assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+    *MEDIA, "assets/motion.js", "assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
     "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"
 ]
 FILES = [
@@ -39,12 +39,12 @@ def write(archive, name, data):
 def package_update():
     """Web host update with the Tripo set, app manifest and optional original films."""
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v3.3-update.zip"
+    destination = DIST / "Pawnshop-Noir-v3.3.2-update.zip"
     with ZipFile(destination, "w") as archive:
         models = [f"assets/models/{slot}.glb" for slot in (*DRESSING, "boss", "vito")]
         for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models):
             write(archive, name, (ROOT / name).read_bytes())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1 or v3.2)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2 or v3.3)")
 
 
 def package_tripo(folder):
@@ -85,7 +85,7 @@ def package_tripo(folder):
 def package(http_only=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.3{suffix}.zip"
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v3.3.2{suffix}.zip"
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in FILES:
@@ -122,7 +122,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1, v3.0, v3.1 or v3.2 distribution to v3.3")
+    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1, v3.0, v3.1, v3.2 or v3.3 distribution to v3.3.2")
     mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:

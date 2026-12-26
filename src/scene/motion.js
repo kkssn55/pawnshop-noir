@@ -1,13 +1,35 @@
 import * as T from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import streams from '../motion.bin'
+import embedded from '../motion.bin'
 
 // The compact camera mesh refers only to vertices of the original decoded
 // Tripo scan. Copy the fitted positions, skin weights and UVs on first use.
 // Compacting referenced vertices also keeps software GL from transforming
 // hundreds of thousands of unreferenced vertices for each moving shot.
-const length = new DataView(streams.buffer,streams.byteOffset).getUint32(0,true)
-const records = JSON.parse(new TextDecoder().decode(streams.subarray(4,4+length)))
+let length, streams, requested, records = {}
+function install(bytes) {
+  length = new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true)
+  records = JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+length)))
+  streams = bytes
+}
+if (embedded) install(embedded)
+
+// This optional index stream uses the same local script path on both
+// file: and HTTP. Missing data leaves the original mesh intact.
+export function warmMotion() {
+  if (streams || requested) return
+  requested = true
+  const script = document.createElement('script')
+  script.src = './assets/motion.js?v=3.3.2'
+  script.fetchPriority = 'low'
+  script.onload = script.onerror = () => {
+    try {
+      if (script.motionBytes) install(Uint8Array.from(atob(script.motionBytes), c=>c.charCodeAt(0)))
+    } catch { /* The full geometry is still usable. */ }
+    script.remove()
+  }
+  document.head.appendChild(script)
+}
 const loaded = new WeakMap()
 let ready = false
 if (MeshoptDecoder.supported) MeshoptDecoder.ready.then(()=>{ready=true},()=>{})

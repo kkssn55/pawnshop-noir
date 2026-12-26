@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { touchDevice } from '../device.js'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
 import { consignment } from './props.js'
 import { Venue } from './venue.js'
@@ -11,6 +12,7 @@ import { pieces } from './collection.js'
 import { makeMark } from './clues.js'
 import { makeScale, externalScale } from './scale.js'
 import { ScaleBout } from './scale-bout.js'
+import { collect } from './arrival.js'
 import { loadModel, panDetail } from './models.js'
 import { cases } from '../game/cases.js'
 import { GOODS } from '../game/balance.js'
@@ -30,14 +32,15 @@ function light(scene, color, intensity, x, y, z) {
 }
 
 export class Counter {
-  constructor(canvas, background, load = loadModel, venue = null) {
+  constructor(canvas, background, load = loadModel, venue = null, startup) {
+    this.startup = startup
     this.load = load
     this.renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
     this.renderer.autoClear = false
     this.renderer.setClearColor(0x000000, 0)
     this.background = background
     this.cache = new Map()
-    this.touch = navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches
+    this.touch = touchDevice()
     const gl = this.renderer.getContext()
     const label = gl.getParameter(gl.RENDERER)
     const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
@@ -83,6 +86,7 @@ export class Counter {
   }
 
   invalidate() {
+    for (const layer of this.cache.values()) layer.width = layer.height = 0
     this.cache.clear()
     this.lastFrame = null
     this.cachedLight = -1
@@ -91,6 +95,10 @@ export class Counter {
   clear() {
     this.invalidate()
     this.version++
+    this.flight?.finish()
+    this.flight = this.receiving = null
+    this.quick = this.still = false
+    delete this.renderer.domElement.dataset.backdrop
     this.bout?.close()
     this.bout = null
     delete this.renderer.domElement.dataset.balance
@@ -121,40 +129,69 @@ export class Counter {
 
   // Install a scene atomically. A stale load (restart, next visit, exit
   // from the boss's dialogue) can neither change a clue nor start a clock.
-  async install(slots, show, backdrop = this.venue?.entrance) {
+  async install(slots, show, backdrop = this.venue?.entrance, upgrade) {
     const version = this.version
-    const [models, ready] = await Promise.all([
-      Promise.all(slots.map(slot => this.load(slot))), backdrop
-    ])
-    if (version !== this.version) {
+    const current = () => version === this.version
+    const flight = this.flight = collect(slots, this.load, backdrop, {
+      // The independent asset watchdogs also cover the gallery and the
+      // film projection. Nothing interactive needs to wait that long.
+      limit: this.startup ? (slots.length === 2 ? 6000 : 10000) : 30000,
+      release: disposeObject,
+      progress: (done, total) => { if (current()) this.startup?.progress(done, total) },
+      late: (model,i) => {
+        if (!current() || !upgrade || !this.receiving) return false
+        // Never swap geometry, clue sockets or the selected tool under a
+        // player's fingers. A delayed scan can still join the conversation.
+        upgrade(model,i)
+        models[i] = model
+        this.record(slots,models)
+        return true
+      }
+    })
+    const { models, backdrop:ready } = await flight.ready
+    if (!current()) {
       for (const model of models) if (model) disposeObject(model)
       return
     }
-    this.tripo = !!(ready || this.venue?.set.available)
-    if (!this.tripo && !this.alternate) {
+    this.flight = null
+    this.still = !!this.startup && !models[0]
+    this.tripo = !this.still && !!(ready || this.venue?.set.available)
+    this.quick = !this.tripo && !!this.startup
+    if (!this.tripo && !this.quick && !this.alternate) {
       this.alternate = group(this.room)
       this.desk = makeDesk(this.alternate)
       this.lamp = makeLamp(this.alternate)
       this.resize()
     }
-    if (this.alternate) this.alternate.visible = !this.tripo
+    if (this.alternate) this.alternate.visible = !this.tripo && !this.quick
+    this.receiving = !!upgrade
     show(...models)
-    if (this.venue && !this.tripo) this.venue.ready.then(ok => {
-      if (!ok || version !== this.version) return
+    // A phone keeps the quick exposure for this visit instead of paying
+    // for shader compilation and readback in the middle of a timed turn.
+    if (this.venue && !this.tripo && !this.startup?.priority) this.venue.ready.then(ok => {
+      if (!ok || !current() || this.still) return
       this.tripo = true
-      this.alternate.visible = false
+      this.quick = false
+      if (this.alternate) this.alternate.visible = false
       if (this.venue.index === 2) dressVito(this.performer,this.venue.set.library.coat_rack)
       if (this.venue.index === 3) dressOwner(this.performer,this.venue.set.library.coat_rack)
-      this.invalidate()
+      this.record(slots,models)
     })
+    this.record(slots,models)
+  }
+
+  record(slots,models) {
     this.invalidate()
-    this.renderer.domElement.dataset.models = slots.filter((_, i) => models[i]).join(' ')
+    const data = this.renderer.domElement.dataset
+    data.models = slots.filter((_, i) => models[i]).join(' ')
+    data.backdrop = this.still ? 'portrait' : this.quick ? 'cached' : this.tripo ? 'live' : 'standalone'
   }
 
   addCustomer(index, model) {
     if (index < 2) dressCaller(model)
-    if (index === 2 && this.tripo) dressVito(model, this.venue.set.library.coat_rack)
-    if (index === 3 && this.tripo) dressOwner(model,this.venue.set.library.coat_rack)
+    if (index === 2 && (this.tripo || this.quick)) dressVito(model, this.venue.set.library.coat_rack)
+    if (index === 3 && (this.tripo || this.quick)) dressOwner(model,this.venue.set.library.coat_rack)
+    if (!model && this.still) return
     this.performer = model
     if (model?.userData.portrait) this.renderer.domElement.dataset.portrait = model.userData.portrait
     if (model) this.visitor.add(model)
@@ -171,8 +208,13 @@ export class Counter {
     if (index === 2) this.venue?.set.prepareSalon()
     this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
     this.renderer.domElement.dataset.item = current.model
-    return this.install([current.character, current.model], (visitor, item) => {
-      this.addCustomer(index, visitor)
+    const exhibit = item => {
+      if (this.subject) {
+        disposeObject(this.pivot)
+        if (this.chain) disposeObject(this.chain.root)
+        this.chain = null
+        this.pivot = group(this.focus)
+      }
       const model = item || pieces[current.model]()
       this.subject = model
       this.siteSpecs = testimony[current.model].sites
@@ -185,7 +227,15 @@ export class Counter {
         this.focus.add(this.chain.root)
       }
       this.pivot.rotation.set(...current.pose)
-    })
+    }
+    return this.install([current.character, current.model], (visitor, item) => {
+      this.addCustomer(index, visitor)
+      exhibit(item)
+    }, this.venue?.entrance, this.startup && ((model, i) => {
+      if (i === 1) return exhibit(model)
+      this.still = false
+      this.addCustomer(index, model)
+    }))
   }
 
   react(kind, reduced = false) {
@@ -276,7 +326,8 @@ export class Counter {
     const factor = compact ? Math.min(0.615, w / 7.6) : clamp(w / 16.5, 0.79, 1.08)
     const y = compact ? 0.87 : -0.853
     const center = compact ? 0 : 0.018 * w
-    this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(2200000 / (width * height)))
+    const budget = this.startup?.light ? 550000 : this.touch ? 1000000 : 2200000
+    this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(budget / (width * height)))
     this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
     this.setResolution(this.fullRatio)
     this.camera.left = -w / 2
@@ -384,7 +435,9 @@ export class Counter {
     this.visitor.position.y -= (1 - this.enter) * 0.48
     this.visitor.position.x -= (1 - this.enter) * 1.9
     this.cat?.update(t, this.mood, this.turn)
-    const weight = this.acting?.(act?.kind, pose, act?.reduced)
+    // A cached portrait has no skeleton. Keep its reaction camera finite
+    // so exposing a lie cannot hide the live lot or its clue markers.
+    const weight = this.acting?.(act?.kind, pose, act?.reduced) ?? 0
     const push = act?.kind === 'lie' && !act.reduced ? weight * .18 : 0
     if (this.camera.zoom !== 1 + push) {
       this.camera.zoom = 1 + push
@@ -403,15 +456,15 @@ export class Counter {
       this.visitor.position.y += Math.sin(t * 1.69) * 0.016 + this.mood * 0.048
     } else this.visitor.rotation.y = 0
     const light = review ? Number(!!review.clue?.uv) : this.uv
-    const visit = this.tripo ? this.venue.index : 0
+    const visit = this.tripo || this.quick ? this.venue.index : 0
     this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, light)
     this.fill.color.set([0x59deed,0x81c2ff,0x46bace,0x72ded9][visit])
     this.fill.intensity = visit === 1 ? 3.4 : 2.8
     this.edge.color.set(visit === 2 ? 0xff2716 : 0xff622f)
     this.edge.intensity = visit === 2 ? 4.19 : 1.4
     this.key.intensity = (visit === 2 ? 2.12 : 2.42) - light * 1.36
-    this.visitorCamera = this.tripo ? this.venue.block(light,push) : this.camera
-    if (!this.tripo) {
+    this.visitorCamera = this.tripo || this.quick ? this.venue.block(light,push) : this.camera
+    if (!this.tripo && !this.quick) {
       this.desk.update(light, this.lift)
       this.lamp.update(t, light)
     }
@@ -452,7 +505,7 @@ export class Counter {
       this.focus.visible = this.lift > 0
       if (test?.index >= 0) this.kit.place(this.sites[test.index].position, test.tool, test.result, test.progress)
     }
-    this.shadow.visible = !!(this.tripo && !review && !this.scale && this.lift > 0)
+    this.shadow.visible = !!((this.tripo || this.quick) && !review && !this.scale && this.lift > 0)
     if (this.shadow.visible) {
       const y = this.focus.position.y-this.focus.scale.y*1.12
       this.shadow.position.set(this.focus.position.x, Math.max(y,this.ledgerFloor-.04), -3)
