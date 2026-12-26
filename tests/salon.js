@@ -94,6 +94,33 @@ function contact(item,plate) {
   return clearance
 }
 
+// Independently shoot through the two fingertip contacts in the fixed
+// four-piece pose. These are world coordinates in metres from the set.
+// No height-field values or cached grip coordinates enter this check.
+function fingertip(arm,rack,cover) {
+  const [x,z]=cover?.visible?[.2945,-.0485]:[.361,-.058]
+  const ray=new T.Raycaster(),up=new T.Vector3(0,1,0)
+  const surfaces=[rack]
+  if(cover?.visible)surfaces.push(cover)
+  const sides=new Map()
+  for(const group of [arm,...surfaces])group.traverseVisible(n=>{
+    if(n.isMesh && !sides.has(n.material)){
+      sides.set(n.material,n.material.side)
+      n.material.side=T.DoubleSide
+    }
+  })
+  let gap=Infinity
+  for(const dx of [-.001,0,.001])for(const dz of [-.001,0,.001]){
+    ray.set(new T.Vector3(x+dx,.5,z+dz),down)
+    const surface=ray.intersectObjects(surfaces,true)[0]
+    ray.set(new T.Vector3(x+dx,0,z+dz),up)
+    const pad=ray.intersectObject(arm)[0]
+    if(surface && pad)gap=Math.min(gap,pad.point.y-surface.point.y)
+  }
+  for(const [material,side] of sides)material.side=side
+  return gap
+}
+
 window.frame=({name,round=2,status='playing',angle=0,turn=0,age=2,cover=0,
                 goods=['gilt_bar','scrap_iron','broken_watch','fake_gem']})=>{
   counter.turn=turn
@@ -130,6 +157,7 @@ window.frame=({name,round=2,status='playing',angle=0,turn=0,age=2,cover=0,
     name, sources:[...viewed], gaps, triangles, calls, turn:bout.head.rotation.y,
     left:world(cargo).y, right:world(dish).y, paw:paw && world(paw).toArray(),
     seal:stamp?stampContact(stamp,ticket):null, stamp:stamp && id(stamp),
+    finger:['inspection','cloth'].includes(name) ? fingertip(paw,bout.loot.rack,bout.loot.cover) : null,
     image:renderer.domElement.toDataURL('image/jpeg',.94)
   }
 }

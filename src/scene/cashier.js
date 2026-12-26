@@ -2,6 +2,7 @@ import * as T from 'three'
 import { liftFrom, payment } from './props.js'
 import { REVIEW } from '../game/balance.js'
 import { painted } from './craft.js'
+import { palmHeight } from './pan-fit.js'
 
 const ramp=T.MathUtils.smoothstep
 const mix=T.MathUtils.lerp
@@ -146,6 +147,8 @@ function hand(scan,shoulder,dispose,rest=false) {
   geo.setAttribute('arm',new T.Float32BufferAttribute(sleeve,3))
   geo.setAttribute('palm',new T.Float32BufferAttribute(palm,3))
   geo.computeVertexNormals()
+  geo.computeBoundingBox()
+  geo.computeBoundingSphere()
   const joint={value:new T.Vector3()}
   mat.normalScale?.setScalar(.34)
   mat.customProgramCacheKey=()=>'inspector'+rest
@@ -237,7 +240,8 @@ export function cashier(scene,scan,stamp,room,dispose) {
   const bottom=stamp.geometry.boundingBox.min.y
   scene.add(ticket,check.arm,rest.arm,stamp)
   const target=new T.Vector3()
-  return (state,time,quiet,search,top)=>{
+  let probed,seat
+  return (state,time,quiet,search,loot)=>{
     const review=state.status==='review'
     const filing=state.closing && !review
     const t=review ? state.age : 0
@@ -262,15 +266,26 @@ export function cashier(scene,scan,stamp,room,dispose) {
     stamp.position.set(markX,height,markZ)
     shade.value=.927*pull/(1+Math.max(0,height-target.y)*21)
     check.place(markX,height+.031,markZ)
-    // His free paw hovers above the back-left cell between the links.
-    // It follows the height of the actual stack, including a velvet cover.
-    const dip=ramp(t,.724,1.116)-ramp(t,1.266,1.54)
+    // Reach between the links. Measure the pads once for each settled
+    // load, then let the paw make contact and lift before sealing the deal.
+    const dip=quiet?0:ramp(t,.724,1.116)-ramp(t,1.266,1.54)
     const edge=quiet?0:Math.sin(t*10.14)*.009
-    const palm=mix(-.003+Math.max(0,wave)*.143,top+.053+edge-.056*dip,search)
-    const restX=mix(-.16-.261*pull,.281+.011*dip,search)
-    const restZ=mix(-.381-.101*pull,-.151+.011*dip,search)
+    const xTouch=.297,zTouch=-.111
+    const key=review ? loot.contents+'/'+state.cover : null
+    if(!review)probed=null
+    if(dip>0 && probed!==key){
+      rest.place(xTouch,0,zTouch)
+      const contact=palmHeight(rest.arm,loot.rack,loot.cover,xTouch,zTouch)
+      seat=(contact??loot.top)-loot.top+.00032
+      probed=key
+    }
+    const reachY=loot.top+mix(.053+edge,seat??0,dip)
+    const palm=mix(-.003+Math.max(0,wave)*.143,reachY,search)
+    const restX=mix(-.16-.261*pull,mix(.281,xTouch,dip),search)
+    const restZ=mix(-.381-.101*pull,mix(-.151,zTouch,dip),search)
     rest.place(restX,palm+.065*Math.sin(search*Math.PI),restZ)
     room.hand.value.set(restX,restZ,search)
+    loot.paw.value.set(restX-.007,rest.arm.position.y+.017,restZ+.063,search*(.43+.57*dip))
     room.plunge.value=pull
   }
 }

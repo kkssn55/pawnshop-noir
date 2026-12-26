@@ -1703,7 +1703,7 @@ dialog.pairing { width: min(92%, 39em) }
 
 .swag {
   display: inline-block; aspect-ratio: 1; flex-shrink: 0;
-  background-image: url('./assets/props/swindler.png'); background-size: 400% 200%;
+  background-image: url('./assets/props/swindler.png?v=3.2.1'); background-size: 400% 200%;
   filter: drop-shadow(.036em .174em .12em #0a03096b);
 }
 .swag-fake_gem { background-position: 0 0 }

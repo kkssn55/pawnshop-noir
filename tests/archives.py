@@ -38,6 +38,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
         version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
         for asset in ("style.css", "assets/game.min.js"):
             assert f'./{asset}?v={version}"'.encode() in archive.read("index.html")
+        assert f'./assets/props/swindler.png?v={version}'.encode() in archive.read("style.css")
         assert {n for n in files if n.endswith(".glb")} == {"assets/models/" + n for n in manifest}
         assert all(n.startswith("assets/") or n in {"index.html", "style.css", "manifest.webmanifest"} for n in files)
         assert app <= files
