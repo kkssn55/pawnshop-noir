@@ -12,6 +12,8 @@ try {
   await mkdir(target,{recursive:true})
   const page = await browser.newPage(phone ? devices['iPhone 15'] : {})
   const {errors} = diagnostics(page)
+  const requests = []
+  page.context().on('request',r=>{if (/\/(vito|boss)\.glb\b/.test(r.url())) requests.push(r.url())})
   const {outputFiles} = await bundle({entryPoints:['tests/portraits.js'],write:false,logLevel:'error'})
   await page.route('**/portraits', r=>r.fulfill({contentType:'text/html',body:'<!DOCTYPE html><body>'}))
   await page.goto(base+'portraits')
@@ -27,7 +29,12 @@ try {
     console.log(JSON.stringify(stats))
     rows.push(stats)
   }
-  await writeFile(target+'/portraits.json',JSON.stringify({rows,errors},null,2))
+  await writeFile(target+'/portraits.json',JSON.stringify({rows,errors,requests},null,2))
+  const stars=rows.filter(r=>r.id==='vito' || r.id==='boss')
+  for (const {id,rejected} of stars) {
+    assert.equal(rejected,4)
+    assert.ok(requests.some(path=>path.endsWith('/'+id+'.glb?v=3.3.1')),id+' cache key')
+  }
   assert.deepEqual(errors,[])
   for (const row of rows) {
     if (phone) assert.equal(row.rgba,true)

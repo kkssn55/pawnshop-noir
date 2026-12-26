@@ -15,6 +15,7 @@ bar.innerHTML=`
   <button id="live" aria-pressed="false"></button>
   <button id="import"></button>
   <button id="reset-view"></button>
+  <button id="grip" aria-pressed="false" hidden></button>
   <button id="fitting" hidden></button>
   <button id="undo"></button>
   <button id="save"></button>
@@ -30,7 +31,7 @@ const pick=$('#files')
 const canvas=document.createElement('canvas')
 const sources = new Map(Array.from(document.querySelectorAll('[data-model]'),s=>[s.dataset.model,s]))
 const custom = new Map()
-let preview=true
+let preview=true, grip=false
 let renderer,environment,set,actors,reels,shot,live=false,working=false,warning=''
 let software = false
 let queued=false, pointer, orbit={x:0,y:0}, zoom=1
@@ -40,6 +41,21 @@ const output=bar.querySelector('output')
 const control=id=>bar.querySelector('#'+id)
 const shuttle=control('shuttle')
 const meter=shotMeter(l,measure)
+
+// A review-only camera shows the face, both cuffs and the ledger in one
+// shot. The film pushes in on the eyes at this point. Keep the director's
+// lens for film comparisons and timing measurements.
+class StudioReels extends Reels {
+  hook(time) {
+    const view=super.hook(time)
+    if (grip && !working) {
+      view.focus=this.set.aim([.715,1.042,2.227],[.144,.415,-.289],33.6,16/9)
+      view.iris=.007
+    }
+    return view
+  }
+}
+
 function timeline(){
   control('timeline').hidden=!live
   const button=control('animate')
@@ -66,6 +82,9 @@ function ui() {
   control('live').textContent=live ? l('캡처로 전환','Show still') : l('실시간 3D 열기','Open live 3D')
   control('import').textContent=l('GLB 교체','Try GLB')
   control('reset-view').textContent=l('시점 초기화','Reset camera')
+  control('grip').hidden=!live || shot.current!=='hook'
+  control('grip').setAttribute('aria-pressed',String(grip))
+  control('grip').textContent=grip ? l('영화 구도','Film camera') : l('앞발과 장부','Paws and ledger')
   control('undo').textContent=l('원본 복구','Restore models')
   control('save').textContent=l('프레임 저장','Save frame')
   for (const button of bar.querySelectorAll('button')) button.disabled=working
@@ -139,7 +158,7 @@ function draw() {
     reels?.close()
     const {boss,vito,scale,jewel}=actors
     const cast = {clean:{},hook:{vito,scale},marked:{vito,boss},teaser:{boss,scale,jewel}}
-    reels=new Reels(set,id,cast[id])
+    reels=new StudioReels(set,id,cast[id])
   }
   if(moving) reels.reduceDetail()
   else reels.fullDetail()
@@ -148,6 +167,7 @@ function draw() {
   if (canvas.width!==w) renderer.setSize(w,w*9/16,false)
   reels.draw(stillAt ?? time,false,{...orbit,zoom})
   if (moving) fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  canvas.dataset.lens=grip?'grip':'film'
   canvas.dataset.rendered=id+'-'+shot.index
   canvas.dataset.models=custom.size && preview ? 'custom' : 'shipped'
   canvas.dataset.seconds=(stillAt ?? time).toFixed(2)
@@ -161,6 +181,7 @@ function render() {
   }
 }
 function resetCamera() {
+  grip=false
   pointer=null
   orbit={x:0,y:0}
   zoom=1
@@ -248,7 +269,10 @@ function stop(reset=false){
   cancelAnimationFrame(animating)
   clearTimeout(settle)
   playing=editing=false
-  if(reset)stillAt=null
+  if(reset){
+    stillAt=null
+    grip=false
+  }
   if(shot)timeline()
 }
 function solo(){
@@ -317,12 +341,24 @@ control('live').onclick=()=>live ? setLive(false) : mount()
 control('import').onclick=()=>pick.click()
 control('undo').onclick=()=>mount([],true)
 control('fitting').onclick=()=>mount([],false,true)
-control('reset-view').onclick=resetCamera
+control('reset-view').onclick=()=>{
+  resetCamera()
+  ui()
+}
+control('grip').onclick=()=>{
+  const next=!grip
+  solo()
+  stop()
+  resetCamera()
+  if (next) stillAt=9.25
+  grip=next
+  ui()
+}
 control('save').onclick=()=>{
   stop()
   draw()
   const a=document.createElement('a')
-  a.download='pawnshop-'+shot.current+'-'+(stillAt ?? shot.time).toFixed(2)+'.jpg'
+  a.download='pawnshop-'+shot.current+(grip?'-paws':'')+'-'+(stillAt ?? shot.time).toFixed(2)+'.jpg'
   a.href=canvas.toDataURL('image/jpeg',.97)
   a.click()
 }

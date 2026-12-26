@@ -54,6 +54,10 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   // COMPLETE additionally checks both tools and all three claims for each lot.
   const complete = !!process.env.COMPLETE
   const story = !complete && !!process.env.STORY
+  // In an ordinary visit, read the evidence and decide whether to ask
+  // for a second account. The short path still inspects all three cases,
+  // matches claims, shops between deals and watches both films.
+  const followups = !(story && process.env.NO_FOLLOWUPS === '1')
   const evidenceCounts = []
   const shots = process.env.SHOTS !== '0'
   const iphone = mobile && !!process.env.IPHONE
@@ -214,13 +218,29 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     assert.equal(await one('#modal-title').innerText(), c.title[ko ? 'ko' : 'en'])
     await read('.exhibit p', 'blockquote', '[data-action=probe]')
     if (i === 0 && !paced) await shot('exhibit-' + c.id)
-    await click('probe')
-    await read('blockquote')
+    if (followups) {
+      await click('probe')
+      await read('blockquote')
+    }
     await click('close')
-    if (await one('#incident').isVisible()) {
-      await click('intercept')
-      await one('[data-action=witness]').waitFor({ state: 'visible' })
-      if (paced) await read('#tip')
+    // A short-lived event can enter on the first clock tick after the
+    // notebook closes. Tap its visible centre while it is on screen instead
+    // of waiting 30 seconds for a button that disappears after 8 seconds.
+    const incident = await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame)
+      const button = document.querySelector('#incident')
+      if (!button || button.hidden) return null
+      const {left,top,width,height} = button.getBoundingClientRect()
+      const x = left + width/2, y = top + height/2
+      return button.contains(document.elementFromPoint(x,y)) ? [x,y] : null
+    })
+    if (incident) {
+      if (mobile) await page.touchscreen.tap(...incident)
+      else await page.mouse.click(...incident)
+      const witness = await one('[data-action=witness]').isVisible()
+      assert.ok(witness || !await one('#incident').isVisible(), 'Visible incident not actionable')
+      log(witness ? 'incident resolved' : 'incident expired')
+      if (witness && paced) await read('#tip')
     }
     log(c.id, 'clock', await one('#patience').innerText())
   }
@@ -294,9 +314,11 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       if (i === 0) return
     } else {
       if (!early) {
-        await click('ask')
-        await read('.story p')
-        await click('close')
+        if (followups) {
+          await click('ask')
+          await read('.story p')
+          await click('close')
+        }
         const order = [...lots[variant][i]]
         assert.equal(order.length, item.clues.length)
         if (story) {
@@ -535,7 +557,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     const audio = await page.evaluate(() => window.audioStarts)
     assert.ok(audio.notes > 0 && audio.buffers > 0)
     assert.deepEqual(errors, [])
-    results.push({ engine, iphone, name, locale, viewport, paced, story, complete, films, evidenceCounts, readingSeconds: readMs / 1000, timing, mainTime, duration,
+    results.push({ engine, iphone, name, locale, viewport, paced, story, complete, followups, films, evidenceCounts, readingSeconds: readMs / 1000, timing, mainTime, duration,
       choices, ending, secret: process.env.NO_BONUS ? 'skipped' : caught ? 'caught' : 'won', models: [...loaded], audio, errors, warnings: [...warnings] })
     log('PASS', mainTime, duration)
   } catch (error) {

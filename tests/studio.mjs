@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
+import cast from '../docs/model-manifest.json' with { type:'json' }
 import { harness, diagnostics } from './setup.mjs'
 
 const {engine,browser,base,close}=await harness()
@@ -96,6 +97,22 @@ try {
     const original=await hash()
     const position=await canvas.getAttribute('data-camera')
     await shot('live')
+    // The actor's hands leave the reference crop as the lens closes in.
+    // Review the grip with a second camera and return to the very same cut.
+    await click('#grip')
+    await page.waitForSelector('canvas[data-lens=grip][data-seconds="9.25"]')
+    const inspection=await hash()
+    assert.notEqual(inspection,original)
+    const [picture]=await Promise.all([page.waitForEvent('download'),click('#save')])
+    assert.equal(picture.suggestedFilename(),'pawnshop-hook-paws-9.25.jpg')
+    await picture.saveAs(out+'/grip.jpg')
+    assert.ok((await stat(out+'/grip.jpg')).size>25000)
+    await click('#grip')
+    await page.waitForSelector('canvas[data-lens=film][data-seconds="9.25"]')
+    assert.notEqual(await hash(),inspection)
+    await click('.modes [data-value=pair]')
+    await page.waitForSelector('canvas[data-lens=film][data-seconds="2.28"]')
+    assert.equal(await hash(),original)
     if (process.env.METER) {
       await measure()
       assert.equal(await hash(),original)
@@ -159,7 +176,8 @@ try {
       await measure(true)
       assert.equal(await hash(),replacement)
     }
-    assert.match(await page.innerText('#sizes'),/197,342 → 193,656/)
+    const faces = slot => cast[slot+'.glb'].triangles.toLocaleString('en-US')
+    assert.ok((await page.innerText('#sizes')).includes(faces('vito')+' → '+faces('luca')))
     await click('#fitting')
     await page.waitForSelector('canvas[data-models=shipped]')
     assert.equal(await hash(),original)

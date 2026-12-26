@@ -31,8 +31,7 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 ![주인이 황동 천칭과 첫 루비를 내놓는 장면](docs/salon.jpg)
 
 - **사기꾼의 저울 체험판**을 누르거나 [저울로 바로 들어가세요](http://localhost:3000/?demo=scales). 본편에서는 세 번째 손님 비토와 정산한 뒤 서랍을 열면 같은 테이블로 이어집니다.
-- 시작 화면에서 보이는 비토는 컷신에서도 같은 모델입니다. 첫 손님은 루카, 두 번째는 마라입니다. 네 명 모두 한 장의 얼굴에 그려진 눈과 눈꺼풀, 코와 수염을 함께 회전합니다. [최신 모델과 제작용 프롬프트](docs/Tripo-Casting.md)에서 정면 이미지와 이름을 확인할 수 있습니다.
-
+- 시작 화면에서 보이는 비토는 컷신에서도 같은 모델입니다. 첫 손님은 루카, 두 번째는 마라입니다. 네 고양이가 고개를 돌리면 눈과 코, 수염, 안경이 머리와 함께 움직입니다. [최신 모델과 제작용 프롬프트](docs/Tripo-Casting.md)에서 정면 이미지와 이름을 확인할 수 있습니다.
 - 시작 화면의 **3D 진열장**에서 Tripo 51종을 돌려 보세요. 네 고양이는 **얼굴 보기**를 눌러 눈높이에서 돌려 볼 수 있습니다. **전신 보기**로 돌아오면 전체 의상과 들고 있는 소품도 보입니다. 카운터 위 루페 세트의 가느다란 두 도구는 감정 중 자석과 시약 검사에 쓰입니다.
 - 손님의 진술이나 기록된 증거를 누르면 실제 물건을 그 각도로 다시 보여줍니다. 반박을 준비하는 동안에는 인내심이 줄지 않고 물리 검사도 반복하지 않습니다.
 - 비토가 서랍을 열면 같은 전당포의 황동 저울로 카메라가 다가갑니다. 컷신에서 왼쪽 아래 **일시 정지**를 누르고, 시간 막대를 옮긴 뒤 화면을 드래그하세요. 왼쪽 위 **원본 영상**으로 바꾸면 같은 시각의 영상을 확인할 수 있습니다. **JPG**를 누르면 지금 구도의 3D 장면만 저장합니다.
@@ -43,7 +42,9 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 
 **보스의 거래**에서 카메라는 장부 너머 비토를 향합니다. 모자는 가게 옷걸이에서, 소매와 앞발은 비토의 새 전신 모델에서 가져왔습니다. 발끝의 표면과 UV를 재사용해 발가락 네 개와 짧은 발톱을 만들었습니다. 비토가 표지에 앞발을 얹으면 장부가 미끄러지고 카메라 초점도 함께 이동합니다.
 
-![장부를 내미는 비토와 앞발 · 9.25초](docs/contract.jpg)
+![제작 도구의 앞발과 장부 카메라 · 9.25초](docs/contract.jpg)
+
+위 사진은 제작용 `studio.html`에서 **보스의 거래 → 실시간 3D 열기 → 앞발과 장부**를 누르면 보이는 9.25초의 검수 구도입니다. 7.78초부터 시간 막대를 움직이면 비토가 장부를 잡아 미는 동안 얼굴과 양쪽 소매가 함께 보입니다. **영화 구도**를 누르면 같은 시각의 게임 카메라로 돌아옵니다.
 
 **Explore the set** — Open the 3D collection from the title screen. Rotate and inspect the 51 Tripo scans. The teaser and three endings are filmed live on that same 3D set. Pause to inspect a shot, drag to orbit, or select **Film** to see the supplied clip at the same time. **CC** toggles the captions. While paused in 3D, pinch, scroll or tap the zoom factor. Use **JPG** to save a 1280×720 still without the interface. Replay the teaser or your ending from the final ledger.
 
@@ -339,9 +340,12 @@ BROWSER=webkit node tests/fitting.mjs
 ```sh
 npm ci --prefix tools/optimize
 node tools/optimize/pack.mjs /path/to/originals/assets/models dist/converted /path/to/new-cats
+node tools/optimize/verify-cast.mjs /path/to/originals/assets/models dist/converted /path/to/new-cats
 node tools/optimize/dressing.mjs /path/to/hd-originals dist/set
 node tools/optimize/dressing.mjs /path/to/salon-originals dist/salon salon
 ```
+
+네 고양이의 형상은 두 단계로 확인합니다. `verify-cast.mjs`는 압축 전후의 모델 ID를 확인하고, 순서가 달라진 삼각형까지 방향과 각 꼭짓점의 위치·UV·법선으로 짝지어 검사합니다. `node tests/portraits.mjs`는 게임에서 고개를 돌리고 카메라를 움직여도 얼굴이 원형을 유지하는지 확인합니다. [검사 결과와 재현 방법](docs/QA.md)을 참고하세요.
 
 원본과 변환본의 SHA-256, 용량, 삼각형 수, 텍스처 폭을 `manifest.json`에 기록합니다. 잘못된 접선 속성만 제거하고 UV, 노멀, 금속성, 거칠기 맵을 유지합니다. 웹용은 Draco와 4:4:4 JPEG를 사용하며 인물과 거래용 모델 17개에는 원본 삼각형 2,963,108개가 남습니다. 천칭과 접시 위 소품은 움직일 때, 저성능 환경에서, 또는 여러 개가 쌓일 때 같은 정점과 재질을 쓰는 별도의 간소화된 삼각형 목록을 사용합니다.
 

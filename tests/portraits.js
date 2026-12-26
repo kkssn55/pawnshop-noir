@@ -36,8 +36,28 @@ function closeup(root, target, size) {
   return render.domElement.toDataURL('image/jpeg', .98)
 }
 
+// Simulate a stale GLB supplied under a current URL without putting the
+// discarded art back in the repository. Change only the fixed-width node ID
+// in the JSON chunk. The real geometry and textures remain valid.
+async function staleScans(id,bytes) {
+  if (!['vito','boss'].includes(id)) return 0
+  const length=new DataView(bytes).getUint32(12,true)
+  const info=new TextDecoder().decode(new Uint8Array(bytes,20,length))
+  const current=id==='vito'?'1e907e6f':'f63a0eca'
+  if (!info.includes('tripo_node_'+current)) throw Error('Unexpected actor in '+id+'.glb')
+  const retired=['c1034588','9853e587','ab313a3b','e97b1002']
+  for(const key of retired) {
+    const fake=bytes.slice(0)
+    const json=info.replaceAll('tripo_node_'+current,'tripo_node_'+key)
+    new Uint8Array(fake,20,length).set(new TextEncoder().encode(json))
+    if (await readModel(id,fake)) throw Error(id+' accepted an obsolete scan '+key)
+  }
+  return retired.length
+}
+
 window.check = async id => {
   const bytes = await requestSlot(id)
+  const rejected = await staleScans(id,bytes)
   const source = await readModel('reference', bytes.slice(0))
   const fitted = await readModel(id, bytes)
   const rack = id === 'vito' ? await readModel('hd_coat_rack') : null
@@ -112,5 +132,5 @@ window.check = async id => {
   disposeObject(source)
   disposeObject(fitted)
   if (rack) disposeObject(rack)
-  return { id, name, movingTriangles, vertices:vertices.length, overlays, rgba, error, issues, stable, images }
+  return { id, name, rejected, movingTriangles, vertices:vertices.length, overlays, rgba, error, issues, stable, images }
 }
