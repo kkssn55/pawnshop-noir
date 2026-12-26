@@ -19,10 +19,8 @@ manifest.update(extra)
 app = {"assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
        "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
 media = {f"assets/video/{slug}{ext}" for slug in (
-    "ending-clean-exit", "ending-on-the-hook", "ending-marked", "teaser-scales"
+    "ending-clean-exit", "ending-on-the-hook", "ending-marked", "ending-ledger", "teaser-scales"
 ) for ext in (".mp4", "-poster.jpg")}
-ledger_poster = "assets/video/ending-ledger-poster.jpg"
-media.add(ledger_poster)
 for offline, suffix in [(True, ""), (False, "-web")]:
     path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.4" + suffix + ".zip")
     with ZipFile(path) as archive:
@@ -62,8 +60,8 @@ for offline, suffix in [(True, ""), (False, "-web")]:
 update = root / "dist/Pawnshop-Noir-v3.4-update.zip"
 with ZipFile(update) as patch:
     additions = app | media | {"assets/models/" + n for n in extra}
-    assert len(patch.namelist()) == len(additions) + 3
-    assert set(patch.namelist()) == additions | {"assets/game.min.js", "index.html", "style.css"}
+    assert len(patch.namelist()) == len(additions) + 4
+    assert set(patch.namelist()) == additions | {"assets/game.min.js", "assets/model-worker.js", "index.html", "style.css"}
     for name in patch.namelist():
         assert patch.read(name) == (root / name).read_bytes()
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
@@ -81,7 +79,8 @@ with ZipFile(update) as patch:
 
 compact = root / "dist/Pawnshop-Noir-v3.4-from-v3.2.zip"
 with ZipFile(compact) as patch:
-    assert sorted(patch.namelist()) == ["assets/game.min.js", ledger_poster, "index.html", "manifest.webmanifest", "style.css"]
+    assert sorted(patch.namelist()) == ["assets/game.min.js", "assets/model-worker.js", "assets/video/ending-ledger-poster.jpg",
+                                           "assets/video/ending-ledger.mp4", "index.html", "manifest.webmanifest", "style.css"]
     for name in patch.namelist():
         assert patch.read(name) == (root / name).read_bytes()
     print(compact.name, len(patch.namelist()), "entries", hashlib.sha256(compact.read_bytes()).hexdigest())

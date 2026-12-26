@@ -24,6 +24,7 @@ const {outputFiles}=await bundle({stdin:{resolveDir:process.cwd(),contents:`
     hud.lang=lang
     hud.header({index:2,cash:1799,rep:2,phase:'secret'},false)
     hud.game.dataset.phase='secret'
+    hud.stakes='ledger'
     for (const el of [hud.opening,hud.dialogue,hud.ledger,hud.toolbar])el.hidden=true
     hud.balance.hidden=false
     const b=new Balance(()=>.938)
@@ -90,7 +91,7 @@ try{
                 clip:[b.scrollWidth-b.clientWidth,b.scrollHeight-b.clientHeight]})
             }
           }
-          const hints=[...root.querySelectorAll('#gaze,#drop-zone span,.purse,.recovery,.stock,.payout,.teaser,.review-clock,.brief,.busted .result,.readout')]
+          const hints=[...root.querySelectorAll('.trial-title,.stake,#gaze,#drop-zone span,.purse,.recovery,.stock,.payout,.teaser,.review-clock,.brief,.busted .result,.readout')]
           for (const h of hints){
             const r=h.getBoundingClientRect()
             if(r.left< -1||r.right>innerWidth+1||r.top< -1||r.bottom>innerHeight+1)

@@ -267,8 +267,15 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
 #tip strong { font-family: var(--serif); color: var(--gold); font-size: 1.17em }
 #tip .icon { margin-top: .21em; color: var(--gold) }
 #tip p { font-size: .94em; color: #eadfc7; margin-top: .23em; line-height: 1.66 }
-#unsupported, noscript { z-index: 40; position: absolute; inset: 0; padding: 20cqh 8cqw; background: #0c1012f5; text-align: center }
-#unsupported h2 { font-family: var(--display); color: var(--gold); margin-bottom: 1em }
+#unsupported, #boot-error, noscript { z-index: 40; position: absolute; inset: 0; padding: 20cqh 8cqw; background: #0c1012f5; text-align: center }
+#unsupported h2, #boot-error h2 { font-family: var(--serif); color: var(--gold); margin-bottom: 1em }
+:is(#unsupported,#boot-error) a { display: inline-block; min-height: 44px; margin-top: 1em; padding: .7em 1.2em; color: var(--gold) }
+html.no-game #boot-error[hidden] { display: block!important }
+[data-phase=boot] :is(.top,.bottom-ui,#district,#play,.shade,.vignette) { visibility: hidden }
+.preparing { width: 100%; text-align: center; padding: 2em 1em; color: var(--gold); background: #050e10b8 }
+.preparing h2 { font-size: clamp(26px,min(6cqw,6cqh),56px); letter-spacing: .05em }
+.preparing p { color: var(--cream); margin-top: .75em }
+.preparing span { display: block; font-size: .83em }
 
 
 /* Evidence notes, bargaining, settings and the final ledger */
@@ -525,12 +532,14 @@ body { position: fixed; inset: 0 }
 html, body, #game, #board { overflow: clip }
 .top { z-index: 7 }
 #orientation {
-  position: absolute; inset: 0; z-index: 29; display: flex; gap: 1.16em; pointer-events: none;
-  flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  background: #080f13ed; padding: 9%; color: #ffdfa3; font-size: 1.23em;
-  font-family: var(--serif); animation: guide 2.08s both;
+  position: absolute; top: max(12cqh,calc(54px + env(safe-area-inset-top))); left: 50%; transform: translateX(-50%);
+  z-index: 6; display: flex; align-items: center; gap: .6em; pointer-events: none;
+  max-width: 88cqw; width: max-content; border-radius: .5em;
+  background: #080f13df; padding: .45em .88em; color: #ffdfa3; font-size: max(.86em,12px);
+  animation: guide 2.08s both;
 }
-#orientation svg { width: 5.3em }
+#game:not([data-phase=opening]) #orientation, #game.still #orientation { display: none }
+#orientation svg { width: 1.8em; flex-shrink: 0 }
 #orientation svg g { transform-origin: 50% 50%; animation: phone 1.75s .05s both }
 @keyframes guide { 0%,100% { opacity: 0 } 11%,79% { opacity: 1 } }
 @keyframes phone { 0%,19% { transform: rotate(0) } 67% { transform: rotate(95deg) } 83%,100% { transform: rotate(90deg) } }
@@ -568,7 +577,7 @@ html, body, #game, #board { overflow: clip }
 }
 .title-block h1 strong {
   display: block; font-size: 2.02em; letter-spacing: .139em; padding-left: .139em;
-  line-height: 1.085; color: #e05b42; background: linear-gradient(165deg, #f77852, #d14431 59%, #861712);
+  line-height: 1.085; color: #e05b42; background: linear-gradient(165deg, #ffac71, #fa7551 57%, #de4a35);
   background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
 .chapter-name {
@@ -1129,14 +1138,38 @@ dialog.pairing { width: min(92%, 39em) }
 .probe i { position: relative; z-index: 1 }
 [data-tool] #dialogue .ask { visibility: hidden }
 
-/* A 16:9 projection inside the actual game viewport. Letterbox bars stay
-   black, including after a manual quarter turn on a portrait phone. */
+/* Keep the complete 16:9 frame. Portrait uses the film's own poster as a
+   subdued surround instead of cropping off the clue or the controls. */
 #board { transition: opacity .28s ease-out }
 #game[data-phase="cinema"] #surface { background: black }
 #game[data-phase="cinema"] :is(#board,#effects) { opacity: 0; transition: none }
 #cinema {
   position: absolute; inset: 0; z-index: 45; display: grid; place-items: center;
   overflow: hidden; background: #000; animation: lights-out .28s ease-out;
+}
+.film-heading { display: none }
+@container game (max-aspect-ratio: 4/5) and (min-height: 506px) {
+  #cinema::before {
+    content: ""; position: absolute; inset: -12%; pointer-events: none;
+    background: var(--film-poster) center / cover; filter: blur(18px); opacity: .34;
+  }
+  #cinema::after {
+    content: ""; position: absolute; pointer-events: none;
+    width: 100%; height: 56.25cqw; border-block: 1px solid #e4bb7378;
+    box-shadow: 0 0 20px #0009;
+  }
+  #cinema:not([data-held]) .film-heading {
+    position: absolute; top: calc((50cqh - 28.125cqw) * .49);
+    display: flex; align-items: center; gap: 1em; color: #f8d895;
+    letter-spacing: .09em; font: 600 clamp(13px,3.8cqw,21px)/1.6 var(--serif);
+    text-shadow: 0 2px 6px #000; white-space: pre;
+  }
+  .film-heading::before, .film-heading::after {
+    content: ""; width: 6.75cqw; border-bottom: 1px solid #e4bb7380;
+  }
+}
+@container game (min-aspect-ratio: 3/5) and (max-height: 625px) {
+  #cinema:not([data-held]) .film-heading { display: none }
 }
 #cinema[data-state="leaving"] { animation: film-out .36s ease-in-out both }
 @keyframes lights-out { from { opacity: 0 } to { opacity: 1 } }
@@ -1615,6 +1648,11 @@ dialog.pairing { width: min(92%, 39em) }
   text-align: left; color: #fbd58b; text-shadow: 0 3px 4px #18060b,0 0 2.39em #10060d;
 }
 .trial-title small,.lot-label { font: 600 .89em/1.45 var(--ui); letter-spacing: .112em; color: #e8c38b; text-transform: uppercase }
+.trial-title .stake {
+  margin-top: .66em; max-width: min(33cqw, 21em); padding: .35em .78em;
+  color: #fff0ce; font-size: 1.04em; line-height: 1.55; background: #1c100fd9;
+  border-left: .2em solid #eacf87; text-wrap: pretty
+}
 .trial-title h2 { font-size: clamp(21px,min(3.55cqw,6.2cqh),4.8em); margin-top: .12em }
 :lang(en) .trial-title h2 { max-width: 8.7em; line-height: 1.03; font-size: min(3.54cqw,6.42cqh) }
 #balance .brief {
@@ -1878,6 +1916,7 @@ dialog.pairing { width: min(92%, 39em) }
   #surface { --deal-edge: max(3.72cqw,env(safe-area-inset-left),env(safe-area-inset-right)) }
   #balance { font-size: clamp(11px,min(3.45cqw,2.17cqh),19px); --slots: clamp(68px,12cqh,9.34em) }
   .trial-title { top: max(8.32cqh,calc(36px + env(safe-area-inset-top))); left: 5.93cqw }
+  .trial-title .stake { max-width: 87cqw; margin-top: .46em; font-size: 1.01em }
   .trial-title h2,:lang(en) .trial-title h2 { font-size: min(7.37cqw,5.091cqh); max-width: unset }
   #balance .brief { inset: auto var(--deal-edge) var(--base); width: auto; padding: 1.28em 1.43em .65em; font-size: 1em }
   #balance .brief p { margin: .58em 0 .75em; line-height: 1.56 }
@@ -2236,7 +2275,10 @@ html[lang=en] .brand h1 { font-size: min(1.45cqw, 2.7cqh); white-space: nowrap }
   width: 72%; height: 72%; border: 2px solid #b4fffb; opacity: 1;
   box-shadow: 0 0 0 3px #04151fcc, inset 0 0 8px #13544f, 0 0 14px #76fff0;
 }
+#stage .stage-debt { white-space: nowrap; letter-spacing: .045em }
+#stage .stage-debt em { letter-spacing: .015em; color: #fbd69e; font-family: var(--ui); font-size: .94em }
 .evidence-header button[data-guide=true] {
+  min-height: clamp(32px, 5cqh, 46px);
   background: #183a39; color: #caffe9; padding: .45em .72em;
   border: 1px solid #66a491; border-radius: 5px; font-weight: 700;
 }
@@ -2254,6 +2296,13 @@ button.waiting .icon { visibility: hidden }
 #game.still #rush:not([hidden]) { opacity: 1 }
 .ending-spread .ending-content h3 { color: #adf3db; font-family: var(--ui); word-break: keep-all; line-height: 1.45 }
 @container (max-aspect-ratio: 11/10) {
+  [data-phase=inspect] #tip {
+    left: 3.2%; right: auto; top: 10.7%; width: 43%; max-width: 43%;
+    font-size: max(11px,.875em); padding: .6em 1.84em .6em .68em;
+  }
+  [data-phase=inspect] #incident:not([hidden]) + #tip { top: max(20%, calc(10% + 69px)) }
+  [data-phase=inspect] #tip p { line-height: 1.39 }
+  #ledger .evidence-header button[data-guide=true] { padding-block: .29em; max-width: 50cqw; min-height: clamp(32px,4.79cqh,44px) }
   html[lang=en] .title-block h1 { font-size: 3.04em }
   html[lang=en] .brand h1 { font-size: min(3.1cqw, 2.1cqh) }
   .title-block p { margin-block: 1.36em 1.75em; font-size: max(12px, 1em) }

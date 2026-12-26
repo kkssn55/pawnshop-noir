@@ -12,7 +12,10 @@ self.onmessage = async ({ data: slots }) => {
         }
       }
     } catch {
-      // A missing slot or a lost connection must never interrupt a transaction.
+      // A missing file returns an HTTP response, so legacy names are still
+      // tried above. A rejected fetch can mean WebKit is tearing down the
+      // host page. Do not initiate a new request on a dying document.
+      break
     }
   }
   self.postMessage(null)

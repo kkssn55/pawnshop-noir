@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -15,10 +15,10 @@
   <link rel="preload" href="./assets/lobby.webp" as="image" media="(aspect-ratio > 11/10)">
   <link rel="preload" href="./assets/lobby-tall.webp" as="image" media="(aspect-ratio <= 11/10)">
   <link rel="stylesheet" href="./style.css?v=3.4.0">
-  <script defer src="./assets/game.min.js?v=3.4.0"></script>
+  <script defer src="./assets/game.min.js?v=3.4.0" onerror="document.documentElement.classList.add('no-game')"></script>
 </head>
 <body>
-  <main id="game" data-phase="opening">
+  <main id="game" data-phase="boot">
     <div id="surface">
       <div id="board">
         <div id="district" aria-hidden="true"></div>
@@ -31,7 +31,13 @@
         </div>
         <div class="vignette" aria-hidden="true"></div>
         <div class="shade" aria-hidden="true"></div>
-        <section id="opening"></section>
+        <section id="opening">
+          <div class="preparing" role="status">
+            <img src="./assets/emblem.svg" width="62" height="62" alt="">
+            <h2>사기꾼의 저울</h2>
+            <p>전당포 문을 여는 중… <span lang="en">Opening the shop…</span></p>
+          </div>
+        </section>
         <header class="top">
           <div class="brand">
             <img src="./assets/emblem.svg" width="62" height="62" alt="">
@@ -71,10 +77,17 @@
         </svg>
         <span></span>
       </div>
-      <section id="unsupported" hidden>
-        <h2>Pawnshop Noir</h2>
+      <section id="boot-error" role="alert" hidden>
+        <h2>사기꾼의 저울</h2>
+        <p>게임을 불러오지 못했습니다. 네트워크 연결이나 압축을 푼 폴더를 확인해 주세요.</p>
+        <p lang="en">Could not load the game. Check your connection or unpack the complete ZIP.</p>
+        <a href="./index.html">다시 열기 / Retry</a>
+      </section>
+      <section id="unsupported" role="alert" hidden>
+        <h2>사기꾼의 저울</h2>
         <p>3D 화면을 열 수 없습니다. WebGL 2와 하드웨어 가속을 켜고 새로고침해 주세요.</p>
-        <p>Enable WebGL 2 and hardware acceleration, then reload the game.</p>
+        <p lang="en">Enable WebGL 2 and hardware acceleration, then reload the game.</p>
+        <a href="./index.html">다시 열기 / Retry</a>
       </section>
       <noscript>플레이하려면 JavaScript를 켜 주세요. Please enable JavaScript to play.</noscript>
     </div>

@@ -4,9 +4,8 @@ import subtitles from '../subtitles.json'
 import { icon } from './icons.js'
 import { $ } from './markup.js'
 
-// The two dawn endings share a media clock. A still from the ledger
-// camera also identifies the fourth ending when playback isn't available.
-export const posterFor = id => './assets/video/' + (id === 'ledger' ? 'ending-ledger' : movies[id]) + '-poster.jpg'
+// Each ending retains its own frame even when video playback is blocked.
+export const posterFor = id => './assets/video/' + movies[id] + '-poster.jpg'
 
 const STALL_MS = 4500
 const STILL_MS = 2000
@@ -32,8 +31,17 @@ export class Cinema {
     const reduce = hud.game?.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches
     root.setAttribute('aria-label', label)
     root.dataset.film = id
+    const slug = {
+      teaser: l('자정 직전  ·  마지막 거래', 'BEFORE MIDNIGHT  ·  THE LAST DEAL'),
+      hook: l('자정  ·  계약서', 'MIDNIGHT  ·  THE CONTRACT'),
+      marked: l('자정  ·  닫힌 셔터', 'MIDNIGHT  ·  SHUTTERS DOWN'),
+      clean: l('새벽  ·  첫 전차', 'DAWN  ·  FIRST TRAM'),
+      ledger: l('새벽  ·  장부 사본', 'DAWN  ·  THE CARBON COPY')
+    }[id]
+    root.style.setProperty('--film-poster', 'url("' + poster + '")')
     root.dataset.state = 'loading'
     root.innerHTML = `
+      <div class="film-heading" aria-hidden="true">${slug}</div>
       <video playsinline webkit-playsinline preload="metadata" poster="${poster}" disablepictureinpicture></video>
       <div class="film-sub"></div>
       <div class="film-drag">${icon('rotate')}${l('드래그로 시점 이동','Drag to move the camera')}</div>
@@ -205,7 +213,10 @@ export class Cinema {
     projection?.ready.then(ok => {
       if (done || still || !ok) return
       mode.hidden = false
-      show(preference('projection') !== 'film')
+      // Do not compile an entire live film over the Skip button on a CPU
+      // renderer. An explicit view choice still wins on the following reel.
+      const selected = preference('projection')
+      show(selected ? selected === '3d' : !reduce && !projection.counter?.software)
     }).catch(original)
     animation = requestAnimationFrame(frame)
     const stop = () => {
@@ -229,6 +240,7 @@ export class Cinema {
         root.replaceChildren()
         delete root.dataset.held
         delete root.dataset.mode
+        root.style.removeProperty('--film-poster')
         delete root.dataset.film
         delete root.dataset.state
         video.onwaiting = video.onstalled = video.onloadedmetadata = null

@@ -105,16 +105,22 @@ export class Session {
   get interrogation() {
     if (this.phase !== 'offer' || !this.uvLead || this.rushed) return null
     if (this.index === 0) return line(
-      '“마라가 지우랬어요. 저한테 제값을 쳐줬다고 하면, 그 사람도 거래할 거예요.”',
-      '“Mara told me to wipe it clean. Pay me fair and she might talk to you, too.”')
+      '“마라가 그걸 지우랬어. 수리비만 빼고 사 줘. 다음 손님한텐 내가 얘기해 놓을게.”',
+      '“Mara told me to wipe that off. Deduct the repairs, buy it, and I’ll put in a good word.”')
     if (this.index === 1) return this.stances[0] === 'honest'
-      ? line('“루카가 사람 보는 눈은 있네. 내 거짓말을 하나 짚어 봐. 그럼 자정에 올 손님 얘길 해 주지.”',
-        '“Luca picked a good one. Catch me in one lie and I’ll tell you who’s coming at midnight.”')
+      ? this.proof
+        ? line('“신고하면 백 달러라지? 날 보내 주면 자정에 창을 두드려 줄게. 주인이 한눈파는 그때가 기회야.”',
+          '“A hundred for reporting me, right? Let me go. At midnight I’ll tap the window and draw his eye.”')
+        : line('“루카가 사람 보는 눈은 있네. 내 거짓말 하나만 짚으면 자정에 올 손님 얘길 해 주지.”',
+          '“Luca picked a good one. Catch me in a lie and I’ll tell you who’s coming at midnight.”')
       : line('“루카한테 한 짓을 듣고도 내가 증언해 줄 것 같아? 자정에 올 놈한테 직접 물어봐.”',
         '“I heard what you did to Luca. Want a witness? Ask the man who comes at midnight.”')
     return this.honesty === 2
-      ? line('“루카에 마라까지… 둘이 같은 말을 한다고? 내 장부를 열려면 내 거짓말까지 증명해야 할 거야.”',
-        '“Luca and Mara told the same story? You’ll have to catch me in a lie, too, to open my ledger.”')
+      ? this.proof
+        ? line('“루카, 마라, 그리고 나. 세 이름이 다 적혀 있지. 내 장부를 가져가도 사본은 못 읽을 거야.”',
+          '“Luca, Mara, and me. All three names are there. Take my ledger. You’ll never read the carbon copy.”')
+        : line('“루카에 마라까지… 둘이 같은 말을 한다고? 내 장부를 열려면 내 거짓말까지 증명해야 할 거야.”',
+          '“Luca and Mara told the same story? You’ll have to catch me in a lie, too, to open my ledger.”')
       : line('“그 흔적 하나로 내 장부를 열겠다고? 자네 편에 설 증인 둘은 데려왔어야지.”',
         '“One little mark and you want my books? You should have brought two witnesses.”')
   }
@@ -142,6 +148,11 @@ export class Session {
     return this.truthCount === 3 && this.informant && this.history[2]?.choice.id === 'expose' &&
       this.history.every(h => h.called?.length > 0)
   }
+  get scaleStakes() {
+    if (!this.settlement) return 'practice'
+    if (this.settlement !== 'clean') return this.settlement
+    return this.truthful ? 'ledger' : 'clean'
+  }
   get truthful() {
     return this.honesty === this.lineup.length && !this.exposed && (this.cluesComplete || this.linkedCase)
   }
@@ -164,15 +175,16 @@ export class Session {
     const options = this.current.options.filter(c => c.id !== 'cut' || (this.proof && !this.rushed))
     if (this.index === 1 && this.stances[0] === 'honest' && this.uvLead && this.proof && !this.rushed) {
       options.push({
-        id: 'tip', title: line('루카의 소개로 눈감아 주고 제보 받기', 'Spare her on Luca’s word for a tip'),
-        cost: 0, income: 135, rep: 1,
-        reply: line('루카 빚은 이걸로 갚지. 자정에 비토가 올 거야 — 이 쪽지부터 봐 둬.',
-          'That squares my debt to Luca. Vito comes at midnight—read this slip before he does.')
+        id: 'tip', title: line('신고 대신 제보 받기', 'Trade the bounty for a tip'),
+        // Turning her in pays cash. Protecting her buys time and testimony.
+        cost: 0, income: 0, rep: 1,
+        reply: line('비토가 오면 이 쪽지부터 봐. 저울을 꺼내면 내가 유리창을 두드릴게.',
+          'Read this note before Vito comes. When the scales come out, I’ll knock on the window.')
       })
     }
     if (this.index === 2 && this.honesty === 2 && this.uvLead && this.proof && !this.rushed && this.rep >= 3) {
       options.push({
-        id: 'expose', title: line('두 증인과 물증으로 장부 압박', 'Press him with two witnesses and proof'),
+        id: 'expose', title: line('두 증인과 함께 장부 요구', 'Demand the ledger with both witnesses'),
         cost: 0, income: 210, rep: 1,
         reply: line('루카에 마라까지 입을 열었다고? 좋아, 오늘 밤 장부는 자네가 덮어.',
           'Luca and Mara both talked? Fine. Tonight you close the ledger.')
@@ -457,7 +469,7 @@ export class Session {
   leaveSecret(result) {
     if (this.phase !== 'secret' || this.practice) return false
     this.scaleResult = result
-    this.ending = this.settlement === 'clean' && result === 'won' && this.truthful ? 'ledger' : this.settlement
+    this.ending = result === 'won' ? this.scaleStakes : this.settlement
     if (result === 'caught') {
       this.rep = Math.max(0, this.rep - 1)
       this.ending = 'marked'

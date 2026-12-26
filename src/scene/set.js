@@ -45,10 +45,10 @@ function receipt(paid, complete = false) {
     ctx.font = 'bold 54px Georgia'
     if (complete) {
       ctx.fillStyle = '#096051'
-      ctx.font = 'bold 36px Georgia'
-      ctx.fillText('3 / 3',191,217)
-      ctx.font = 'bold 20px Georgia'
-      ctx.fillText('LUCA  ·  MARA  ·  VITO',191,243,256)
+      ctx.font = 'bold 45px Georgia'
+      ctx.fillText('22:10',191,215)
+      ctx.font = 'bold 24px Georgia'
+      ctx.fillText('LUCA  ·  MARA  ·  VITO',191,245,270)
     } else ctx.fillText('$1,500',191,235)
     for (const y of [147,158,169,255,303,315,327]) ctx.fillRect(60,y,264,2)
     ctx.translate(295,complete ? 302 : 279)
@@ -143,13 +143,26 @@ const finish = {
     float glove=smoothstep(.071,.135,local.y);
     outgoingLight *= mix(vec3(1.),vec3(.081,.16,.237),glove);
     if (local.y < .102 && all(greaterThan(paper,vec2(.0))) && all(lessThan(paper,vec2(1.)))) {
-      outgoingLight *= texture2D(slip,paper).rgb;
+      outgoingLight *= texture2D(frontSlip,paper).rgb;
     }
   `,
   duplicate: `
     vec2 paper = vec2((local.x+.391)/.339,(.507-local.z)/.401);
     if(local.z < .108 || local.y>.092 || paper.x<.005 || paper.x>.97) discard;
-    outgoingLight *= texture2D(slip,paper).rgb * .94;
+    vec3 ink=texture2D(slip,paper).rgb;
+    if (scan >= -1.) {
+      // Fluorescent ink develops on the Tripo receipt under the UV beam.
+      // Drive it from film time, including after a seek or a camera change.
+      float d = scan - paper.x + (paper.y-.5)*.12;
+      float beam = smoothstep(-.26,.02,d)*(1.-smoothstep(.02,.46,d));
+      float activeInk = smoothstep(.018,.064,ink.g-ink.r);
+      vec3 paid = texture2D(frontSlip,paper).rgb;
+      ink=mix(paid,ink,smoothstep(-.03,.035,d));
+      outgoingLight += beam*vec3(.22,.13,1.12);
+      outgoingLight += vec3(.11,1.04,.79)*activeInk*smoothstep(-.04,.05,d)*
+        (1.-smoothstep(1.08,1.61,scan))*.74;
+    }
+    outgoingLight *= ink * .94;
   `,
   desk_lamp: `
     float green = smoothstep(.0,.05,diffuseColor.g-diffuseColor.r);
@@ -363,7 +376,11 @@ function lightSurface(root, id, bulb, nodes) {
     m.customProgramCacheKey = () => 'pawnshop_' + id
     m.onBeforeCompile = shader => {
       shader.uniforms.bulb = bulb
-      if (id === 'hand_closeup' || id === 'duplicate') shader.uniforms.slip = nodes.slip
+      if (id === 'hand_closeup' || id === 'duplicate') {
+        shader.uniforms.slip = nodes.slip
+        shader.uniforms.frontSlip = nodes.frontSlip
+        shader.uniforms.scan = nodes.scan
+      }
       if (id === 'streetGlass') shader.uniforms.rainTime = nodes.rainTime
       if (id === 'rug') shader.uniforms.foot = nodes.foot
       if (id === 'door' || id === 'rug' || id === 'counter') shader.uniforms.lettering = nodes.lettering
@@ -391,7 +408,8 @@ function lightSurface(root, id, bulb, nodes) {
       }
       shader.fragmentShader = `varying vec3 local;
         uniform float bulb;
-        uniform sampler2D slip, pawn, gilding;
+        uniform sampler2D slip, frontSlip, pawn, gilding;
+        uniform float scan;
         uniform float lettering, rainTime;
         uniform vec4 wrists;
         uniform vec3 ledger, ashtray_cigar, desk_lamp, uv_lamp, telephone, foot;
@@ -602,6 +620,8 @@ export class Pawnshop {
     this.mask.add(nodes.counter.clone(), nodes.telephone.clone(), nodes.desk_lamp.clone())
     this.receipts = [receipt(false),receipt(true),receipt(true,true)]
     nodes.slip = { value:this.receipts[0] }
+    nodes.frontSlip = { value:this.receipts[0] }
+    nodes.scan = { value:-2 }
     nodes.pawn = { value:typeOnGlass() }
     nodes.gilding = { value:goldLeaf() }
     // Glass treatments: plain (0), dawn (-1), interior neon (1),
@@ -633,6 +653,7 @@ export class Pawnshop {
     nodes.hand_closeup.visible = false
     nodes.duplicate.visible = false
     nodes.lettering.value = 0
+    nodes.scan.value = -2
     nodes.foot.value.z = 0
     nodes.wrists.value.x = 0
     this.hinge.rotation.y = 0

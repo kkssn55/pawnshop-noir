@@ -58,7 +58,7 @@ test('the shortcut needs all three rebuttals, the tip and pressure, plus victory
     [true,'tip','confront','won'], [true,'tip','expose','timeout']
   ]){
     const s=new Session()
-    deal(s,'buy',true,firstProof)
+    deal(s,firstProof ? 'cut' : 'buy',true,firstProof)
     s.next()
     deal(s,mara)
     s.next()
@@ -67,6 +67,25 @@ test('the shortcut needs all three rebuttals, the tip and pressure, plus victory
     s.secret()
     s.leaveSecret(result)
     assert.equal(s.ending,'clean')
+  }
+})
+
+test('protecting Mara costs the full bounty and can leave a fair but overpriced deal short of the debt', () => {
+  for (const [second,cash,ending] of [['tip',-35,'marked'],['refuse',65,'clean']]) {
+    const s=new Session()
+    deal(s,'buy')
+    s.next()
+    deal(s,second)
+    assert.equal(s.history[1].income, second === 'tip' ? 0 : 100)
+    s.next()
+    assert.equal(s.witness, second === 'tip')
+    deal(s,'confront')
+    s.next()
+    assert.equal(s.cash,cash)
+    assert.equal(s.scaleStakes,ending)
+    s.secret()
+    s.leaveSecret('won')
+    assert.equal(s.ending,ending)
   }
 })
 

@@ -54,7 +54,7 @@ test('four endings are each reachable through their own route, with distinct tex
   assert.equal(new Set(Object.values(endings).map(e => e.number)).size, 4)
 })
 
-test('the true ledger needs three honest deals, every clue and a won scale', () => {
+test('the full-collection route needs three honest deals, every clue and a won scale', () => {
   // each missing ingredient drops the ending back to Clean Exit
   assert.equal(run(['cut', 'refuse', 'confront']).ending, 'ledger')
   assert.equal(run(['buy', 'refuse', 'confront'], { scale: 'timeout' }).ending, 'clean')

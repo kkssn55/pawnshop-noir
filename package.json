@@ -10,6 +10,7 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:routes": "node tests/routes-layout.mjs",
+    "test:contest": "node tests/contest-play.mjs",
     "test:webkit": "node tests/webkit.mjs",
     "package": "npm run build && python3 tools/package.py"
   },

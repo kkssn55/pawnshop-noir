@@ -21,7 +21,7 @@ const hints = {
   cut: ['시간이 다 가기 전에 증거로 거짓말 하나를 반박한다.', 'Disprove a claim with evidence before time runs out.'],
   refuse: ['거래를 거절한다. 마라의 위조품은 증명해야 포상금을 받는다.', 'Refuse the deal. Prove Mara’s forgery to earn a bounty.'],
   bluff: ['진품 부위를 손상 없이 확인하고 가짜라고 우긴다.', 'Authenticate the genuine part without damaging it, then bluff.'],
-  tip: ['루카에게 매입·감가 후 마라의 UV 흔적을 찾고 거짓말을 반박한다.', 'Buy or cut Luca’s price. Find a UV mark and disprove Mara’s story.'],
+  tip: ['루카의 물건을 산 뒤 마라의 UV 흔적을 찾아 반박한다. 신고 포상금 대신 제보를 택한다.', 'Buy from Luca. Find Mara’s UV evidence and disprove a claim. Forgo the bounty.'],
   confront: ['비토에게 증거를 제시한다. 증거 없이 고발하면 낙인이 찍힌다.', 'Challenge Vito. An accusation without proof will get you marked.'],
   blind: ['비토가 부른 값을 지불하고 비밀을 지킨다.', 'Pay Vito’s price and keep his secret.'],
   contract: ['계약서에 서명해 부족한 돈을 비토에게 빌린다.', 'Sign Vito’s contract to cover any shortfall.'],
@@ -83,7 +83,7 @@ export function chart(book, index, l, archived = false) {
   const number = l(`${index + 1}회차`, `Run ${index + 1}`)
   return `<section class="route-chart" data-run="${index + 1}" aria-label="${l('분기 기록','Branch history')}">
     <header class="route-caption">
-      <div><small>${archived ? l('분기 기록', 'Archive') : number} · CHAPTER ZERO</small>
+      <div><small>${archived ? l('분기 기록', 'Archive') : number} · ${l('전당포의 밤', 'PAWNSHOP NOIR')}</small>
         <h2 ${archived ? 'id="modal-title"' : ''}>${heading}</h2></div>
       ${archived ? `<div class="page-controls">
         ${pager(-1, index > 0, l('이전 회차', 'Previous run'))}
@@ -100,7 +100,9 @@ export function chart(book, index, l, archived = false) {
     <div class="route-tree">${rows.map((_, i) => row(i, book, path, l)).join('')}</div>
     <div class="route-note" role="status">${icon('tip')}<span>${book.temporary
       ? l('브라우저가 저장을 차단해 이 창에서만 기록이 유지됩니다.', 'Storage blocked. Runs are kept only in this tab.')
-      : l('각 선택을 누르면 다음 회차의 실마리가 보입니다.', 'Select a branch for a hint about another route.')}</span></div>
+      : book.unlocked === 4
+      ? l('네 결말을 모두 찾았습니다. 회차를 열어 갈림길을 비교하세요.', 'All four endings found. Compare your routes in the archive.')
+      : l('회색 자물쇠를 눌러 다른 밤을 여는 조건을 찾으세요.', 'Tap a grey lock to discover a different path.')}</span></div>
   </section>`
 }
 

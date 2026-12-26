@@ -22,7 +22,8 @@ const now = () => performance.now()
 class Game {
   constructor() {
     this.book = new RouteBook(preference('routes'))
-    this.hud = new HUD(initialLanguage(navigator.language), this.book)
+    const language = preference('lang')
+    this.hud = new HUD(['ko','en'].includes(language) ? language : initialLanguage(navigator.language), this.book)
     this.scaleUI = new BalanceView(this.hud)
     this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted),
@@ -39,7 +40,7 @@ class Game {
     this.restart(true)
     if (new URLSearchParams(location.search).get('demo') === 'scales') this.openSecret(true)
     this.display.sync()
-    this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
+    if (!this.reduced && this.session.phase === 'opening') this.display.guide(this.hud.pick('가로로 돌리면 감정대가 넓어집니다.', 'Play upright, or rotate for a wider counter.'))
     requestAnimationFrame(() => this.frame())
   }
 
@@ -198,8 +199,21 @@ class Game {
     this.lastClock = this.lastFrame = now()
   }
 
+  // The first GPU upload of a customer, ultraviolet backdrop or scale can
+  // block an entire frame on an older phone. Start that clock only once the
+  // first painted frame has been presented. Repeat lamp changes cannot pause it.
+  firstPaint() {
+    const token = this.paintToken = {}
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (this.paintToken !== token) return
+      this.paintToken = null
+      this.lastClock = now()
+    }))
+  }
+
   begin() {
     const { session, hud } = this
+    this.lampReady = false
     hud.close()
     hud.tip.hidden = true
     this.waitShown = false
@@ -221,6 +235,7 @@ class Game {
   finishArrival() {
     if (this.session.phase !== 'arrival') return
     this.session.arrive()
+    this.firstPaint()
     this.counter.enter = this.counter.lift = 1
     this.sound.play('wood')
     this.hud.game.dataset.phase = 'inspect'
@@ -236,6 +251,10 @@ class Game {
 
   setUV(uv) {
     this.bench.close(this.session)
+    if (uv && !this.lampReady && this.session.phase === 'inspect') {
+      this.lampReady = true
+      this.firstPaint()
+    }
     if (this.uv !== uv) this.sound.play(uv ? 'uv' : 'light')
     this.uv = uv
     this.hud.setLight(uv)
@@ -348,8 +367,9 @@ class Game {
   }
 
   startBalance() {
-    if (this.balance.status !== 'ready') return
+    if (this.balance.status !== 'ready' || this.hud.busy) return
     this.balance.start()
+    this.firstPaint()
     this.lastClock = now()
     this.scaleUI.build(this.balance)
     this.scaleUI.position(this.counter.dishPoint)
@@ -362,7 +382,7 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastClock) / 1000
     this.lastClock = clock
-    if (this.hud.active || document.hidden || this.bench?.applying || this.contextLost || this.hud.busy) return
+    if (this.hud.active || document.hidden || this.bench?.applying || this.contextLost || this.hud.busy || this.paintToken) return
     const { session: s, hud, balance: b, sound } = this
     if (s.phase === 'inspect') {
       const before = s.eventSeen
@@ -381,7 +401,11 @@ class Game {
       const { gaze, status, age, held, overload } = b
       b.advance(dt)
       if (status === 'playing' && b.status === 'playing') {
-        if (b.gaze !== gaze) sound.play(b.gaze === 'warning' ? 'warning' : b.gaze === 'away' ? 'light' : 'knock')
+        if (b.gaze !== gaze) {
+          // The knock that Mara promised is also spelled out in the gaze panel.
+          if (b.gaze === 'away') sound.play(b.tipSeconds ? 'knock' : 'light')
+          else sound.play(b.gaze === 'warning' ? 'warning' : 'wood')
+        }
         if (!overload && b.overload) sound.play('warning')
         if (!held && b.held) sound.play('balance')
         if (b.gaze === 'warning' || b.remaining < 12 || b.overload) this.beat(1)
@@ -570,6 +594,7 @@ class Game {
       case 'ko':
       case 'en':
         hud.lang = action
+        preference('lang', action)
         if (this.counter) this.counter.lastFrame = null
         this.draw()
         if (this.balance) {
@@ -745,7 +770,8 @@ class Game {
           inspection.face(mark.normal)
           inspection.magnification = s.uvTarget.micro ? 1.23 : 1
           hud.markButtons[i].classList.add('located')
-          hud.notify(l('UV · 원 안의 빛을 누르세요', 'UV · Tap the circled glint'), '', 'uv')
+          hud.tip.hidden = true
+          hud.guideLight(true)
           return
         }
         const next = s.current.clues.find(c => !s.found.has(c.id))
@@ -926,10 +952,19 @@ class Game {
 const manifest = $('app-manifest')
 if (manifest && /^https?:$/.test(location.protocol)) manifest.href = manifest.dataset.href
 
-if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
-  alpha: true, antialias: true, powerPreference: 'high-performance'
-})) {
-  new Game()
-} else {
-  $('unsupported').hidden = false
-}
+// Paint the local title first. Context creation can stall the main thread
+// while an older graphics driver starts. Leave a visible recovery path.
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  try {
+    if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
+      alpha: true, antialias: true, powerPreference: 'high-performance'
+    })) {
+      new Game()
+      return
+    }
+    $('unsupported').hidden = false
+  } catch (err) {
+    $('boot-error').hidden = false
+    console.error('Could not open the counter', err)
+  }
+}))

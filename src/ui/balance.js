@@ -38,8 +38,16 @@ export class BalanceView {
     this.exit = practice ? l('타이틀로', 'Back to title') : l('자정 결산', 'Settle at midnight')
     const brief = status === 'brief'
     if (brief || status === 'ready') {
+      const stake = {
+        ledger: l('세 판을 이기면 사본이 열린다. 발각되면 가게를 잃는다.', 'Win three to read the copy. Get caught and lose the shop.'),
+        clean: l('빚은 갚았다. 들키면 가게를 잃는다.', 'Debt paid. If caught, I lose the shop.'),
+        hook: l('계약은 남는다. 들키면 열쇠도 빼앗긴다.', 'Still in his debt. If caught, I lose the keys too.'),
+        marked: l('이미 낙인이 찍혔다. 마지막 한 판을 걸까?', 'Already marked. Risk one last deal?'),
+        practice: l('연습 중 · 본편 기록은 그대로 유지됩니다.', 'Practice · Your story progress is safe.')
+      }
       this.root.innerHTML = `<div class="trial-title"><small>${state.tipSeconds ? l(`마라의 제보 · 빈틈 +${state.tipSeconds}초`, `Mara’s tip · +${state.tipSeconds}s`) : l('비밀 거래', 'Secret deal') + ' ◇ 01'}</small>
-          <h2>${l('사기꾼의 저울', 'Scales of the Swindler')}</h2></div>
+          <h2>${l('사기꾼의 저울', 'Scales of the Swindler')}</h2>
+          <p class="stake">${stake[this.hud.stakes] || stake.practice}</p></div>
         <div class="brief">
           <div class="speaker"><h2>${brief ? l('전당포 주인', 'The pawnbroker') : l('나', 'Me')}</h2>
             <i></i><span>${l('자정 직전', 'A minute to midnight')}</span></div>
@@ -225,7 +233,7 @@ export class BalanceView {
         $('look-icon').innerHTML=icon(away?'away':'eye')
         $('look').textContent=watch?l('감시 중','Watching'):away?l('한눈파는 중','Looking away'):l('돌아본다!','Turning back!')
         $('caution').textContent=watch?l('손대면 들킵니다.','Hands off the goods.'):
-          away?l('오른쪽 접시에 놓으세요.','Drag to the right pan.'):l('지금 손을 떼세요!','Let go now!')
+          away?l(state.tipSeconds?'마라의 신호 · 지금 놓으세요.':'오른쪽 접시에 놓으세요.',state.tipSeconds?'Mara’s signal · Place now.':'Place on the right pan.'):l('지금 손을 떼세요!','Let go now!')
       }
       const order=[carry,total,state.cover,state.bars,state.cloth,state.rewinds].join('-')
       if(previous.order!==order){

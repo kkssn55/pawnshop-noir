@@ -147,7 +147,12 @@ export class Venue {
     if (!cached) {
       const ratio = Math.min(counter.fullRatio, Math.sqrt((counter.economy ? 650000 : 1400000)/(counter.renderer.domElement.clientWidth*counter.renderer.domElement.clientHeight)))
       if (counter.renderer.getPixelRatio() !== ratio) counter.setResolution(ratio)
-      set.counter(counter.w/10, uv, this.index)
+      // On CPU renderers the backdrop is baked once per lamp. The same
+      // lower-detail scans used for pans keep that upload off the critical
+      // path of the first UV clue. The lot and its hit tests stay full size.
+      const restore = counter.software && motionDetail(set.scene)
+      try { set.counter(counter.w/10, uv, this.index) }
+      finally { if (restore) restore() }
       this.weather = set.weather()
       this.camera.copy(set.camera)
       cached = document.createElement('canvas')

@@ -140,7 +140,7 @@ export const cases = [
         reply: line('이렇게 후할 줄이야. 금고 주인에게는 자네가 직접 설명해.', 'So generous. You can explain it to the vault owner yourself.') },
       { id: 'cut', cost: 60, income: 95, rep: -1, title: line('고철값으로 매입', 'Buy it for scrap'),
         reply: line('배표 한 장은 사겠네. 장물을 떠안은 건 이제 당신이야.', 'Just enough for a ticket. You’re the fence now.') },
-      { id: 'refuse', cost: 0, income: 100, rep: 1, title: line('위조품 거절', 'Reject the forgery'),
+      { id: 'refuse', cost: 0, income: 100, rep: 1, title: line('위조품 신고', 'Report the forgery'),
         reply: line('영리하네. 간부 비토가 이쪽으로 오고 있어. 그 손에 든 걸 잘 살펴봐.', 'Smart. Vito’s on his way here. Take a good look at what he’s carrying.') }
     ]
   },
@@ -241,8 +241,8 @@ export const endings = {
   },
   ledger: {
     number: 'IV', title: line('진실의 장부', 'The True Ledger'),
-    text: line('새벽이 올 때까지 장부를 썼다. 루카, 마라, 비토. 세 이름 옆에 진실을 한 줄씩 적었다. 빚을 갚고도 내 손엔 저울이 남았다.',
-      'I write until dawn. Luca, Mara, Vito. A line of truth beside each name. The debt is gone and the scales are still mine.')
+    text: line('22시 10분. 루카가 망을 보고 비토가 17번 금고를 열었다. 장물을 나른 건 마라였다. 세 이름 아래 한 줄이 비었다. 저울을 속인 내 이름을 적었다.',
+      '10:10. Luca kept watch. Vito opened Vault 17. Mara carried the loot. One line below them was blank. I signed it. I was the one who rigged the scales.')
   },
   marked: {
     number: 'III', title: line('붉은 낙인', 'Marked'),

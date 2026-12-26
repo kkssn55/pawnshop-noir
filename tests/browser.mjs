@@ -111,7 +111,7 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     const overlay = `#cinema[data-film="${id}"]`
     const video = one(overlay + ' video')
     await video.waitFor({ state: 'visible' })
-    const slug = { teaser: 'teaser-scales', clean: 'ending-clean-exit', ledger: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked' }[id]
+    const slug = { teaser: 'teaser-scales', clean: 'ending-clean-exit', ledger: 'ending-ledger', hook: 'ending-on-the-hook', marked: 'ending-marked' }[id]
     assert.equal(await video.getAttribute('src'), './assets/video/' + slug + '.mp4')
     const watch = paced || !!process.env.WATCH
     if (!watch) await click('skip-film')

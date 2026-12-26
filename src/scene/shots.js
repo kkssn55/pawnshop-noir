@@ -61,7 +61,7 @@ function lower(root, x, y, z, scale, yaw=0) {
 // A missing background ornament can go unnoticed. A blank close-up cannot.
 // For damage to a featured scan, play the intact original for that reel.
 // Both debt-free endings use the dawn set. The true ledger gets its own
-// stamped receipt, closing camera move and subtitles on the shared film clock.
+// stamped receipt, ultraviolet inscription, camera move and sound master.
 function debtFree(id) { return id === 'clean' || id === 'ledger' }
 
 const requiredFor = {
@@ -110,6 +110,7 @@ export class Reels {
     this.tokens = []
     set.reset()
     set.nodes.slip.value = set.receipts[this.trueLedger ? 2 : Number(id === 'clean')]
+    set.nodes.frontSlip.value = set.receipts[Number(debtFree(id))]
     for (const [name, model] of Object.entries(cast)) {
       if (name === 'jewel') continue
       const copy = this[name] = double(model)
@@ -198,7 +199,7 @@ export class Reels {
     const t = Math.min(15,Math.max(0,time))
     const freeze = {
       teaser: t < 4.8 ? 3.2 : t < 9.4 ? 8.47 : 13.26,
-      clean: t < 4.8 ? 1.24 : t < 9.66 ? 6.9 : 13.03,
+      clean: t < 4.8 ? 1.24 : t < 9.66 ? this.trueLedger ? 8.25 : 6.9 : 13.03,
       hook: t < 4.74 ? 2.4 : t < 8.05 ? 6.7 : 11.8,
       marked: t < 5.14 ? 2.01 : 10.12
     }
@@ -343,8 +344,8 @@ export class Reels {
     lower(n.post,2.656,-1.02,-7.276,1.354,.733)
     n.box.visible=false
     // End on the book and the recovered key for the fourth ending.
-    const retreat=this.trueLedger ? .52*ramp(t,1,9.5)*(1-ramp(t,9.5,15)) : ramp(t,-.156,10.194)
-    const final=this.trueLedger ? 0 : ramp(t,8.14,15.71)
+    const retreat=ramp(t,-.156,10.194)
+    const final=ramp(t,8.14,15.71)
     const sun=ramp(t,10.426,14.946)
     s.key.position.set(-1.324,.641,.41)
     s.key.intensity=1.47
@@ -356,10 +357,34 @@ export class Reels {
     s.scene.background.setRGB(.068+sun*.75,.178+sun*.538,.21+sun*.298)
     s.dawn.position.set(.866,.949,-4.761)
     s.dawn.intensity=8.86*sun
+    if (this.trueLedger) {
+      // Three deliberate cuts. Follow the gloved hand, read the retained
+      // carbon copy from above, then let the recovered key catch the dawn.
+      const lamp = ramp(t,5.08,5.52)*(1-ramp(t,8.61,9.46))
+      n.scan.value = -.38+2.11*ramp(t,4.98,9.36)
+      s.pool.color.lerp(new T.Color(0x8245ff),lamp)
+      s.pool.intensity+=1.4*lamp
+      s.key.intensity*=1-.77*lamp
+      const move = t<4.8 ? ramp(t,0,4.8) : t<9.66 ? ramp(t,4.8,9.66) : ramp(t,9.66,14.95)
+      let range
+      if (t<4.8) {
+        range=s.aim(line([-.28,1.046,1.856],[-.834,.63,2.11],move),
+          line([-.36,.255,.65],[-.27,.19,.52],move),30.7,aspect)
+      } else if (t<9.66) {
+        range=s.aim(line([-.78,1.53,.89],[-.37,1.16,.762],move),
+          line([-.47,.19,.58],[-.31,.175,.55],move),34,aspect,-.051)
+      } else {
+        range=s.aim(line([.435,.423,2.59],[-.682,.536,2.059],move),
+          line([-.277,.322,.17],[-.39,.207,.71],move),31.3,aspect)
+      }
+      return {focus:range,iris:.022,dust:.29,warmth:.005+sun*.238,dawn:sun*.267,lift:1.167,
+        neon:null,sun:new T.Vector3(1.553,1.216,-4.23),
+        ember:[n.ashtray_cigar.localToWorld(new T.Vector3(.114,.244,-.076)),1.02]}
+    }
     const eye=line([-.624,.671,2.216],[.21,.734,3.637],retreat)
     const target=line([-.433,.134,.688],[-.241,.396,-1.207],retreat)
     const range=s.aim(line(eye,[-.122,.806,3.272],final),line(target,[.023,.38,-1.221],final),33.42+2.1*retreat,aspect)
-    const focus=range-.179-1.253*retreat+(this.trueLedger ? 0 : 1.559*ramp(t,7.48,11.673))
+    const focus=range-.179-1.253*retreat+1.559*ramp(t,7.48,11.673)
     return {focus,iris:.019-.016*retreat,dust:.34,warmth:.012+sun*.231,dawn:sun*.236,lift:1.124,
       neon:null, sun:new T.Vector3(1.553,1.216,-4.23),
       ember:[n.ashtray_cigar.localToWorld(new T.Vector3(.114,.244,-.076)),1.02]}

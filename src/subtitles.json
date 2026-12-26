@@ -5,9 +5,9 @@
     { "in": 12.0, "out": 14.8, "ko": "이번엔 내가 값을 부를 차례다.", "en": "This time I name the price." }
   ],
   "ledger": [
-    { "in": 0.5, "out": 4.4, "ko": "빚은 다 갚았다. 장부엔 거짓이 한 줄도 없다.", "en": "The debt is paid. Not one lie in the ledger." },
-    { "in": 5.2, "out": 9.2, "ko": "세 사람의 진짜 사연이 적혔다.", "en": "Three true stories, written down." },
-    { "in": 12.0, "out": 14.8, "ko": "이 골목에서 가장 정직한 저울이다.", "en": "The most honest scale in the district." }
+    { "in": 0.5, "out": 4.4, "ko": "주인은 빚을 갚았다는 영수증만 챙겼다.", "en": "The boss took the receipt for my debt." },
+    { "in": 5.2, "out": 9.2, "ko": "내 사본엔 22시 10분, 그리고 세 이름이 떠올랐다.", "en": "On my copy, three names appeared beside 22:10." },
+    { "in": 12.0, "out": 14.8, "ko": "그 아래, 한 줄이 더 있었다.", "en": "Below them was one more line." }
   ],
   "hook": [
     { "in": 1.5, "out": 3.6, "ko": "여기 왜 불려왔는지 알겠지?", "en": "You know why you're here, don't you?" },

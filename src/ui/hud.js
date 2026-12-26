@@ -72,6 +72,7 @@ export class HUD {
   header(session, muted) {
     const l = this.pick
     document.documentElement.lang = this.lang
+    document.title = l('사기꾼의 저울 · 전당포의 밤', 'Scales of the Swindler · Pawnshop Noir')
     const brand = this.game.querySelector('.brand h1')
     if (brand) brand.innerHTML = l('사기꾼의 저울 <span>전당포의 밤</span>', 'Scales of the Swindler <span>Pawnshop Noir</span>')
     $('scene').setAttribute('aria-label', l('3D 전당포 카운터', '3D pawnshop counter'))
@@ -82,10 +83,12 @@ export class HUD {
     $('funds').innerHTML = `${icon('coins')}<div><small>${l('보유 자금', 'Cash')}</small><strong>${money(session.cash)}</strong></div>`
     $('rep').innerHTML = `<div><small>${l('평판', 'Reputation')}</small>${stars(session.rep)}</div>`
     const index = session.index
+    const short = DEBT - session.cash
+    const due = short > 0 ? l(money(short)+' 부족',money(short)+' short') : l('상환 가능','Debt covered')
     const progress = cases.map((_, i) => `<i class="${i <= index ? 'reached' : ''}"></i>`).join('<b></b>')
     $('stage').innerHTML = session.phase === 'secret'
       ? `<span>${l('비밀 거래', 'Secret Deal')}</span>${rule}`
-      : `<span>Stage ${count(index + 1)} <em>/ 03</em></span><div class="track">${progress}</div>`
+      : `<span class="stage-debt">${count(index + 1)} / 03 <em>· ${due}</em></span><div class="track">${progress}</div>`
   }
 
   draw(session, muted, uv) {
@@ -99,6 +102,7 @@ export class HUD {
     this.end.hidden = !isEnd
     this.balance.hidden = !isSecret
     this.practice = session.practice
+    this.stakes = isSecret && !session.practice ? session.scaleStakes : 'practice'
     this.markers.hidden = session.phase !== 'inspect'
     const intro = session.phase === 'intro'
     this.dialogue.hidden = isEnd || isSecret || opening
@@ -159,10 +163,10 @@ export class HUD {
         ? l('세 손님이 떠났다. 서랍 밑에서 저울을 꺼냈다.<br>주인이 한눈판 사이 <b>가짜</b>를 올려라.',
           'All three are gone. The scales wait in the drawer.<br>Slip in the <b>fakes</b> while the boss looks away.')
         : session.index ? tResume(session, l)
-          : l('자정까지 갚을 빚, <b>$300</b>이 모자란다.<br>항구에 총성이 울린 건 <b>22:10</b>.<br>' +
+          : l('자정까지 <b>$1,500</b>. <b>$300</b>이 모자란다.<br>항구에 총성이 울린 건 <b>22:10</b>.<br>' +
             (session.current.model === 'watch' ? '그때 멈춘 시계를 든 손님이 들어왔다.' : '세 손님이 같은 총성에 대해 거짓말한다.') +
             '<br>거짓말에 값을 매기고, 마지막엔 저울을 속여라.',
-          'I’m <b>$300</b> short. The debt is due at midnight.<br>One shot at the docks. <b>22:10.</b><br>' +
+          'I owe <b>$1,500</b> by midnight. I’m <b>$300</b> short.<br>One shot at the docks. <b>22:10.</b><br>' +
             (session.current.model === 'watch' ? 'A stranger brings a watch stopped at that minute.' : 'Three visitors. Three lies about the same shot.') +
             '<br>Price their lies. Then cheat the scales.')}</p>
       ${session.index ? `<div class="resume">
@@ -186,7 +190,7 @@ export class HUD {
       actions = s.question === null ? `<div class="approach">${c.questions.map(([q], i) =>
         `<button class="secondary" data-action="approach" data-index="${i}">${icon('bubble')}${t(q)}${icon('chevron')}</button>`).join('')}</div>`
         : `<div class="present">${primary('present', l('감정 시작', 'Begin inspection') + ' · ' + s.limit + 's', 'time')}
-          <small>${l('수첩에서 UV 추적을 누른 뒤 빛나는 흔적을 조사하세요. 증거와 모순되는 말을 찾아 값을 깎으세요.',
+          <small>${l('UV 추적으로 빛나는 흔적을 찾으세요. 그 증거로 거짓말을 반박하면 값이 내려갑니다.',
             'Tap UV guide, inspect the glint, then match the evidence to a lie to cut the price.')}</small></div>`
     }
     const opening = s.phase === 'intro' && s.question !== null ? `<p class="first-offer">${t(c.opening)}</p>` : ''
@@ -242,7 +246,7 @@ export class HUD {
         <div class="meter"><i id="patience-fill"></i></div>
       </div>
       <div class="evidence-header">
-        <button class="text-btn" data-action="hint" data-guide="${!!s.uvTarget && !s.uvLead}" ${s.complete ? 'hidden' : ''}>${icon('tip')}${s.uvTarget && !s.uvLead ? l('UV 추적', 'UV guide') : l('힌트', 'Hint')}</button>
+        <button class="text-btn" data-action="hint" data-guide="${!!s.uvTarget && !s.uvLead}" ${s.complete ? 'hidden' : ''}>${icon('tip')}<span>${s.uvTarget && !s.uvLead ? l('UV 추적', 'UV guide') : l('힌트', 'Hint')}</span></button>
         ${s.witness ? `<button class="text-btn" data-action="witness" aria-label="${l('사건 기록', 'Incident note')}">${icon('eye')}</button>` : ''}
         ${this.inquiry.reports(s)}
         <span class="premium" ${s.fees ? '' : 'hidden'}>+${money(s.fees)}</span>
@@ -304,7 +308,15 @@ export class HUD {
       </div>`
   }
 
+  guideLight(seeking) {
+    const guide = this.ledger.querySelector('[data-guide=true] span')
+    if (!guide) return
+    guide.textContent = seeking ? this.pick('빛을 누르세요', 'Tap the glint') : this.pick('UV 추적', 'UV guide')
+    guide.parentNode.setAttribute('aria-pressed',String(seeking))
+  }
+
   setLight(uv, tool = null) {
+    if (!uv || tool) this.guideLight(false)
     this.game.classList.toggle('ultraviolet', uv)
     for (const btn of this.toolbar.querySelectorAll('.lights button')) {
       btn.setAttribute('aria-pressed', String(btn.dataset.action === (tool || (uv ? 'uv' : 'lamp'))))
@@ -468,18 +480,26 @@ export class HUD {
     const c = s.current
     const options = s.choices.map(opt => {
       const q = s.quote(opt)
-      const price = q.cost ? money(q.cost) : l('지불 없음', 'No payment')
+      const price = opt.id === 'tip' ? l(`저울 +${TIP_SECONDS}초`, `+${TIP_SECONDS}s`)
+        : q.cost ? money(q.cost) : q.income ? '+' + money(q.income) : l('지불 없음', 'No payment')
       if (opt.id === 'bluff') return `<button class="offer-btn gambit" data-action="bluff">
         <span>${t(opt.title)}<small>${l('적발 시 평판 −2 · 적대도 +1', 'Risk −2 stars · +1 hostility')}</small></span>
         <b>${s.bluffChance}% ${l('성공', 'odds')}</b>${icon('chevron')}</button>`
       const payout = s.index === 2 ? l('빚 정산 후', 'After debt') : l('거래 후', 'New cash')
+      const balance = payout + ' ' + money(q.cash - (s.index === 2 ? DEBT : 0))
       const detail = opt.id === 'contract' ? l('부족한 돈을 대고 날 고용한다', 'He covers the shortfall. I work for him.')
-        : payout + ' ' + money(q.cash - (s.index === 2 ? DEBT : 0))
+        : opt.id === 'tip' ? l('포상금 $100 포기 · ' + balance, 'Give up $100 · ' + balance)
+        : s.index === 2 && opt.id === 'confront' && !s.proof ? l('증거 없음 · 무고의 위험', 'No proof · Risk of a false accusation')
+        : balance
       return `<button class="offer-btn" data-action="settle" data-choice="${opt.id}">
         <span>${t(opt.title)}<small>${detail}</small></span>
         <b>${opt.id === 'contract' ? l('서명', 'Sign') : price}</b>${icon('chevron')}</button>`
     }).join('')
-    const advice = s.rushed ? t(deadlines[s.index].text) : !s.proof
+    const advice = s.rushed ? t(deadlines[s.index].text)
+      : s.index === 1 && s.choices.some(x=>x.id === 'tip') ?
+        l(`신고하면 $100. 마라를 보내 주면 비토의 정보와 저울에서 ${TIP_SECONDS}초씩 더 얻는다.`,
+          `Report Mara for $100 or let her go for a lead on Vito and ${TIP_SECONDS}s more on every opening.`)
+      : !s.proof
       ? [l('거짓말과 물증을 짝지어야 값을 깎을 수 있다.', 'Match a lie with evidence to negotiate a cut.'),
         l('반박에 성공해야 신고 포상금과 평판을 얻는다.', 'Expose a lie before reporting her to earn the bounty and a star.'),
         l('반박에 성공하지 못한 채 비토를 고발하면 낙인이 찍힌다.', 'Accuse Vito without exposing a lie and you’ll be marked.')][s.index] : t(c.advice)
@@ -511,7 +531,7 @@ export class HUD {
   menu(secret) {
     const l = this.pick
     const sections = secret ? [
-      ['eye', l('주인의 눈을 피하세요. 초록색이면 안전합니다. 경고음이 들리면 물건을 놓으세요.', 'Move on green. Release everything before the boss looks back after the warning.')],
+      ['eye', l('한눈파는 중에만 올리세요. 돌아본다는 표시나 경고음이 나오면 손을 떼세요.', 'Move on green. Release everything before the boss looks back after the warning.')],
       ['balance', l('가짜를 누르고 오른쪽 접시를 누르거나 끌어 놓으세요. 60초에 세 거래를 성사시키세요.', 'Select an item and tap the right pan, or drag. Balance three deals in 60 seconds.')],
       ['stamp', l('수평을 유지하거나 거래를 확정하세요. 붉은 천으로 물건을 덮으면 35G를 더 받아요.', 'Hold level or seal the deal. Lay velvet over a pile for 35G extra.')],
       ['coins', l('거래 사이에 무료 특전 하나와 상점이 열립니다. G는 이 판에서만 쓸 수 있어요.', 'Choose one free perk, then shop between lots. Spend G during this run only.')],

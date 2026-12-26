@@ -1,10 +1,18 @@
 // All game geometry lives in the same coordinate space, even on phones
 // where the browser won't rotate its viewport or enter native fullscreen.
+const transient = new Map()
 export function preference(key, value) {
+  // Keep settings and the latest checkpoint in this tab when Safari is
+  // private or a write hits quota. Return null on failure so the UI warns.
+  if (value === undefined && transient.has(key)) return transient.get(key)
   try {
-    if (value !== undefined) localStorage.setItem('pawnshop.' + key, value)
+    if (value !== undefined) {
+      localStorage.setItem('pawnshop.' + key, value)
+      transient.delete(key)
+    }
     return localStorage.getItem('pawnshop.' + key)
   } catch {
+    if (value !== undefined) transient.set(key, value)
     return null
   }
 }

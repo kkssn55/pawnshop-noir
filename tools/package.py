@@ -13,9 +13,9 @@ DRESSING = json.loads((ROOT / "src/dressing.json").read_text(encoding="utf-8"))
 SLOTS.update({slot: [] for slot in DRESSING})
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in dict.fromkeys(MOVIES.values()) for ext in (".mp4", "-poster.jpg")]
-LEDGER_POSTER = "assets/video/ending-ledger-poster.jpg"
+LEDGER = [f"assets/video/{MOVIES['ledger']}{ext}" for ext in (".mp4", "-poster.jpg")]
 ADDITIONS = [
-    *MEDIA, LEDGER_POSTER, "assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+    *MEDIA, "assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
     "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"
 ]
 FILES = [
@@ -42,14 +42,14 @@ def package_update():
     destination = DIST / "Pawnshop-Noir-v3.4-update.zip"
     with ZipFile(destination, "w") as archive:
         models = [f"assets/models/{slot}.glb" for slot in DRESSING]
-        for name in ("assets/game.min.js", "index.html", "style.css", *ADDITIONS, *models):
+        for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models):
             write(archive, name, (ROOT / name).read_bytes())
     print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0 or v3.1)")
 
     # Reuse the original models and movies on both 3.2 distributions.
     compact = DIST / "Pawnshop-Noir-v3.4-from-v3.2.zip"
     with ZipFile(compact, "w") as archive:
-        for name in ("index.html", "style.css", "manifest.webmanifest", "assets/game.min.js", LEDGER_POSTER):
+        for name in ("index.html", "style.css", "manifest.webmanifest", "assets/game.min.js", "assets/model-worker.js", *LEDGER):
             write(archive, name, (ROOT / name).read_bytes())
     print(f"{compact} ({compact.stat().st_size:,} bytes, requires v3.2)")
 
