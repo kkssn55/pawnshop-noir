@@ -1,6 +1,6 @@
-// Reproduce the phone report at the last call → contract boundary. The
-// portrait counter still contains Vito and the chalice, and the projector
-// is ready before its MP4. Never show the old pixels over a 16:9 poster.
+// Delay the actual video at the last call → contract boundary. Even a
+// portrait counter full of props must never leak into the 16:9 poster.
+import { watchMedia } from './media-watch.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
@@ -26,23 +26,7 @@ const one=selector=>page.locator(selector).first()
 const tap=selector=>phone ? one(selector).tap() : one(selector).click()
 const act=name=>tap('[data-action="'+name+'"]:visible')
 const stats={}
-await page.addInitScript(()=>{
-  window.presented={ frames:0, early:0, stretched:0 }
-  const commit=WebGL2RenderingContext.prototype.fenceSync
-  WebGL2RenderingContext.prototype.fenceSync=function(...args) {
-    if(this.canvas.closest('#cinema'))window.presented.frames++
-    return commit.apply(this,args)
-  }
-  const sample=()=>{
-    const el=document.querySelector('#cinema #scene')
-    if(el?.offsetWidth && getComputedStyle(el).visibility !== 'hidden' && +getComputedStyle(el).opacity>0){
-      if(!window.presented.frames) window.presented.early++
-      if(el.width*9 !== el.height*16) window.presented.stretched++
-    }
-    requestAnimationFrame(sample)
-  }
-  requestAnimationFrame(sample)
-})
+await page.addInitScript(watchMedia)
 try {
   await page.goto(base+'?lots=watch,jewel_box,chalice')
   await act('start')
@@ -61,7 +45,7 @@ try {
     await tap('[data-choice="'+choice+'"]')
     await act('farewell')
     if (i === 2) {
-      await page.waitForSelector('#scene[data-salon~="hd_balance_scale"]')
+      assert.equal(await one('#scene').getAttribute('data-salon'),null)
       await shot('counter')
     }
     await act('next')
@@ -72,17 +56,17 @@ try {
   }
   await act('answer-phone')
   await Promise.all([page.waitForRequest('**/ending-on-the-hook.mp4'),act('silence')])
-  await page.waitForSelector('#cinema[data-state=loading] [data-action=film-mode]')
+  await page.waitForSelector('#cinema[data-state=loading] [data-action=skip-film]')
   await page.waitForTimeout(420)
   await shot('waiting')
   stats.waiting=await page.evaluate(()=>{
     const c=document.querySelector('#cinema #scene')
-    return {...window.presented, buffer:c && [c.width,c.height],
+    return {...window.films, buffer:c && [c.width,c.height],
       visible:!!(c?.offsetWidth && getComputedStyle(c).visibility!=='hidden' && +getComputedStyle(c).opacity>0)}
   })
   console.log('waiting',stats.waiting)
   assert.equal(stats.waiting.visible,false,'The previous 3D counter is visible before a movie frame')
-  assert.equal(stats.waiting.frames,0)
+  assert.equal(stats.waiting.draws,0)
   const cover=page.locator('#cinema .film-cover')
   assert.ok(await cover.isVisible())
   const box=await cover.boundingBox()
@@ -121,16 +105,16 @@ try {
     await act('skip-film')
   }else{
     resume.resolve()
-    await page.waitForSelector('#cinema[data-mode="3d"][data-state=playing] #scene')
-    await page.waitForFunction(()=>window.presented.frames>=1)
+    await page.waitForSelector('#cinema[data-state=playing] video')
     assert.ok(await cover.isHidden())
     await act('hold-frame')
-    await shot('live')
-    await act('film-mode')
-    assert.ok(await one('#cinema #scene').isHidden())
     await shot('film')
-    await act('film-mode')
-    await page.waitForSelector('#cinema[data-mode="3d"] #scene')
+    assert.equal(await page.locator('#cinema canvas').count(),0)
+    const box=await one('#cinema video').boundingBox()
+    assert.ok(Math.abs(box.width-box.height*16/9)<1)
+    assert.ok(await one('#cinema video').evaluate(el=>el.paused && el.videoWidth===1280))
+    await act('hold-frame')
+    await page.waitForFunction(()=>!document.querySelector('#cinema video').paused)
     await shot('resumed')
     await act('skip-film')
   }
@@ -142,9 +126,11 @@ try {
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
   await shot('ending')
   assert.equal(await page.locator('#ending').getAttribute('data-ending'),'hook')
-  stats.final=await page.evaluate(()=>window.presented)
-  assert.equal(stats.final.early,0)
-  assert.equal(stats.final.stretched,0)
+  stats.final=await page.evaluate(()=>window.films)
+  assert.equal(stats.final.draws,0)
+  assert.equal(stats.final.overlays,0)
+  assert.deepEqual(stats.final.posters,[])
+  if (!process.env.SKIP_PENDING) assert.ok(stats.final.plays.includes('hook'))
   assert.deepEqual(errors,[])
   console.log('PASS',engine,stats)
 } finally {

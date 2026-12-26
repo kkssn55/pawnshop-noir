@@ -538,7 +538,7 @@ html, body, #game, #board { overflow: clip }
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/lobby.webp?v=4.0.0") 75% center / cover no-repeat;
+  background: #070f10 url("./assets/lobby.webp?v=4.1.0") 75% center / cover no-repeat;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
@@ -600,7 +600,7 @@ body:has(#launch) { --ui: system-ui, sans-serif; --serif: system-ui, sans-serif 
 html[lang="en"] .title-block .primary { font-size: .95em; text-transform: uppercase; letter-spacing: .103em }
 @keyframes titleEnter { from { opacity: 0; translate: 0 8px } to { opacity: 1; translate: 0 } }
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.0.0") center 32% / cover no-repeat }
+  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.1.0") center 32% / cover no-repeat }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
@@ -1147,6 +1147,8 @@ dialog.pairing { width: min(92%, 39em) }
 #game[data-phase="cinema"] #surface { background: black }
 #game[data-phase="cinema"] :is(#board,#effects) { opacity: 0; transition: none }
 #cinema {
+  --film-floor: max(var(--top), env(safe-area-inset-bottom));
+  --above-controls: calc(var(--film-floor) + max(3.4em, 44px) + 10px);
   position: absolute; inset: 0; z-index: 45; display: grid; place-items: center;
   overflow: hidden; background: #000; animation: lights-out .28s ease-out;
 }
@@ -1168,23 +1170,23 @@ dialog.pairing { width: min(92%, 39em) }
 }
 #cinema button:hover, #cinema button:focus-visible { background: #332315; border-color: var(--gold) }
 #cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-top)) }
-#cinema [data-action="skip-film"], #cinema span { bottom: max(var(--top), env(safe-area-inset-bottom)) }
+#cinema [data-action="skip-film"], #cinema span { bottom: var(--film-floor) }
 #cinema span {
   position: absolute; left: var(--margin); max-width: 49%; color: var(--cream); text-shadow: 0 1px 5px black;
   font: 600 max(12px, 1em)/1.65 var(--serif); padding-block: .72em;
 }
 .turned #cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-right)) }
-.turned #cinema [data-action="skip-film"], .turned #cinema span { bottom: max(var(--top), env(safe-area-inset-left)) }
+.turned #cinema { --film-floor: max(var(--top), env(safe-area-inset-left)) }
 #cinema .film-sub {
-  position: absolute; left: 50%; bottom: calc(max(var(--top), env(safe-area-inset-bottom)) + max(3.4em, 44px) + .6em);
+  position: absolute; left: 50%; width: max-content;
+  bottom: max(calc(50cqh - 23cqw), 11cqh, var(--above-controls));
   transform: translateX(-50%); z-index: 1;
   max-width: min(78cqw, 620px); padding: .5em .92em;
   background: #0c1416f2; border: 1px solid #b7935d80; border-radius: 3px; box-shadow: 0 3px 14px #000000a8;
-  color: #fff0db; font: 600 clamp(12px, 1.5vw, 15px)/1.5 var(--serif); letter-spacing: .01em;
+  color: #fff0db; font: 600 clamp(14px,1.5cqw,19px)/1.5 var(--serif); letter-spacing: .01em;
   text-align: center; white-space: pre-line; text-wrap: balance; pointer-events: none;
 }
 #cinema .film-sub:empty { display: none }
-.turned #cinema .film-sub { bottom: calc(max(var(--top), env(safe-area-inset-left)) + max(3.4em, 44px) + .6em) }
 
 /* A claim, the actual lot, and its record share a single view. Keep the
    controls underneath inert and sized for an exact return to inspection. */
@@ -1365,8 +1367,6 @@ dialog.pairing { width: min(92%, 39em) }
    needed until the first live exposure of the visitor arrives. */
 #venue { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #board:has(#venue:not([hidden])) #district { display: none }
-#board:has(#venue:not([hidden]),#play #scene[data-lobby]) #opening { background: none }
-[data-phase="opening"] #play #scene[data-lobby] { visibility: visible; pointer-events: none }
 #board #opening::before {
   background: linear-gradient(90deg,#03080be6,#04090cba 36%,#06090c51 54%,transparent 72%),
     linear-gradient(180deg,#02060a69,transparent 21%,transparent 75%,#020607db);
@@ -1378,30 +1378,22 @@ dialog.pairing { width: min(92%, 39em) }
   }
 }
 
-#cinema #scene {
-  inset: auto; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
-  pointer-events: none;
-}
-/* Never scale the counter's transparent drawing buffer on top of a
-   poster. Keep layout dimensions available to the projector while hidden. */
-#cinema #scene { visibility: hidden; opacity: 0; background: #000 }
-#cinema[data-mode="3d"][data-projected] #scene { visibility: visible; opacity: 1 }
-#cinema :is([data-action="film-mode"],[data-action="captions"]) {
-  left: var(--margin); top: max(var(--top), env(safe-area-inset-top)); right: auto;
-}
 #cinema [data-action="captions"] {
-  left: calc(var(--margin) + max(8.1em, 92px)); width: 44px; padding: .5em; font-weight: bold;
+  left: var(--margin); top: max(var(--top), env(safe-area-inset-top)); right: auto;
+  width: 44px; padding: .5em; font-weight: bold;
 }
+.turned #cinema [data-action="captions"] { top: max(var(--top), env(safe-area-inset-right)) }
 #cinema [data-action="captions"][aria-pressed="true"] { color: #201408; background: #f5d7a4 }
-#cinema .film-sub { width: max-content; bottom: max(calc(50cqh - 23cqw), 11cqh, 66px); font-size: clamp(14px,1.5cqw,19px) }
 @container game (max-aspect-ratio: 11/10) {
   #cinema .film-sub {
-    top: calc(50cqh + 28.125cqw + 1.6em); bottom: auto; max-width: 91cqw; line-height: 1.56;
+    /* Below the picture on tall phones. Move up as the matte shrinks. */
+    bottom: max(calc(50cqh - 28.125cqw - 5.5em), var(--above-controls));
+    max-width: 91cqw; line-height: 1.56;
     font-size: clamp(14px,3.9cqw,18px);
   }
 }
 @container game (max-height: 480px) and (min-aspect-ratio: 11/10) {
-  #cinema .film-sub { width: max-content; max-width: 61cqw; font-size: clamp(12px,2cqw,15px); bottom: 8cqh }
+  #cinema .film-sub { max-width: 83cqw; font-size: clamp(12px,2cqw,15px); bottom: var(--above-controls) }
 }
 
 /* The night collection, a second look at the same Tripo scans. */
@@ -1518,74 +1510,25 @@ dialog.pairing { width: min(92%, 39em) }
   .vault-tools { gap: .31em }
 }
 
-#cinema[data-mode="3d"][data-projected] #scene { pointer-events: auto; touch-action: none; cursor: grab }
-#cinema[data-mode="3d"] #scene:active { cursor: grabbing }
-#cinema:not([data-mode="3d"][data-state="playing"][data-projected]) .film-drag { display: none }
-.film-drag {
-  position: absolute; bottom: max(var(--top),env(safe-area-inset-bottom)); left: var(--margin);
-  min-height: 44px; display: flex; align-items: center; gap: .61em; pointer-events: none;
-  font-size: max(.95em,12px); color: var(--cream); text-shadow: 0 1px 4px #000,0 0 12px #000;
-  animation: show-orbit 3.6s both;
-}
-@keyframes show-orbit { 0%,100% { opacity: 0 } 10%,73% { opacity: .96 } }
-@container game (max-aspect-ratio: 11/10) {
-  .film-drag { left: 0; right: 0; justify-content: center; bottom: calc(50cqh + 28.125cqw + .3em) }
-}
-@container game (max-height: 505px) and (min-aspect-ratio: 11/10) {
-  .film-drag { top: var(--top); left: 0; right: 0; justify-content: center; bottom: auto; font-size: 11px }
-}
-
-/* Hold the frame for a close look at the fitted GLB. The seek bar stays
-   out of the film and the skip target, even on a narrow portrait phone. */
+/* A paused film keeps both the scrubber and Skip within reach. */
 #cinema [data-action="hold-frame"] {
-  left: var(--margin); right: auto; bottom: max(var(--top),env(safe-area-inset-bottom));
+  left: var(--margin); right: auto; bottom: var(--film-floor);
   width: 44px; height: 44px; padding: 0;
 }
 #cinema [type="range"] {
   position: absolute; height: 44px; display: block; margin: 0;
   left: calc(var(--margin) + 56px);
   width: calc(100% - var(--margin) * 2 - 197px);
-  bottom: max(var(--top),env(safe-area-inset-bottom));
+  bottom: var(--film-floor);
   accent-color: #edc37b; cursor: ew-resize; touch-action: none;
 }
-.turned #cinema :is([data-action="hold-frame"],[type="range"]) {
-  bottom: max(var(--top),env(safe-area-inset-left))
-}
-#cinema[data-held] .film-drag { display: none }
-@container game (min-aspect-ratio: 11/10) and (min-height: 506px) {
-  .film-drag { left: calc(var(--margin) + 58px) }
-}
 
-/* Pause for a still. Exports use only the game's WebGL surface. */
-.film-lens {
-  position: absolute; left: 50%; transform: translateX(-50%); display: flex;
-  gap: 6px; align-items: center; top: max(var(--top),env(safe-area-inset-top));
-}
-#cinema .film-lens button {
-  position: static; padding: .46em .68em; font-size: 13px; font-variant-numeric: tabular-nums;
-  gap: .45em; height: 44px; min-width: 44px;
-}
-#cinema .film-lens [data-action=lens] { min-width: 61px }
-.film-lens time {
-  font: 13px ui-monospace, monospace; text-shadow: 0 1px 4px #000;
-  color: var(--cream); margin-right: 5px; padding: .56em; background: #080e10cd; border-radius: 3px;
-}
 .ending-reels {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
   margin: .63em auto 0; gap: 0 1.35em;
 }
 .ending-reels button { min-height: 44px; font-size: max(.91em,12px); padding: 3px }
 .ending-reels .icon { width: 1.04em; height: 1.04em }
-@container game (max-aspect-ratio: 11/10) {
-  .film-lens { top: max(calc(var(--top) + 52px), calc(50cqh - 28.125cqw - 62px)) }
-}
-@container game (max-width: 655px) and (min-aspect-ratio: 11/10) {
-  .film-lens { left: 53% }
-  .film-lens time { display: none }
-}
-@container game (max-width: 554px) and (min-aspect-ratio: 11/10) {
-  .film-lens { left: 50%; top: calc(var(--top) + 51px) }
-}
 @container game (max-height: 760px) {
   .ending-content img { margin-bottom: .48em; width: min(8.5cqh,5em) }
   .ending-content h3 { margin-block: .75em }
@@ -1689,7 +1632,7 @@ dialog.pairing { width: min(92%, 39em) }
 .offer .route-buy { border-left:3px solid var(--gold) }
 .offer > .text-btn { display:flex; margin:.3em auto 0 }
 .fine-print { display:block; line-height:1.55; color:var(--muted); font-size:.9em; text-align:center; text-wrap:balance }
-/* The last call and two interactive epilogues borrow the main canvas. */
+/* Tripo stills keep the decision timer independent of GPU speed. */
 #wire { position:absolute; inset:0; pointer-events:none; z-index:14; background:#071011 }
 #wire::before {
   content:""; position:absolute; inset:0; background-position:center; background-size:cover; background-repeat:no-repeat
@@ -1698,8 +1641,13 @@ dialog.pairing { width: min(92%, 39em) }
 #wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp') }
 #wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp') }
 #wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp') }
-#wire #scene { visibility:hidden; object-fit:cover; pointer-events:none }
-#wire[data-ready] #scene { visibility:visible }
+#wire[data-decision]::after {
+  content:""; position:absolute; inset:0; box-shadow:inset 0 0 18cqw #ffbd555c;
+  animation:decision-glow .85s ease-out both
+}
+#wire[data-decision=red]::after { box-shadow:inset 0 0 18cqw #d0302078 }
+@keyframes decision-glow { from { opacity:1 } to { opacity:0 } }
+@media (prefers-reduced-motion:reduce) { #wire[data-decision]::after { display:none } }
 #wire i { position:absolute; inset:0; background:linear-gradient(90deg,#08111100 8%,#070b0e24 47%,#06090af4) }
 #scrim:has(.last-call) { backdrop-filter:none; background:linear-gradient(0deg,#03080a95,transparent 45%) }
 #overlay.last-call { margin-right:max(5cqw,env(safe-area-inset-right)); padding:1.85em; width:min(93%,34em); background-color:#0a1413d9; max-height:94cqh }
@@ -1727,17 +1675,6 @@ dialog.pairing { width: min(92%, 39em) }
 .countdown.last-seconds { color:#ff7b65 }
 .countdown i { flex:1; background:#ffffff21; height:4px }
 .countdown b { display:block; height:100%; background:currentColor; transform-origin:left }
-#cinema .final-plate,#cinema .shutter {
-  position:absolute; width:min(100cqw,177.77778cqh); height:min(100cqh,56.25cqw);
-  pointer-events:none; background-position:center; background-size:cover
-}
-.final-plate.silenced { background-image:url('./assets/night-silenced.webp') }
-.final-plate.arrested { background-image:url('./assets/night-arrested.webp') }
-#cinema .shutter { z-index:1; background:repeating-linear-gradient(#080a0a 0 6%,#010101 6.5% 7%); transform-origin:top; transform:scaleY(0) }
-#cinema:has(.final-plate) :is(.film-sub,button) { z-index:2 }
-#cinema[data-projected] .final-plate { visibility:hidden }
-#cinema[data-film=arrested] .final-plate::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#da15194d,#1a4fe643); animation:siren 1.22s ease-in-out alternate infinite }
-@keyframes siren { to { opacity:.14 } }
 #ending .pressure { margin:1em auto 0 }
 #overlay.chart { width:min(92%,64em); padding:1.85em 2.37em }
 .case-heading h2 { margin:.33em 0 .91em; font-size:1.6em }
@@ -1800,7 +1737,6 @@ dialog.pairing { width: min(92%, 39em) }
   .fine-print { font-size:.87em }
   .till { font-size:.87em }
   #overlay.last-call { margin:auto auto max(3cqh,env(safe-area-inset-bottom)); background:linear-gradient(130deg,#0d1c1dee,#091112fa) }
-  #wire #scene { height:53%; top:0; object-fit:cover; object-position:35% 48% }
   #wire i { background:linear-gradient(0deg,#070c0e 0% 48%,transparent 77%,#03080629 100%) }
   .last-call h2 { font-size:1.34em }
   .last-call p.call-line { font-size:.975em; line-height:1.57; margin-bottom:.59em }
@@ -1902,7 +1838,6 @@ dialog.pairing { width: min(92%, 39em) }
 .fork-card .primary { width:100%; margin-top:.71em; min-height:45px }
 .fork-card .countdown { font-size:1em }
 #wire:not([data-scene=phone]) i { background:linear-gradient(90deg,#08111100 21%,#070b0e26 55%,#06090ac7) }
-#wire:not([data-scene=phone]) #scene { object-position:36% center }
 #wire:not([data-scene=phone])::before { background-position:36% center }
 #ending .pressure { margin-bottom:.97em }
 @container game (max-aspect-ratio:11/10) {
@@ -1915,11 +1850,10 @@ dialog.pairing { width: min(92%, 39em) }
   .fork-card .countdown { margin:.46em 0 }
   .fork-paths { margin-top:.52em }
   .branch-btn { padding:.56em .92em; min-height:3.86em; font-size:.973em }
-  #wire:not([data-scene=phone]) #scene, #wire:not([data-scene=phone])::before { height:55% }
-  #wire:is([data-scene=mara],[data-scene=duel]):not([hidden]) #scene { object-position:24% center }
+  #wire:not([data-scene=phone])::before { height:55% }
   #wire:is([data-scene=mara],[data-scene=duel]):not([hidden])::before { background-position:24% center }
   #wire:not([data-scene=phone]) i { background:linear-gradient(transparent 30%,#04080afb 55%) }
-  #wire[data-scene=phone] #scene, #wire[data-scene=phone]::before { height:43%; background-position:35% 48% }
+  #wire[data-scene=phone]::before { height:43%; background-position:35% 48% }
   #ledger.settled .pressure { grid-column:1/-1; justify-content:flex-start; gap:1.86em; margin:0; padding-bottom:.51em }
   [data-phase=receipt] .stamp { bottom:48% }
   [data-phase=reply] .stamp { bottom:35% }

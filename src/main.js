@@ -1,5 +1,4 @@
 import { Vault } from './ui/vault.js'
-import { Projection } from './scene/projection.js'
 import { Counter } from './scene/room.js'
 import { prepareModels } from './scene/models.js'
 import { Rain } from './scene/rain.js'
@@ -26,17 +25,16 @@ class Game {
   constructor() {
     this.hud = new HUD(initialLanguage(navigator.language))
     this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
-    this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted),
-      id => new Projection(this.counter,id))
+    this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
     this.display = new Display(() => this.resize())
     this.incoming = new Arrival(this.hud)
     this.rubbing = new Rubbing(this.hud,this.display,this.sound)
-    this.finale = new FinalAct(this.cinema,this.hud,this.sound,id=>new Projection(this.counter,id))
+    this.finale = new FinalAct(this.hud, this.sound)
     this.graphics = new Graphics(this.hud, this.display.mobile)
     this.graphics.onRestore = () => {
       this.lastClock = this.lastFrame = now()
       this.counter.resize()
-      this.sound.pause(document.hidden)
+      this.sound.pause(document.hidden || this.cinema.active)
     }
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.lastClock = this.lastFrame = now()
@@ -45,7 +43,6 @@ class Game {
     this.restart()
     this.display.sync()
     this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
-    requestAnimationFrame(() => this.frame())
   }
 
   layoutCounter(primary) {
@@ -56,7 +53,6 @@ class Game {
     this.counter = new Counter($('scene'), $('room'), undefined, $('venue'), {
       priority, light:this.graphics.light, progress:this.incoming.progress
     })
-    this.counter.venue.point = this.display.point
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
     const ledger = this.hud.ledger
@@ -102,11 +98,6 @@ class Game {
       this.action(button.dataset.action, button.dataset)
     })
     document.addEventListener('keydown', e => this.key(e))
-    this.hud.game.addEventListener('pointermove', e => {
-      if (this.session.phase === 'opening' && !this.hud.active && e.pointerType === 'mouse') {
-        this.counter.venue.target = 2*this.display.point(e).x/this.hud.game.clientWidth - 1
-      }
-    })
     $('scrim').addEventListener('click', e => {
       if (e.target === $('scrim') && this.hud.active!=='pairing') this.dismiss()
     })
@@ -135,7 +126,7 @@ class Game {
     this.session = new Session(drawCases(previous, preset))
     const primary = this.prepareVisit(0)
     this.layoutCounter(primary)
-    this.counter.venue.lobby()
+    this.counter.venue.hide()
     this.hud.close()
     this.hud.setLight(false)
     this.hud.tip.hidden = true
@@ -184,9 +175,8 @@ class Game {
     this.uv = false
     hud.setLight(false)
     this.draw()
-    this.counter.venue.leaveLobby()
     this.loadScene(this.counter.showCase(session.index, session.current))
-    this.finale.prepare(session.index<2 ? [session.current.character] : ['phone','silenced','arrested',...(session.admissions?['duel']:[])])
+    this.finale.prepare(session.index<2 ? [session.current.character] : ['phone',...(session.admissions?['duel']:[])])
     this.inspection.reset(session.current.pose)
     this.arrival = .63
     this.counter.enter = 1
@@ -196,6 +186,7 @@ class Game {
 
   draw() {
     this.hud.draw(this.session, this.sound.muted, this.uv)
+    this.schedule()
   }
 
   finishArrival() {
@@ -342,7 +333,7 @@ class Game {
     this.hud.urgent(false)
     const {session:s} = this
     fileNight(s)
-    this.finale.play(s.ending,()=>{
+    this.cinema.play(s.ending,()=>{
       if (s.ending==='clean') this.sound.play('ending')
       this.draw()
     })
@@ -408,7 +399,7 @@ class Game {
       case 'replay':
         if (s.phase === 'ending' && data.film === s.ending) {
           // Settlement has already run. Only repaint the existing ledger.
-          this.finale.play(data.film, () => this.draw())
+          this.cinema.play(data.film, () => this.draw())
         }
         return
       case 'chart':
@@ -587,8 +578,7 @@ class Game {
         return
       case 'settle': {
         if (!s.settle(data.choice)) return
-        if (s.settlement) prepareModels(['boss','scale'])
-        else this.prepareVisit(s.index + 1)
+        if (!s.settlement) this.prepareVisit(s.index + 1)
         hud.close()
         this.setUV(false)
         inspection.reset(s.current.pose)
@@ -746,8 +736,18 @@ class Game {
     e.preventDefault()
   }
 
+  // Only the counter and timed choices need the game clock. The gallery
+  // owns its own loop. A film, title or results card schedules no draws.
+  schedule() {
+    if (this.frameId != null || this.cinema.active ||
+        this.session.phase === 'opening' || this.session.phase === 'ending') return
+    this.frameId = requestAnimationFrame(() => this.frame())
+  }
+
   frame() {
-    requestAnimationFrame(() => this.frame())
+    this.frameId = null
+    this.schedule()
+    if (this.frameId == null) return
     const clock = now()
     const dt = (clock - this.lastFrame) / 1000
     const { counter, session: s, hud } = this
@@ -756,6 +756,7 @@ class Game {
       return
     }
     if (hud.active==='last-call' || hud.active==='rubbing' || hud.active==='crossroads') {
+      if (dt < 1/30) return
       this.lastFrame=clock
       this.tick()
       return
@@ -777,11 +778,7 @@ class Game {
       return
     }
     this.lastExhibit = null
-    if (s.phase === 'opening' && !document.hidden && !hud.active) {
-      counter.venue.title(clock, this.motion.matches)
-    }
-    if (document.hidden || this.cinema.active ||
-        hud.active || hud.busy || s.phase === 'opening' || s.phase === 'ending') {
+    if (document.hidden || hud.active || hud.busy) {
       this.lastClock = this.lastFrame = clock
       return
     }

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { harness,diagnostics } from './setup.mjs'
+import { watchMedia } from './media-watch.mjs'
 import { pools } from '../src/game/catalog.js'
 import { printFor } from '../src/game/ledger.js'
 import { testimony } from '../src/game/testimony.js'
@@ -24,10 +25,12 @@ const out=env.CAPTURE||'test-results/'+engine+'-'+route+(mobile?'-portrait':'')
 await mkdir(out,{recursive:true})
 const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale,
   deviceScaleFactor:Number(env.DPR||1),reducedMotion:env.MOTION || paced?'no-preference':'reduce'})
+await page.addInitScript(watchMedia)
 page.setDefaultTimeout(16000)
 const {errors,warnings}=diagnostics(page)
 const requests=new Set()
 page.on('request',r=>requests.add(new URL(r.url()).pathname))
+if(env.TRACE_FILM)page.on('console',m=>{if(m.text().startsWith('[film]'))console.log(m.text())})
 page.on('pageerror',e=>console.log('script error',e.message))
 page.on('response',r=>{if (r.status()>=400)console.log('HTTP',r.status(),r.url())})
 const el=q=>page.locator(q).first()
@@ -199,8 +202,8 @@ async function endScene(stage,act) {
   assert.equal(await el('#wire').getAttribute('data-scene'),stage===3?'duel':cast[stage-1].character)
   await read('.fork-card blockquote','.fork-paths')
   if(!paced)await pause(1450)
-  const live=await el('#wire').getAttribute('data-ready')
-  log('fork',stage,act,live===null?'still':'3D')
+  assert.equal(await page.locator('#wire canvas').count(),0)
+  log('fork',stage,act,'still')
   await flash(stage+'-crossroads')
   if (act!=='wait') {
     await hit('fork','[data-id="'+act+'"]')
@@ -298,15 +301,13 @@ async function visit(lot,i) {
   await endScene(stage,fork[i])
 }
 async function film(id) {
-  const realFilm=['clean','hook','marked'].includes(id)
+  const ended=await page.evaluate(()=>window.films.ended.length)
   await page.waitForSelector('#cinema[data-film="'+id+'"]')
-  if (realFilm && !env.FAIL_VIDEO) {
+  if (!env.FAIL_VIDEO) {
     const video=el('#cinema video')
     const attrs=await video.evaluate(e=>[e.hasAttribute('playsinline'),e.hasAttribute('webkit-playsinline'),e.preload])
     assert.deepEqual(attrs,[true,true,'metadata'])
     await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>.05,null,{timeout:8500})
-  }
-  if (!env.FAIL_VIDEO) {
     // Read the fixed control strip once, then tap it at pointer speed.
     // Waiting for two stable WebGL frames before *each* input can outlast
     // an entire short ending on a CPU renderer. No synthetic DOM events.
@@ -336,14 +337,25 @@ async function film(id) {
     await check(false)
     await pause(405)
     await flash('4-film-'+id)
-    log('ending',id,await el('#cinema').getAttribute('data-mode'),await el('#cinema').getAttribute('data-projected')!==null)
-    if(!realFilm && !env.FALLBACK) await wait('#cinema[data-projected]')
+    assert.equal(await page.locator('#cinema canvas').count(),0)
+    log('ending',id,await el('#cinema').getAttribute('data-state'))
     if(!env.PLAY && !paced)await press('skip-film')
+    else if (env.CAPTURE) {
+      await page.waitForFunction(t=>document.querySelector('#cinema video')?.currentTime>=t ||
+        document.querySelector('#cinema').hidden,id==='hook'?2.25:3.6)
+      await flash('4-mid-'+id)
+    }
   }
   await page.waitForSelector('#ending[data-ending="'+id+'"]',{timeout:26000})
   await pause(560)
   assert.equal(await el('#cinema').isVisible(),false)
   assert.equal(await text('[data-stat=book]'),String(discovered))
+  const clips=await page.evaluate(()=>window.films)
+  if(env.FAIL_VIDEO) assert.ok(clips.posters.includes(id))
+  else {
+    assert.deepEqual(clips.posters,[])
+    if(env.PLAY || paced) assert.deepEqual(clips.ended.slice(ended),[id])
+  }
   await flash('5-result-'+id)
 }
 try {
@@ -419,8 +431,12 @@ try {
   await select(el('#overlay [data-action=restart]'))
   await phase('opening')
   assert.equal([...requests].filter(u=>/teaser-scales|swindler/.test(u)).length,0)
+  assert.ok(![...requests].some(url=>/\/(?:boss\.glb|scale\.glb|hd_balance_scale\.glb|motion\.js)$/.test(url)))
+  const media=await page.evaluate(()=>window.films)
+  assert.equal(media.draws,0)
+  assert.equal(media.overlays,0)
   assert.deepEqual(errors,[])
-  const result={engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,
+  const result={media,engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,
     full,paced,assets:requests.size,errors,warnings:warnings.size}
   console.log(JSON.stringify(result))
   await writeFile(out+'/result.json',JSON.stringify(result,null,2))

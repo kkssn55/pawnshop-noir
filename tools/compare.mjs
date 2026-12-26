@@ -12,7 +12,8 @@ const json = async file => JSON.parse(await readFile(file,'utf8'))
 const {width,height,results,errors} = await json(join(source,'results.json'))
 const films = await json('src/movies.json')
 const lines = await json('src/subtitles.json')
-if (results.length !== 3*Object.keys(films).length || errors.length) throw Error('Run node tests/dailies.mjs on all three sequences first.')
+const board = await json('tools/storyboard.json')
+if (results.length !== Object.values(board).flat().length || errors.length) throw Error('Run node tests/dailies.mjs on all three sequences first.')
 const views = {}
 for (const {id,time} of results) {
   const poses = views[id] ??= []

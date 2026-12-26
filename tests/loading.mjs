@@ -49,11 +49,12 @@ try {
       .filter(path => /\/assets\/(?:models\/.+\.glb|offline\/.+\.js)$/.test(path))
       .map(path => path.split('/').pop().split('.')[0])
     if (!offline) {
-      const star = requests.find(url => new URL(url).pathname.endsWith('/vito.glb'))
-      assert.equal(new URL(star).searchParams.get('v'),'4.0.0')
+      const worker = requests.find(url => new URL(url).pathname.endsWith('/model-worker.js'))
+      assert.equal(new URL(worker).searchParams.get('v'),'4.0.0')
     }
+    assert.ok(!requests.some(url=>url.includes('/motion.js')))
     const ids = [...new Set(models)]
-    assert.deepEqual(ids.filter(id => !id.startsWith('hd_')).sort(), ['luca','vito','watch'])
+    assert.deepEqual(ids.filter(id => !id.startsWith('hd_')).sort(), ['luca','watch'])
     assert.equal(ids.filter(id => id.startsWith('hd_')).length,28)
     assert.equal(await page.locator('#scene').getAttribute('data-set'),'tripo')
     assert.ok(requests.every(url => !url.includes('assets/video/')), 'No movie or poster at startup')

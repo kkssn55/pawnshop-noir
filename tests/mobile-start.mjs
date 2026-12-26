@@ -152,10 +152,11 @@ async function visit(mode) {
     await tap('present')
     await page.waitForSelector('#game[data-phase=inspect] #patience')
     if (delayed && mode!=='late') {
+      const furnishing = context.waitForEvent('request', r=>/\/hd_\w+\.glb/.test(r.url()))
       gate.resolve()
       // Requesting the first furnishing proves both held models have now
       // finished. No geometry or clue sockets can move during inspection.
-      await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/motion.js')))
+      await furnishing
       assert.equal(await slots(),first)
     }
     if(mode==='context'){

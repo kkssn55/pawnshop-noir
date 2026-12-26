@@ -2,5 +2,3 @@ assets/game.min.js linguist-generated=true -diff
 assets/*.png binary
 assets/fonts/*.woff2 binary
 *.glb binary
-
-assets/motion.js linguist-generated=true -diff

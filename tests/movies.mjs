@@ -1,7 +1,8 @@
 // Exercise real transitions through the game. Only the named failure runs
 // replace a media response, or reject one audible autoplay attempt.
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { watchMedia } from './media-watch.mjs'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
 import { harness, diagnostics } from './setup.mjs'
 
@@ -45,20 +46,9 @@ async function run(name) {
     const url = new URL(r.url())
     if (url.pathname.includes('/assets/video/')) seen.add(url.pathname.split('/').pop())
   })
+  await page.addInitScript(watchMedia)
   await page.addInitScript(deny => {
-    window.cutscenes = { plays: [], ends: [], fades: [], transitions: [], frames: {}, cues: {} }
-    const fence = WebGL2RenderingContext.prototype.fenceSync
-    WebGL2RenderingContext.prototype.fenceSync = function (...args) {
-      const root = this.canvas.closest('#cinema[data-mode="3d"]')
-      if (root) {
-        const id = root.dataset.film
-        const { frames, cues } = window.cutscenes
-        frames[id] = (frames[id] || 0) + 1
-        const cue = root.querySelector('.film-sub').textContent
-        if (cue) cues[id] = cue
-      }
-      return fence.apply(this,args)
-    }
+    window.cutscenes = { plays: [], ends: [], fades: [], transitions: [], cues: {} }
     document.addEventListener('animationstart', e => {
       if (e.animationName === 'film-out') window.cutscenes.fades.push(e.target.dataset.film)
     })
@@ -66,10 +56,12 @@ async function run(name) {
       const cinema = document.querySelector('#cinema')
       new MutationObserver(() => {
         const { film, state } = cinema.dataset
+        const cue = cinema.querySelector('.film-sub')?.textContent
+        if (cue && film) window.cutscenes.cues[film] = cue
         if (film && state && window.cutscenes.transitions.at(-1)?.state !== state) {
           window.cutscenes.transitions.push({ film, state, at: performance.now() })
         }
-      }).observe(cinema, { attributes: true, attributeFilter: ['data-state'] })
+      }).observe(cinema, { attributes: true, attributeFilter: ['data-state'], subtree:true, childList:true })
     })
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function(...args) {
@@ -88,10 +80,9 @@ async function run(name) {
   const shot = label => page.screenshot({ path: `${capture}/${name}-${label}.png`, scale: 'css' })
   const phase = state => page.waitForSelector(`#game[data-phase="${state}"]`)
   const watched = []
-  const photos = []
   const replays = []
   const layouts = []
-  const checkLens = async () => {
+  const checkControls = async () => {
     for (const [width,height] of [[320,568],[390,844],[394,652],[568,320],[652,394],[844,390],[1024,768],[1280,720]]) {
       await page.setViewportSize({width,height})
       const controls = await page.evaluate(async()=>{
@@ -108,48 +99,16 @@ async function run(name) {
         controls.slice(i+1).some(b=>Math.min(x+w,b.x+b.w)-Math.max(x,b.x)>.5 &&
           Math.min(y+h,b.y+b.h)-Math.max(y,b.y)>.5))
       if(overlaps.length) await shot('controls-'+width+'x'+height)
-      assert.deepEqual(overlaps,[],width+'×'+height+' paused camera controls')
+      assert.deepEqual(overlaps,[],width+'×'+height+' paused video controls')
       layouts.push({width,height,controls:controls.length})
     }
     await page.setViewportSize(viewport)
   }
-  const photograph = async id => {
-    const lens = el('[data-action=lens]')
-    assert.equal(await lens.innerText(),'1×')
-    await click('lens')
-    assert.equal(await lens.innerText(),'1.5×')
-    if (!mobile) {
-      await el('#cinema #scene').hover()
-      await page.mouse.wheel(0,-130)
-      await page.waitForFunction(()=>document.querySelector('[data-action=lens]').textContent!=='1.5×')
-    }
-    await click('reframe')
-    assert.equal(await lens.innerText(),'1×')
-    await click('lens')
-    const [download] = await Promise.all([page.waitForEvent('download'),click('photo')])
-    const file = download.suggestedFilename()
-    assert.ok(file.startsWith('pawnshop-'+id+'-'))
-    await download.saveAs(capture+'/'+file)
-    const bytes=await readFile(capture+'/'+file)
-    assert.equal(bytes.readUInt16BE(),0xffd8)
-    assert.ok(bytes.length>28000,'full-resolution photo contains a scene')
-    const report=await page.evaluate(async src=>{
-      const frame=new Image()
-      frame.src=src
-      await frame.decode()
-      return [frame.naturalWidth,frame.naturalHeight]
-    },'data:image/jpeg;base64,'+bytes.toString('base64'))
-    assert.deepEqual(report,[1280,720])
-    photos.push({file,bytes:bytes.length})
-    await shot(id+'-photo')
-    assert.ok(await el('#cinema video').evaluate(v=>v.paused))
-    await click('reframe')
-  }
-  const clip = async (id, skip = false) => {
+  const clip = async id => {
     const slug = films[id]
     const video = el('#cinema video')
     await page.waitForSelector(`#cinema[data-film="${id}"]`)
-    assert.equal(await video.getAttribute('src'), './assets/video/' + slug + '.mp4')
+    if (!failure) assert.equal(await video.getAttribute('src'), './assets/video/' + slug + '.mp4')
     assert.equal(await video.getAttribute('poster'), './assets/video/' + slug + '-poster.jpg')
     assert.equal(await video.getAttribute('preload'), 'metadata')
     for (const attr of ['playsinline', 'webkit-playsinline']) assert.ok(await video.evaluate((v, k) => v.hasAttribute(k), attr))
@@ -174,24 +133,14 @@ async function run(name) {
     assert.ok(Math.abs(projection.x * 2 + projection.width - viewport.width) < 1, 'film horizontally centered')
     assert.ok(Math.abs(projection.y * 2 + projection.height - viewport.height) < 1, 'film vertically centered')
     assert.ok(projection.width <= screen.width + 1 && projection.height <= screen.height + 1)
-    assert.ok(toggle.front && exit.front && toggle.height >= 44 && exit.height >= 44)
-    assert.ok(toggle.y < 65 && exit.y > screen.height - 120)
-    assert.ok([toggle, exit].every(rect => rect.x > screen.width / 2 && rect.x + rect.width <= screen.width))
+    assert.ok(exit.front && exit.height >= 44 && exit.y > screen.height - 120)
+    if (!failure) assert.ok(toggle.front && toggle.y < 65 && toggle.height >= 44)
+    assert.ok((failure ? [exit] : [toggle, exit]).every(rect => rect.x > screen.width / 2 && rect.x + rect.width <= screen.width))
     let status, frozenAt
     if (name === 'skip') {
       assert.equal(await el('#cinema').getAttribute('data-state'), 'loading')
       await click('skip-film')
       status = 'skipped while loading'
-    } else if (damaged && id === 'hook') {
-      // With no felt hat scan, the comparison button must not promise an
-      // incomplete 3D portrait. The other clip still uses the full set.
-      await page.waitForSelector('#cinema[data-state=playing][data-mode=film]')
-      await page.waitForFunction(()=>document.querySelector('.film-sub')?.textContent.length)
-      assert.ok(await video.isVisible())
-      assert.ok(await el('[data-action=film-mode]').isHidden())
-      assert.equal(await page.locator('#cinema #scene').count(),0)
-      await shot(id+'-film')
-      status='original'
     } else if (interrupted && id === 'marked') {
       broken.resolve()
       status = 'card'
@@ -237,11 +186,8 @@ async function run(name) {
       assert.equal(await video.evaluate(v => v.muted), !initial)
       if (name !== 'hook') await click('film-sound')
       await page.waitForFunction(() => document.querySelector('#cinema video')?.currentTime > .75)
-      const live = page.locator('#cinema[data-mode="3d"] #scene')
-      await live.waitFor({state:'visible'})
-      const area = await live.boundingBox()
-      assert.ok(Math.abs(area.width/area.height - 16/9) < .001)
-      assert.ok(Math.abs(area.x-projection.x)<1 && Math.abs(area.y-projection.y)<1)
+      assert.equal(await page.locator('#cinema canvas,[data-action=film-mode]').count(),0)
+      assert.equal(await page.locator('#play #scene').count(),1)
       if (name === 'compare') {
         const cueAt = 2.28
         await click('hold-frame')
@@ -268,22 +214,7 @@ async function run(name) {
         assert.equal(await page.locator('.film-sub').innerText(),'')
         await click('captions')
         const time=await video.evaluate(v=>v.currentTime)
-        await click('film-mode')
-        assert.equal(await el('#cinema').getAttribute('data-mode'),'film')
-        assert.ok(await el('.film-lens').isHidden())
-        assert.ok(await video.isVisible())
-        await shot(id+'-original')
-        await click('film-mode')
-        await live.waitFor({state:'visible'})
-        assert.ok(Math.abs(await video.evaluate(v=>v.currentTime) - time) < .1)
-        const x=area.x+area.width*.5, y=area.y+area.height*.5
-        await page.mouse.move(x,y)
-        await page.mouse.down()
-        await page.mouse.move(x+area.width*.19,y-16,{steps:3})
-        await page.waitForFunction(id=>window.cutscenes.frames[id]>=2,id)
-        await shot(id+'-arc')
-        await page.mouse.up()
-        await photograph(id)
+        await shot(id+'-paused')
         // A deliberate freeze must outlive the silent decoder watchdog.
         if (name==='compare') await page.waitForTimeout(Math.max(0,4950-(Date.now()-stopped)))
         assert.equal(await el('#cinema').getAttribute('data-state'),'playing')
@@ -291,18 +222,16 @@ async function run(name) {
         else await page.keyboard.press('p')
         await page.waitForFunction(t=>document.querySelector('#cinema video')?.currentTime>t+.04,time)
         assert.ok(await seek.isHidden())
-        assert.ok(await el('.film-lens').isHidden())
+        assert.equal(await page.locator('#cinema canvas').count(),0)
       }
       await shot(id)
-      if (skip) await click('skip-film')
-      status = skip ? 'skipped' : 'ended'
+      status = 'ended'
     }
     await page.waitForSelector('#cinema', { state: 'hidden', timeout: 22500 })
-    const { ends, transitions, fades, plays, frames, cues } = await page.evaluate(() => window.cutscenes)
+    const { ends, transitions, fades, plays, cues } = await page.evaluate(() => window.cutscenes)
     assert.equal(await page.locator('#play #scene').count(),1,'one WebGL canvas returns to the counter')
     if (status === 'ended') {
-      assert.ok(frames[id] >= 3, 'expected live 3D throughout '+id)
-      assert.ok(cues[id] && /[가-힣]/.test(cues[id]) === mobile, 'caption over 3D in the active language')
+      assert.ok(cues[id] && /[가-힣]/.test(cues[id]) === mobile, 'movie caption in the active language')
     }
     const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
     assert.equal(fades.filter(film => film === id).length, reduced ? 0 : 1, 'Respect the motion preference on exit')
@@ -310,7 +239,7 @@ async function run(name) {
     assert.equal(states.filter(s => s.state === 'leaving').length, 1, 'A single exit even if animation is off')
     const at = state => states.find(s => s.state === state)?.at
     const elapsed = Math.round(at('leaving') - at('loading'))
-    assert.equal(ends.filter(event => event === id).length, Number(status === 'ended' || status === 'original'))
+    assert.equal(ends.filter(event => event === id).length, Number(status === 'ended'))
     if (status === 'poster') {
       // A simulated stall starts at pause(), after background/resume and
       // deliberate playback. Count only the stalled interval plus poster.
@@ -322,7 +251,7 @@ async function run(name) {
     assert.equal(await page.locator('#cinema video').count(), 0)
     assert.equal(await el('#board').evaluate(node => node.inert), false)
     console.log(engine, name, id, status, elapsed, 'ms')
-    watched.push({ id, status, projection, elapsed, frames:frames[id], caption:cues[id], states, plays: plays.filter(p => p.film === id) })
+    watched.push({ id, status, projection, elapsed, caption:cues[id], states, plays: plays.filter(p => p.film === id) })
   }
 
   page.setDefaultTimeout(30000)
@@ -383,7 +312,7 @@ async function run(name) {
     const rep=await page.locator('#rep .on').count()
     await click('answer-phone')
     await click(clean?'rescue':'silence')
-    await clip(ending, name === 'skip')
+    await clip(ending)
     await page.waitForSelector(`#ending[data-ending="${ending}"]`)
     assert.equal(await page.locator('#ending [data-stat]').count(), 4)
     const stat = name => el(`#ending [data-stat="${name}"]`).innerText()
@@ -400,15 +329,15 @@ async function run(name) {
       const settled=await total()
       for (const id of [ending]) {
         await press(`#ending [data-action=replay][data-film="${id}"]`)
-        await page.waitForSelector(`#cinema[data-film="${id}"][data-state=playing][data-mode="3d"] #scene`)
+        await page.waitForSelector(`#cinema[data-film="${id}"][data-state=playing] video`)
         await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>.9)
         await click('hold-frame')
-        await page.waitForSelector('#cinema[data-held] .film-lens')
+        await page.waitForSelector('#cinema[data-held] input')
         await el('#cinema input').fill('6.84')
         await page.waitForFunction(()=>!document.querySelector('#cinema video').seeking)
         await page.waitForTimeout(550)
         await shot(id+'-replay')
-        if (process.env.CINEMA_LAYOUT) await checkLens()
+        if (process.env.CINEMA_LAYOUT) await checkControls()
         await click('skip-film')
         await phase('ending')
         assert.equal(await total(),settled,'a replay cannot charge debt a second time')
@@ -422,7 +351,10 @@ async function run(name) {
     assert.deepEqual([...seen].sort(), [films[ending]].flatMap(slug =>
       [slug + '-poster.jpg', slug + '.mp4']).sort())
     assert.deepEqual(errors, [])
-    results.push({ engine, viewport, name, watched, photos, replays, layouts, errors, warnings: [...warnings], requests: [...seen] })
+    const media = await page.evaluate(()=>window.films)
+    assert.equal(media.draws,0)
+    assert.equal(media.overlays,0)
+    results.push({ engine, viewport, name, watched, media, replays, layouts, errors, warnings: [...warnings], requests: [...seen] })
   } catch (error) {
     await page.waitForTimeout(620).catch(() => {})
     await shot('failure').catch(() => {})

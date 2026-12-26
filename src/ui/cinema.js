@@ -6,136 +6,182 @@ import { $ } from './markup.js'
 
 const STALL_MS = 4500
 const STILL_MS = 2000
-const FADE_GUARD_MS = 2500
 
-// A fresh element per clip prevents late play promises and decoder events
-// from touching a later ending. No media requests before the first handoff.
+// One decoder for the chosen ending, created only after the phone call.
+// Keep the Three.js canvas at the counter, even when replaying a film.
 export class Cinema {
-  constructor(hud, sound, mute, project) {
+  constructor(hud, sound, mute) {
     this.root = $('cinema')
-    Object.assign(this, { hud, sound, mute, project })
+    Object.assign(this, { hud, sound, mute })
   }
 
   get active() { return !this.root.hidden }
 
   play(id, next) {
-    if (this.active) return
+    if (this.active || !Object.hasOwn(movies, id)) return
     const { root, hud, sound } = this
+    const board = $('board')
     const l = hud.pick
     const base = './assets/video/' + movies[id]
     const poster = base + '-poster.jpg'
+    const cues = subtitles[id] || []
     const label = l('결말','Epilogue')
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     root.setAttribute('aria-label', label)
     root.dataset.film = id
     root.dataset.state = 'loading'
-    delete root.dataset.projected
     root.innerHTML = `
       <video playsinline webkit-playsinline preload="metadata" poster="${poster}" disablepictureinpicture></video>
       <div class="film-cover" style="background-image:url('${poster}')"></div>
       <div class="film-sub"></div>
-      <div class="film-drag">${icon('rotate')}${l('드래그로 시점 이동','Drag to move the camera')}</div>
       <span role="status"></span>
       <button data-action="film-sound"></button>
       <button data-action="skip-film">${l('건너뛰기', 'Skip')}${icon('skip')}</button>
-      <button data-action="film-mode" hidden></button>
       <button data-action="captions" aria-label="${l('자막', 'Captions')}">CC</button>
       <button data-action="hold-frame" hidden></button>
-      <input type="range" step=".04" min="0" max="14.8" hidden
-        aria-label="${l('장면 탐색','Scrub scene')}">
-      <div class="film-lens" hidden>
-        <time></time>
-        <button data-action="lens" title="${l('확대 배율','Zoom')}"></button>
-        <button data-action="reframe" title="${l('시점 초기화','Reset camera')}">${icon('retry')}</button>
-        <button data-action="photo" title="${l('사진 저장','Save photo')}">${icon('camera')} JPG</button>
-      </div>`
+      <input type="range" step="any" min="0" hidden aria-label="${l('장면 탐색','Scrub scene')}">`
     const video = root.querySelector('video')
-    const status = root.querySelector('[role=status]')
     const sub = root.querySelector('.film-sub')
-    const cues = subtitles[id] || []
-    const [volume, skip, mode, cc, hold, zoom, reset, save] = root.querySelectorAll('button')
-    const tools = root.querySelector('.film-lens')
-    const clock = tools.querySelector('time')
+    const [volume, skip, cc, hold] = root.querySelectorAll('button')
     const seek = root.querySelector('input')
-    const projection = this.project?.(id)
+    let done = false, still = false, held = false, attempt = 0, position = 0
+    let watchdog, sampling, retryTimer, recovery, localURL, shown = null
     let captions = preference('captions') !== 'false'
-    let live = false, attached = false, animation
-    root.dataset.mode = 'film'
-    cc.setAttribute('aria-pressed',String(captions))
-    const board = $('board')
     board.inert = true
     hud.game.dataset.phase = 'cinema'
     root.hidden = false
     sound.pause(true)
     skip.focus({ preventScroll: true })
 
-    let done = false, still = false, held = false, watchdog, attempt = 0, position = 0
-    let recovery, retryTimer, localURL, shown = null
-    let feedback
-    const markTime = () => { clock.textContent = video.currentTime.toFixed(2).padStart(5,'0')+'s' }
-    const magnification = value => {
-      zoom.textContent = Number(value.toFixed(2))+'×'
-      zoom.setAttribute('aria-label',zoom.title+' '+zoom.textContent)
-    }
-    const lens = () => {
-      tools.hidden = !live || !held || still || !attached
-      if (!live || !attached) return
-      projection.inspect(held)
-      if (!held) return
-      projection.onZoom = magnification
-      magnification(projection.orbit.zoom)
-      markTime()
-    }
-    reset.setAttribute('aria-label',reset.title)
-    save.setAttribute('aria-label',save.title)
-    zoom.onclick = () => {
-      const n = projection.orbit.zoom
-      projection.magnify([1.5,2,2.5].find(x=>x>n+.01) || 1)
-    }
-    reset.onclick = () => {
-      projection.orbit.x = projection.orbit.y = 0
-      projection.magnify(1)
-    }
-    save.onclick = () => {
-      if (!held || !live || done || still) return
-      try {
-        const a = document.createElement('a')
-        const src = projection.photo(video.currentTime)
-        if (!src?.startsWith('data:image/jpeg')) throw Error()
-        a.download = 'pawnshop-'+id+'-'+video.currentTime.toFixed(2)+'.jpg'
-        a.href = src
-        a.click()
-        save.innerHTML = icon('tick')+' JPG'
-      } catch {
-        save.textContent = l('저장 실패','Failed')
-      }
-      clearTimeout(feedback)
-      feedback = setTimeout(()=>{save.innerHTML = icon('camera')+' JPG'},1350)
-    }
     const caption = () => {
       const t = video.currentTime
       const cue = captions && cues.find(c => t >= c.in && t < c.out) || null
       if (cue === shown) return
       shown = cue
-      sub.textContent = cue ? hud.pick(cue.ko, cue.en) : ''
+      sub.textContent = cue ? l(cue.ko, cue.en) : ''
     }
-    cc.onclick = () => {
-      if (done || still) return
-      captions = !captions
-      cc.setAttribute('aria-pressed',String(captions))
-      preference('captions', String(captions))
-      caption()
+    const showVolume = () => {
+      const on = !video.muted
+      volume.setAttribute('aria-pressed', String(on))
+      volume.innerHTML = icon(on ? 'sound' : 'mute') +
+        (on ? l('소리 켜짐', 'Sound On') : l('소리 꺼짐', 'Sound Off'))
     }
     const displayHold = () => {
       hold.innerHTML = icon(held ? 'play' : 'pause')
-      const label = held ? l('계속 재생','Resume') : l('일시 정지 및 장면 탐색','Pause and inspect')
-      hold.setAttribute('aria-label',label)
-      hold.title = label + ' (P)'
+      const text = held ? l('계속 재생','Resume') : l('일시 정지 및 장면 탐색','Pause and scrub')
+      hold.setAttribute('aria-label', text)
+      hold.title = text + ' (P)'
       seek.hidden = !held
-      root.toggleAttribute('data-held',held)
-      lens()
+      root.toggleAttribute('data-held', held)
     }
-    displayHold()
+    const stop = () => {
+      ++attempt
+      clearInterval(sampling)
+      clearTimeout(watchdog)
+      clearTimeout(retryTimer)
+      recovery?.abort()
+      video.onwaiting = video.onstalled = video.onloadedmetadata = null
+      video.ontimeupdate = video.onseeked = video.ondurationchange = null
+      video.onended = video.onerror = null
+      video.pause()
+      sub.textContent = ''
+    }
+    const unload = () => {
+      if (!video.hasAttribute('src')) return
+      video.removeAttribute('src')
+      video.load()
+      if (localURL) URL.revokeObjectURL(localURL)
+    }
+    const finish = () => {
+      if (done) return
+      done = true
+      stop()
+      this.visibility = null
+      const release = () => {
+        if (!root.contains(video)) return
+        clearTimeout(watchdog)
+        root.onanimationend = null
+        root.hidden = true
+        root.replaceChildren()
+        for (const name of ['held','film','state']) delete root.dataset[name]
+        unload()
+        sound.pause(document.hidden)
+        next()
+        board.inert = !!hud.active
+        board.querySelector('#ending:not([hidden]) button')?.focus({ preventScroll: true })
+      }
+      root.onanimationend = e => { if (e.animationName === 'film-out') release() }
+      root.dataset.state = 'leaving'
+      // An interrupted CSS animation must never lock the results screen.
+      watchdog = setTimeout(release, reduce ? 0 : 850)
+    }
+
+    const fallback = () => {
+      if (done || still) return
+      still = true
+      stop()
+      unload()
+      cc.hidden = hold.hidden = seek.hidden = volume.hidden = true
+      skip.focus({ preventScroll: true })
+      root.dataset.state = 'poster'
+      root.querySelector('[role=status]').textContent = l('잠시 후 계속됩니다', 'Continuing shortly')
+      const image = new Image()
+      image.alt = label
+      image.onerror = finish
+      root.prepend(image)
+      image.src = poster
+      watchdog = setTimeout(finish, STILL_MS)
+    }
+    const watch = () => {
+      clearTimeout(watchdog)
+      if (!document.hidden && !held) watchdog = setTimeout(() => {
+        if (done || still || held || document.hidden) return
+        if (video.ended) return finish()
+        if (!progress()) fallback()
+      }, STALL_MS)
+    }
+    const progress = () => {
+      if (done || still || document.hidden || video.readyState < 2 || !video.videoWidth) return false
+      caption()
+      if (held || video.currentTime <= position) return false
+      position = video.currentTime
+      if (root.dataset.state === 'loading') {
+        root.dataset.state = 'playing'
+        hold.hidden = false
+      }
+      watch()
+      return true
+    }
+    const start = async () => {
+      const request = ++attempt
+      try {
+        await video.play()
+      } catch {
+        if (done || still || request !== attempt || held || document.hidden) return
+        if (video.muted || video.error) return fallback()
+        // An autoplay-policy mute is local to this one clip.
+        video.muted = true
+        showVolume()
+        start()
+      }
+    }
+
+    cc.setAttribute('aria-pressed', String(captions))
+    cc.onclick = () => {
+      if (done || still) return
+      captions = !captions
+      cc.setAttribute('aria-pressed', String(captions))
+      preference('captions', String(captions))
+      caption()
+    }
+    volume.onclick = () => {
+      if (done || still) return
+      video.muted = !video.muted
+      this.mute(video.muted)
+      showVolume()
+      if (!held && video.paused) start()
+    }
+    skip.onclick = finish
     hold.onclick = () => {
       if (done || still || hold.hidden) return
       held = !held
@@ -144,7 +190,6 @@ export class Cinema {
         ++attempt
         video.pause()
         clearTimeout(watchdog)
-        clearTimeout(retryTimer)
         seek.value = video.currentTime
       } else {
         position = video.currentTime
@@ -152,240 +197,64 @@ export class Cinema {
         start()
       }
     }
+    video.ondurationchange = () => {
+      if (Number.isFinite(video.duration)) seek.max = Math.max(0, video.duration - .04)
+    }
     seek.oninput = () => {
       if (!held || done || still) return
-      if (projection) projection.moved = performance.now()
       position = video.currentTime = seek.valueAsNumber
-      markTime()
       caption()
     }
-    const original = () => {
-      live = false
-      delete root.dataset.projected
-      root.dataset.mode = 'film'
-      mode.hidden = true
-      tools.hidden = true
-      projection?.close()
-    }
-    // The canvas is shared with the portrait counter. Keep it in the
-    // hidden board until the video clock actually runs. Readiness of
-    // the Tripo models alone says nothing about the current GPU pixels.
-    const draw = force => {
-      if (!live || still || done || document.hidden || video.readyState < 2 ||
-          root.dataset.state !== 'playing' || !held && video.currentTime <= .16) return
-      try {
-        if (!attached) {
-          projection.attach(sub)
-          attached = true
-          lens()
-          force = true
-        }
-        if (projection.draw(video.currentTime,reduce,force,held)) {
-          root.toggleAttribute('data-projected',true)
-        }
-      } catch { original() }
-    }
-    const show = useSet => {
-      delete root.dataset.projected
-      live = useSet
-      root.dataset.mode = live ? '3d' : 'film'
-      mode.setAttribute('aria-pressed',String(live))
-      mode.textContent = live ? l('원본 영상','Film') : '3D'
-      mode.setAttribute('aria-label',live ? l('원본 영상 보기','Show original film') : l('실시간 3D 보기','Show live 3D'))
-      lens()
-      if (live) draw(true)
-    }
-    mode.onclick = () => {
-      if (!done && !still) {
-        show(!live)
-        preference('projection',root.dataset.mode)
-      }
-    }
-    // The video supplies the artist's original soundtrack and media clock.
-    // Both views share exactly the same captions, sound policy and Skip.
-    const frame = () => {
-      if (still || done) return
-      animation = requestAnimationFrame(frame)
-      if (document.hidden || video.readyState < 2) return
-      caption()
-      // A media pipeline can defer timeupdate while the first WebGL shot
-      // compiles. Sample the media time independently, at most four times
-      // a second once playback starts. Paused frames never rearm the guard.
-      if (video.currentTime - position >= .25) progress()
-      draw(false)
-    }
-    projection?.ready.then(ok => {
-      if (done || still || !ok) return
-      mode.hidden = false
-      show(preference('projection') !== 'film')
-    }).catch(original)
-    animation = requestAnimationFrame(frame)
-    const stop = () => {
-      cancelAnimationFrame(animation)
-      clearTimeout(feedback)
-      clearTimeout(watchdog)
-      clearTimeout(retryTimer)
-      recovery?.abort()
-      video.pause()
-    }
-    const finish = () => {
-      if (done) return
-      done = true
-      sub.textContent = ''
-      stop()
-      const release = () => {
-        clearTimeout(watchdog)
-        root.onanimationend = this.visibility = null
-        projection?.close()
-        root.hidden = true
-        root.replaceChildren()
-        delete root.dataset.held
-        delete root.dataset.projected
-        delete root.dataset.mode
-        delete root.dataset.film
-        delete root.dataset.state
-        video.onwaiting = video.onstalled = video.onloadedmetadata = null
-        video.ontimeupdate = video.onerror = video.onended = null
-        video.removeAttribute('src')
-        video.load()
-        if (localURL) URL.revokeObjectURL(localURL)
-        // Begin rendering only after the film fades to black. Submitting
-        // a large first WebGL frame here any earlier can starve the fade.
-        sound.pause(document.hidden)
-        next()
-        board.inert = !!hud.active
-        board.querySelector('#ending:not([hidden]) button')?.focus({ preventScroll: true })
-      }
-      root.onanimationend = e => { if (e.animationName === 'film-out') release() }
-      root.dataset.state = 'leaving'
-      // A backgrounded tab can lose its CSS animation event.
-      watchdog = setTimeout(release, reduce ? 0 : FADE_GUARD_MS)
-    }
-
-    const fallback = () => {
-      if (done || still) return
-      still = true
-      sub.textContent = ''
-      stop()
-      original()
-      cc.hidden = hold.hidden = seek.hidden = true
-      root.dataset.state = 'poster'
-      status.textContent = l('잠시 후 계속됩니다', 'Continuing shortly')
-      const image = new Image()
-      image.alt = label
-      image.onerror = finish
-      root.prepend(image)
-      image.src = poster
-      watchdog = setTimeout(finish, STILL_MS)
-    }
-
-    const watch = () => {
-      clearTimeout(watchdog)
-      if (!document.hidden && !held) watchdog = setTimeout(() => {
-        if (done || still || held || document.hidden) return
-        // Timer tasks may run ahead of queued video or animation events.
-        // Check decoded media time before interrupting a healthy film.
-        if (video.ended) return finish()
-        if (video.paused || !progress()) fallback()
-      }, STALL_MS)
-    }
-    const progress = () => {
-      if (held || done || still || document.hidden || video.readyState < 2 ||
-          !video.videoWidth || video.currentTime <= position) return false
-      position = video.currentTime
-      if (root.dataset.state !== 'playing') {
-        root.dataset.state = 'playing'
-        hold.hidden = false
-      }
-      watch()
-      return true
-    }
-    const showVolume = () => {
-      const on = !video.muted
-      volume.setAttribute('aria-pressed', String(on))
-      volume.innerHTML = icon(on ? 'sound' : 'mute') +
-        (on ? l('소리 켜짐', 'Sound On') : l('소리 꺼짐', 'Sound Off'))
-    }
-    const start = async () => {
-      const request = ++attempt
-      try {
-        await video.play()
-      } catch {
-        if (done || still || request !== attempt || document.hidden) return
-        if (video.muted || video.error) return fallback()
-        // A browser policy mute is local to this clip. Only a deliberate
-        // click changes the player's saved game-wide sound preference.
-        video.muted = true
-        showVolume()
-        start()
-      }
-    }
-
-    // A stalled connection might never issue "error" or reject play().
-    // Rearm only for actual advances, including after playback has begun.
-    video.ontimeupdate = () => {
-      if (done || still) return
-      caption()
-      progress()
-    }
-    // Some WebKit media pipelines can stop at the first frames even
-    // with the entire MP4 buffered. Retry a fully downloaded clip once as
-    // a local Blob. A slow network still gets the original 4.5s deadline.
+    // A WebKit decoder can report "waiting" with the whole range already
+    // buffered. Retry only that freeze, once, from the local HTTP cache
+    // when available. A slow transfer keeps its original stall deadline.
     video.onwaiting = video.onstalled = () => {
       if (done || still || held || recovery || !/^https?:$/.test(location.protocol)) return
       const at = video.currentTime
-      if (!at || video.ended || !Number.isFinite(video.duration)) return
+      if (!at || !Number.isFinite(video.duration)) return
+      const frozen = () => !done && !still && !held && !document.hidden && !video.paused &&
+        !video.ended && video.currentTime === at && video.buffered.length &&
+        video.buffered.end(video.buffered.length - 1) >= video.duration - .15
       clearTimeout(retryTimer)
       retryTimer = setTimeout(async () => {
-        const ranges = video.buffered
-        if (done || still || document.hidden || video.paused || video.currentTime > at + .04 ||
-            !ranges.length || ranges.end(ranges.length - 1) < video.duration - .15) return
+        if (!frozen() || recovery) return
         recovery = new AbortController()
         try {
-          const response = await fetch(base + '.mp4', { signal: recovery.signal })
-          if (!response.ok) return fallback()
+          const response = await fetch(base + '.mp4', { signal: recovery.signal, cache: 'force-cache' })
+          if (!response.ok) return
           const bytes = await response.blob()
-          if (done || still || held || video.currentTime > at + .04) return
+          if (!frozen()) return
           localURL = URL.createObjectURL(bytes)
           ++attempt
-          hold.hidden = true
-          delete root.dataset.projected
-          root.dataset.state = 'loading'
-          // The replacement source briefly has zero dimensions. Do not
-          // advertise playback again until this decoder advances the clock.
           position = 0
-          video.onloadedmetadata = () => { if (at > .5) video.currentTime = at }
+          hold.hidden = true
+          root.dataset.state = 'loading'
+          video.onloadedmetadata = () => { if (at > .25) video.currentTime = at }
           video.src = localURL
-          if (!document.hidden) start()
-        } catch { fallback() }
-      }, 360)
+          start()
+        } catch { /* The same watchdog still advances to the result. */ }
+      }, 400)
     }
     video.onended = finish
     video.onerror = fallback
-    volume.onclick = () => {
-      if (done) return
-      video.muted = !video.muted
-      this.mute(video.muted)
-      showVolume()
-      if (!still && !held && video.paused) start()
-    }
-    skip.onclick = finish
+    video.ontimeupdate = video.onseeked = progress
     this.visibility = () => {
       if (done || still) return
       watch()
       if (document.hidden) {
-        delete root.dataset.projected
+        ++attempt
         video.pause()
-      } else {
-        draw(true)
-        if (!held) start()
-      }
+      } else if (!held) start()
     }
     video.muted = sound.muted
     showVolume()
+    displayHold()
     watch()
+    // WebKit can defer timeupdate even while video advances. A small
+    // clock check keeps captions and the stall guard independent of it.
+    sampling = setInterval(progress, 100)
     video.src = base + '.mp4'
-    start()
+    if (!document.hidden) start()
   }
 
   key(e) {
@@ -394,9 +263,8 @@ export class Cinema {
     else if (e.key === 'Tab') {
       const buttons = [...this.root.querySelectorAll('button,input')].filter(el=>el.offsetWidth)
       const i = buttons.indexOf(document.activeElement)
-      buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus({ preventScroll: true })
-    }
-    else return
+      buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus({ preventScroll: true })
+    } else return
     e.preventDefault()
   }
 }

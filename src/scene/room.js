@@ -128,8 +128,7 @@ export class Counter {
     const version = this.version
     const current = () => version === this.version
     const flight = this.flight = collect(slots, this.load, backdrop, {
-      // The independent asset watchdogs also cover the gallery and the
-      // film projection. Nothing interactive needs to wait that long.
+      // The interactive counter has a shorter deadline than the gallery.
       limit: this.startup ? (slots.length === 2 ? 6000 : 10000) : 30000,
       release: disposeObject,
       progress: (done, total) => { if (current()) this.startup?.progress(done, total) },
@@ -200,7 +199,6 @@ export class Counter {
   showCase(index, current = cases[index]) {
     this.clear()
     this.venue?.visit(index)
-    if (index === 2) this.venue?.set.prepareSalon()
     this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
     this.renderer.domElement.dataset.item = current.model
     const exhibit = item => {

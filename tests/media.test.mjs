@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { serve } from '../tools/serve.mjs'
 
-test('the local server streams the three ending films and supports iOS byte-range probes', async t => {
+test('the local server streams the five ending films and supports iOS byte-range probes', async t => {
   const films = JSON.parse(await readFile('src/movies.json', 'utf8'))
   assert.deepEqual(films, {
-    clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked'
+    clean: 'ending-clean-exit', hook: 'ending-on-the-hook', marked: 'ending-marked',
+    arrested: 'ending-arrested', silenced: 'ending-silenced'
   })
   const server = serve().listen(0, '127.0.0.1')
   t.after(() => server.close())
@@ -15,6 +16,8 @@ test('the local server streams the three ending films and supports iOS byte-rang
   const base = `http://127.0.0.1:${server.address().port}/assets/video/`
   for (const name of Object.values(films)) {
     const data = await readFile(`assets/video/${name}.mp4`)
+    assert.ok(data.indexOf('moov') > 0 && data.indexOf('moov') < data.indexOf('mdat'), name+' needs fast start')
+    assert.ok(data.includes('avc1') && data.includes('mp4a'), name+' needs H.264 and AAC')
     const url = base + name + '.mp4'
     const head = await fetch(url, { method: 'HEAD' })
     assert.equal(head.headers.get('Content-Type'), 'video/mp4')
@@ -35,14 +38,36 @@ test('the local server streams the three ending films and supports iOS byte-rang
   }
 })
 
-test('distribution launches only the crime story, with six real-time fallbacks and no demo assets', async () => {
+test('distribution launches only the crime story, with four decision stills and no demo assets', async () => {
   const game=(await Promise.all(['index.html','style.css','assets/game.min.js'].map(name=>readFile(name,'utf8')))).join('\n')
   assert.doesNotMatch(game,/teaser-scales|swindler\.png|demo=scales|start-balance|Coming to Steam|Scales of the Swindler|사기꾼의 저울/i)
+  assert.doesNotMatch(game,/data-projected|film-mode|motion\.js|film-lens|film-drag|#(?:cinema|wire) #scene/)
   const images=new Set([...game.matchAll(/night-([a-z]+)\.webp/g)].map(match=>match[1]))
-  assert.deepEqual([...images].sort(),['arrested','duel','luca','mara','phone','silenced'])
+  assert.deepEqual([...images].sort(),['duel','luca','mara','phone'])
   for (const key of images) {
     const buffer=await readFile('assets/night-'+key+'.webp')
     assert.equal(buffer.toString('ascii',8,12),'WEBP')
     assert.ok(buffer.byteLength<180*1024)
+  }
+})
+
+test('every cut has timed bilingual captions and an independent poster', async () => {
+  const films = JSON.parse(await readFile('src/movies.json','utf8'))
+  const lines = JSON.parse(await readFile('src/subtitles.json','utf8'))
+  assert.deepEqual(Object.keys(lines).sort(),Object.keys(films).sort())
+  assert.equal(new Set(Object.values(films)).size,5)
+  for (const [id,slug] of Object.entries(films)) {
+    const duration = ['arrested','silenced'].includes(id) ? 8 : 15
+    let last = 0
+    assert.ok(lines[id].length)
+    for (const cue of lines[id]) {
+      assert.ok(cue.in>=last && cue.in<cue.out && cue.out<=duration,id)
+      assert.match(cue.ko,/[가-힣]/)
+      assert.match(cue.en,/[a-z]/i)
+      last = cue.out
+    }
+    const poster = await readFile('assets/video/'+slug+'-poster.jpg')
+    assert.equal(poster.readUInt16BE(0),0xffd8)
+    assert.equal(poster.readUInt16BE(poster.length-2),0xffd9)
   }
 })

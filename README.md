@@ -2,7 +2,7 @@
 
 > 자정까지 갚아야 할 돈은 $1,500. 금고에 든 돈은 $1,200. 손님은 셋. 경찰은 물건의 번호를 원하고, 조직은 빈 장부를 원한다.
 
-**Tripothon S1.5 Game Jam · v4.0 · 한국어 / English · HTML + Three.js**
+**Tripothon S1.5 Game Jam · v4.1 · 한국어 / English · HTML + Three.js**
 
 비 오는 밤, 마피아가 찾는 목격자가 금붙이를 맡기러 왔다. 그가 거짓말을 했다는 걸 입증하면 값을 깎을 수 있다. 그런데 그 이야기를 끝까지 듣고도 아침에 문을 열 수 있을까?
 
@@ -10,13 +10,15 @@
 
 ## 열기
 
-- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.0.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.0-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
+- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.1.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.1-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
 - **저장소에서 실행**할 때는 번들과 모델이 포함되어 있으므로 Node.js로 `node tools/serve.mjs`를 실행하고 [localhost:3000](http://localhost:3000/)을 여세요. 서버가 없는 PC에서는 바로 열기용 ZIP을 사용하세요.
 
 ### English quick start
 
 Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and open [localhost:3000](http://localhost:3000/). Use the web ZIP for static hosting. Non-Korean browsers start in English. Switch languages in the top-right settings.
+
+The counter and collection use real-time Tripo models. Your final choice loads one native MP4. Use CC for subtitles, P to pause and scrub, Esc to skip. Caught Red-Handed and Silenced use temporary pre-rendered Tripo clips pending the two [Flow exports](docs/Flow-Shots.md).
 
 **You have three customers to make $300 before midnight.** Drag an item into the light, zoom and look for signs of tampering. Under UV, move the beam over a serial, tap the digits, rub across the paper and read the print. Check all three digits against the police bulletin. At the table, pair a claim with an exhibit or go straight to a deal. Revealing a private print can cost you protection later. Sometimes silence is a decision.
 
@@ -61,7 +63,7 @@ Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and
 | UV 탐색 · 탁본 | 마우스 이동 또는 꾹 누르고 훑기 · 종이를 좌우로 문지르기 | 탁본 창에서 `Space` |
 | 물리 검사 | 자석 또는 시약 → 부위 → 검사 | `3` / `4` · `A` / `B` / `C` · `Enter` · `Esc`로 취소 |
 | 증거 · 협상 | 기록이나 진술을 선택하고 반박 | `Tab` 이동 후 `Enter` |
-| 장면 재생 | 소리, CC, 건너뛰기. 지원 장면에서 원본 영상과 3D를 전환 | `Esc` 건너뛰기 |
+| 장면 재생 | 소리, CC, 건너뛰기. 일시정지 후 막대로 탐색 | `P` 정지·재생 · `Esc` 건너뛰기 |
 | 설정 · 화면 | 우상단 소리, 전체화면, 설정 | `Esc` 취소 / 닫기 / 전체화면 종료 |
 
 브라우저 언어가 `ko`로 시작하면 한국어, 그 밖에는 영어로 시작합니다. 첫 세로 실행에는 약 2초간 가로 전환 안내가 나옵니다. 브라우저가 전체화면이나 화면 방향 잠금을 허용하지 않으면 게임 안에서 가로 보기와 세로 복귀를 선택할 수 있습니다. iPhone에서 화면 선택이나 브라우저 확대 없이 물건을 조작할 수 있도록 터치 처리를 분리했습니다.
@@ -70,8 +72,29 @@ Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and
 
 - 첫 손님과 물건을 우선 준비합니다. 카운터 장식이나 다음 장면을 기다릴 필요가 없습니다. **기다리지 않고 진행**을 누르거나 기본 대기 시간 6초가 지나면 준비된 자원으로 진행합니다. 첫 렌더 시간은 기기에 따라 달라집니다. 대화 중 늦게 도착한 자원을 적용하되 감정 시작 후에는 증거 위치를 바꾸지 않습니다.
 - WebKit은 RGBA 텍스처 경로를 유지합니다. WebGL 컨텍스트 손실 시 게임 시계를 멈춥니다. 복구가 지연되면 [가벼운 모드](http://localhost:3000/?lite=1)로 다시 시작할 수 있습니다. 진행 중인 거래는 초기화됩니다.
-- 문밖의 루카와 마라, 비토와의 마지막 대치, 전화, 체포, 입막음은 감정대와 같은 WebGL 렌더러로 촬영합니다. 3D를 그리는 동안이나 자원이 부족할 때는 같은 Tripo 장면에서 만든 `assets/night-*.webp` 6장을 사용합니다. 새 카메라 위치는 `node tools/night-camera.mjs`로 검수할 수 있습니다.
-- 빚 청산 성공, 보스의 거래, 붉은 낙인에는 [영상·포스터 3쌍](src/movies.json)이 있습니다. 원본과 실시간 연출을 전환할 수 있습니다. 재생 오류나 지연 시에도 포스터와 건너뛰기가 유지됩니다. v4.0에서는 마지막 전화와 결말로 본편을 닫습니다. 이전 저울 체험판과 티저는 게임 동선 및 배포 ZIP에서 제외했습니다.
+- 표지와 루카·마라·비토·전화 선택 장면은 Tripo 세트에서 미리 촬영한 스틸입니다. 선택 중에도 타이머와 전화벨은 계속 동작합니다. 카운터 감정과 진열장에서는 모델을 직접 돌려 볼 수 있습니다.
+- 마지막 전화를 끊으면 확정된 결말의 [영상과 포스터 한 쌍](src/movies.json)만 요청합니다. 16:9 영상을 레터박스 안에서 재생하며, 3D 렌더링과 게임 오디오는 멈춥니다. 자동재생이 거부되면 해당 영상만 음소거로 다시 시도합니다.
+- 재생이 시작되지 않거나 도중에 4.5초 동안 진행되지 않으면 포스터를 최대 2초 표시하고 기존 결과로 이어집니다. 포스터도 열리지 않으면 바로 정산 화면으로 갑니다. 탭을 숨기거나 직접 일시정지한 시간은 기다린 시간에 포함되지 않습니다.
+
+### 결말 영상 교체
+
+| 결말 | `assets/video/`의 MP4 | v4.1에 넣은 소스 |
+| --- | --- | --- |
+| 빚 청산 성공 | `ending-clean-exit.mp4` | 기존 제공 영상 |
+| 보스의 거래 | `ending-on-the-hook.mp4` | 기존 제공 영상 |
+| 붉은 낙인 | `ending-marked.mp4` | 기존 제공 영상 |
+| 현행범 | `ending-arrested.mp4` | Tripo 장면을 미리 녹화한 임시본 8초 |
+| 입막음 | `ending-silenced.mp4` | Tripo 장면을 미리 녹화한 임시본 8초 |
+
+각 포스터 이름은 MP4 확장자를 `-poster.jpg`로 바꾸면 됩니다. 두 새 결말은 [Google Flow 촬영 요청서](docs/Flow-Shots.md)의 구도와 시간에 맞춰 교체할 수 있습니다. 자막은 [src/subtitles.json](src/subtitles.json)에서 한국어·영어를 함께 관리합니다.
+
+FFmpeg와 ffprobe가 있다면 아래 명령으로 새 무음 영상 한 편 또는 두 편을 처리하세요. 8초짜리 가로 16:9 HD 영상을 해당 영문 이름으로 준비합니다. 기존 웹용 MP4에서 동기화된 효과음만 가져와 새 화면에 붙입니다. 결과는 H.264 Main, 1280×720, 24fps, AAC, 빠른 시작용 메타데이터와 JPG입니다. 출력 폴더의 영상과 포스터를 검수한 뒤 해당 쌍만 `assets/video/`에 복사하고 다시 패키징하세요.
+
+```sh
+node tools/ending-video.mjs /path/to/flow-exports
+```
+
+결과는 `test-results/flow/`에 생성됩니다. Tripo 임시본을 다시 만들 때는 Chromium과 FFmpeg를 설치한 뒤 `node tools/ending-master.mjs`를 실행합니다. 프레임과 효과음, 영상은 `test-results/ending-masters/`에만 저장됩니다.
 
 [검수 방법과 실행 결과](docs/QA.md) · [이전 v3.3.2 문서](https://github.com/kkssn55/pawnshop-noir/blob/7cb3c46346a92527e04e9a0cfe83c9c20330ab87/README.md)
 
@@ -84,11 +107,11 @@ Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and
 | `hd_vito.glb` | `assets/models/vito.glb` | 호박색 눈, 붉은 넥타이, 황동 열쇠 | 4,410,272 → 1,037,872 B |
 | `hd_owner.glb` | `assets/models/boss.glb` | 금테 안경, 초록 눈, 장부와 시계 | 4,690,436 → 1,117,176 B |
 
-[제공 파일 명세](docs/model-manifest.json)에 두 모델의 SHA-256이 있습니다. [인물 맞춤 코드](src/scene/silhouette.js)는 두 모델의 T자 자세에서 어깨와 팔을 내리고, 원본 두상은 균일하게 크기와 위치만 맞춥니다. 얼굴 위에 눈을 덧그리지 않습니다. 원본 영화 모드와 포스터는 제공받은 촬영본 그대로입니다.
+[제공 파일 명세](docs/model-manifest.json)에 두 모델의 SHA-256이 있습니다. [인물 맞춤 코드](src/scene/silhouette.js)는 두 모델의 T자 자세에서 어깨와 팔을 내리고, 원본 두상은 균일하게 크기와 위치만 맞춥니다. 얼굴 위에 눈을 덧그리지 않습니다. 기존 결말 3편의 영상과 포스터는 그대로 유지합니다.
 
 [환경과 촬영용 28종](src/dressing.json)과 [거래실 소품 6종](src/salon.json)은 `assets/models/hd_*.glb`로 들어 있습니다. [컷별 에셋 가이드](docs/Cinematic-Assets.md)에 파일명과 촬영 시각을 정리했습니다.
 
-[거래실 명세](docs/salon-manifest.json)에는 함께 보존한 소품들의 해시가 있습니다. 진열장에서는 이전 버전 소품을 포함한 51종을 개별로 살펴볼 수 있습니다. 감정·선택 장면에는 해당 밤에 필요한 모델을 우선 불러옵니다.
+[거래실 명세](docs/salon-manifest.json)에는 함께 보존한 소품들의 해시가 있습니다. 진열장에서는 이전 버전 소품을 포함한 51종을 개별로 살펴볼 수 있습니다. 감정에 필요한 모델을 우선 불러오고 진열장 전용 소품은 관람할 때만 요청합니다.
 
 ### 인물과 감정품, 저울 17종
 
@@ -153,9 +176,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v4.0-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.1.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.1-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v4.1-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 ### 브라우저 검수
 
@@ -170,6 +193,9 @@ node tests/layout.mjs
 node tests/mobile-start.mjs
 npm run test:webkit
 node tests/movies.mjs
+node tests/cinema-layout.mjs
+node tests/cinema-clock.mjs
+node tests/handoff.mjs
 IPHONE=1 BROWSER=webkit node tests/movies.mjs
 ```
 
@@ -180,7 +206,7 @@ IPHONE=1 BROWSER=webkit node tests/movies.mjs
 
 ### 컷신 검수 도구
 
-Chromium으로 본편의 렌더 코드를 실행해 세 장면을 각 세 시점에서 저장합니다. FFmpeg가 같은 시각의 원본 프레임을 추출합니다. 아래 산출물은 게임 ZIP과 분리되어 있습니다.
+Chromium으로 개발 전용 Tripo 촬영 코드를 실행해 세 장면을 각 세 시점에서 저장합니다. FFmpeg가 같은 시각의 원본 프레임을 추출합니다. 아래 산출물은 게임 ZIP과 분리되어 있습니다.
 
 ```sh
 npx playwright install chromium
@@ -190,7 +216,7 @@ node tools/compare.mjs --studio
 METER=1 node tests/studio.mjs
 ```
 
-움직이는 영상을 비교할 때는 H.264 인코더를 갖춘 FFmpeg와 WebKit이 필요합니다. 게임과 동일한 코드로 세 장면을 1/24초 간격으로 렌더링한 뒤, 60초짜리 세로 비교 영상과 가로 3D 영상을 내보냅니다. 장면마다 제공된 원본의 같은 구간 소리만 사용합니다. 세로 영상에는 한국어와 영어를 함께 표시하고 가로 영상은 플레이어에서 자막 트랙을 고를 수 있습니다. 프레임을 하나씩 저장하는 제작 과정이므로 이 영상으로 기기 성능을 측정할 수는 없습니다.
+움직이는 영상을 비교할 때는 H.264 인코더를 갖춘 FFmpeg와 WebKit이 필요합니다. 개발용 촬영 도구로 세 장면을 1/24초 간격으로 렌더링한 뒤, 60초짜리 세로 비교 영상과 가로 3D 영상을 내보냅니다. 장면마다 제공된 원본의 같은 구간 소리만 사용합니다. 세로 영상에는 한국어와 영어를 함께 표시하고 가로 영상은 플레이어에서 자막 트랙을 고를 수 있습니다. 프레임을 하나씩 저장하는 제작 과정이므로 이 영상으로 기기 성능을 측정할 수는 없습니다.
 
 ```sh
 npx playwright install webkit
@@ -198,7 +224,7 @@ BROWSER=webkit SEQUENCE=1 CAPTURE=test-results/sequence node tests/dailies.mjs
 CAPTURE=test-results/sequence node tools/reel.mjs test-results/proof
 ```
 
-- `test-results/dailies/comparison.html`에서 **나란히** 또는 **겹쳐 보기**로 원본 영상과 게임 캡처를 비교합니다. **나란히** 화면의 두 **JPG ↓** 링크는 같은 시각의 원본과 게임 스틸을 각각 저장합니다. 이 파일은 GPU 없이도 열 수 있습니다.
+- `test-results/dailies/comparison.html`에서 **나란히** 또는 **겹쳐 보기**로 원본 영상과 Tripo 캡처를 비교합니다. **나란히** 화면의 두 **JPG ↓** 링크는 같은 시각의 원본과 게임 스틸을 각각 저장합니다. 이 파일은 GPU 없이도 열 수 있습니다.
 - `test-results/dailies/studio.html`의 **실시간 3D 열기**를 누르면 같은 조명과 카메라로 3D 화면을 다시 그립니다. **3D 재생** 또는 시간 막대를 누르면 원본 비교를 잠시 닫고 선택한 장면을 자막과 함께 살펴볼 수 있습니다. 이 검수 파일은 무음입니다. 드래그, 휠, **시점 초기화**, **프레임 저장**을 지원합니다.
 - `vito.glb`, `boss.glb`, `scale.glb`와 환경·거래실 34종의 새 GLB를 끌어 놓아 교체합니다. **배포 모델 보기**와 **교체 모델 보기**로 같은 시점의 외형을 전환합니다. 파일 크기와 삼각형 수는 배포본부터 표시됩니다. **원본 복구**를 누르거나 창을 닫으면 교체가 해제됩니다. 파일은 외부에 전송되지 않습니다.
 
@@ -252,7 +278,7 @@ npm run build
 node tools/covers.mjs
 ```
 
-`src/motion.bin`은 카메라가 움직일 때 사용할 정점 번호 목록입니다. 납품된 GLB를 교체하는 것만으로는 이 파일을 다시 만들 필요가 없습니다. 새 모델에는 노드와 정점 수가 일치할 때만 적용합니다. 배포용 기준 모델을 다시 제작한다면 위 절차로 목록과 오프닝 WebP를 함께 갱신하세요.
+`src/motion.bin`은 개발용 촬영 도구가 사용하는 정점 번호 목록입니다. 배포 ZIP에는 포함하지 않습니다. 납품된 GLB를 교체하는 것만으로는 이 파일을 다시 만들 필요가 없습니다. 새 모델에는 노드와 정점 수가 일치할 때만 적용합니다. 배포용 기준 모델을 다시 제작한다면 위 절차로 목록과 오프닝 WebP를 함께 갱신하세요.
 
 ### Tripo 제작용 ZIP
 
