@@ -339,14 +339,15 @@ export class Session {
     this.prepare()
   }
 
-  secret() {
-    if (this.phase !== 'handoff') return false
+  secret(practice = false) {
+    if (this.phase !== (practice ? 'opening' : 'handoff')) return false
+    this.practice = practice
     this.phase = 'secret'
     return true
   }
 
   leaveSecret(result) {
-    if (this.phase !== 'secret') return false
+    if (this.phase !== 'secret' || this.practice) return false
     this.scaleResult = result
     this.ending = this.settlement
     if (result === 'caught') {

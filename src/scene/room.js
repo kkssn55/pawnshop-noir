@@ -11,6 +11,7 @@ import { makeChain } from './watch.js'
 import { pieces } from './collection.js'
 import { makeMark } from './clues.js'
 import { makeScale, externalScale } from './scale.js'
+import { ScaleBout } from './scale-bout.js'
 import { loadModel, panDetail } from './models.js'
 import { cases } from '../game/cases.js'
 import { GOODS } from '../game/balance.js'
@@ -91,6 +92,9 @@ export class Counter {
   clear() {
     this.invalidate()
     this.version++
+    this.bout?.close()
+    this.bout = null
+    delete this.renderer.domElement.dataset.balance
     if (this.enforcer) disposeObject(this.enforcer)
     this.enforcer = this.performer = null
     this.updatePile?.([], this.goods)
@@ -117,10 +121,10 @@ export class Counter {
 
   // Install a scene atomically. A stale load (restart, next visit, exit
   // from the boss's dialogue) can neither change a clue nor start a clock.
-  async install(slots, show) {
+  async install(slots, show, backdrop = this.venue?.entrance) {
     const version = this.version
     const [models, ready] = await Promise.all([
-      Promise.all(slots.map(slot => this.load(slot))), this.venue?.entrance
+      Promise.all(slots.map(slot => this.load(slot))), backdrop
     ])
     if (version !== this.version) {
       for (const model of models) if (model) disposeObject(model)
@@ -247,7 +251,14 @@ export class Counter {
       this.updatePile = pile(this.scale.dish)
       this.panDetail = panDetail([scale, ...goods])
       this.pivot.add(this.scale.root)
-    })
+      // Stage the actual scans if the calibrated scale and its moving
+      // sockets are present. Unfamiliar artist rigs use the general pan
+      // fitter below and keep their own proportions and orientation.
+      if (this.tripo && scale?.userData.calibrated && boss && goods.every(g=>g?.userData.calibrated)) {
+        this.bout = new ScaleBout(this)
+      }
+      this.renderer.domElement.dataset.balance = this.bout ? 'salon' : 'counter'
+    }, this.venue?.ready)
   }
 
   resize() {
@@ -347,6 +358,7 @@ export class Counter {
   }
 
   render(t, balance, dragging, review = null) {
+    if (balance && this.bout) return this.bout.present(balance,t,this.reducedMotion)
     const act = review ? null : this.reaction
     const age = act ? act.time / act.duration : 0
     const pose = act && this.economy ? age < .58 ? .23 : .81 : age
@@ -411,7 +423,7 @@ export class Counter {
       this.panDetail(reducePan)
       this.scale.update(balance)
       this.cargo?.(balance.round)
-      this.updatePile(balance.goods, this.goods)
+      this.updatePile(balance.goods.map(id=>id==='gilt_bar'?'scrap_iron':id), this.goods)
       this.focus.position.set(this.compact ? 0 : this.w * 0.068, this.compact ? -0.36 : -0.09, 0)
       this.focus.scale.setScalar(this.compact ? Math.min(this.w * 0.212, 1.33) : Math.min(this.w * 0.128, 1.69))
       const travel = (1 - reveal) ** 3

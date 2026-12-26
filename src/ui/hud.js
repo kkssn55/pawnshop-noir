@@ -74,6 +74,7 @@ export class HUD {
     const isSecret = session.phase === 'secret'
     this.end.hidden = !isEnd
     this.balance.hidden = !isSecret
+    this.practice = session.practice
     this.markers.hidden = session.phase !== 'inspect'
     const intro = session.phase === 'intro'
     this.dialogue.hidden = isEnd || isSecret || opening
@@ -120,7 +121,7 @@ export class HUD {
       <p>${l('비 내리는 뒷골목. 자정까지 갚을 빚은 <b>$1,500</b>.<br>서랍 속 <b>$1,200</b>과 주인이 맡긴 전당포 열쇠.<br>오늘 밤, 마피아의 거짓말에 값을 매긴다.<br>서랍 맨 아래엔 손대지 말라던 저울이 있다.',
         'Rain in the alley. I owe <b>$1,500</b> by midnight.<br>In the drawer, <b>$1,200</b> and the pawnshop keys.<br>Tonight I put a price on the mob’s lies.<br>Under the cash, a scale I was told never to touch.')}</p>
       ${primary('start', l('카운터에 앉기', 'Begin shift'))}
-      <div class="prologue">${icon('balance')}${l('《사기꾼의 저울》 프롤로그', 'A prologue to Scales of the Swindler')}</div>
+      <button class="prologue" data-action="demo">${icon('balance')}${l('사기꾼의 저울 체험판', 'Scales of the Swindler · Demo')}${icon('chevron')}</button>
     </div>`
   }
 
@@ -437,7 +438,9 @@ export class HUD {
     const sections = secret ? [
       ['eye', l('주인의 눈을 피하세요. 초록색이면 안전합니다. 경고음이 들리면 물건을 놓으세요.', 'Move on green. Release everything before the boss looks back after the warning.')],
       ['balance', l('오른쪽 접시로 가짜를 끌어 무게를 맞추세요. 60초에 세 거래를 성사시켜야 합니다.', 'Drag junk onto the right pan. Balance three deals in 60 seconds.')],
-      ['undo', l('1~3 선택 · Space 놓기 · Backspace 하나 빼기 · Esc 취소', '1–3 select · Space drop · Backspace undo · Esc cancel')]
+      ['stamp', l('수평을 유지하거나 거래를 확정하세요. 붉은 천으로 물건을 덮으면 35G를 더 받아요.', 'Hold level or seal the deal. Lay velvet over a pile for 35G extra.')],
+      ['coins', l('거래 사이에 무료 특전 하나와 상점이 열립니다. G는 이 판에서만 쓸 수 있어요.', 'Choose one free perk, then shop between lots. Spend G during this run only.')],
+      ['undo', l('1~5 선택 · Space 놓기/확정 · Backspace 빼기 · R 되감기 · Esc 취소', '1–5 select · Space drop/seal · Backspace undo · R rewind · Esc cancel')]
     ] : [
       ['rotate', l('드래그로 물건을 돌리고, 휠이나 두 손가락으로 확대하세요. 반짝이는 점을 눌러 조사합니다.', 'Drag to rotate, wheel or pinch to zoom. Press glints to inspect.')],
       ['stamp', l('손님의 말을 누르고 증거를 들이미세요. 30초 이상 남기고 정밀 단서 2개 이상을 16초 간격으로 연이어 찾은 뒤 반박하면 한 번에 $100~200을 받습니다.', 'Tap a claim and pair it with evidence. With 30s left or more, chain two or more precise finds within 16s of each other and call out a lie for $100–200 once per visitor.')],
@@ -456,7 +459,7 @@ export class HUD {
         `<div>${icon(name)}<span>${text}</span></div>`).join('')}</div>
       ${primary('close', opening ? l('돌아가기', 'Back') : l('계속하기', 'Resume'))}
       ${opening ? '' : `<button class="text-btn" data-action="${secret ? 'leave' : 'confirm-restart'}">${icon('retry')}
-        ${secret ? l('거래를 끝내고 결산', 'End deal and settle') : l('처음부터 다시하기', 'Restart')}</button>`}`)
+        ${secret ? this.practice ? l('타이틀로', 'Back to title') : l('거래를 끝내고 결산', 'End deal and settle') : l('처음부터 다시하기', 'Restart')}</button>`}`)
   }
 
   confirmRestart() {

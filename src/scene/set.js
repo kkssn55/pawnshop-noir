@@ -3,6 +3,7 @@ import dressing from '../dressing.json'
 import { loadModel } from './models.js'
 import { painted } from './craft.js'
 import { Lens } from './photography.js'
+import { windowLight, counterLight } from './glass.js'
 
 const PI = Math.PI
 const point = (...xyz) => new T.Vector3(...xyz)
@@ -176,7 +177,11 @@ const finish = {
     outgoingLight += inGlass*(diffuseColor.rgb*vec3(.34,1.1,1.23)+vec3(.002,.015,.017))*slats;
     float golden = max(.0, diffuseColor.r - diffuseColor.g);
     outgoingLight += vec3(4.,1.56,.47)*golden*inGlass;
-    if (lettering < -.5) {
+    if (lettering>1.5) {
+      float panel=1.-smoothstep(.322,.35,abs(local.x));
+      panel*=smoothstep(.138,.187,local.y)*(1.-smoothstep(.65,.681,local.y));
+      outgoingLight=mix(outgoingLight*.6,contractPane(local.xy,outgoingLight,rainTime),panel);
+    } else if (lettering < -.5) {
       vec2 address = (local.xy-vec2(.066,.387))*vec2(-2.68,6.42)+.5;
       float leaf = texture2D(gilding,address).a*inGlass;
       float patina = .74+.25*sin(local.x*114.+local.y*41.);
@@ -184,23 +189,16 @@ const finish = {
       outgoingLight = mix(outgoingLight*vec3(1.,.82,.63)+morning,
         vec3(.67,.379,.109)*patina, .86*leaf);
     } else if (lettering > .5) {
-      bool contract = lettering>1.5;
       vec2 a = (local.xy-vec2(-.025,.542))*vec2(-2.93,8.5)+.5;
-      if(contract) {
-        a = (local.xy-vec2(.016,.521))*vec2(-3.043,7.71)+.5;
-        a.y -= (a.x-.5)*.18;
-        outgoingLight = outgoingLight*vec3(.39,.218,.165)+vec3(.017,.011,.012);
-      } else {
-        outgoingLight = outgoingLight*vec3(.78,.469,.352)+vec3(.037,.022,.019);
-      }
+      outgoingLight = outgoingLight*vec3(.78,.469,.352)+vec3(.037,.022,.019);
       a.y += (a.x-.5)*.052;
       vec2 box = max(abs(a-.5)-.5,0.);
       vec3 sign = texture2D(pawn,a).rgb;
-      vec3 lit = sign * (contract ? vec3(2.97,2.33,1.88) : vec3(5.8,3.3,2.1));
+      vec3 lit = sign * vec3(5.8,3.3,2.1);
       outgoingLight = mix(outgoingLight, lit, 1. - smoothstep(.001,.009,length(box)));
       outgoingLight += vec3(.183,.022,.012)*exp(-dot(box,box)*28.);
     }
-    if(inGlass>.0 && rainTime>.0) {
+    if(inGlass>.0 && rainTime>.0 && lettering<1.5) {
       vec2 grid=local.xy*vec2(158.,42.);
       float column=fract(sin(floor(grid.x)*13.183)*4273.72);
       grid.y+=rainTime*(.29+column*1.72);
@@ -318,6 +316,7 @@ const finish = {
     if (local.y>.62) {
       // Contact footprints of the lamp, phone, ledger, ashtray and UV tube.
       vec2 q = local.xz * vec2(7.6,9.5) + vec2(0.,.48);
+      if(lettering>1.5 && lettering<2.5) outgoingLight=oxhide(q,outgoingLight);
       float ao = .87*spot(q, desk_lamp.xz+vec2(-.073,0.),vec2(.34,.29)) +
         .96*spot(q, telephone.xz, vec2(.41,.3)) +
         .87*spot(q, ledger.xz,vec2(.49,.3)) +
@@ -376,6 +375,13 @@ function lightSurface(root, id, bulb, nodes) {
       }
       shader.vertexShader = 'varying vec3 local;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nlocal=position;')
+      if (id==='window_rain') {
+        // Level the inner sheet beneath the tube. The embossed slats and
+        // workshop sign occupy different faces of the same shopfront.
+        shader.vertexShader = 'uniform float lettering;\n'+shader.vertexShader.replace(
+          'local=position;',`local=position;
+          if(lettering>1.5 && abs(position.x)<.302 && position.y>.2 && position.y<.641 && position.z>.02) transformed.z=.044;`)
+      }
       shader.fragmentShader = `varying vec3 local;
         uniform float bulb;
         uniform sampler2D slip, pawn, gilding;
@@ -385,7 +391,7 @@ function lightSurface(root, id, bulb, nodes) {
         float spot(vec2 p, vec2 c, vec2 size) {
           vec2 d = (p-c)/size;
           return exp(-dot(d,d)*1.65);
-        }\n` + shader.fragmentShader
+        }\n` + (id==='window_rain' ? windowLight : id==='counter' ? counterLight : '') + shader.fragmentShader
         .replace('#include <opaque_fragment>', finish[id] + '\n#include <opaque_fragment>')
     }
   })

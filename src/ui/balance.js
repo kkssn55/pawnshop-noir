@@ -1,6 +1,23 @@
 import { $, primary, count } from './markup.js'
 import { icon } from './icons.js'
-import { GOODS, MASS, ROUNDS } from '../game/balance.js'
+import { INVENTORY, MARKET, MASS, PERKS, REVIEW, ROUNDS, kg } from '../game/balance.js'
+
+const frame = (id, extra = '') => `<i aria-hidden="true" class="swag swag-${id} ${extra}"></i>`
+const card = (action, text, image = 'arrow', cls = '') =>
+  `<button class="deal-button ${cls}" data-action="${action}">${icon(image)}${text}</button>`
+const stock = {
+  fake_gem: ['가짜 보석','Fake gem'], broken_watch: ['고장 난 시계','Broken watch'],
+  scrap_iron: ['쇳덩이','Scrap iron'], gilt_bar: ['가짜 금괴','Fool’s gold'], velvet: ['붉은 천','Velvet']
+}
+const wares = {
+  gift: ['coins', '팁 한 줌', 'Loose change', '지금 55G를 받는다.', 'Pocket 55G now.'],
+  bars: ['gilt_bar', '가짜 금괴', 'Fool’s gold', '0.6 kg 금괴 2개', 'Two 0.6 kg bars'],
+  veil: ['velvet', '붉은 천', 'Red velvet', '물건을 덮으면 +35G', 'Cover a pile for +35G'],
+  alarm: ['broken_watch', '느린 시계', 'Slow watch', '한눈파는 시간 +1.25초', '1.25s longer to swap'],
+  rewind: ['stamp', '위조 통행증', 'Forged pass', '되감기 1회 추가', 'One extra rewind'],
+  polish: ['fake_gem', '보석 광택제', 'Gem polish', '이후 거래마다 +45G', '+45G on each next lot'],
+  tip: ['coins', '눈감아 주기', 'Hush money', '실수 1회 무마 · 유지 시 +55G', 'Block a slip · +55G if unused']
+}
 
 export class BalanceView {
   constructor(hud) {
@@ -8,56 +25,146 @@ export class BalanceView {
     this.root = hud.balance
   }
 
-  build(state) {
+  build(state, practice = this.practice) {
+    this.practice = practice
     const l = this.hud.pick
-    this.root.dataset.status = state.status
-    const brief = state.status === 'brief'
-    if (brief || state.status === 'ready') {
-      this.root.innerHTML = `<div class="brief">
-        <div class="speaker"><h2>${brief ? l('전당포 주인', 'The boss') : l('나', 'Me')}</h2>
-          <i></i><span>${l('사기꾼의 저울', 'Scales of the Swindler')}</span></div>
-        <p>${brief ? l('비토가 자넬 시험해 보라더군. 황동 저울 왼쪽에 루비를 세 번 나눠 올리겠네. 오른쪽에 같은 무게로 진짜 보석을 쌓아 봐.',
-          'Vito says I should test you. Three lots of rubies, on the left of this brass scale. Match each weight with real gems on the right.')
-          : l('진짜 보석은 내 소매로. 초록불에만 가짜를 오른쪽 접시로 끌자. 무거우면 하나 빼고, 경고음이 울리면 손을 뗀다.',
-            'The real gems go up my sleeve. Move fakes to the right pan on green. Too heavy? Take one back. Hands off at the warning.')}</p>
-        ${brief ? primary('talk', l('어디 한번 재 보시죠.', 'Let’s weigh them.'), 'bubble') :
-          primary('start-balance', l('비밀 거래 시작 · 60초', 'Start the deal · 60s'), 'time')}
-        <button data-action="leave" class="text-btn">${l('거래를 거절하고 결산', 'Decline and settle')}</button>
-      </div>`
+    const { status } = state
+    this.root.dataset.status = status
+    this.root.classList.remove('carrying','overloaded')
+    delete this.root.dataset.preview
+    this.previous = {}
+    this.zone = null
+    this.ghost = null
+    this.exit = practice ? l('타이틀로', 'Back to title') : l('자정 결산', 'Settle at midnight')
+    const brief = status === 'brief'
+    if (brief || status === 'ready') {
+      this.root.innerHTML = `<div class="trial-title"><small>${l('비밀 거래', 'Secret deal')} ◇ 01</small>
+          <h2>${l('사기꾼의 저울', 'Scales of the Swindler')}</h2></div>
+        <div class="brief">
+          <div class="speaker"><h2>${brief ? l('전당포 주인', 'The pawnbroker') : l('나', 'Me')}</h2>
+            <i></i><span>${l('자정 직전', 'A minute to midnight')}</span></div>
+          <p>${brief ? l('비토가 자넬 시험해 보라더군. 왼쪽은 내 루비야. 오른쪽에 같은 무게만큼 채워. 딱 세 번. 내 눈은 속일 생각 말고.',
+            'Vito says you’ve got a good eye. These rubies go on the left. Match them on the right. Three lots. And keep those hands where I can see them.')
+            : l('진짜는 내 소매로. 초록불에 가짜를 오른쪽에 놓고, 주인이 돌아보기 전에 손을 뗀다. 무게가 딱 맞으면 바로 도장을 받자.',
+              'Keep the real stones. On green, drag the fakes to the right pan. Let go before he looks back. When the weights match, seal the deal.')}</p>
+          ${brief ? primary('talk', l('어디 한번 재 보시죠.', 'Let’s weigh them.'), 'bubble') :
+            primary('start-balance', l('비밀 거래 시작 · 60초', 'Start the deal · 60s'), 'time')}
+          <button data-action="leave" class="text-btn">${practice ? this.exit : l('거래를 거절하고 결산', 'Decline and settle')}</button>
+        </div>`
       if (this.hud.busy) this.hud.loading(true)
       return
     }
-    const names = [l('가짜 보석', 'Fake gem'), l('고장 난 시계', 'Broken watch'), l('쇳덩이', 'Scrap iron')]
-    this.root.innerHTML = `
-      <div class="balance-info">
-        <div id="gaze" role="status">
-          <div><span id="look-icon"></span><strong id="look"></strong><time id="turn-clock" aria-hidden="true"></time></div>
-          <div class="meter"><i id="alertness"></i></div>
-          <span id="caution"></span>
+    const wallet=`<div class="purse enamel">
+      ${icon('coins')}<b id="gold">${state.gold}G</b>
+      <i></i>${icon('time')}<time id="remaining"></time></div>`
+    const label=`<div class="lot-label">${l('거래','Deal')} <b id="round">${state.round+1}</b> / ${ROUNDS}</div>`
+    let output = wallet
+    if (status === 'playing') {
+      output += `<div id="gaze" class="enamel">
+          <div><span id="look-icon"></span><strong id="look"></strong><time id="turn-clock"></time></div>
+          <div class="meter"><i id="alertness"></i></div><span id="caution" role="status"></span>
         </div>
-        <div class="balance-title">
-          <div class="overline">${icon('balance')}<span>${l('거래', 'Deal')} <b id="round"></b> / ${ROUNDS}</span>
-            <span class="clock">${icon('time')}<b id="remaining"></b></span></div>
+        <div class="recovery">${card('rewind',l('되감기','Rewind')+' ×'+state.rewinds,'undo')}
+          ${state.safe?`<span>${l('보호 1회','One pass')}</span>`:''}</div>
+        <button id="drop-zone" data-action="drop" aria-label="${l('오른쪽 접시에 놓기', 'Place on right pan')}" hidden>
+          <i></i><span>${l('여기에 놓기', 'Drop here')}</span>
+        </button>
+        <div class="readout">
           <div id="balance-message" role="status"></div>
-          <div class="meter"><i id="hold"></i></div>
+          <div class="ruler"><span>${l('주인', 'Boss')} <b>${kg(state.target)}</b></span>
+            <div class="beam-track"><i id="cursor"></i><em></em></div>
+            <span><b id="weight"></b> ${l('나', 'You')}</span></div>
         </div>
-      </div>
-      <button id="drop-zone" data-action="drop" aria-label="${l('오른쪽 접시에 놓기', 'Place on right pan')}">
-        <i></i><span>${l('여기에 놓기', 'Drop here')}</span>
-      </button>
-      <div class="tray">
-        <div class="goods">${GOODS.map((id, i) => `<button data-good="${id}" aria-label="${names[i]}" aria-pressed="false">
-          <img src="./assets/props/${id}.png" alt="" draggable="false">
-          <span>${names[i]}<small aria-label="${l('상대 무게', 'Relative weight')} ${MASS[id]}">
-            ${'<i></i>'.repeat(MASS[id])}</small></span></button>`).join('')}
-          <button class="undo" data-action="undo">${icon('undo')}${l('하나 빼기', 'Undo')}</button>
+        <div class="satchel">
+          <div class="bounty enamel">${label}<div class="tracks">${Array.from({length:ROUNDS},(_,i)=>
+            `<i class="${i<=state.round?'lit':''}"></i>`).join('')}</div><strong id="bounty"></strong></div>
+          <div class="cargo enamel">${INVENTORY.map((id,i)=>`<button data-good="${id}" aria-label="${l(...stock[id])}" aria-pressed="false">
+            <kbd>${i+1}</kbd>${frame(id)}<span>${l(...stock[id])}</span>
+            <small>${MASS[id]?kg(MASS[id]):'+35G'}</small><em></em></button>`).join('')}</div>
+          <div class="orders">
+            <button data-action="seal" class="seal-now"><i id="hold"></i><b>${l('거래 확정','Seal deal')}</b>${icon('stamp')}</button>
+            ${card('undo',l('하나 빼기','Take one back'),'undo','undo')}
+          </div>
         </div>
-      </div>
-      <img id="ghost" alt="" draggable="false" hidden>`
-    this.zone = $('drop-zone')
-    this.ghost = $('ghost')
-    this.previous = {}
+        <div id="rush" hidden></div><div id="ghost" hidden></div>`
+    } else if(status==='review'){
+      output=`<div class="review-clock"><b id="countdown"></b><span>${l('버텨!', 'Hold!')}</span></div>
+        <div class="verdict">${l('주인이 확인한다', 'The boss checks the scales')}</div>
+        ${card('sign',l('건너뛰기','Skip'),'skip','skip-check')}`
+    } else if(status==='won'||status==='haul'){
+      output+=this.reward(state)
+    } else if(status==='gift'||status==='shop'){
+      output+=this.market(state)
+    } else {
+      output+=this.loss(state)
+    }
+    this.root.innerHTML=output
+    this.zone=$('drop-zone')
+    this.ghost=$('ghost')
     this.read(state)
+  }
+
+  loss(state) {
+    const l=this.hud.pick
+    const {status,reason}=state
+    const caught=status==='caught', collapse=reason==='collapse'
+    const title = !caught ? l('시간 초과', 'Time’s up') : collapse ? l('저울 붕괴!', 'Overloaded!') : l('현장 적발!', 'Caught!')
+    return `<div class="busted"><div class="result enamel">
+      <div class="lot-label">${l('비밀 거래','Secret deal')} · ${state.round+1} / ${ROUNDS}</div>
+      <h2>${title}</h2>
+      <p>${!caught ? l('“늦었어. 오늘 거래는 여기까지야.”', '“Too slow. I’m closing up for the night.”')
+        : collapse ? l('“이러다 내 저울이 부러지겠어!” 무게를 초과하면 빨리 하나 덜어 내세요.', '“You’ll snap the beam!” Take a piece off quickly when the right pan is too heavy.')
+        : l('“내 눈앞에서 바꿔치기를 해?” 경고음이 울리면 손을 떼세요.', '“Switching goods right under my nose?” Hands off when you hear the warning.')}</p>
+      ${caught&&!this.practice?`<small>${l('지금 결산하면 적발 1회와 낙인이 남습니다.', 'Settle now and be marked with one more detection.')}</small>`:''}
+      ${state.canRewind?primary('rewind',l('이번 거래 되감기','Rewind this lot')+' ×'+state.rewinds,'undo'):''}
+      <div class="fallback-actions">${card('retry',l('처음부터 재도전','Retry all lots'),'retry')}
+        ${card('leave',this.exit,'arrow')}</div></div></div>`
+  }
+
+  reward(state) {
+    const l=this.hud.pick
+    const record=state.receipts.at(-1)
+    const won=state.status==='won'
+    const exact=!record.mistakes&&!record.slips
+    const title=exact?l('완벽한 사기!', 'Perfect swindle!'):l('거래 성사!', 'Deal sealed!')
+    return `<div class="payout result"><div class="lot-label">${l('거래','Deal')} ${state.round+1} / ${ROUNDS}</div>
+        <h2>${title}</h2><strong id="gain">+${record.prize}G</strong>
+        <p>${l('속인 무게','False weight')} ${kg(record.mass)} · ${record.count}${l('개',record.count===1?' piece':' pieces')}</p>
+        <div class="scores">${exact?`<span>${l('첫 시도 정밀 감정','First try')} +25G</span>`:''}
+          ${record.cover?`<span>${l('천 위장','Under cover')} +35G</span>`:''}
+          ${state.extra?`<span>${l('광택','Polish')} +${state.extra}G</span>`:''}
+          ${state.safe?`<span>${l('보호 유지','Pass intact')} +55G</span>`:''}</div>
+      </div>
+      ${won ? `<div class="teaser">
+        <strong>${l('사기꾼의 저울 — 곧 Steam에서', 'Scales of the Swindler — Coming to Steam')}</strong>
+        <span>${l('주인이 한눈판 사이 물건을 바꿔치기하고, 가짜를 올려 눈속임을 하라.',
+          'Swap the goods while the boss turns away, stack fake gems on the scale, and get away with the deal.')}</span>
+        <div>${card('retry',l('한 판 더','Play again'),'retry')}${primary('leave',this.exit)}</div>
+      </div>` : `<div class="take">${primary('collect',l('챙겨 가자','Pocket the loot'),'coins')}</div>`}`
+  }
+
+  market(state) {
+    const l=this.hud.pick
+    const shop=state.status==='shop'
+    const items=shop?Object.keys(MARKET):PERKS
+    const title=shop?l('뒷골목 상점','Back alley market'):l('하나를 가져간다','Take your pick')
+    return `<div class="trade ${shop?'shopping':'gifts'}">
+      <div class="stock">
+        <div class="lot-label">${l('다음 거래','Next deal')} ${state.round+2} / ${ROUNDS} · ${kg(state.targets[state.round+1])} · ${l('시간 정지','Clock paused')}</div>
+        <h2>${title}</h2>
+        <div class="offers">${items.map((id,i)=>{
+          const [prop,ko,en,kdesc,edesc]=wares[id]
+          const taken=shop&&(state.purchases.includes(id)||id==='tip'&&state.safe)
+          const disabled=shop&&(taken||state.gold<MARKET[id])
+          return `<button data-action="${shop?'buy':'perk'}" data-id="${id}" ${disabled?'disabled':''}>
+            ${frame(prop)}<strong>${l(ko,en)}</strong>
+            <span>${l(kdesc,edesc)}</span>
+            <small>${shop?taken?l('구매 완료','Bought'):MARKET[id]+'G':'◇ 0'+(i+1)}</small></button>`
+        }).join('')}</div>
+        ${shop?`<div class="inventory">${frame('gilt_bar')} ×${state.bars} ${frame('velvet')} ×${state.cloth}
+          ${icon('undo')} ×${state.rewinds}</div>
+          ${primary('next-lot',l('다음 거래','Next deal'))}`:''}
+      </div></div>`
   }
 
   position(point) {
@@ -70,78 +177,107 @@ export class BalanceView {
   }
 
   read(state) {
-    if (!this.zone?.isConnected) return
-    const l = this.hud.pick
-    const { gaze, carry, difference } = state
-    const previous = this.previous
-    const left = Math.ceil(state.remaining)
-    const readings = {
-      remaining: count(Math.floor(left / 60)) + ':' + count(left % 60),
-      round: state.round + 1,
-      'turn-clock': state.lookLeft.toFixed(1) + 's',
-      'balance-message': difference > 0 ? l('오른쪽이 가볍다', 'Right pan too light')
-        : difference < 0 ? l('오른쪽이 무겁다', 'Right pan too heavy') : l('수평 유지 중…', 'Hold steady…')
+    if(this.root.dataset.status!==state.status) return this.build(state)
+    const l=this.hud.pick
+    const previous=this.previous
+    const { status, gaze, carry, difference, total, age }=state
+    if(status==='review'){
+      const left=Math.ceil(REVIEW-age-.36)
+      $('countdown').textContent=left>0 ? left : '✓'
+      this.root.style.setProperty('--count', Math.max(0, 1-age/REVIEW)+'turn')
+      return
     }
-    for (const [key, value] of Object.entries(readings)) {
-      if (previous[key] !== value) $(key).textContent = value
+    const left=Math.ceil(state.remaining)
+    const readings={remaining:count(Math.floor(left/60))+':'+count(left%60)}
+    if(status==='won'||status==='haul'){
+      const prize=state.receipts.at(-1).prize
+      const gain=Math.round(prize*Math.min(1,age/.943))
+      readings.gold=(state.gold-prize+gain)+'G'
+      readings.gain='+'+gain+'G'
     }
-    if (previous.gaze !== gaze) {
-      const watch = gaze === 'watching', away = gaze === 'away'
-      this.root.dataset.gaze = gaze
-      $('look-icon').innerHTML = icon(away ? 'away' : 'eye')
-      $('look').textContent = watch ? l('감시 중', 'Watching') : away ? l('한눈파는 중', 'Looking away') : l('돌아본다!', 'Turning back!')
-      $('caution').textContent = watch ? l('손대면 들킵니다.', 'Hands off the goods.') :
-        away ? l('오른쪽 접시에 놓으세요.', 'Drag to the right pan.') : l('손을 떼세요!', 'Let go now!')
+    if(status==='playing'){
+      const watch=gaze==='watching', away=gaze==='away'
+      const urgent=state.overload>0
+      const tenths=Math.ceil(state.lookLeft*10)/10
+      readings['turn-clock']=tenths.toFixed(1)+'s'
+      readings['balance-message']=urgent ? l('과적! 하나 빼세요','Overload! Take one back')
+        : difference>0 ? l('오른쪽이 가볍다','Right pan too light')
+        : difference<0 ? l('오른쪽이 무겁다','Right pan too heavy')
+        : state.cover ? l('붉은 천으로 위장 · 수평 유지','Under cover · hold steady')
+        : l('수평 유지 중…','Hold steady…')
+      if(carry){
+        const next=total+(MASS[carry]||0)
+        const remainder=state.target-next
+        this.root.dataset.preview=remainder===0?'exact':remainder<0?'over':'under'
+        this.zone.querySelector('span').textContent=carry==='velvet'?l('덮기 +35G','Cover +35G'):kg(next)
+        if(!urgent)readings['balance-message']=carry==='velvet'
+          ?l('천으로 가리기 · +35G','Cover the goods · +35G')
+          : remainder===0 ? l('딱 맞는다!','Exact match!')
+          : kg(Math.abs(remainder))+(remainder>0?l(' 부족',' short'):l(' 초과',' over'))
+      }else if(this.root.dataset.preview){
+        delete this.root.dataset.preview
+        this.zone.querySelector('span').textContent=l('여기에 놓기', 'Drop here')
+      }
+      readings.weight=kg(total)
+      readings.bounty='+'+state.award+'G'
+      if(previous.gaze!==gaze){
+        this.root.dataset.gaze=gaze
+        $('look-icon').innerHTML=icon(away?'away':'eye')
+        $('look').textContent=watch?l('감시 중','Watching'):away?l('한눈파는 중','Looking away'):l('돌아본다!','Turning back!')
+        $('caution').textContent=watch?l('손대면 들킵니다.','Hands off the goods.'):
+          away?l('오른쪽 접시에 놓으세요.','Drag to the right pan.'):l('지금 손을 떼세요!','Let go now!')
+      }
+      const order=[carry,total,state.cover,state.bars,state.cloth,state.rewinds].join('-')
+      if(previous.order!==order){
+        this.root.dataset.pieces=state.goods.join(' ')
+        this.root.classList.toggle('carrying',!!carry)
+        this.root.querySelector('.undo').disabled=!state.goods.length || !!carry
+        const rewind=this.root.querySelector('[data-action="rewind"]')
+        rewind.disabled=!state.canRewind
+        const supply={gilt_bar:state.bars,velvet:state.cloth}
+        for(const b of this.root.querySelectorAll('[data-good]')){
+          const id=b.dataset.good
+          b.disabled=!state.usable(id)&&carry!==id
+          b.setAttribute('aria-pressed',String(id===carry))
+          b.querySelector('em').textContent=id in supply?'×'+supply[id]:''
+        }
+        this.ghost.hidden=true
+        if(carry)this.ghost.className='swag swag-'+carry
+        if(!carry)this.zone.classList.remove('over')
+        previous.order=order
+      }
+      const badge=$('rush')
+      if(previous.held!==!!state.held||previous.urgent!==urgent){
+        badge.hidden=!state.held&&!urgent
+        badge.textContent=urgent?l('위험!','Danger!'):l('한가운데!','Dead center!')
+        this.root.classList.toggle('overloaded',urgent)
+        this.root.querySelector('[data-action=seal]').disabled=!state.held
+      }
+      this.root.dataset.tilt=difference>0?'light':difference<0?'heavy':'level'
+      $('alertness').style.transform=`scaleX(${state.alertness})`
+      $('hold').style.transform=`scaleX(${state.progress})`
+      $('cursor').style.left=(50-161*state.angle)+'%'
+      $('remaining').classList.toggle('urgent-time',left<=10)
     }
-    if (carry !== previous.carry || state.total !== previous.total) {
-      this.root.dataset.pieces = state.goods.join(' ')
-      this.root.classList.toggle('carrying', !!carry)
-      this.root.querySelector('.undo').disabled = !state.goods.length || !!carry
-      for (const b of this.root.querySelectorAll('[data-good]')) b.setAttribute('aria-pressed', String(b.dataset.good === carry))
-      this.ghost.hidden = true
-      if (carry) this.ghost.src = './assets/props/' + carry + '.png'
-      if (!carry) this.zone.classList.remove('over')
+    for(const [id,value] of Object.entries(readings)){
+      if(previous[id]!==value)$(id).textContent=value
     }
-    this.root.dataset.tilt = difference > 0 ? 'light' : difference < 0 ? 'heavy' : 'level'
-    $('alertness').style.transform = `scaleX(${state.alertness})`
-    $('hold').style.transform = `scaleX(${state.progress})`
-    $('remaining').classList.toggle('urgent-time', left <= 10)
-    this.previous = { ...readings, gaze, carry, total: state.total }
+    this.previous={...readings,order:previous.order,gaze,held:!!state.held,urgent:state.overload>0}
   }
 
   contains(e) {
-    const rect = this.zone.getBoundingClientRect()
-    const x = e.clientX - (rect.left + rect.width / 2)
-    const y = e.clientY - (rect.top + rect.height / 2)
-    return Math.abs(x) <= rect.width * 0.61 && Math.abs(y) <= rect.height * 0.68
+    if(!this.zone?.isConnected||this.zone.hidden)return false
+    const rect=this.zone.getBoundingClientRect()
+    const x=e.clientX-(rect.left+rect.width/2)
+    const y=e.clientY-(rect.top+rect.height/2)
+    return Math.abs(x)<=rect.width*.61 && Math.abs(y)<=rect.height*.68
   }
 
-  drag(point, event) {
-    this.ghost.hidden = false
-    this.ghost.style.left = point.x + 'px'
-    this.ghost.style.top = point.y + 'px'
-    this.zone.classList.toggle('over', this.contains(event))
-  }
-
-  finish(state) {
-    const l = this.hud.pick
-    const won = state.status === 'won', caught = state.status === 'caught'
-    this.root.dataset.status = state.status
-    const title = won ? l('거래 성사', 'Deal sealed') : caught ? l('현장 적발', 'Caught red-handed') : l('시간 초과', 'Time’s up')
-    this.hud.open('result', `${this.hud.title(l('비밀 거래', 'Secret deal'), title)}
-      <p>${won ? l('“세 번 다 무게가 딱 맞는군.” 주인이 금고를 여는 사이, 나는 진짜 보석을 쥐고 빗속으로 사라졌다.',
-        '“All three lots, perfectly matched.” As the boss opens his safe, I slip into the rain with the real gems.')
-        : caught ? l('“내 눈앞에서 바꿔치기를 해?” 주인이 고개를 돌리기 전에 손을 떼야 한다.',
-          '“Switching goods right under my nose?” Take your hands off before the boss looks back.')
-          : l('종이 울렸다. 주인이 저울을 치운다. 다음에는 가벼운 보석으로 마지막 무게를 맞추자.',
-            'The bell rings. He takes the scale away. Next time, finish with the lightest gems.')}</p>
-      ${won ? `<div class="teaser">${icon('balance')}
-        <strong>${l('사기꾼의 저울 — 곧 Steam에서', 'Scales of the Swindler — Coming to Steam')}</strong>
-        <span>${l('오늘 밤엔 빚을 달았다. 내일은 도시 전체를 속일 차례다.',
-          'Tonight you weighed a debt. Tomorrow you’ll swindle a city.')}</span></div>`
-        : caught ? `<small class="risk">${l('지금 결산하면 적발 1회와 낙인이 남습니다. 재도전하면 이번 실수는 지워집니다.',
-          'Settle now and be marked with one more detection. Retry to erase this attempt.')}</small>` : ''}
-      ${primary(won ? 'leave' : 'retry', won ? l('자정 결산', 'Settle at midnight') : l('비밀 거래 재도전', 'Try again'), won ? 'arrow' : 'retry')}
-      <button class="text-btn" data-action="${won ? 'retry' : 'leave'}">${won ? l('한 번 더 도전', 'Play again') : l('자정 결산', 'Settle at midnight')}</button>`, false)
+  drag(point,event) {
+    if(!this.ghost?.isConnected)return
+    this.ghost.hidden=false
+    this.ghost.style.left=point.x+'px'
+    this.ghost.style.top=point.y+'px'
+    this.zone.classList.toggle('over',this.contains(event))
   }
 }

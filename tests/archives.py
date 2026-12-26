@@ -1,4 +1,4 @@
-"""Verify the distribution archives and the v2.1 → 3.1 update against the checked-in files."""
+"""Verify the distributions and the web updates from v2.1, v3.0 and v3.1 against the checked-in files."""
 
 import base64
 import hashlib
@@ -16,16 +16,17 @@ assert len(dressing) == 28 and set(extra) == {key + ".glb" for key in dressing}
 assert not manifest.keys() & extra.keys()
 slots.update(dressing)
 manifest.update(extra)
-app = {"manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+app = {"assets/props/swindler.png", "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
        "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
 media = {f"assets/video/{slug}{ext}" for slug in (
     "ending-clean-exit", "ending-on-the-hook", "ending-marked", "teaser-scales"
 ) for ext in (".mp4", "-poster.jpg")}
 for offline, suffix in [(True, ""), (False, "-web")]:
-    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.1" + suffix + ".zip")
+    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v3.2" + suffix + ".zip")
     with ZipFile(path) as archive:
         files = set(archive.namelist())
         assert len(archive.namelist()) == len(files)
+        assert [entry.filename for entry in archive.infolist() if entry.is_dir()] == ["assets/models/"]
         assert {n for n in files if n.startswith("assets/video/")} == media
         assert {"index.html", "style.css", "assets/game.min.js", "assets/model-worker.js"} <= files
         version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
@@ -54,9 +55,9 @@ for offline, suffix in [(True, ""), (False, "-web")]:
                 prefix = b'document.currentScript.modelBytes="'
                 assert script.startswith(prefix) and script.endswith(b'"\n')
                 assert base64.b64decode(script[len(prefix):-2], validate=True) == data
-        print(path.name, len(files), "entries", hashlib.sha256(path.read_bytes()).hexdigest())
+        print(path.name, len(files) - 1, "files + 1 directory", hashlib.sha256(path.read_bytes()).hexdigest())
 
-update = root / "dist/Pawnshop-Noir-v3.1-update.zip"
+update = root / "dist/Pawnshop-Noir-v3.2-update.zip"
 with ZipFile(update) as patch:
     additions = app | media | {"assets/models/" + n for n in extra}
     assert len(patch.namelist()) == len(additions) + 3
@@ -66,12 +67,12 @@ with ZipFile(update) as patch:
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0"):
+    for previous in ("2.1", "3.0", "3.1"):
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue
-        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v3.1-web.zip") as web:
+        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v3.2-web.zip") as web:
             for name in web.namelist():
                 source = patch if name in patch.namelist() else old
                 assert source.read(name) == web.read(name), (previous, name)
-            print(f"v{previous} + update matches all {len(web.namelist())} web files")
+            print(f"v{previous} + update matches all {len(web.namelist())} web ZIP entries")

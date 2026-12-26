@@ -331,17 +331,37 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     let last = 0, guess = 2
     // A short poll-count cap can expire while the player still has
     // time left. Allow the full challenge and a final rendered frame.
-    const timeout = performance.now() + (LIMIT + 5) * 1000
+    const timeout = performance.now() + (LIMIT + 55) * 1000
     while (performance.now() < timeout) {
       const ui = await fields()
       if (ui.status === 'won') return
+      if (ui.status === 'review') {
+        await time(119)
+        continue
+      }
+      if (ui.status === 'haul') {
+        await read('.payout')
+        await click('collect')
+        continue
+      }
+      if (ui.status === 'gift') {
+        await read('.offers')
+        await press('[data-action=perk][data-id=veil]')
+        continue
+      }
+      if (ui.status === 'shop') {
+        await read('.shopping .stock')
+        await press('[data-action=buy][data-id=alarm]')
+        await click('next-lot')
+        continue
+      }
       assert.equal(ui.status, 'playing', 'Secret deal ' + ui.status)
       if (ui.round !== last) {
         log('deal', ui.round)
         last = ui.round
         guess = 2
       }
-      if (ui.gaze !== 'away' || ui.left < 0.75 || ui.tilt === 'level') {
+      if (ui.gaze !== 'away' || ui.left < 1.23 || ui.tilt === 'level') {
         await time(115)
         continue
       }

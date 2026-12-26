@@ -124,6 +124,30 @@ export class Sound {
       return
     }
     switch (sound) {
+      case 'balance':
+        this.hit(1168, 0, .185, .37)
+        this.tone(649, 649, 0, .46, .197)
+        this.tone(1299, 1298, .027, .73, .142)
+        this.tone(2831, 2786, .061, .36, .047)
+        break
+      case 'rewind':
+        for (let i = 0; i < 7; i++) this.hit(530 + 391*i, i*.046, .087, .239)
+        this.tone(256, 1709, 0, .473, .23, 'triangle')
+        this.tone(462, 2711, .058, .419, .124, 'triangle')
+        break
+      case 'cloth':
+        for (let i = 0; i < 7; i++) this.hit(3414-431*i, i*.048, .187, .116)
+        break
+      case 'shower':
+        this.play('jackpot')
+        for (let i = 0; i < 23; i++) {
+          const pitch = 1381 + Math.sin(i*43.47)*414
+          const time = .49 + i*.034 + .024*Math.sin(18*i)
+          this.hit(4173, time, .048, .148)
+          this.tone(pitch, pitch*.981, time, .22, .071)
+          this.tone(pitch*1.78, pitch*1.77, time+.049, .103, .039)
+        }
+        break
       case 'light':
         this.hit(3400, 0, 0.057, 0.54)
         this.tone(810, 350, 0, 0.054, 0.21, 'triangle')

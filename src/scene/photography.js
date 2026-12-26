@@ -17,7 +17,7 @@ export class Lens {
       plate: this.frame.texture, depth: this.frame.depthTexture,
       optics: new T.Vector4(), viewport: new T.Vector2(),
       heightRay: new T.Vector4(), curb: new T.Vector2(),
-      sun: new T.Vector3(), time: 0, lift: 1, wet: 0, dawn: 0, fade: 0, warmth: 0, dust: 0,
+      table: new T.Vector4(), sun: new T.Vector3(), time: 0, lift: 1, wet: 0, dawn: 0, fade: 0, warmth: 0, dust: 0,
       bank: new T.Vector3(), practical: new T.Vector3(), neon: new T.Vector3(), ember: new T.Vector3()
     }
     this.u = Object.fromEntries(Object.entries(uniforms).map(([id, value]) => [id, { value }]))
@@ -34,7 +34,7 @@ export class Lens {
         uniform sampler2D plate, depth;
         uniform vec4 optics;
         uniform vec2 viewport;
-        uniform vec4 heightRay;
+        uniform vec4 heightRay, table;
         uniform vec2 curb;
         uniform vec3 bank, practical, neon, ember, sun;
         uniform float time, lift, wet, dawn, fade, warmth, dust;
@@ -71,6 +71,10 @@ export class Lens {
           }
           float z = metres(uv);
           float coc = clamp(abs(1. - optics.z / z) * optics.w, .0, .023);
+          if(table.x>.0) {
+            float distant = smoothstep(optics.z+.237,optics.z+1.17,z);
+            coc = min(.028,coc*.178+table.y*distant);
+          }
           vec3 col = texture2D(plate, uv).rgb;
           // A small, rotated aperture for glints on chains, glass and brass.
           if (coc * viewport.y > .42) {
@@ -82,6 +86,7 @@ export class Lens {
               vec2 pt = uv + spoke * coc / ar;
               float dz = metres(pt);
               float tap = .06 + .94 * smoothstep(-.20, -.015, (dz-z) / z);
+              if (table.x>0.) tap*=smoothstep(-.134,-.025,(metres(uv+spoke*coc/ar*1.36)-z)/z);
               vec3 s = textureLod(plate, pt, blur).rgb;
               tap *= 1. + min(dot(s, vec3(.9, .7, .55)), 2.);
               sum += s * tap;
@@ -102,7 +107,11 @@ export class Lens {
               + sin(58.*height + 1.7*time)*.052*height - height*height*.23;
             float w = .0017 + height*.068;
             float smoke = exp(-path*path/(w*w)) + .54*exp(-pow(abs(path/w+1.7),2.));
-            if(ember.z>.95){
+            if(table.x>0.){
+              float emberGlow=1.861*radial(ember,ar*79.)+.263*radial(ember,ar*35.);
+              col+=vec3(1.883,.214,.021)*emberGlow*(.862+.137*cos(time*3.4));
+              smoke*=.69;
+            } else if(ember.z>.95){
               // Backwash from the swinging door catches the cigar smoke.
               float phase=s.y*48.-time*1.41;
               float bend=.71*height*sin(phase*.46);
@@ -152,6 +161,23 @@ export class Lens {
             float ray = .94 + .025*sin(rays*17.)*sin(rays*11. + 1.1);
             col += vec3(1.42,.783,.305)*ray*dawn/(.26+dot(gate,gate)*12.);
           }
+          if(table.x>.0) {
+            // Warm haze through the hanging lamp. The beam stops at
+            // foreground metal. Tiny defocused specks travel through it.
+            vec2 light = (screen-vec2(table.z,table.w))*ar;
+            float cone = exp(-pow(abs(light.x)*max(1.64,3.996+light.y*2.9),2.));
+            float depth = smoothstep(optics.z+.156,optics.z+.99,z);
+            float fog = depth*cone*smoothstep(-.59,.181,light.y);
+            float height = 1.-.63*abs(light.y+.198);
+            vec2 sky = p*vec2(9.,8.)+vec2(time*.063,-time*.129);
+            vec2 cell = floor(sky);
+            float seed = hash(cell);
+            vec2 star = fract(sky)-.5+.249*vec2(sin(time*.7+seed*41.),cos(time*.26+seed));
+            float sparkle=(1.-smoothstep(.0,.01+.046*seed,length(star)))*step(.57,seed);
+            vec3 glow=min(textureLod(plate,uv,3.7).rgb,vec3(2.));
+            col+=table.x*(vec3(.336,.167,.058)*fog*height+
+              vec3(1.,.64,.184)*sparkle*cone*(.1+.23*depth)+.202*glow*smoothstep(.291,.931,glow.r));
+          }
           // Film shoulder, cool toe, and optical falloff. No crushing solid
           // black areas of the cat's coat when the window light goes blue.
           col *= lift * vec3(1.+warmth*.24, 1.+warmth*.083, 1.-warmth*.21);
@@ -178,6 +204,8 @@ export class Lens {
     u.optics.value.set(camera.near, camera.far, options.focus, options.iris)
     for (const key of ['time', 'wet', 'warmth', 'fade', 'dust','dawn']) u[key].value = options[key] || 0
     u.lift.value = options.lift ?? 1
+    if (options.table) u.table.value.copy(options.table)
+    else u.table.value.set(0,0,0,0)
     camera.updateMatrixWorld()
     if (options.sun) u.sun.value.copy(options.sun).project(camera).multiplyScalar(.5).addScalar(.5)
     if (options.wet) {

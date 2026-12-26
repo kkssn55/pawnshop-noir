@@ -15,7 +15,7 @@ const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDe
 MeshoptSimplifier.useExperimentalFeatures = true
 await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready])
 const limits = {
-  luca:21500, mara:24800, vito:38400, boss:10900, scale:21400, fake_gem:1360,
+  luca:21500, mara:24800, vito:38400, boss:10900, scale:25700, fake_gem:1360, broken_watch:2700, scrap_iron:1800,
   hd_counter:3100, hd_window_rain:5300, hd_shelf_goods_a:9200, hd_door:3100, hd_hand_closeup:3800, hd_neon_sign:1650,
   hd_ashtray_cigar:1550, hd_ledger:2600, hd_desk_lamp:2360, hd_key_board:2900
 }
@@ -30,7 +30,19 @@ for (const slot of new Set([...Object.keys(limits), ...Object.keys(budgets)])) {
   const uv = p.getAttribute('TEXCOORD_0').getArray()
   const base = new Uint32Array(p.getIndices().getArray())
   const target = limits[slot] ?? Math.round(budgets[slot][0]*.078)
-  const [lod, error] = MeshoptSimplifier.simplifyWithAttributes(base,pos,3,uv,2,[.051,.051],null,target*3,.026)
+  // The scale's column is also bent into scrollwork, the dial and needle.
+  // Preserve longitudinal samples even on straight runs. Otherwise a flat
+  // column saves triangles in the shop but kinks when wrapped into an arc.
+  const column = slot === 'scale'
+  const attributes = column ? new Float32Array(uv.length*2) : uv
+  if (column) for(let i=0;i<pos.length/3;i++){
+    const x=pos[i*3],y=pos[i*3+1]
+    const post=Math.abs(x)<.051 && (y>.115 && y<.615 || y>.793)
+    const phase=y*136.
+    attributes.set([uv[i*2],uv[i*2+1],post ? Math.cos(phase) : 0, post ? Math.sin(phase) : 0],i*4)
+  }
+  const weights = column ? [.051,.051,.053,.053] : [.051,.051]
+  const [lod, error] = MeshoptSimplifier.simplifyWithAttributes(base,pos,3,attributes,weights.length,weights,null,target*3,.026)
   const encoded = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(lod.buffer),lod.length,4)
   const key = n.getName().slice(0,19)
   if (records[key] || !key.startsWith('tripo_node_') || !lod.length || lod.length%3) throw Error(slot)

@@ -11,7 +11,7 @@ import { $, money } from './ui/markup.js'
 import { Session, initialLanguage, MISS_COST } from './game/session.js'
 import { drawCases, incidents } from './game/catalog.js'
 import { Inspection } from './game/inspection.js'
-import { Balance, GOODS } from './game/balance.js'
+import { Balance, GOODS, INVENTORY, PERKS, REVIEW } from './game/balance.js'
 import { Bench } from './bench.js'
 import { Sound } from './sound.js'
 
@@ -31,6 +31,7 @@ class Game {
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
     this.restart()
+    if (new URLSearchParams(location.search).get('demo') === 'scales') this.openSecret(true)
     this.display.sync()
     this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
     requestAnimationFrame(() => this.frame())
@@ -271,8 +272,12 @@ class Game {
     hud.expired(s)
   }
 
-  openSecret() {
-    if (!this.session.secret()) return
+  openSecret(practice = false) {
+    if (!this.session.secret(practice)) return
+    if (practice) {
+      this.counter.venue.leaveLobby()
+      prepareModels(['boss','scale',...GOODS])
+    }
     this.hud.close()
     this.hud.tip.hidden = true
     this.balance = new Balance()
@@ -280,11 +285,12 @@ class Game {
     this.counter.reveal = this.motion.matches ? 1 : 0
     this.sound.play('wood')
     this.draw()
-    this.scaleUI.build(this.balance)
+    this.scaleUI.build(this.balance, practice)
   }
 
   leaveSecret() {
     this.cancelDrag()
+    if (this.balance && this.session.practice) return this.restart()
     if (!this.balance || !this.session.leaveSecret(this.balance.status)) return
     this.hud.close()
     this.balance = null
@@ -324,15 +330,19 @@ class Game {
         hud.notify(hud.translate(s.voice.wait), '', 'time')
       }
       if (s.patience <= 15) this.beat(1 - s.patience / 15)
-    } else if (b?.status === 'playing') {
-      const { gaze, round } = b
+    } else if (b && b.status !== 'brief' && b.status !== 'ready') {
+      const { gaze, status, age, held, overload } = b
       b.advance(dt)
-      if (round !== b.round) {
-        sound.play('combo')
-        hud.stamp(hud.pick('거래 성사', 'Deal sealed'), b.round + ' / 3', 'gold', true)
+      if (status === 'playing' && b.status === 'playing') {
+        if (b.gaze !== gaze) sound.play(b.gaze === 'warning' ? 'warning' : b.gaze === 'away' ? 'light' : 'knock')
+        if (!overload && b.overload) sound.play('warning')
+        if (!held && b.held) sound.play('balance')
+        if (b.gaze === 'warning' || b.remaining < 12 || b.overload) this.beat(1)
       }
-      if (b.gaze !== gaze && b.status === 'playing') sound.play(b.gaze === 'warning' ? 'warning' : b.gaze === 'away' ? 'light' : 'knock')
-      if (b.gaze === 'warning' || b.remaining < 12) this.beat(1)
+      if (status === 'review') {
+        if (age < REVIEW - .276 && (b.age >= REVIEW - .276 || b.status !== 'review')) sound.play('stamp')
+        else this.beat(.69 + .31 * b.age / REVIEW)
+      }
       this.refreshBalance()
     }
   }
@@ -346,14 +356,29 @@ class Game {
 
   refreshBalance() {
     const b = this.balance
+    const from = this.hud.balance.dataset.status
     this.scaleUI.read(b)
-    if (b.status === 'playing' || this.hud.active) return
+    this.scaleUI.position(this.counter.dishPoint)
+    if (from === b.status) return
     this.pointer = null
-    const won = b.status === 'won'
-    this.sound.play(won ? 'jackpot' : 'caught')
-    this.scaleUI.finish(b)
-    this.hud.stamp(won ? this.hud.pick('완전 범죄', 'Clean getaway') :
-      b.status === 'caught' ? this.hud.pick('들켰다', 'Busted') : this.hud.pick('마감', 'Closed'), '', won ? 'gold' : 'red', true)
+    if (b.status === 'review') this.sound.play('bell')
+    if (b.status === 'won' || b.status === 'haul') this.sound.play('shower')
+    if (b.status === 'caught' || b.status === 'timeout') this.sound.play('caught')
+  }
+
+  trade(action, id) {
+    const b = this.balance
+    if (!b) return
+    const steps = {
+      rewind: () => b.rewind(), seal: () => b.seal(), sign: () => b.stamp(),
+      collect: () => b.collect(), perk: () => b.choose(id), buy: () => b.buy(id),
+      'next-lot': () => b.next()
+    }
+    if (!steps[action]()) return
+    if (action === 'buy') this.scaleUI.build(b)
+    this.refreshBalance()
+    this.sound.play(({ rewind:'rewind', sign:'stamp', buy:'coins', perk:'coins', collect:'combo', 'next-lot':'wood' })[action] || 'click')
+    this.lastClock = now()
   }
 
   selectGood(id) {
@@ -404,7 +429,8 @@ class Game {
   drop(onDish) {
     this.tick()
     if (this.balance?.status !== 'playing' || this.hud.active) return
-    if (this.balance.drop(onDish)) this.sound.play('clank')
+    const veil = this.balance.carry === 'velvet'
+    if (this.balance.drop(onDish)) this.sound.play(veil ? 'cloth' : 'clank')
     this.refreshBalance()
   }
 
@@ -422,6 +448,9 @@ class Game {
           // Settlement has already run. Only repaint the existing ledger.
           this.cinema.play(data.film, () => this.draw())
         }
+        return
+      case 'demo':
+        if (s.phase === 'opening') this.openSecret(true)
         return
       case 'vault':
         if (s.phase !== 'opening') return
@@ -501,17 +530,22 @@ class Game {
         return
       case 'leave': this.leaveSecret(); return
       case 'retry':
+        if (!this.balance?.terminal) return
         this.balance = new Balance()
         hud.close()
         this.balance.talk()
         this.startBalance()
         return
       case 'talk':
+        if (this.balance?.status !== 'brief') return
         this.balance.talk()
         this.scaleUI.build(this.balance)
         sound.play('click')
         return
       case 'start-balance': if (!hud.busy) this.startBalance(); return
+      case 'seal': case 'sign': case 'rewind': case 'collect': case 'perk': case 'buy': case 'next-lot':
+        this.trade(action, data.id)
+        return
       case 'drop': this.drop(true); return
       case 'undo':
         if (this.balance?.status !== 'playing') return
@@ -668,11 +702,22 @@ class Game {
       }
       return
     }
-    if (this.balance?.status === 'playing') {
-      if (key === 'backspace') this.action('undo')
-      else if (/^[1-3]$/.test(key) && !e.repeat) this.selectGood(GOODS[Number(key) - 1])
-      else if ((key === ' ' || key === 'enter') && this.balance.carry) this.drop(true)
-      else return
+    if (this.balance) {
+      const b = this.balance
+      if (e.repeat) return
+      if (key === 'r' && b.canRewind) this.action('rewind')
+      else if (b.status === 'playing' && key === 'backspace') this.action('undo')
+      else if (b.status === 'playing' && /^[1-5]$/.test(key)) this.selectGood(INVENTORY[Number(key)-1])
+      else if (b.status === 'gift' && /^[1-3]$/.test(key)) this.action('perk', { id: PERKS[Number(key)-1] })
+      else if (key === ' ' || key === 'enter') {
+        if (b.status === 'playing' && b.carry) this.drop(true)
+        else if (e.target.closest('button')) return
+        else {
+          const next = { playing:'seal', review:'sign', haul:'collect', shop:'next-lot',
+            won:'leave', caught:'retry', timeout:'retry', brief:'talk', ready:'start-balance' }[b.status]
+          if (next) this.action(next)
+        }
+      } else return
       e.preventDefault()
       return
     }
@@ -769,8 +814,9 @@ class Game {
         ? 0.39 + 0.6 * b.lookLeft / b.lookDuration : 1
       counter.turn += (target - counter.turn) * speed
     } else this.inspection.update(dt, reduced)
+    counter.reducedMotion = this.motion.matches
     const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.inspection.pointers.size > 0)
-    this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
+    if (!counter.bout) this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
       else hud.positionMarkers(s, points)

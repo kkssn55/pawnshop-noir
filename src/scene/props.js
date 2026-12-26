@@ -139,7 +139,7 @@ export function consignment(mount, template) {
 // The paid receipt, currency and shop key come from two actual counter
 // scans. Only the isolated faces of the paper and the middle hook travel.
 // Keep the source id so a detached part can be traced back to its GLB.
-function liftFrom(scan, signature, keep) {
+export function liftFrom(scan, signature, keep) {
   const parent = scan?.children[0]
   const source = parent?.geometry
   if (!parent?.name.startsWith('tripo_node_'+signature) || !source?.index) return

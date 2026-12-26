@@ -5,6 +5,9 @@ import { dressOwner, expression } from './wardrobe.js'
 import dialogue from '../subtitles.json'
 import { ruby, token, payment, latchKey } from './props.js'
 import { vertexFill } from './fill.js'
+import { dressContract } from './still-life.js'
+import { chaseBalance } from './goldsmith.js'
+import { offerLens } from './contract.js'
 import { motionDetail } from './motion.js'
 import { preparedModel } from './models.js'
 
@@ -114,6 +117,7 @@ export class Reels {
       if (this.key) set.props.add(this.key)
     }
     if (id==='hook') {
+      this.undress=dressContract(set)
       const cuffs = this.vito.getObjectByName('SeatedPaws')
       if (cuffs) {
         cuffs.visible=true
@@ -134,6 +138,7 @@ export class Reels {
         this.materials.push(n.material)
       })
       this.balance = externalScale(model,true)
+      if(id==='hook') this.gilt=chaseBalance(model)
       if (cast.jewel) {
         const stone = ruby(cast.jewel)
         this.stoneScale = stone.scale.clone()
@@ -170,6 +175,8 @@ export class Reels {
     this.fullDetail()
     this.unlight?.()
     this.set.props.traverse(n => n.skeleton?.dispose())
+    this.undress?.()
+    this.gilt?.close()
     this.tokens[0]?.geometry.dispose()
     for (const prop of [this.cash,this.key]) {
       prop?.geometry.dispose()
@@ -358,48 +365,54 @@ export class Reels {
     n.neon_sign.position.set(-1.31,1.,-3.03)
     n.neon_sign.visible = false
     n.lettering.value = 2
-    n.window_rain.rotation.y=.234
-    n.window_rain.position.set(-1.18,-1.46,-3.39)
-    n.window_rain.scale.y=5.13
-    lower(n.shelf_goods_a,1.526,-1.166,-2.596,3.51,-.071)
-    lower(n.shelf_goods_c,3.757,-1.168,-2.37,3.36,-.192)
-    lower(n.telephone,-1.092,-.004,-.467,.571,.207)
+    n.window_rain.rotation.y=.481
+    n.window_rain.position.set(-.606,-.867,-3.316)
+    n.window_rain.scale.set(3.77,3.99,2.64)
+    lower(n.shelf_goods_a,1.03,-.67,-2.98,1,-.594)
+    n.shelf_goods_a.scale.set(1.43,2.94,1.1)
+    lower(n.shelf_goods_b,1.91,-.34,-2.32,1,-.69)
+    n.shelf_goods_b.scale.set(1.16,2.36,1.23)
+    lower(n.shelf_goods_c,2.612,-.891,-1.83,2.119,-.664)
+    lower(n.telephone,-1.321,-.006,-.223,.572,-.29)
     n.key_board.visible = false
     n.desk_lamp.visible = false
     // The sleeve reaches the binding before the ledger slides across the desk.
     const sign = ramp(t,7.79,9.25)
     const reach = ramp(t,6.12,7.61)-ramp(t,9.4,10.77)
-    lower(n.ledger,.521-.067*sign,-.003,-.109+.256*sign,.74,-.075-.094*sign)
-    lower(n.ashtray_cigar,.991,-.006,.643,.46,-.75)
-    lower(this.vito,.482,.158,-1.221,.306,-.248)
-    lower(this.scale,-.423,.387,-.266,.265,.037)
+    lower(n.ledger,.31-.067*sign,-.002,-.17+.256*sign,this.undress?1:.58,-.286-.094*sign)
+    lower(n.ashtray_cigar,1.064,-.006,.731,.46,-.75)
+    lower(this.vito,.405,.209,-1.206,.301,-.179)
+    lower(this.scale,-.453,.377,-.398,.257,.09)
     this.balance.update({angle:-.038*Math.cos(t*3.21)})
-    s.foot.value.set(-.423,-.266,.254)
+    s.foot.value.set(-.453,-.398,.284)
     const nod = ramp(t,3.29,4.36)-ramp(t,4.591,6.417)
     const press = ramp(t,8.34,10.94)
     const blink = Math.max(...[3.76,7.87,11.73].map(at=>1-ramp(Math.abs(t-at),.014,.138)))
     speak(this.delivery,t,dialogue.hook,blink,.16*press)
-    look(this.vito,-.128-.172*nod+.151*press,.048+.261*nod-.091*press,.106*press+.012*Math.sin(t*1.93),.19-.68*nod)
+    look(this.vito,-.108+.086*nod-.012*press,.049-.043*nod-.017*press,.015*press+.007*Math.sin(t*1.93),.19-.68*nod)
     if (this.paws) {
       const [right,left] = this.paws
       // Curl the paw onto the cover before the book starts to move.
       // The wrist follows the book's translation and yaw about its pivot.
-      const lift=.084*Math.sin(Math.PI*reach)
+      const gesture=ramp(t,3.71,4.49)-ramp(t,4.71,5.86)
+      const caution=ramp(t,3.83,4.55)-ramp(t,4.61,5.33)
+      const lift=.085*Math.sin(Math.PI*reach)
       const push=sign*reach, yaw=-.094*push
-      lower(right,1.202-.126*reach,.049+.029*reach+lift,-1.146,2.36,-.285-.155*reach)
-      right.scale.z*=1+.304*reach
-      right.rotation.z=1.19
-      right.rotation.x=-.12*reach
-      right.position.x-=.521
-      right.position.z+=.109
+      right.rotation.set(-.082*gesture,0,1.175-.227*gesture,'YXZ')
+      lower(right,.926-.015*reach,.03275+.06253*reach+lift+.051*gesture,
+        -1.293+.157*reach,1.67,-.19-.366*reach-.341*gesture)
+      right.scale.z=1.933+.971*reach+.311*gesture
+      right.position.x-=.31
+      right.position.z+=.17
       right.position.applyAxisAngle(vertical,yaw)
-      right.position.x+=.521-.067*push
-      right.position.z+=-.109+.256*push
+      right.position.x+=.31-.067*push
+      right.position.z+=-.17+.256*push
       right.rotateOnWorldAxis(vertical,yaw)
-      lower(left,-.224,.051,-1.171+.116*press,2.44,.287)
-      left.rotation.z=-1.16
+      left.rotation.set(-.164*caution,0,-1.175+.699*caution,'YXZ')
+      lower(left,-.168,.03261+.071*caution,-1.173+.061*press,1.696,.035-.172*caution)
       left.scale.x*=-1
-      n.wrists.value.set(.982-(.306+.074*sign)*reach,-.435+(.134+.217*sign)*reach,-.012,-.406+.104*press)
+      left.scale.z=2.079
+      n.wrists.value.set(.846-(.457+.066*sign)*reach,-.675+(.38+.254*sign)*reach,-.154,-.491+.054*press)
     }
     s.key.position.set(-.345,.836,-.4)
     s.key.intensity = 1.31
@@ -410,14 +423,7 @@ export class Reels {
     s.pool.intensity=1.047
     s.top.intensity=3.4
     s.wash.intensity=.64
-    let focus
-    // Keep the contract, scales and hands on the same axis as the
-    // original dolly-in. The last clause brings the brim down over us.
-    const f=ramp(t,.37,7.91)
-    const threat=ramp(t,10.48,14.76)
-    focus=s.aim([-.32+.37*f,.583-.024*f,2.71-.317*f-.176*threat],
-      [.019+.066*f+.076*threat,.479+.054*f+.062*threat,-.93],31.-3.08*f-1.3*threat,aspect,-.014)
-    return {focus:focus-.395*reach,iris:.008+.006*f-.005*reach,dust:.24,warmth:-.249,lift:.96}
+    return offerLens(s,t)
   }
 
   // A reverse angle through the scanned shopfront. The two enforcers are

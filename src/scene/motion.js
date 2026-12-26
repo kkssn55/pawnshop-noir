@@ -12,7 +12,7 @@ const loaded = new WeakMap()
 let ready = false
 if (MeshoptDecoder.supported) MeshoptDecoder.ready.then(()=>{ready=true},()=>{})
 
-function compact(mesh) {
+export function compact(mesh) {
   const src = mesh.geometry
   const entry = records[mesh.name.slice(0,19)]
   if (!ready || !entry || !src.index) return
@@ -41,7 +41,7 @@ function compact(mesh) {
     copy.setAttribute(name,new T.BufferAttribute(array,n,attr.normalized))
   }
   copy.setIndex(new T.BufferAttribute(next<65535 ? new Uint16Array(indices) : indices,1))
-  copy.userData.source = src.uuid
+  copy.userData.source = src.userData.source || src.uuid
   loaded.set(src,copy)
   src.addEventListener('dispose',()=>{
     copy.dispose()

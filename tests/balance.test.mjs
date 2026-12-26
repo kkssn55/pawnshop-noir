@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Balance, LIMIT, ROUNDS, WARNING, GOODS } from '../src/game/balance.js'
+import { Balance, LIMIT, ROUNDS, WARNING, GOODS, REQUIRED_HOLD } from '../src/game/balance.js'
 
 function deal(random = () => 0) {
   const b = new Balance(random)
@@ -92,7 +92,12 @@ test('every sequence of three targets is solvable using only gaze and relative t
     const s = deal(() => values.shift() ?? 0)
     assert.deepEqual(s.targets, [3 + a, 5 + b, 8 + c])
     let round = -1, guess = 2
-    while (s.status === 'playing') {
+    let watchdog=300
+    while (!s.terminal && --watchdog) {
+      if (s.status === 'review') { s.advance(4); continue }
+      if (s.status === 'haul') { s.collect(); continue }
+      if (s.status === 'gift') { s.choose('gift'); continue }
+      if (s.status === 'shop') { s.next(); continue }
       if (round !== s.round) {
         round = s.round
         guess = 2
@@ -115,4 +120,116 @@ test('every sequence of three targets is solvable using only gaze and relative t
     played++
   }
   assert.equal(played, 18)
+})
+
+test('cover, stamp, optional purchases and free perk are single use and off the clock', () => {
+  const s = deal()
+  assert.equal(s.pick('velvet'), false)
+  s.advance(3)
+  place(s, 'gilt_bar')
+  assert.equal(s.bars, 1)
+  assert.ok(s.undo())
+  assert.equal(s.bars, 2)
+  place(s, 'gilt_bar')
+  assert.equal(s.seal(), false)
+  place(s, 'velvet')
+  assert.equal(s.cloth, 0)
+  assert.equal(s.cover, 1)
+  assert.equal(s.pick('velvet'), false)
+  s.advance(1.31)
+  assert.ok(s.seal())
+  const remaining=s.remaining
+  assert.equal(s.status, 'review')
+  assert.equal(s.stamp(), true)
+  assert.equal(s.receipts.length, 1)
+  assert.equal(s.gold, 300+120+35+25)
+  assert.equal(s.stamp(), false)
+  assert.equal(s.pick('fake_gem'), false)
+  assert.equal(s.choose('gift'), false)
+  assert.equal(s.collect(), true)
+  assert.equal(s.choose('rewind'), false)
+  assert.equal(s.buy('rewind'), false)
+  assert.equal(s.choose('veil'), true)
+  assert.equal(s.choose('gift'), false)
+  assert.equal(s.cloth, 1)
+  assert.equal(s.buy('alarm'), true)
+  assert.equal(s.buy('alarm'), false)
+  assert.equal(s.buy('constructor'), false)
+  assert.equal(s.gold, 405)
+  s.advance(630)
+  assert.equal(s.remaining, remaining)
+  assert.ok(s.next())
+  assert.equal(s.next(), false)
+  assert.equal(s.round, 1)
+  assert.equal(s.total, 0)
+  assert.equal(s.cover, 0)
+  s.advance(1.72)
+  assert.equal(s.gaze, 'away')
+  assert.equal(s.lookDuration, 6.75)
+})
+
+test('rescuing a collapse refunds the removed bar and consumes the only rewind', () => {
+  const s = deal()
+  assert.equal(s.pick('fake_gem'),false)
+  assert.equal(s.status,'caught')
+  assert.ok(s.rewind())
+  assert.equal(s.remaining,LIMIT)
+  place(s,'scrap_iron')
+  place(s,'gilt_bar')
+  s.advance(1.61)
+  assert.equal(s.status,'caught')
+  assert.equal(s.reason,'collapse')
+  assert.equal(s.rewind(),false)
+  assert.equal(s.rewinds,0)
+  const b = deal()
+  b.advance(2.8)
+  place(b,'scrap_iron')
+  place(b,'gilt_bar')
+  b.advance(1.61)
+  const left=b.remaining
+  assert.ok(b.rewind())
+  assert.equal(b.bars,2)
+  assert.deepEqual(b.goods,['scrap_iron'])
+  assert.ok(b.undo())
+  assert.equal(b.remaining,left)
+  assert.equal(b.rewind(),false)
+})
+
+test('a bought pass covers one mistake and cannot be redeemed twice',()=>{
+  const s=deal()
+  s.advance(3)
+  place(s,'gilt_bar')
+  s.advance(3)
+  assert.equal(s.status,'review')
+  s.advance(4)
+  s.collect()
+  s.choose('gift')
+  assert.ok(s.buy('tip'))
+  assert.equal(s.buy('tip'),false)
+  assert.ok(s.next())
+  assert.equal(s.pick('fake_gem'),false)
+  assert.equal(s.status,'playing')
+  assert.equal(s.safe,false)
+  assert.equal(s.gaze,'away')
+  s.advance(4.35)
+  assert.equal(s.pick('fake_gem'),false)
+  assert.equal(s.status,'caught')
+})
+
+test('a photo finish cannot start another deal with an empty clock', () => {
+  const s = deal()
+  s.advance(3)
+  place(s, 'gilt_bar')
+  s.advance(.9)
+  assert.ok(s.level)
+  s.remaining = 1 / 120
+  s.held = REQUIRED_HOLD - s.remaining
+  s.advance(1)
+  assert.equal(s.status, 'review')
+  assert.ok(s.stamp())
+  assert.ok(s.collect())
+  assert.ok(s.choose('veil'))
+  assert.ok(s.next())
+  assert.equal(s.status, 'timeout')
+  assert.equal(s.pick('fake_gem'), false)
 })
