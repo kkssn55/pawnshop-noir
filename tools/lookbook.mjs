@@ -28,10 +28,16 @@ const manifests = {
   ...await data('docs/salon-manifest.json')
 }
 const prompts = {}
+const casting = await read('docs/Tripo-Casting.md')
+const castNegative = casting.match(/```text\n(.+)\n```/)?.[1]
 const [negative] = [...guide.matchAll(/```text\n([^\n]+)\n```/g)].map(match=>match[1])
 for (const [,id,note,prompt] of guide.matchAll(/^### \d+ .+? `(\w+)\.glb`\n\n(.+)\n\n```text\n(.+)$/gm)) {
   prompts[id] = { note,prompt,negative }
 }
+for (const [,key,prompt] of casting.matchAll(/^### \d+ · .+ · (boss|vito)\.glb\n\n.+\n\n> (.+)$/gm)) {
+  prompts[key].casting = { prompt, negative:castNegative }
+}
+if (!prompts.boss.casting || !prompts.vito.casting || !castNegative) throw Error('Missing cat casting prompts')
 const [vito,luca,mara,boss,common,exclude] = [...cinematography.matchAll(/^> (.+)$/gm)].map(m=>m[1])
 for (const [key,text] of Object.entries({vito,luca,mara,boss})) prompts[key].portrait = text
 for (const [,id,description] of cinematography.matchAll(/^\| (hd_\w+) \| (.+?) \|$/gm)) {
@@ -66,7 +72,7 @@ if(studio) await copyFile(studio,join(out,'studio.html'))
 if(counter) await copyFile(counter,join(out,'counter.html'))
 const html=await read('tools/lookbook.html')
 await mkdir(join(out,'docs'),{recursive:true})
-for(const file of ['Tripo-Guide.md','Cinematic-Assets.md','model-manifest.json','dressing-manifest.json','salon-manifest.json']){
+for(const file of ['Tripo-Guide.md','Tripo-Casting.md','Cinematic-Assets.md','model-manifest.json','dressing-manifest.json','salon-manifest.json']){
   const src=join('docs',file)
   if(file.endsWith('.md')){
     const link='https://github.com/kkssn55/pawnshop-noir/blob/feat/chapter-zero/'

@@ -54,7 +54,7 @@ header small{display:none}main{padding-top:16px}nav{margin:14px 0;gap:5px}nav bu
 </head>
 <body>
 <main>
-<header><div><h1>Pawnshop <em>Noir</em></h1><code>CHAPTER ZERO &nbsp; / &nbsp; TRIPO &nbsp; 3.1</code></div><small></small><button id="lang"></button></header>
+<header><div><h1>Pawnshop <em>Noir</em></h1><code>CHAPTER ZERO &nbsp; / &nbsp; TRIPO &nbsp; 3.2</code></div><small></small><button id="lang"></button></header>
 <nav></nav>
 <div id="layout">
 <aside><input type="search"><div id="list"></div></aside>
@@ -76,7 +76,7 @@ header small{display:none}main{padding-top:16px}nav{margin:14px 0;gap:5px}nav bu
 <p id="feedback" role="status"></p>
 </article>
 </div>
-<footer><span></span><div class="buttons"><a download href="prompts.json">JSON</a><a href="docs/Tripo-Guide.md">17 · GLB</a><a href="docs/Cinematic-Assets.md">28 · GLB</a></div></footer>
+<footer><span></span><div class="buttons"><a download href="prompts.json">JSON</a><a href="docs/Tripo-Guide.md">17 · GLB</a><a href="docs/Cinematic-Assets.md">34 · GLB</a><a href="docs/Tripo-Casting.md">Casting</a></div></footer>
 </main>
 <script>
 const {cards,categories,images,closeups,studio,counter}=/* cards */
@@ -134,7 +134,7 @@ function render(){
  const c=chosen
  document.documentElement.lang=t('ko','en')
  $('#lang').textContent=t('EN','한국어')
- $('header small').textContent=t('모델 45종 · 각도별 이미지 '+(images+closeups)+'장 · 1024 × 1024','45 models · '+(images+closeups)+' views · 1024 × 1024')
+ $('header small').textContent=t('모델 '+cards.length+'종 · 각도별 이미지 '+(images+closeups)+'장 · 1024 × 1024',cards.length+' models · '+(images+closeups)+' views · 1024 × 1024')
  $('input').placeholder=t('이름 또는 파일명','Name or filename')
  $('input').setAttribute('aria-label',$('input').placeholder)
  buttons('nav',[[ -1,t('전체','All')],...categories.map((cat,i)=>[i,t(...cat)])],group,i=>{
@@ -166,11 +166,16 @@ function render(){
  $('#note').textContent=ko&&c.note?c.note:t('단일 물체, 회색 배경과 흰 조명으로 만드세요. 녹과 무늬는 재질에 살리고 조명은 게임에서 비춥니다.','Use grey studio references under white light. Keep wear in the material. The game supplies the coloured light.')
  if(c.portrait && portrait)$('#note').textContent=t('현재 모습과 비교하며 성묘 비율로 재제작할 때 쓰는 문구입니다. 목과 옷깃을 분리하고 눈을 작게 유지하세요.','The image shows the current model. This prompt proposes an adult silhouette for close-ups. Separate the neck and collar and keep the eyes in proportion.')
  $('#switch').hidden=!c.portrait
- buttons('#switch',[[true,t('컷신용 성묘','Adult for close-ups')],[false,t('기존 인물','Original design')]],portrait,x=>{portrait=x;render()})
- $('#p-title').textContent=t('이미지 생성 프롬프트','Image prompt')
+ const modes=[[true,t('컷신용 성묘','Adult for close-ups')],[false,t('기존 인물','Original design')]]
+ if(c.casting)modes.splice(1,0,['cat',t('이미지 → 3D','Image → 3D')])
+ const casting=portrait==='cat' && c.casting
+ if(casting)$('#note').textContent=t('별도 캐릭터 묶음의 inputs/'+c.slot+'.png 한 장을 Tripo에 넣으세요. 왼쪽은 현재 게임에서 사용하는 모델입니다.',
+  'Use inputs/'+c.slot+'.png from the separate casting kit in Tripo. The preview shows the model shipped in the game.')
+ buttons('#switch',modes,casting?'cat':!!portrait,x=>{portrait=x;render()})
+ $('#p-title').textContent=casting?t('Tripo 입력 문구','Tripo input'):t('이미지 생성 프롬프트','Image prompt')
  $('#n-title').textContent=t('네거티브 전용 입력란','Negative field only')
- $('#prompt').textContent=portrait&&c.portrait||c.prompt
- $('#negative').textContent=c.negative
+ $('#prompt').textContent=casting?casting.prompt:(portrait&&c.portrait||c.prompt)
+ $('#negative').textContent=casting?casting.negative:c.negative
  for(const b of document.querySelectorAll('[data-copy]'))b.textContent=t('복사','Copy')
  $('#feedback').textContent=''
  $('footer span').textContent=t('웹 GLB 규격은 +Y 위, +Z 앞입니다. 회전축과 단서 좌표는 교체 후 게임에서 확인하세요.','Use Y up and Z forward. Verify the pivot and clue positions in the game after swapping a GLB.')
