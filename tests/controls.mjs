@@ -228,6 +228,9 @@ async function exercise(mobile) {
       assert.equal(code.length,3)
       await shot('turned-print')
       await press('[data-action=read-ink][data-code="'+code+'"]')
+      // The bulletin is already visible behind the modal. A touchend
+      // can precede the click which records the number by one frame.
+      await page.waitForSelector('dialog.rubbing[open]', { state:'hidden', timeout:3000 })
       await show('.bulletin small')
       assert.match(await target('.bulletin small').innerText(),new RegExp(code))
     }

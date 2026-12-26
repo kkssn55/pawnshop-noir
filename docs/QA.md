@@ -1,113 +1,158 @@
-# Pawnshop Noir · Chapter Zero v4.0 검수 기록
+# Pawnshop Noir · Chapter Zero v4.1 검수 기록
 
-[플레이 방법](../README.md) · [v3.3.2 검수 기록](https://github.com/kkssn55/pawnshop-noir/blob/7cb3c46346a92527e04e9a0cfe83c9c20330ab87/docs/QA.md)
+[플레이 방법](../README.md) · [두 편의 Flow 촬영 요청서](Flow-Shots.md) · [이전 v4.0 검수 기록](https://github.com/kkssn55/pawnshop-noir/blob/3d7984ae244b71c8caa5a1b2ed0c11cac6be8619/docs/QA.md)
 
-검증은 Linux의 Playwright Chromium과 WebKit에서 수행했습니다. 세로 화면에 터치 입력과 iPhone 프로필을 적용했습니다. 실제 iPhone의 온도, 메모리 한계, iOS Safari의 전체화면 정책은 기기에서 추가로 확인해야 합니다.
+Linux에서 Playwright 1.62.1로 Chromium 156과 WebKit 26.5를 구동했습니다. 영어 데스크톱 1280×720과 한국어 터치 세로 390×844를 기본으로 사용했습니다. 모바일 테스트에는 iPhone 15 프로필을 적용한 경우도 있습니다. 실제 iPhone의 발열, 메모리 압박과 iOS Safari의 전체화면 정책은 측정하지 않았습니다.
 
-## 한 판을 끝까지 읽었을 때
+## 마지막 선택과 재생
 
-**최종 웹 ZIP에서 9분 5.358초**가 걸렸습니다. WebKit 390×844에서 한국어 시작 화면이 준비된 시점부터 빚 청산 결과 카드가 보일 때까지 측정했습니다. 개발 중 같은 경로를 진행한 기록은 8분 49.117초였습니다. 자정의 전화까지 탁본·검사 포함 물증 11건을 수집하고 진술 5건을 반박했습니다. 세 선택 장면은 모두 실시간 3D였고, 엔딩은 건너뛰지 않았습니다. 콘솔과 페이지 예외는 0건이었습니다.
+최종 ZIP에서 두 화면 크기의 다섯 결말과 WebKit의 직접 열기를 확인했습니다. 영상 장애와 통신 지연은 데스크톱 첫 배경의 렌더링을 조정하기 전에 별도 검사했습니다.
 
-| 경과 | 화면에서 일어난 일 |
-| --- | --- |
-| 1:45 | 회중시계의 뒷판과 일련번호를 찾고 UV 탁본을 판독 |
-| 2:55 | 루카에게 가격을 깎은 뒤 매입 |
-| 3:28 | 문밖의 검은 세단을 보고 루카를 숨김 |
-| 5:42 | 보석함의 자물쇠와 밀랍을 짚은 뒤 번호를 지워 거래 |
-| 6:02 | 마라에게 선적 단서를 건네고 루카를 배에 태움 |
-| 7:49 | 성배의 출처를 지적하고 비토의 계약서에 서명 |
-| 8:10 | 세 사람의 진술로 17번 금고 대치에 진입해 형사에게 자백을 들려줌 |
-| 8:49 | 마지막 전화에서 고발을 선택하고 빚 청산 엔딩 재생 확인 |
-| 9:05 | 결과 카드에서 최종 자금 $930, 평판 1/5, 적발 0회, 물증 11건 확인 |
+- 카운터의 감정품, 손님과 진열장은 Tripo 모델을 사용합니다. 3D 장면을 겹쳐 그리던 기능을 플레이어에서 제거했습니다. 손님과의 비밀 대화와 마지막 전화는 미리 촬영한 스틸 4장을 사용합니다. 선택 시간과 분기는 그대로 진행됩니다.
+- 한 결말이 정해지면 해당 MP4와 JPG만 불러옵니다. 영상은 1280×720, 24fps, H.264 4:2:0과 AAC입니다. 다섯 편 모두 첫 데이터 블록보다 앞에 재생 정보가 있습니다. [서버 검사](../tests/media.test.mjs)에서 시작 2바이트, 끝부분, 잘못된 범위에 대한 206과 416 응답을 모두 확인했습니다.
+- [표시 검사](../tests/cinema-layout.mjs)에서 화면 크기 22개, 한국어·영어, 자막 14개를 조합해 브라우저당 616건을 확인했습니다. 영상 비율은 16:9이고, 일시정지 중에도 자막과 버튼이 겹치지 않았습니다. [선택지 배치](../tests/chapter-layout.mjs)는 브라우저당 224건이 통과했습니다.
+- [재생 시계](../tests/cinema-clock.mjs)에서 `timeupdate`를 차단해도 두 브라우저 모두 15.04초 영상을 자연 종료했고 자막이 세 번 나왔습니다.
+- [동영상 정지 복구 검사](../tests/cinema-retry.mjs)에서 영상이 다 받아졌지만 재생 시각이 멎은 상황을 모의했습니다. 두 브라우저에서 각각 로컬 재생 재개, 응답 전 건너뛰기, 두 번째 정지 후 포스터 전환을 확인했습니다. 세 경우 모두 재요청은 최대 한 번, 정산으로 나가는 호출은 한 번이었습니다. 건너뛰기는 전송을 취소했고, 임시 영상 주소는 해제됐습니다.
 
-이 판에서 루카의 전당표는 282, 수배 번호는 289였습니다. 마라의 267은 일치했지만 이미 거래할 때 번호를 지워 쓸 수 없었습니다. 비토의 468도 일치했습니다. 여기서 탁본을 넘기는 대신 형사에게 비토를 고발해 계약을 끊고 $180을 받았습니다. 자정에 $2,430에서 $1,500을 갚았습니다.
+## 결말별 완주
 
-[실행 스크립트](../tests/night.mjs)는 회전·확대 키와 화면 좌표로 물증을 찾고 탁본을 문지릅니다. 게임의 60초·16초·18초 시계는 정상 속도로 동작합니다. `PACED=1`은 선택한 대사·증거·선택지를 읽는 시간을 한국어의 경우 공백 제외 초당 8자로 계산합니다. 이 판의 읽기 간격 합은 451초입니다. 위치를 아는 자동 플레이 결과라서 처음 해보는 사람의 평균과 다를 수 있습니다. 결말 이후 분기표와 재시작은 시간에서 제외했습니다.
+[실제 게임 검사](../tests/night.mjs)에서 전당품을 돌려 물증을 찍고, 제보하거나 빼돌린 뒤 마지막 전화에서 행동을 정했습니다. 다섯 경로 모두 지정한 영상의 `ended` 이벤트를 확인한 뒤 결과 카드, 분기표, 다시 시작까지 확인했습니다.
 
-## 분기와 물증
-
-- [게임 규칙 검사](../tests/session.test.mjs)는 전당품 27조합, 수배품 배치 6가지, 결말 5종을 조합해 **810개 시나리오**를 진행합니다. 어느 밤에도 모든 결말을 볼 수 있습니다. 브라우저 완주 횟수와는 별개입니다.
-- 9종의 표면 단서 45건과 물건별 등록 번호 9건, 자석·시약 검사 18건을 수집했습니다. 감정 중에는 반박 창이 열리지 않으며 요구가도 유지됩니다. 협상에서 물증을 발견한 수만큼만 카드가 활성화됩니다. 잘못된 짝을 내면 증거가 소진되고 별이 하나 줄어듭니다.
-- 진술이 한 건이면 비토는 돌아오지 않습니다. 두 건이면 입막음 제안이 들어오고, 세 건이면 녹취를 선택할 수 있습니다. 물건 조합에 따라 달라지는 비토의 마지막 대사를 한국어·영어로 확인했습니다.
-- [분기표](../src/ui/book.js)는 오늘의 선택과 과거에 열어 본 갈래를 구분합니다. 같은 밤의 네 지점에서 다시 시작해도 사라진 증거가 넘어오거나 수당, 포상금, 빚이 중복되지 않는지 검사합니다.
-
-| 탁본과 전단 대조 | 최종 협상 | 17번 금고 | 마지막 전화 |
+| 결말 | 거래와 선택 | 1280×720 | 390×844 |
 | --- | --- | --- | --- |
-| ![탁본](night-rubbing.jpg) | ![반박](night-evidence.jpg) | ![비토](night-vito.jpg) | ![자정 전화](night-phone.jpg) |
+| 빚 청산 성공 | 수배 번호가 맞는 비공개 탁본을 제출 | 자연 종료 | 자연 종료 |
+| 보스의 거래 | 앞선 두 거래를 거절하고 비토의 계약에 서명 | 자연 종료 | 자동 복구 후 자연 종료 |
+| 붉은 낙인 | 증거를 남기지 않고 모두 거절 | 자연 종료 | 자연 종료 |
+| 현행범 | 카메라, 향수병, 가면 세 건을 빼돌리고 침묵 | 자연 종료 | 자동 복구 후 자연 종료 |
+| 입막음 | 라이터, 단검, 인장 반지를 연속 신고하고 침묵 | 자연 종료 | 자동 복구 후 자연 종료 |
 
-## 모바일과 영상
+- 전화로 되돌아가 정답 탁본 → 다른 탁본 → 원래 탁본을 제출했습니다. 빚 청산 → 현행범 → 빚 청산으로 바뀌었고 처음과 마지막 최종 잔액이 같았습니다. 마라에게 돌아갔을 때 수배 번호는 유지되고 해당 거래의 물증은 비어 있었습니다.
+- [WebGL 호출 계측](../tests/media-watch.mjs) 결과 두 브라우저의 다섯 완주 경로에서 선택 장면과 영상 재생 중 그리기 0회, 중첩된 3D 캔버스 0개였습니다. 플레이 중 저울 예고편, 저울용 모델, 과거 실시간 영상 데이터 요청이 없었습니다.
+- 같은 웹 ZIP에서 탭과 클릭으로 소리와 CC를 전환했습니다. WebKit의 첫 재생에서 다섯 편 중 세 편이 완전히 전송된 상태에서 멎었다가 한 번씩 자동 복구됐습니다. 전화로 되돌아가 현행범을 재생할 때에도 한 번 복구했습니다. 소리를 조작하지 않는 별도 로컬 HTTP 실험에서도 이 현상이 발생했습니다. HTTP 캐시가 없으면 복구 시 같은 영상을 한 번 더 요청할 수 있습니다.
+- 바로 열기용 ZIP을 푼 뒤 `file://`에서 WebKit 한국어 세로 화면으로 입막음, 영어 데스크톱 1280×720으로 현행범을 끝까지 재생해 분기표와 다시 시작을 확인했습니다. 관리형 Chromium에서는 `file://` 탐색 자체를 관리자 정책이 차단했습니다(`ERR_BLOCKED_BY_ADMINISTRATOR`). Chromium은 HTTP에서 검증했습니다.
 
-- 감정품 9종 × 화면 5가지 × 조작 상태 2가지로 [90개 레이아웃](../tests/layout.mjs)을 확인했습니다. 물리 검사 표시의 겹침과 중앙 터치가 다른 버튼에 막히는지 검사했습니다.
-- [선택 장면 검사](../tests/chapter-layout.mjs)에서 Chromium과 WebKit 각각 14개 해상도 × 2개 언어 × 8개 상태, **224개씩** 통과했습니다. 휴대폰에서 배표·녹취·제보 등으로 선택이 길어질 때를 위해 짧은 가로 화면의 마지막 전화는 두 칸으로 나눴습니다. 320×568, 394×652, 390×844, 568×320, 844×390을 포함해 시간제한 선택지가 보이는지 확인합니다.
-- [로딩 검사](../tests/mobile-start.mjs)는 빠른 진행, 무응답, 지연 도착, 디코딩 실패, 메모리 부족, 재실행을 다룹니다. [회선 제한](../tests/cellular.mjs)에서는 웹 ZIP을 풀어 WebKit 394×652, 2.5 Mbps 공유 회선과 왕복 160ms로 실행했습니다. 시작 버튼을 누르고 685ms 뒤 루카의 첫 이미지가 나왔고 6.549초 뒤 감정을 시작할 수 있었습니다. 이때 GLB 요청은 루카와 회중시계 두 개였습니다. 두 파일이 모두 도착하기 전에 대체 모델로 진입해 UV를 켰습니다.
-- `assets/game.min.js`는 v3.3.2의 1,882,008 B에서 1,712,365 B로 작아졌습니다. `gzip -9 -n` 기준으로 794,308 B에서 676,552 B로 약 14.8% 줄었습니다.
-- [이전 화면 겹침 검사](../tests/handoff.mjs)에서 마지막 거래 뒤 MP4 응답을 보류했습니다. WebKit 394×652, Chromium 1280×720 모두 카운터가 포스터 위에 미리 나타난 프레임 0, 잘못된 비율 0이었습니다. 화면의 표본 16,638개와 포스터의 밝기·색상 차이를 비교했습니다.
-- [터치와 화면 전환](../tests/controls.mjs)에서 더블탭·길게 누르기·두 손가락 확대를 시도했습니다. 화면 확대 배율 1, 텍스트 선택 0자, 첫 세로 안내 2.1초입니다. 전체화면 요청을 거부한 브라우저와 일반 가로 회전을 따로 검사했습니다. 게임이 세로 기기에서 화면을 90도 돌려 그릴 때 UV를 훑고 탁본을 문지르는 동작도 터치 좌표로 확인했습니다.
-- [협상](../tests/inquiry.mjs)에서 물증 없이 테이블로 갔을 때 진술 네 장 모두 잠겼습니다. WebKit에서 자석과 시약을 쓰고 시계 초침을 정밀 감정한 뒤 54초를 남기고 협상에 들어갔습니다. 철심을 들이밀자 루카의 요구가가 $360에서 $225가 됐고, 표시된 콤보 수당 $150을 받았습니다. Chromium에서도 34초를 남기고 같은 금액을 받았습니다. 정답·오답을 섞어 사용한 증거를 다시 쓸 수 없는지, 마라의 진품에 잘못 쓴 시약이 $70과 20초를 차감하는지도 검사했습니다.
-- 영문 무응답 경로는 1분 50.151초, 한국어로 감정 시간 60초를 매번 전부 소진한 경로는 3분 39.865초였습니다. 둘 다 물증 0건인 채로 붉은 낙인에 도달했습니다. 빠르게 건너뛰거나 결과를 기다리는 테스트 시간은 위의 읽기 시간과 구분했습니다.
-
-## 브라우저에서 갈라진 결말
-
-기본 완주 검사에서는 결과 카드를 확인하고 분기표를 연 뒤 다시 시작합니다. 영상은 건너뛰기와 자연 종료를 나누어 검사했습니다. 개발 중 사용한 소스와 별도로 배포 ZIP을 빈 폴더에 풀고 웹 서버 또는 `file://`에서 실행했습니다.
-
-| 판 | 플레이어의 행동 | 확인한 결과 |
+| 보스의 거래 · 제공 영상 | 현행범 · Tripo 임시본 | 입막음 · Tripo 임시본 |
 | --- | --- | --- |
-| 라이터·단검·반지 | 세 물건의 압인 번호를 모두 신고하고 마지막 전화를 끊음 | 데스크톱에서 물증 24건을 찾고 $510이 남았지만 조직 위험이 4에 도달해 입막음. WebKit 세로에서도 동일한 결말 확인 |
-| 카메라·향수병·가면 | 세 물건을 모두 빼돌리고 입을 다묾 | 프랑스어 설정에서 영어로 시작해 물증 24건을 수집하고 현행범으로 체포. 한국어 WebKit은 물증 6건으로 같은 결말 확인 |
-| 루카의 도청기 | 마라에게 선적 단서를 주고 비토의 지시를 녹음. 계약서에 서명했다가 자정에 녹취를 제출 | 계약이 사라지고 빚 청산 성공 |
-| 증거가 없는 밤 | 물건을 모두 거절하거나 마지막 거래에서 계약에 서명 | 각각 붉은 낙인과 보스의 거래 |
-| 마지막 전화로 돌아가기 | 정답 탁본 → 비슷한 오답 → 원래 정답을 제보한 뒤 두 번째 손님에게 되돌아감 | 빚 청산 → 현행범 → 빚 청산. 처음과 마지막 잔액이 같고, 두 번째 감정은 같은 수배 번호와 빈 기록에서 시작 |
-| 통신 장애 | 모든 GLB와 영상을 손상된 응답으로 바꾸고 거래. 별도 가벼운 모드에서도 영상 실패 재현 | 대체 물건과 장면으로 각각 보스의 거래, 붉은 낙인 도달 |
-| 로컬 파일 | 바로 열기용 ZIP에서 `index.html`을 서버 없이 열고 거래 | WebKit 1280×720 영어 보스의 거래, 390×844 한국어 빚 청산 및 전화 되돌리기 |
+| ![기존 MP4의 비토와 저울](night-hook.jpg) | ![경찰이 전당포에 도착한다](night-arrested.jpg) | ![셔터가 닫히기 직전의 비토](night-silenced.jpg) |
 
-| 루카의 행방 | 진술이 하나 모자란 대치 | 현행범 | 입막음 |
-| --- | --- | --- | --- |
-| ![마라](night-mara.jpg) | ![선택 잠김](night-locked.jpg) | ![체포 장면](night-arrested.jpg) | ![입막음 장면](night-silenced.jpg) |
+기존 제공 영상 세 편은 유지했습니다. 현행범과 입막음은 기존 Tripo 장면을 오프라인으로 촬영한 8초 임시본입니다. 각 192프레임으로, 입막음은 화면이 어두워진 뒤 6.42초에 효과음이 들립니다. 무음 MP4 두 편으로 [영상 교체 도구](../tools/ending-video.mjs)를 시험해 출력 프레임 수와 기존 효과음 트랙 일치를 확인했습니다.
 
-- [WebKit 색상 검사](../tests/webkit.mjs)는 이미지에서 GPU로 올리는 경로가 검게 나오는 환경을 모의했습니다. 배포본에서 RGBA 업로드 33회, 검은 전송 0회였고 루카의 털과 회중시계의 황동 화면 표본은 각각 6,844개와 8,327개였습니다. 이전 체험판 주소로 들어가도 본편이 정상적으로 열렸습니다.
-- 재생 중 `timeupdate` 알림을 차단한 [미디어 시계 검사](../tests/cinema-clock.mjs)에서도 두 브라우저 모두 15.04초 영상을 끝까지 재생했습니다. 자막이 갱신됐고 포스터로 잘못 넘어간 경우는 없었습니다.
-- [엔딩 영상](../tests/movies.mjs) 3편을 Chromium 1280×720, WebKit 390×844에서 모두 자연 종료까지 재생했습니다. 브라우저의 소리 있는 자동재생 거부를 재현해 무음 재시도 후 소리를 켰습니다. 16:9 화면, 검은 여백, 인라인 재생 속성, 실제 3D 프레임, 한영 자막, 우하단 건너뛰기와 재시작도 확인했습니다.
-- 영상 무응답 때 포스터를 거쳐 전환을 시작하기까지 Chromium은 6.501초, WebKit은 6.506초가 걸렸습니다. 손상된 영상은 각각 2.036초, 2.165초에 포스터 경로를 마쳤습니다. WebKit에서 영상과 포스터가 모두 손상된 경우에는 0.266초에 결과 카드로 전환하기 시작했습니다.
-- 각 경로에서 `console.error`와 처리되지 않은 페이지 오류는 0건이었습니다. Chromium의 소프트웨어 그래픽 드라이버는 일부 검사에서 `ReadPixels` 성능 경고를 남겼습니다.
+## 한 판의 시간
+
+**최종 웹 ZIP에서 8분 52.223초**가 걸렸습니다. 데스크톱 배경 최적화 전의 같은 경로는 8분 47.018초였습니다. WebKit 390×844에서 한국어 시작 버튼이 준비된 순간부터 빚 청산 영상을 끝까지 보고 결과 카드를 확인할 때까지 측정했습니다. 아래는 두 번째 판의 기록을 초 단위로 반올림한 결과입니다.
+
+| 경과 | 행동 |
+| --- | --- |
+| 1:44 | 루카의 회중시계에서 깨진 뒷판과 긁힌 일련번호를 찾아 탁본 판독 |
+| 2:53 | 자석 검사와 진술 반박 2회를 마치고 수배 번호 530과 일치한 시계 신고 |
+| 3:21 | 조직이 쫓는 루카를 뒷방에 숨김 |
+| 5:30 | 마라의 보석함에 남은 밀랍과 망가진 자물쇠를 지적한 뒤 물건을 빼돌림 |
+| 5:50 | 마라의 배에 루카를 태움 |
+| 7:37 | 성배에서 17번 금고의 흔적을 찾아 비토의 진술을 반박하고 계약에 서명 |
+| 7:58 | 세 사람의 진술을 연결해 형사에게 비토의 자백을 들려줌 |
+| 8:37 | 마지막 전화에서 비토를 고발해 빚 청산 영상 재생 |
+| 8:52 | 최종 자금 $960, 평판 1/5, 적발 0건, 물증 11건 확인 |
+
+마지막 전화 때 루카의 탁본은 이미 신고했고, 마라의 번호 289는 지운 상태였습니다. 비토의 탁본 147은 수배 번호 146과 달랐습니다. 탁본을 넘기는 대신 비토를 고발해 $180을 받았고, $2,460에서 빚 $1,500을 갚았습니다.
+
+| 두 번째 협상 | 비토의 자백 | 마지막 선택 |
+| --- | --- | --- |
+| ![자물쇠 반박](night-evidence.jpg) | ![17번 금고](night-vito.jpg) | ![마지막 전화](night-phone.jpg) |
+
+`PACED=1`은 화면에 나온 대사와 선택지의 글자 수로 읽는 간격을 계산합니다. 공백 제외 초당 8자 기준으로 이번 경로에서 447.625초를 읽기에 사용했습니다. 감정·선택 타이머는 게임의 정상 속도로 돌고 결말은 건너뛰지 않았습니다. 플레이어가 단서 위치를 알고 있다는 가정으로 진행한 자동 플레이 두 판의 기록입니다. 처음 하는 사람의 플레이 시간은 달라질 수 있습니다.
+
+## 모바일과 장애 대응
+
+| 조건 | 확인한 동작 |
+| --- | --- |
+| [셀룰러 환경](../tests/cellular.mjs) · 2.5Mbps, 지연 160ms | 세 번의 실행에서 시작 후 0.437~0.657초에 루카가 보이고 6.319~6.895초에 대체 장면으로 진행했습니다. 바로 감정을 시작했을 때 루카와 시계만 요청했고 UV를 쓸 수 있었습니다. `WAIT_REAL=1`로 대화에 머문 판은 시작 후 22.117초에 실제 GLB 두 개가 도착했고 시계를 UV로 확인했습니다. |
+| 같은 통신 조건 · `MOVIES=1` | 게임 시작 부하와 분리하여 실제 한국어 플레이어로 5편을 하나씩 골랐습니다. 최초 전송 중 일시적인 버퍼링이 있었고, 모두 MP4 한 번씩만 전송해 자연 종료했습니다. 포스터 전환 0건, 추가 다운로드 0건이었습니다. |
+| [모바일 첫 실행](../tests/mobile-start.mjs) | WebKit에서 디코딩 중단, 첫 모델 무응답, 지연 도착, ‘기다리지 않고 진행’, 메모리 복구 모드, 첫 게임 스크립트 지연을 재현했습니다. 모델 응답을 보류해도 6.319초 뒤 대체 화면으로 진행했고 감정 도중에는 도착한 모델로 교체되지 않았습니다. |
+| [RGBA 전송](../tests/webkit.mjs) | WebKit에서 이미지가 검게 전송되는 상황을 모의해 RGBA 전송 32회, 검은 전송 0회, 루카의 털 표본 6,844개, 황동 표본 8,327개를 확인했습니다. |
+| [늦은 전당포 배경](../tests/streaming.mjs) | 소품 지연, 카운터 지연, 감정 중 도착, 카운터 누락을 각각 검사했습니다. 시작된 감정에서는 배경을 교체하지 않았습니다. 네 경우 모두 손님과 물건을 유지한 채 UV를 켰습니다. |
+| [화면 전환](../tests/handoff.mjs) | 마지막 전화 뒤 영상 응답을 보류했습니다. 화면을 128×72로 축소하고 조작부와 가장자리를 제외한 5,546픽셀의 RGB 16,638개 값을 포스터와 비교했습니다. 채널당 평균 절대 차이는 Chromium 1280×720에서 0.965, WebKit 394×652에서 2.429였습니다. 기준은 12 미만입니다. 두 환경 모두 로딩 중 WebGL 그리기 0회였습니다. |
+| [첫 실행과 복구](../tests/mobile-start.mjs) · Chromium | WebKit과 같은 6가지 장애 사례와 WebGL 컨텍스트 손실·복구를 통과했습니다. |
+| [시작 요청](../tests/loading.mjs) | Chromium에서 첫 대화로 바로 들어갈 때와 4초 뒤 들어갈 때를 비교했습니다. 두 번 모두 루카·시계·가구 28종을 받아 30종을 확인했습니다. 시작 시 결말 MP4, 포스터 또는 실시간 영상용 메시 데이터 요청은 없었습니다. |
+| [데스크톱 첫 화면](../tests/loading.mjs) | 소프트웨어 WebGL로 그리는 데스크톱은 첫 손님 뒤의 배경에 기존 Tripo 스틸을 재사용합니다. 인물과 소품, 가림 처리, 램프와 비는 원래 카메라를 씁니다. Chromium 1280×760에서 바로 시작한 한 판은 9.256초에서 4.322초로, 표지에서 4초를 보낸 판은 9.318초에서 2.304초로 첫 대화 대기가 줄었습니다. 기기별 편차가 있습니다. |
+| [진열장](../tests/vault.mjs) | 390×844 WebKit에서 51개 슬롯을 돌며 캔버스에 실제 픽셀 차이가 생기는지 검사했습니다. 인물 확대, 회전, 가로 전환, 세로 복귀, 첫 감정대 진입도 확인했습니다. |
+| [모델과 영상 손상](../tests/night.mjs) | 모든 GLB와 MP4를 손상된 응답으로 바꿨습니다. 세 거래가 끝난 뒤 보스의 거래 포스터에서 정산 화면으로 진행했습니다. |
+| [마우스와 터치](../tests/controls.mjs) | Chromium에서 기본 전체화면과 방향 잠금이 거절된 기기의 가로 보기를 검사했습니다. 첫 세로 안내 2.1초, 더블탭 뒤 확대 배율 1, 선택된 글자 0자였습니다. 회전한 화면에서 탁본을 문지르고 세 자리 번호가 수첩에 기록되는 것을 확인했습니다. |
+
+| 대화 진행 가능 | 같은 대화에서 모델이 도착한 뒤 | 시계 UV 감정 |
+| --- | --- | --- |
+| ![전송 중인 루카](mobile-ready.jpg) | ![Tripo 루카](mobile-live.jpg) | ![시계](mobile-uv.jpg) |
+
+[장애 재현 검사](../tests/movies.mjs)에서 소리 있는 자동재생을 한 번 거부하도록 설정했습니다. 무음으로 자동 전환된 뒤 소리 버튼을 눌러 다시 켰습니다. 영상 요청을 막은 채 건너뛰고, 탭을 숨겼다 돌아오고, 4.5초보다 길게 일시정지한 뒤 다른 시각으로 이동해 자막과 재생을 확인했습니다. 결과 카드에서 다시 보기를 선택하고 돌아왔을 때 금액도 그대로였습니다.
+
+다음 시간은 영상 요청을 시작한 시점부터 화면 전환이 시작되기까지입니다. 장면을 닫는 페이드 시간은 제외합니다.
+
+| 모의 상황 | Chromium | WebKit | 다음 화면 |
+| --- | ---: | ---: | --- |
+| MP4 손상 | 2.038초 | 2.139초 | 포스터를 거쳐 결과 카드 |
+| MP4와 포스터 모두 손상 | 0.197초 | 0.198초 | 결과 카드 |
+| MP4 응답 없음 | 6.503초 | 6.504초 | 포스터를 거쳐 결과 카드 |
+
+완주 및 장애 재현 검사에서 `console.error`와 처리되지 않은 페이지 오류가 없었습니다. 일부 Chromium 검사에서는 소프트웨어 그래픽 드라이버의 `ReadPixels` 성능 경고가 발생했습니다.
 
 ## 배포 파일
 
-[게임 코드 커밋](https://github.com/kkssn55/pawnshop-noir/commit/bf3abbe3e9b5e5ba75117d06c7c3db885b98d8d5)을 빈 폴더에 추출해 `npm ci`, 빌드, 테스트 60개와 패키징을 다시 실행했습니다. 두 ZIP 모두 플레이한 배포본과 바이트 단위로 일치했습니다. [압축 검사](../tests/archives.py)에서 저장소와 ZIP 내부의 파일을 하나씩 비교했습니다. GLB 51종의 크기와 SHA-256을 원본 명세와 확인했고, 바로 열기용 ZIP에만 들어간 로컬 JS 사본 51개도 디코딩해 일치하는지 확인했습니다. 공통 파일 86개에 결말 영상 3개, 포스터 3개와 Tripo 장면 WebP 6개가 포함됩니다. 저울 티저·체험판은 제외했습니다.
+[게임 코드 커밋](https://github.com/kkssn55/pawnshop-noir/commit/5ac3628489671bfedda895243757d8c3ff4b0ad8)을 빈 폴더에서 `npm ci`로 다시 빌드했습니다. 테스트 61개가 통과했습니다. 27가지 전당품 조합과 수배 배치 6가지마다 다섯 결말이 모두 가능한지 확인했습니다. 두 ZIP과 웹 업데이트 ZIP이 검수에 사용한 배포본과 바이트 단위로 일치했습니다.
 
-| v4.0 ZIP | 바이트 | SHA-256 |
+[압축 검사](../tests/archives.py)는 공통 파일 87개, GLB 51개의 SHA-256과 크기, 바로 열기 전용 사본 51개의 복원 결과를 확인합니다. 영상·포스터 5쌍과 선택 스틸 4장이 포함됩니다. 번들은 v4.0의 1,712,365 B에서 1,644,933 B로 작아졌습니다. `gzip -9 -n` 기준 676,552 B에서 652,711 B입니다. 과거 실시간 컷신용 `assets/motion.js` 958,402 B는 배포본에서 제거했습니다. 영상 두 편과 포스터가 추가되어 전체 웹 ZIP은 1,574,869 B 커졌습니다.
+
+| v4.1 ZIP | 바이트 | SHA-256 |
 | --- | ---: | --- |
-| 웹 배포 | 56,632,383 | `d303545ce1fb1e8337640512a755318c6805408162811b10e22d6130a264505f` |
-| 바로 열기 | 104,585,126 | `c6eb709220067ff9f86c6a8b02bc24dca57eee7f913d92623206e88fac6c85b6` |
+| 웹 배포 | 58,207,252 | `fcc3866a56b86a52908edfd6f10024a21fe19a1fccf7f19f34898735c6845bb7` |
+| 바로 열기 | 106,159,995 | `5a068f9f159db3a66dd1fa6fbbe13fc40923aebc31db8138e31dfdf40eb4ecda` |
 
-웹 v2.1, v3.0, v3.1, v3.2, v3.3, v3.3.2에 `--update-only`로 만든 패치를 각각 적용해 v4.0에 필요한 모든 파일이 일치하는지도 검사했습니다. 덮어쓰기 방식은 이전 티저처럼 현재 사용하지 않는 파일을 삭제하지 않습니다. 새 폴더에 전체 웹 ZIP을 풀면 현재 게임 파일만 들어갑니다.
+기존 웹 v2.1, v3.0, v3.1, v3.2, v3.3, v3.3.2, v4.0에 `--update-only`의 결과를 겹쳐 적용해 새 버전이 요구하는 파일이 일치하는지 확인했습니다. 업데이트로는 예전 버전에서만 쓰던 파일이 지워지지 않습니다. 게임잼에 제출할 때는 깨끗한 폴더에 웹 ZIP을 푸세요.
 
 ## 재현 방법
 
-[빌드 방법](../README.md#빌드와-zip-생성)으로 ZIP을 만든 다음 아래 명령을 프로젝트 루트에서 실행합니다. Playwright의 Chromium과 WebKit, Linux의 H.264 코덱이 필요합니다. `GAME_ROOT`를 지정하면 실제로 압축을 푼 파일만 정적 서버에서 제공합니다. 로컬 파일 실행은 `GAME_URL`을 지정해 서버를 띄우지 않습니다.
+[빌드 절차](../README.md#빌드와-zip-생성)를 실행하고 두 ZIP을 서로 다른 빈 폴더에 풉니다. Linux WebKit에서 H.264와 AAC를 재생할 수 있는 코덱이 필요합니다.
 
 ```sh
-python3 -m zipfile -e dist/Pawnshop-Noir-Chapter-Zero-v4.0-web.zip test-results/web
-python3 -m zipfile -e dist/Pawnshop-Noir-Chapter-Zero-v4.0.zip test-results/offline
+python3 -m zipfile -e dist/Pawnshop-Noir-Chapter-Zero-v4.1-web.zip test-results/web
+python3 -m zipfile -e dist/Pawnshop-Noir-Chapter-Zero-v4.1.zip test-results/offline
 export GAME_ROOT="$PWD/test-results/web"
-npm run test:browser
-RUNS=idle,expiry,second,trap npm run test:browser
-IPHONE=1 BROWSER=webkit ROUTE=trap SHOWDOWN=trap LOCALE=ko-KR PACED=1 node tests/night.mjs
-ROUTE=clean REWIND=1 MISREAD=1 node tests/night.mjs
-GAME_URL="file://$PWD/test-results/offline/index.html" IPHONE=1 BROWSER=webkit ROUTE=clean REWIND=1 node tests/night.mjs
-REDUCE=1 SHOTS=0 RUNS=mouse node tests/inquiry.mjs
-REDUCE=1 SHOTS=0 RUNS=touch IPHONE=1 DPR=1 node tests/inquiry.mjs
-node tests/controls.mjs
-node tests/mobile-start.mjs
-SPEED=2.5 RTT=160 node tests/cellular.mjs
-node tests/handoff.mjs
-BROWSER=webkit node tests/handoff.mjs
-REDUCE=1 RUNS=hook,marked,clean,skip,failure,slow node tests/movies.mjs
-IPHONE=1 BROWSER=webkit DPR=1 REDUCE=1 RUNS=hook,marked,clean,skip,slow,failure,interrupted node tests/movies.mjs
-BROWSER=webkit node tests/cinema-clock.mjs
-node tests/cinema-clock.mjs
-unset GAME_ROOT
-node tests/chapter-layout.mjs
-BROWSER=webkit node tests/chapter-layout.mjs
-```
 
-`tests/chapter-layout.mjs`는 모든 조합의 화면을 만들기 위해 개발 소스를 번들링한 검사입니다. `tests/night.mjs`는 게임 상태나 시계를 바꾸지 않고 조작합니다. 물건 조합을 고정할 때는 제작용 `?lots=`를 사용합니다. 모델 회전과 확대는 키보드 명령, 증거 발견과 거래 결정은 좌표 클릭 또는 탭, 탁본은 포인터 드래그를 사용합니다. 별도로 `tests/controls.mjs`에서 Chromium 터치 이벤트를 보내 두 손가락 조작과 화면 회전을 검사합니다.
+# 영어 데스크톱과 한국어 모바일에서 각 묶음을 실행
+for engine in chromium webkit
+do
+  export BROWSER="$engine"
+  if [ "$engine" = webkit ]; then
+    export IPHONE=1 LOCALE=ko-KR
+  else
+    unset IPHONE
+    export LOCALE=en-US
+  fi
+  PLAY=1 ROUTE=clean REWIND=1 MISREAD=1 node tests/night.mjs
+  PLAY=1 ROUTE=hook node tests/night.mjs
+  PLAY=1 ROUTE=marked node tests/night.mjs
+  PLAY=1 ROUTE=arrested VARIANT=2 node tests/night.mjs
+  PLAY=1 ROUTE=silenced VARIANT=1 node tests/night.mjs
+  node tests/handoff.mjs
+  RUNS=hook,failure,skip,interrupted,slow,stall,compare CINEMA_LAYOUT=1 node tests/movies.mjs
+  node tests/cinema-retry.mjs
+  node tests/cinema-clock.mjs
+  node tests/cinema-layout.mjs
+  node tests/chapter-layout.mjs
+done
+
+unset IPHONE BROWSER LOCALE
+node tests/streaming.mjs
+node tests/loading.mjs
+REDUCE=1 node tests/controls.mjs
+BROWSER=webkit IPHONE=1 node tests/vault.mjs
+BROWSER=webkit IPHONE=1 LOCALE=ko-KR ROUTE=hook FAIL_VIDEO=1 FALLBACK=1 node tests/night.mjs
+BROWSER=webkit SKIP_PENDING=1 node tests/handoff.mjs
+BROWSER=webkit IPHONE=1 LOCALE=ko-KR ROUTE=trap SHOWDOWN=trap PACED=1 node tests/night.mjs
+GAME_URL="file://$PWD/test-results/offline/index.html" BROWSER=webkit IPHONE=1 LOCALE=ko-KR ROUTE=silenced VARIANT=1 PLAY=1 node tests/night.mjs
+GAME_URL="file://$PWD/test-results/offline/index.html" BROWSER=webkit LOCALE=en-US ROUTE=arrested VARIANT=2 PLAY=1 node tests/night.mjs
+node tests/mobile-start.mjs
+BROWSER=webkit node tests/mobile-start.mjs
+BROWSER=webkit node tests/webkit.mjs
+BROWSER=webkit node tests/cellular.mjs
+BROWSER=webkit WAIT_REAL=1 node tests/cellular.mjs
+BROWSER=webkit MOVIES=1 SPEED=2.5 RTT=160 node tests/cellular.mjs
+```
