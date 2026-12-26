@@ -111,6 +111,10 @@ export class ScaleBout {
     const turn=counter.turn
     boss.position.set(-.389+.039*this.push,.234+.009*Math.cos(time*1.37)-.028*this.push,-1.039+.092*this.push)
     const address=this.address,search=this.search
+    // The base slides along the felt until the metal knock at 65%.
+    // Move the whole scale, including both mounts and the dial, as one.
+    const slide=quiet || !address ? 0 : -.249*(1-step(counter.reveal,.012,.65))
+    room.slide.value=this.balance.position.z=slide
     boss.position.x+=.067*search
     boss.position.z+=.059*search
     boss.position.x-=.076*address

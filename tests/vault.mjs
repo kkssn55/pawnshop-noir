@@ -55,11 +55,20 @@ try {
     },pixels.toString('base64'))
     assert.ok(variation > 17,slot+' missing or black '+variation)
     if (process.env.ALL_SHOTS || ['luca','jewel_box','scale','hd_loupe_tools','hd_ledger','hd_neon_sign','hd_shelf_goods_a','hd_rain_props'].includes(slot)) await shot(slot)
+    if (i < 4) {
+      await action('portrait')
+      await page.waitForSelector('.turntable[data-view=portrait] #scene[data-exhibit="'+slot+'"]')
+      assert.equal(await page.locator('.vault-portrait').textContent(), mobile ? '전신 보기' : 'Full figure')
+      await shot('portrait-'+slot)
+      await action('portrait')
+      await page.waitForSelector('.turntable[data-view=full]')
+    } else assert.ok(await page.locator('.vault-portrait').isHidden())
     report.push({slot,variation,...check})
     if (i%10===0) console.log(engine,slot,i+1)
-    if (process.env.ROTATE_ONLY) break
+    if (process.env.ROTATE_ONLY || (i === 3 && process.env.CAST_ONLY)) break
   }
-  if (!process.env.ROTATE_ONLY) await action('later')
+  if (process.env.CAST_ONLY) await action('exhibit')
+  else if (!process.env.ROTATE_ONLY) await action('later')
   await page.waitForSelector('#scene[data-exhibit=luca]')
   await action('larger')
   const box = await page.locator('.turntable').boundingBox()

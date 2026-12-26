@@ -76,7 +76,7 @@ export async function requestSlot(slot) {
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=3.3.0')
+    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=3.3.1')
     const deadline = setTimeout(() => finish(null), 15000)
     function finish(data, reuse = false) {
       clearTimeout(deadline)

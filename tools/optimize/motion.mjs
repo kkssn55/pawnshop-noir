@@ -15,7 +15,9 @@ const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDe
 MeshoptSimplifier.useExperimentalFeatures = true
 await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready])
 const limits = {
-  luca:21500, mara:24800, scale:25700, fake_gem:1360, broken_watch:2700, scrap_iron:1800,
+  // Preserve all four cats in motion. Small changes to the eye contours
+  // remain visible even when most of the suit is behind the counter.
+  scale:25700, fake_gem:1360, broken_watch:2700, scrap_iron:1800,
   hd_counter:3100, hd_window_rain:5300, hd_shelf_goods_a:9200, hd_door:3100, hd_hand_closeup:3800, hd_neon_sign:1650,
   hd_balance_scale:32600, hd_treasure_pile:14300, hd_fake_treasure:11200,
   hd_debt_ledger:3730, hd_contract_set:5870, hd_telephone_book:4930,

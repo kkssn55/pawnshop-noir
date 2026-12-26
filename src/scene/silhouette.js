@@ -82,6 +82,52 @@ export function sleeveAxis(x,owner=false) {
   return [mix(A[1],B[1],t),mix(A[column],B[column],t)]
 }
 
+function relaxCoat(geo,pattern,owner) {
+  // Smooth the bends on the suit without splitting UV seams. The raw
+  // wrist and every vertex above the neckline remain pinned.
+  const p=geo.attributes.position
+  const n=p.count, tris=geo.index.array
+  const index=new Uint32Array(n), weight=new Float32Array(n)
+  const weld=new Map(), key=v=>Math.round(v*80000)
+  const sum=new Float32Array(n*4)
+  for (let i=0;i<n;i++) {
+    const x=pattern.getX(i), y=pattern.getY(i), z=pattern.getZ(i), side=Math.abs(x)
+    if (y>.82 || y<.375 || side<.059 || side>.311 || pattern.getW(i)>0) continue
+    const t=step(side,.059,.124)*(1-step(side,.245,.296))*
+      step(y,.425,.61)*(1-step(y,owner?.772:.716,owner?.811:.752))
+    if (!t) continue
+    weight[i]=t
+    const k=key(x)+':'+key(y)+':'+key(z)
+    if (!weld.has(k)) weld.set(k,i)
+    index[i]=weld.get(k)
+  }
+  const add=(i,j,k)=>{
+    if (!weight[i]) return
+    const a=index[i]*4
+    sum[a]+=p.getX(j)+p.getX(k)
+    sum[a+1]+=p.getY(j)+p.getY(k)
+    sum[a+2]+=p.getZ(j)+p.getZ(k)
+    sum[a+3]+=2
+  }
+  for(let pass=0;pass<(owner?5:3);pass++){
+    sum.fill(0)
+    for(let i=0;i<tris.length;i+=3){
+      const a=tris[i],b=tris[i+1],c=tris[i+2]
+      add(a,b,c)
+      add(b,c,a)
+      add(c,a,b)
+    }
+    for(let i=0;i<n;i++) {
+      if (!weight[i]) continue
+      const a=index[i]*4
+      if (!sum[a+3]) continue
+      const w=.517*weight[i]
+      p.setXYZ(i,mix(p.getX(i),sum[a]/sum[a+3],w),mix(p.getY(i),sum[a+1]/sum[a+3],w),
+        mix(p.getZ(i),sum[a+2]/sum[a+3],w))
+    }
+  }
+}
+
 export function bindPortrait(mesh,profile,bone,skin) {
   const owner=profile===fittings.boss
   const geo=mesh.geometry
@@ -160,6 +206,7 @@ export function bindPortrait(mesh,profile,bone,skin) {
     const fit=Math.max(head,seam)
     p.setXYZ(i,mix(bx,fx,fit),mix(by,fy,fit),mix(bz,fz,fit))
   }
+  relaxCoat(geo,pattern,owner)
   geo.setAttribute('pattern',pattern)
   geo.computeVertexNormals()
   for (let i=0;i<p.count;i++) {

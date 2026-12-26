@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { requestSlot, readModel } from '../src/scene/models.js'
+import { motionDetail } from '../src/scene/motion.js'
 import { reflectionMap, disposeObject } from '../src/scene/craft.js'
 import { dressCaller, dressVito, dressOwner } from '../src/scene/wardrobe.js'
 
@@ -75,19 +76,28 @@ window.check = async id => {
   const center = new T.Vector3(x,y,.045)
   const raw = center.clone().sub(offset).divideScalar(gain)
   const images = { source: closeup(source,raw,size/gain) }
-  let error = 0
+  let error = 0, movingTriangles = 0
   for (const [label,[yaw,pitch]] of Object.entries(turns)) {
     head.rotation.set(pitch,yaw,-.06*yaw)
     jacket.rotation.set(.038*yaw,-.08*yaw,.02*yaw)
     gaze.position.x=.01*yaw
     fitted.updateMatrixWorld(true)
     images[label] = closeup(fitted,center,size)
+    if (label==='quarter') {
+      const still = mesh.geometry
+      const undo = motionDetail(fitted)
+      if (mesh.geometry !== still) throw Error('Reduced facial geometry in motion on '+id)
+      movingTriangles=mesh.geometry.index.count/3
+      images.motion=closeup(fitted,center,size)
+      undo()
+    }
     inverse.copy(head.matrixWorld).invert().multiply(mesh.matrixWorld)
+    const bind=mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(head)]
     for (const i of vertices) {
       const actual = mesh.getVertexPosition(i,posed).applyMatrix4(inverse)
       const expected = ref.fromBufferAttribute(from.position,i).multiplyScalar(gain).add(offset)
       // The head origin in bind space is fixed across all four samples.
-      expected.applyMatrix4(mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(head)])
+      expected.applyMatrix4(bind)
       error = Math.max(error, actual.distanceTo(expected))
     }
   }
@@ -102,5 +112,5 @@ window.check = async id => {
   disposeObject(source)
   disposeObject(fitted)
   if (rack) disposeObject(rack)
-  return { id, name, vertices:vertices.length, overlays, rgba, error, issues, stable, images }
+  return { id, name, movingTriangles, vertices:vertices.length, overlays, rgba, error, issues, stable, images }
 }

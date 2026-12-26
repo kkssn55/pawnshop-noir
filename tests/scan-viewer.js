@@ -146,6 +146,34 @@ window.inspectScan = async slot => {
       throw Error('Rig did not return to rest')
     }
   } else {
+    // The salon displays a clone and keeps the counter rig in reserve.
+    // Check the visible player-facing scale first, then exercise the actual
+    // fallback counter separately, including its two original LOD streams.
+    const salon = counter.bout
+    if (venue && !salon) throw Error('Salon was not staged')
+    if (salon) {
+      const base = salon.balance.getObjectByName('Pedestal')
+      const origin = base.getWorldPosition(new T.Vector3())
+      const start = salon.head.rotation.clone()
+      const y = salon.rig.dish.getWorldPosition(new T.Vector3()).y
+      counter.reveal = .33
+      await present(balance)
+      if (salon.head.rotation.x <= start.x ||
+          base.getWorldPosition(new T.Vector3()).distanceTo(origin)<.1) throw Error('Missing scale entrance')
+      counter.reveal = 1
+      counter.turn = 1
+      balance.angle = -.22
+      await present(balance)
+      if (salon.head.rotation.y === start.y || salon.rig.dish.getWorldPosition(new T.Vector3()).y >= y ||
+          base.getWorldPosition(new T.Vector3()).distanceTo(origin)>1e-5 ||
+          salon.loot.rack.children.length !== 3) throw Error('Salon head or scale failed to turn')
+      counter.turn = 0
+      balance.angle = .18
+      counter.bout = null
+      counter.invalidate()
+      await present(balance)
+      salon.close()
+    }
     const root = counter.scale.root
     const top = root.getObjectByName('Pedestal')
     const anchor = root.getObjectByName('WeightAnchor')

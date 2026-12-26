@@ -29,9 +29,9 @@
 
 ### 고양이 네 명의 의상과 인상
 
-아래 문단들은 새로운 성묘 전신 모델을 요청할 때 쓴다. 현재는 17개 GLB 원본 파일을 유지한 채 게임에서 어깨와 두상, 눈 주위와 의상을 조정한다. 비토의 모자는 옷걸이에서 분리했으므로 새 비토에 모자가 있으면 중복 부착하지 않는다.
+아래 영문 문구는 추가 제작용이다. 주인과 비토는 새로 받은 T자 자세의 전신 GLB를 맞춰 쓴다. 네 고양이 모두 얼굴의 UV, 눈, 안경테와 수염을 보존하고 목 아래의 재킷과 어깨를 맞춘다. 옷걸이의 중절모는 이번 비토 전용이다.
 
-> A single adult anthropomorphic grey tabby crime boss standing in a relaxed neutral pose, full body visible, front three-quarter view. Adult feline anatomy, proportionate skull, deep-set amber eyes under a heavy brow, narrow pupils, coarse short directional fur around the muzzle, thin whisker roots, a scar interrupting the fur on one cheek. Broad humanlike shoulders beneath a charcoal worsted wool double-breasted suit, restrained pinstripes following the garment panels, tailored lapels, ivory cotton collar and dark woven tie. A low charcoal felt fedora with a thin grosgrain band and clean curved brim. Arms slightly clear of the torso, broad charcoal-furred paws extending below ivory cuffs. Four distinct padded toes with short pale claw tips on each forepaw. Thin seams of shadow separate the toes, with fine silver guard hairs following their contours. Real fabric seams and fine directional fibers, muted period crime-drama palette, neutral grey studio background, soft white key light, crisp silhouette, no ground shadow or lettering.
+> Vito, a single adult CHARCOAL SHORTHAIR CAT with narrow amber eyes, an angular pale grey whisker pad, a dusky rose nose and strong triangular ears. Match the short dark fur and restrained brow of the reference, with one clearly defined pair of eyes and fine pale whiskers. Broad shoulders in a tailored 1940s coal-coloured worsted wool suit, subtle pinstripes, three brass buttons, ivory shirt, straight burgundy silk tie, folded white pocket square, ecru cuffs. One old brass safe key hanging from the paw on the viewer’s left, the opposite paw relaxed and empty. Front elevation in a clean T-pose, head and both paws fully visible, tail behind the trousers, complete shoes and margin around the figure. Leave the head uncovered for the detachable game fedora. Neutral studio lighting on a grey backdrop. Crisp lapel edges, directional fur, matte cloth, polished brass accents. No labels, lettering, floor or display stand.
 
 ### 루카의 다음 인물 시트
 
@@ -43,9 +43,9 @@
 
 ### 주인의 다음 인물 시트
 
-> A single elderly cream tabby pawnbroker with pepper-grey guard hairs at the temples, a narrow angular muzzle and skeptical amber eyes seen through thin round black spectacles. Adult proportions with substantial shoulders, slightly stooping. Distinguished charcoal brown three-piece worsted suit, polished leather shoes, an ivory collar, dark tie and a weathered umber felt hat with a copper band. The paw on the viewer's left holds a single brass-rimmed magnifying glass at chest height. Leave a clean gap between the rim, whiskers and spectacles for a full head turn. The other paw hangs loose. Entire body, standing facing front, fine directional whiskers and individual hairs around the jaw, tangible wool and worn brass, neutral grey background, soft white studio light. No baked shadows, text or floor.
+> A single adult SILVER SHORTHAIR CAT, the proprietor of a 1940s pawnshop. Preserve the high pointed ears, apple-green almond eyes, pink nose, pale muzzle, angular cheek tufts and thin hexagonal wire spectacles in aged gold. Clear lenses reveal a single pair of eyes. White cotton collar, deep emerald silk tie, cocoa-black striped wool overcoat, fine brass waistcoat chain. The paw on the viewer’s left clasps the spine of a closed brown debt ledger. The paw on the right suspends one brass pocket watch from its bow. Both shoulders at the same height. Show the complete upright figure in a clean frontal T-pose, paws below the eyes, head upright, no hat. Keep the tail behind the coat. Dark leather brogues. Fine directional fur, quiet textile grain, brushed metal with controlled reflections. Neutral studio illumination, cool grey background, clear silhouette and margin all around. No letters, desk, cigar or other character.
 
-동일한 얼굴을 유지할 수 있는 정면·측면·후면 이미지를 개별로 준비한다. 현재 루카와 비토, 마라의 눈·목·재킷은 납품 모델의 좌표로 관절을 붙인다. 새 파일은 `Head`, `Gaze`, `Jacket` 피벗을 넣거나 새 목 높이와 눈 중심을 다시 측정한다. 회색 고양이의 머리와 어깨 비율은 1280×720에서 인물 눈이 비치는 클로즈업을 기준으로 검토한다.
+동일한 얼굴을 유지할 수 있는 정면·측면·후면 이미지를 개별로 준비한다. 정적인 눈은 머리와 함께 움직이도록 두고, 상체와 목에 각각 `Jacket`과 `Head` 회전축을 둔다. 직접 제작한 시선 리그에만 `Gaze`를 쓴다. 모자·안경과 귀 사이의 간격을 정면과 양 측면에서 확인한다.
 
 ## 환경 28종용 이미지 프롬프트
 
@@ -117,7 +117,7 @@
 
 - 게임의 금속 반사와 연기, 비, UV 발광, 그림자, 단서 잉크와 문서 인쇄는 조명·효과로 처리한다. 원본 표면에 굽지 않는다.
 - [props.js](../src/scene/props.js)는 `hd_loupe_tools`의 집게와 검사봉, 금속 다이얼의 면을 떼어 도구와 금화로 쓴다. `hd_key_board` 가운데 열쇠가 장부 위 가게 열쇠다. `hd_hand_closeup`의 종이 부분을 펴고 서로 다른 각도로 15번 찍어 지폐 묶음으로 쓴다.
-- [wardrobe.js](../src/scene/wardrobe.js)에서 `hd_coat_rack`의 펠트 모자를 비토에게 씌우고 비토 스캔에서 소매와 앞발을 분리한다. 발끝을 둥글게 감싸는 면과 UV를 복사해 발가락과 발톱을 만들었다. 시선·눈꺼풀·턱·옷깃을 다듬는 좌표도 여기에 있다. 새 GLB의 노드가 해당 스캔과 다르면 이 보정은 생략된다. 교체본에 모자와 소매를 포함하거나 새 좌표를 직접 지정한다.
+- [wardrobe.js](../src/scene/wardrobe.js)는 `hd_coat_rack`의 펠트 모자를 비토에게 씌우고 새 비토 스캔의 빈 앞발과 소매를 분리한다. 발끝을 둥글게 감싸는 면과 UV로 발가락과 발톱을 만든다. [silhouette.js](../src/scene/silhouette.js)의 좌표는 명시된 Tripo 노드에만 적용한다. [정면과 회전 검사](../tests/portraits.js)는 착용 전후의 표면과 얼굴 형태를 원본 GLB에 대조한다.
 - 장부를 교체할 때는 **7.78초**와 **9.25초**에서 발톱과 표지 사이를 옆으로 돌려 확인한다. 장부를 미는 동안 앞발은 장부의 위치와 회전 변화를 따라간다. [촬영 검사](../tests/dailies.js)는 실제 표면까지의 거리를 재므로 새 장부의 책등과 표지가 더 두꺼워지면 팔의 높이도 맞춘다.
 - 실내 배치와 표면 마스크는 [set.js](../src/scene/set.js), 컷별 동선과 초점은 [shots.js](../src/scene/shots.js)에 있다. 창문·손·문·램프를 바꾸면 로컬 축, 유리 영역, 바닥 높이를 다시 맞춘다.
 - `hd_street_exterior`와 `hd_rain_props`의 이번 원본은 우편함과 상자 등이 한 파일에 붙어 있는 서로 다른 스캔이다. [배포 변환기](../tools/optimize/dressing.mjs)의 좌표 필터를 새 단일 물체에 적용하기 전에는 분리 기준을 지운다.

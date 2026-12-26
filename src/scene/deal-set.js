@@ -93,14 +93,15 @@ const leather = `
   oak+=vec3(.209,.041,.027)*feltSpot(uv,vec2(.524,-.63),vec2(.317,.104));
   float side=1.-smoothstep(.679,1.48,abs(uv.x));
   vec3 field=oak*weave*side;
-  float heel=feltSpot(uv,vec2(0.,0.),vec2(.141,.116));
-  float base=1.-smoothstep(.094,.145,length(uv));
+  vec2 foot=uv-vec2(.0,slide);
+  float heel=feltSpot(foot,vec2(0.,0.),vec2(.141,.116));
+  float base=1.-smoothstep(.094,.145,length(foot));
   float left=panOcclusion(uv,panL);
   float right=panOcclusion(uv,panR);
   float arm=feltSpot(uv,vec2(-.201,-.219),vec2(.084,.574))*plunge;
   float palm=feltSpot(uv,hand.xy,vec2(.092,.14)+hand.z*vec2(.049,.03))*(1.-.72*hand.z);
   float paper=feltSpot(uv,contract,vec2(.195,.126));
-  float stem=feltSpot(uv,vec2(-.013,-.088),vec2(.061,.274));
+  float stem=feltSpot(foot,vec2(-.013,-.088),vec2(.061,.274));
   float stamp=feltSpot(uv,contract+vec2(.094,.0),vec2(.051,.065))*plunge;
   float ao=clamp(.572*base+.687*heel+left+right+.608*arm+.618*palm+.719*paper+
     .263*stem+.579*stamp+.791*shadow,.0,.928);
@@ -129,7 +130,7 @@ export function dealRoom(scene, library, business, dispose) {
   const uniforms={
     ground:Array.from({length:5},()=>new T.Vector4()),
     hand:new T.Vector3(), panL:new T.Vector3(-.343,.2,.0), panR:new T.Vector3(.343,.2,.0),
-    contract:new T.Vector2(-.638,.112), plunge:0, clock:0, business, level:0, ledger:0, spilled:0
+    contract:new T.Vector2(-.638,.112), plunge:0, clock:0, business, level:0, ledger:0, slide:0, spilled:0
   }
   const controls=Object.fromEntries(Object.entries(uniforms).map(([k,value])=>[k,{value}]))
   const build=(id,name,position,scale,code,helpers='',bend=false)=>{
@@ -163,7 +164,7 @@ export function dealRoom(scene, library, business, dispose) {
           uniform vec2 contract;
           uniform float plunge,clock,level,spilled;
           uniform vec4 ground[5];
-          uniform float ledger;
+          uniform float ledger,slide;
           uniform sampler2D business;
         `+helpers+shader.fragmentShader.replace('#include <opaque_fragment>',code+'\n#include <opaque_fragment>')
       }

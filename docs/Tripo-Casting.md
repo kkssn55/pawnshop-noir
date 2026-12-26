@@ -1,29 +1,38 @@
-# Pawnshop Noir · 추가 Tripo 제작 요청서
+# Pawnshop Noir · 고양이 원본과 근접 촬영용 Tripo 프롬프트
 
-**체험판 주인 한 명만 먼저 뽑아도 됩니다.** 기존 Tripo 고양이 네 명은 게임에서 움직이고 있습니다. 추가 납품된 `hd_owner.glb`와 `hd_vito.glb`는 사람으로 렌더되어 고양이 자리에 넣지 않았습니다. 다음 작업은 천칭 뒤의 주인, 그다음은 계약서 장면의 비토입니다. 루카와 마라는 이번 추가 작업 대상에서 제외합니다.
+게임에 쓰이는 고양이 네 명은 모두 준비됐습니다. 아래의 두 인물 프롬프트는 현재 얼굴과 의상에 맞춘 추가 제작용입니다.
 
-## 트리포 입력 방법
+| 역할 | 받은 파일 | 게임 슬롯 | Tripo 노드 앞자리 | 원본에 든 소품 |
+| --- | --- | --- | --- | --- |
+| 전당포 주인 | `hd_owner.glb` | `boss.glb` | `f63a0eca` | 금테 안경, 갈색 장부, 회중시계 |
+| 조직 간부 비토 | `hd_vito.glb` | `vito.glb` | `1e907e6f` | 황동 열쇠 |
 
-1. 이미지→3D에 `inputs/boss.png` 또는 `inputs/vito.png` 중 하나를 넣습니다. 한 번에 한 캐릭터만 생성합니다. 별도 설명 칸이 있으면 해당 영문 문단을 붙입니다. `frames`의 대화 장면은 연출 참고용입니다. 인물과 가구가 붙을 수 있어 3D 변환용으로 쓰지 않습니다.
-2. 고양이 얼굴, 모자, 눈, 소매와 몸통 사이의 빈 공간, 빈 앞발을 확인합니다. 금속 광택은 단추와 안경 테에만 남기고 털과 양복은 무광을 유지합니다. 원본 해상도의 색상·노멀·거칠기 맵을 포함한 GLB 2.0을 권장합니다. 모델 기준 +Y가 위, +Z가 정면입니다.
-3. Drive의 별도 `casting` 폴더에 `boss.glb`와 `vito.glb`로 구분하면 기존 원본과 충돌하지 않습니다. 게임은 해당 이름을 교체 슬롯으로 사용합니다. 새 스캔은 자세와 눈·입·손 위치에 맞춘 후속 보정이 필요합니다.
-4. 천칭, 계약서, 전화기와 전화번호부, 녹색 장부, 진짜·가짜 보물은 이미 받았습니다. 아래 03~08은 근접 촬영 추가 후보입니다. 게임에서는 보유한 스캔을 가공해 사용합니다.
+## 현재 모델로 확인하기
+
+1. 제작 수첩에서 인물을 찾고 **원본 전신 → 정면**을 엽니다. 아래 문구와 함께 Tripo에 넣을 때는 `references/boss/front.png` 또는 `references/vito/front.png` 한 장을 선택하세요. 한 이미지에 여러 각도를 넣으면 고양이가 여러 마리로 분리될 수 있습니다.
+2. **인게임 상반신**으로 전환하면 목 아래의 코트와 접힌 소매를 볼 수 있습니다. 비토의 중절모는 옷걸이 GLB에서 가져옵니다. 주인에게는 원본의 귀와 안경이 보이도록 모자를 씌우지 않습니다.
+3. 새 GLB는 먼저 수첩의 **감정대** 또는 **컷신에서 확인**으로 열어 보세요. 받은 파일의 노드 ID와 다르면 기존 고양이의 어깨·손목 위치를 강제로 적용하지 않습니다. 새로운 T자 자세라면 해당 모델용 리깅이 필요합니다. 자체 리그는 `Head`, `Jacket`을 회전축으로 쓸 수 있습니다.
+4. 피부와 털을 확인할 때는 광택을 줄이고 털 흐름이 남는지 보세요. 빛이나 눈을 색상 맵 위에 덧칠하지 마세요. 게임이 조명, 비, 담뱃불과 그림자를 처리합니다.
 
 ### 01 · 체험판 주인 · boss.glb
 
-`inputs/boss.png`를 사용합니다. 황동 안경, 바랜 금색 줄무늬, 적갈색 조끼가 있는 고양이입니다. 고개를 돌릴 때 두 볼과 모자 윤곽이 구분되어야 합니다. 도장과 시가는 게임에서 붙이므로 두 앞발을 비워 둡니다.
+황금색 안경 뒤로 초록색 두 눈이 보이고, 장부와 시계는 얼굴에서 떨어져 있어야 합니다. 플레이 중에는 몸을 숙여 오른쪽 접시를 확인합니다.
 
-> Reconstruct exactly the ONE adult BLACK SMOKE CAT in the input, a feline pawnbroker in a black homburg. Preserve the actual cat face, triangular ears, silver whisker pads, furred paws, narrowed amber feline eyes, small round brass wire spectacles, and broad shoulders. Keep a separate silhouette around the head and each arm. Matte fur with fine directional guard hairs, a dark wool double-breasted suit with subtle gold chalk stripes, oxblood waistcoat, ivory cuffs and black leather shoes. Front-facing neutral low A-pose, relaxed empty paws separated from jacket, both feet on the ground. Preserve the reference silhouette, realistic anatomy, fine woven fabric texture and PBR roughness. Feline head and paws only, no human skin. No watch, cigar, loupe, furniture, scale, background, extra accessories or lettering.
+> A single adult SILVER SHORTHAIR CAT, the proprietor of a 1940s pawnshop. Preserve the high pointed ears, apple-green almond eyes, pink nose, pale muzzle, angular cheek tufts and thin hexagonal wire spectacles in aged gold. Clear lenses reveal a single pair of eyes. White cotton collar, deep emerald silk tie, cocoa-black striped wool overcoat, fine brass waistcoat chain. The paw on the viewer’s left clasps the spine of a closed brown debt ledger. The paw on the right suspends one brass pocket watch from its bow. Both shoulders at the same height. Show the complete upright figure in a clean frontal T-pose, paws below the eyes, head upright, no hat. Keep the tail behind the coat. Dark leather brogues. Fine directional fur, quiet textile grain, brushed metal with controlled reflections. Neutral studio illumination, cool grey background, clear silhouette and margin all around. No letters, desk, cigar or other character.
 
 ### 02 · 조직 간부 비토 · vito.glb
 
-`inputs/vito.png`를 사용합니다. 2.28초 컷의 체형과 9.25초 컷의 눈매를 기준으로 삼습니다. 모자가 한쪽으로 살짝 기울고 정장이 주인보다 날렵합니다. 안경을 씌우지 않습니다.
+짧은 회색 털, 가늘고 노란 눈과 붉은 넥타이가 기준입니다. 화면 왼쪽 앞발에 열쇠를 들고 반대쪽 앞발은 비워 두세요. 장부를 미는 자세에 이 빈 앞발을 씁니다.
 
-> Reconstruct exactly the ONE adult charcoal grey TABBY CAT from the input, a 1940s underworld executive. Keep the natural feline head, narrow amber eyes, dark leather nose, silver muzzle pads, short striped fur and a low asymmetric charcoal felt fedora. Broad adult shoulders, a lean mature feline head two fifths of shoulder width. Tailored grey chalk-stripe three-piece suit, dark waistcoat and horn buttons, angular peak lapels, ivory point collar, graphite silk tie, plum pocket square. Empty relaxed dark furred paws with short separate digits. Neutral low A-pose from hat to shoes with clear gaps around the sleeves. Maintain the original proportions, fine directional guard hairs, matte woven wool and PBR leather. No human face or skin, no glasses, watch, desk, props, backdrop, lettering, cartoon eyes or exaggerated features.
+> Vito, a single adult CHARCOAL SHORTHAIR CAT with narrow amber eyes, an angular pale grey whisker pad, a dusky rose nose and strong triangular ears. Match the short dark fur and restrained brow of the reference, with one clearly defined pair of eyes and fine pale whiskers. Broad shoulders in a tailored 1940s coal-coloured worsted wool suit, subtle pinstripes, three brass buttons, ivory shirt, straight burgundy silk tie, folded white pocket square, ecru cuffs. One old brass safe key hanging from the paw on the viewer’s left, the opposite paw relaxed and empty. Front elevation in a clean T-pose, head and both paws fully visible, tail behind the trousers, complete shoes and margin around the figure. Leave the head uncovered for the detachable game fedora. Neutral studio lighting on a grey backdrop. Crisp lapel edges, directional fur, matte cloth, polished brass accents. No labels, lettering, floor or display stand.
+
+## 선택 소품
+
+아래 03~08은 새 조형을 만들 때 쓸 수 있는 제안입니다. 현재 게임은 이미 받은 GLB에서 필요한 면을 분리해 사용합니다. 자동 교체 파일명은 [모델 명세](model-manifest.json)와 [거래실 명세](salon-manifest.json)를 확인하세요.
 
 ### 03 · 도장 쥔 앞발과 한쪽 소매 · stamp_paw.glb
 
-`inputs/stamp_paw.png`를 사용합니다. 20.46초에 도장을 직접 누르는 순간을 위한 선택 소품입니다. 얼굴·책상 없이 금색 가는 줄무늬 소매부터 루비 반지, 도장 밑면까지 한 덩어리로 묶습니다. 게임은 현재 `hd_hand_closeup.glb`의 손과 `hd_contract_set.glb`의 도장을 따로 움직입니다. `stamp_paw.glb`는 후속 보정용 후보입니다.
+주인이 인장을 찍는 장면의 선택 소품입니다. 소매와 앞발 전체를 한 장에 담고 도장의 평평한 아래쪽을 가리지 마세요.
 
 > A single articulated prop for a cinematic game, one right forearm of a mature charcoal tabby cat extending horizontally from a closed sleeve at the elbow, holding a single vertical seal stamp like the reference image. A tailored black pinstripe sleeve ending in a thin ivory cotton cuff. Four short charcoal-furred digits and a distinct thumb grip a vertical mahogany wax-seal stamp. A single gold signet ring with a dark ruby on one finger. Carved knob, worn brass neck, perfectly flat circular brass stamping face pointing straight down, a trace of vermilion wax. Compact anatomically plausible grip, natural fabric compression and stitched cuff seam. Show the entire elbow and stamp base. Isolated object on neutral grey, soft white light, high fidelity physically based textures. No paper, surface, extra limb or torso.
 
@@ -52,7 +61,7 @@
 ## 공통 네거티브
 
 ```text
-human face, human hands, bald man, bare skin, human ears, clay, claymation, plasticine, painted vinyl, rubber, glossy plastic fur, toy figurine, chibi, oversized head, baby kitten, mascot, plush, doll eyes, rounded gummy corners, muddy melted geometry, fused limbs, extra fingers, floating parts, duplicate subjects, missing extremities, monochrome sculpt, baked spotlight, hard cast shadow, depth of field blur, backdrop scene, letters, watermark, collage, multi-view grid
+human face, human hands, bald man, bare skin, human ears, extra pupils, duplicated eyes, crossed eyes, warped jaw, detached chin, split cheeks, painted-on fake eyelids, opaque lenses, overlapping whiskers, twisted forelegs, fused toes, floating keys, clay, claymation, plasticine, vinyl toy, glossy plastic fur, rubber, mould seams, low resolution texture, baked spotlight, diffuse shadow on the backdrop, text, watermark, multiple views, cropped paws
 ```
 
 기존 전당품과 캐릭터의 교체 위치는 [전체 가이드](Tripo-Guide.md), 컷별 카메라와 손목의 확인 위치는 [촬영 가이드](Cinematic-Assets.md)에 있습니다.

@@ -47,7 +47,7 @@ try {
       .map(path => path.split('/').pop().split('.')[0])
     if (!offline) {
       const star = requests.find(url => new URL(url).pathname.endsWith('/vito.glb'))
-      assert.equal(new URL(star).searchParams.get('v'),'3.3.0')
+      assert.equal(new URL(star).searchParams.get('v'),'3.3.1')
     }
     const ids = [...new Set(models)]
     assert.deepEqual(ids.filter(id => !id.startsWith('hd_')).sort(), ['luca','vito','watch'])

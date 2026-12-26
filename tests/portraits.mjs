@@ -23,6 +23,7 @@ try {
       assert.ok(data.length>12000)
       await writeFile(`${target}/${id}-${view}.jpg`,data)
     }
+    assert.ok(images.quarter === images.motion, id+' changed during a camera move')
     console.log(JSON.stringify(stats))
     rows.push(stats)
   }
@@ -33,6 +34,7 @@ try {
     assert.ok(row.vertices>100)
     assert.deepEqual(row.issues,{weights:0,uv:0,normal:0})
     assert.equal(row.overlays,0)
+    assert.ok(row.movingTriangles>4000)
     assert.ok(row.stable)
     assert.ok(row.error<.000001, row.id+' face changed '+row.error)
   }

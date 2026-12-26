@@ -2,7 +2,7 @@
 
 > 비가 그치면 빚쟁이가 온다. 자정 전까지 남은 손님은 셋. 그들의 거짓말에서 300달러를 벌어야 내일도 이 가게 문을 연다.
 
-**Tripothon S1.5 Game Jam · Chapter Zero v3.2.1 · 한국어 / English · 1인칭 3D 감정 게임**
+**Tripothon S1.5 Game Jam · Chapter Zero v3.3.1 · 한국어 / English · 1인칭 3D 감정 게임**
 
 《사기꾼의 저울》의 프롤로그입니다. 손님은 마피아 고양이 셋, 각자 물건 세 가지 중 하나를 들고 옵니다. 물건을 돌려 보고, 빛을 바꾸고, 손님의 말과 증거를 대조하세요. 돈이 모자라면 진품을 가짜라고 우겨도 됩니다. 비토가 마지막 서랍을 열면 전당포 주인이 황동 천칭을 꺼냅니다. 주인이 등을 돌린 틈에 마지막 거래까지 마쳐야 합니다.
 
@@ -10,10 +10,10 @@
 
 ## 바로 실행
 
-이번 빌드는 v3.2.1입니다. 배포 ZIP 파일명은 `v3.2`를 유지했습니다. 갱신할 때는 `index.html`도 함께 교체해야 브라우저가 새 스크립트와 소품 이미지를 요청합니다.
+v3.3에서는 시작 화면과 세 번째 감정대에 붉은 넥타이의 **비토**가, 비밀 거래에는 금테 안경에 초록 넥타이를 맨 **전당포 주인**이 나옵니다. 주인공 네 명의 얼굴을 같은 조명에서 확인하려면 [원본과 회전 비교표](docs/cast.jpg)를 보세요.
 
-- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.2.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.2-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 모델 51개와 영상·포스터 8개를 모두 포함합니다.
+- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.3.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.3-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 모델 51개와 영상·포스터 8개를 모두 포함합니다.
 - **Git 저장소**에는 빌드된 번들과 51개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
 
 ```sh
@@ -31,9 +31,9 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 ![주인이 황동 천칭과 첫 루비를 내놓는 장면](docs/salon.jpg)
 
 - **사기꾼의 저울 체험판**을 누르거나 [저울로 바로 들어가세요](http://localhost:3000/?demo=scales). 본편에서는 세 번째 손님 비토와 정산한 뒤 서랍을 열면 같은 테이블로 이어집니다.
-- 새 고양이를 만들 때는 [트리포용 고양이·거래 소품 프롬프트](docs/Tripo-Casting.md)의 01번 주인을 먼저 참고하세요. 파일이 없어도 기존 고양이 네 명으로 전편을 플레이할 수 있습니다.
+- 시작 화면에서 보이는 비토는 컷신에서도 같은 모델입니다. 첫 손님은 루카, 두 번째는 마라입니다. 네 명 모두 한 장의 얼굴에 그려진 눈과 눈꺼풀, 코와 수염을 함께 회전합니다. [최신 모델과 제작용 프롬프트](docs/Tripo-Casting.md)에서 정면 이미지와 이름을 확인할 수 있습니다.
 
-- 시작 화면의 **3D 진열장**에서 Tripo 51종을 돌려 보세요. 카운터 위 루페 세트의 가느다란 두 도구는 감정 중 자석과 시약 검사에 쓰입니다.
+- 시작 화면의 **3D 진열장**에서 Tripo 51종을 돌려 보세요. 네 고양이는 **얼굴 보기**를 눌러 눈높이에서 돌려 볼 수 있습니다. **전신 보기**로 돌아오면 전체 의상과 들고 있는 소품도 보입니다. 카운터 위 루페 세트의 가느다란 두 도구는 감정 중 자석과 시약 검사에 쓰입니다.
 - 손님의 진술이나 기록된 증거를 누르면 실제 물건을 그 각도로 다시 보여줍니다. 반박을 준비하는 동안에는 인내심이 줄지 않고 물리 검사도 반복하지 않습니다.
 - 비토가 서랍을 열면 같은 전당포의 황동 저울로 카메라가 다가갑니다. 컷신에서 왼쪽 아래 **일시 정지**를 누르고, 시간 막대를 옮긴 뒤 화면을 드래그하세요. 왼쪽 위 **원본 영상**으로 바꾸면 같은 시각의 영상을 확인할 수 있습니다. **JPG**를 누르면 지금 구도의 3D 장면만 저장합니다.
 
@@ -41,17 +41,17 @@ You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspecti
 | --- | --- |
 | ![원본 영상 속 비토와 황동 천칭](docs/film-vito.jpg) | ![같은 시각에 게임 카메라로 본 비토와 황동 천칭](docs/on-the-hook.jpg) |
 
-**보스의 거래**에서 카메라는 장부 너머 비토를 향합니다. 위 두 사진은 검수 도구의 같은 시점에서 각각 **JPG ↓**를 눌러 받은 파일입니다. 우측 장면에서 모자는 가게 옷걸이에서, 소매와 앞발은 비토의 전신 모델에서 가져왔습니다. 둥근 발끝의 표면과 UV를 재사용해 발가락 네 개와 짧은 발톱을 만들었습니다. 비토가 표지에 앞발을 얹으면 장부가 미끄러지고 카메라 초점도 함께 이동합니다. [다음 인물 시트](docs/Cinematic-Assets.md)는 수염 아래의 털 방향과 앞발의 관절을 더 세밀하게 만들 때 참고할 수 있습니다.
+**보스의 거래**에서 카메라는 장부 너머 비토를 향합니다. 모자는 가게 옷걸이에서, 소매와 앞발은 비토의 새 전신 모델에서 가져왔습니다. 발끝의 표면과 UV를 재사용해 발가락 네 개와 짧은 발톱을 만들었습니다. 비토가 표지에 앞발을 얹으면 장부가 미끄러지고 카메라 초점도 함께 이동합니다.
 
 ![장부를 내미는 비토와 앞발 · 9.25초](docs/contract.jpg)
 
 **Explore the set** — Open the 3D collection from the title screen. Rotate and inspect the 51 Tripo scans. The teaser and three endings are filmed live on that same 3D set. Pause to inspect a shot, drag to orbit, or select **Film** to see the supplied clip at the same time. **CC** toggles the captions. While paused in 3D, pinch, scroll or tap the zoom factor. Use **JPG** to save a 1280×720 still without the interface. Replay the teaser or your ending from the final ledger.
 
-### 웹 v2.1·v3.0·v3.1에서 업데이트
+### 웹 v2.1·v3.0·v3.1·v3.2에서 업데이트
 
-기존 웹 배포 폴더에 `Pawnshop-Noir-v3.2-update.zip`을 풉니다. 실행 파일 3개와 환경·거래실 GLB 34개, 저울용 아이콘 시트 1개, 영상·포스터 8개, 홈 화면용 매니페스트와 아이콘 4개, 첫 화면용 WebP 3개를 포함합니다. 기존 17개 GLB는 그대로 둡니다. HTML은 CSS와 JS를 `?v=3.2.0`으로 요청합니다. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.3-update.zip`을 덮어씁니다. 56개 파일에는 실행 파일 4개, 인물 2개와 소품·환경 모델 34개, 저울 아이콘 시트, 영상·포스터 8개, 매니페스트와 아이콘 4개, WebP 3개가 들어 있습니다. HTML과 워커가 새 모델 URL을 요청하므로 두 파일도 함께 갱신하세요. 파일로 직접 열 때는 모델 사본까지 포함한 전체 ZIP을 새 폴더에 풉니다.
 
-Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. 기존 GLB 파일과 단서 위치를 유지합니다. 터치 기기의 환경 모델은 거리에 따라 색상 맵의 긴 변을 384·512·768px로 제한하고, 노멀 및 재질 맵에는 절반 크기를 사용합니다.
+Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. 감정품 9종의 단서 위치는 그대로입니다. 터치 기기의 환경 모델은 거리에 따라 색상 맵의 긴 변을 384·512·768px로 제한하고, 노멀 및 재질 맵에는 절반 크기를 사용합니다.
 
 ## 한밤의 플레이
 
@@ -174,7 +174,16 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 
 ## Tripo 모델 51종
 
-[환경과 촬영용 28종](src/dressing.json)과 [거래실 소품 6종](src/salon.json)은 `assets/models/hd_*.glb`로 들어 있습니다. [컷별 에셋 가이드](docs/Cinematic-Assets.md)에 34개 파일명과 프롬프트, 촬영 시각, 다음 제작 우선순위를 정리했습니다. 실제 GLB를 같은 카메라 아래에서 비교하려면 아래의 **컷신 검수 도구**를 사용하세요.
+![네 고양이의 Tripo 모델 원형과 게임 속 정면·좌우 회전](docs/cast.jpg)
+
+| 받은 파일 | 배포 슬롯 | 구분 방법 | 원본 → 웹 |
+| --- | --- | --- | --- |
+| `hd_vito.glb` | `assets/models/vito.glb` | 호박색 눈, 붉은 넥타이, 황동 열쇠 | 4,410,272 → 1,037,872 B |
+| `hd_owner.glb` | `assets/models/boss.glb` | 금테 안경, 초록 눈, 장부와 시계 | 4,690,436 → 1,117,176 B |
+
+[제공 파일 명세](docs/model-manifest.json)에 두 모델의 SHA-256이 있습니다. [인물 맞춤 코드](src/scene/silhouette.js)는 두 모델의 T자 자세에서 어깨와 팔을 내리고, 원본 두상은 균일하게 크기와 위치만 맞춥니다. 얼굴 위에 눈을 덧그리지 않습니다. 원본 영화 모드와 포스터는 제공받은 촬영본 그대로입니다.
+
+[환경과 촬영용 28종](src/dressing.json)과 [거래실 소품 6종](src/salon.json)은 `assets/models/hd_*.glb`로 들어 있습니다. [컷별 에셋 가이드](docs/Cinematic-Assets.md)에 파일명과 촬영 시각을 정리했습니다.
 
 ### 거래실 소품 6종
 
@@ -201,7 +210,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 - HTTP로 실행 중이면 파일을 바꾸고 새로고침하세요. 직접 열기용 ZIP은 모델을 바꾼 뒤 다시 패키징하세요. 정상적인 파일이 없는 슬롯에는 Three.js로 만든 모델이 나타납니다. 손님, 개인 소장품과 비밀 거래 소품을 따로 교체할 수 있습니다.
 - `cat_1.glb`, `cat_2.glb`, `cat_3.glb`는 순서대로 루카, 마라, 비토에 대응합니다. `item_1.glb`, `item_2.glb`, `item_3.glb`는 회중시계, 보석함, 성배에 해당합니다. 반지는 `signet.glb`도 사용할 수 있습니다. 표에 있는 파일을 먼저 읽으므로 구버전 이름으로 교체할 때는 해당 표준 이름의 파일을 다른 곳에 보관하세요.
 - GLB 2.0에 메시와 텍스처를 모두 포함하세요. 위쪽은 `+Y`, 정면은 `+Z`입니다. 일반 glTF 메시, Draco와 Meshopt 압축을 지원합니다. 외부 텍스처나 `.bin`을 참조하거나 KTX2 디코더를 필수로 요구하는 파일은 사용할 수 없습니다.
-- 제공된 17종은 Tripo 노드 ID를 식별해 [전용 보정](src/scene/tripo.js)을 적용합니다. 예를 들어 보석함의 잠금쇠가 앞을 향하고, 단검은 칼끝이 위를 향하며, 회중시계는 사슬 대신 문자판을 중심으로 돕니다. 세 손님의 재킷과 머리, 시선, 전당포 주인의 머리와 천칭 접시는 실행 중에 관절을 붙여 움직입니다. 다른 모델은 크기를 자동으로 맞추고 광선으로 표면을 찾습니다.
+- 제공된 17종은 Tripo 노드 ID를 식별해 [전용 보정](src/scene/tripo.js)을 적용합니다. 예를 들어 보석함의 잠금쇠가 앞을 향하고, 단검은 칼끝이 위를 향하며, 회중시계는 사슬 대신 문자판을 중심으로 돕니다. 네 고양이의 머리와 재킷, 주인의 시계와 장부, 천칭 접시는 실행 중에 관절을 붙여 움직입니다. 다른 모델은 크기를 자동으로 맞추고 광선으로 표면을 찾습니다.
 - 교체용 주인은 목 회전축에 `Head`, 천칭은 중심축에 `Beam`과 그 자식 `Pan_L`, `Pan_R`을 두면 각각 움직입니다. 왼쪽 접시의 `CargoAnchor`와 오른쪽 `WeightAnchor`가 물건의 바닥 위치입니다. 이 노드들이 없어도 거래할 수 있지만 단일 메시에서는 몸체 전체가 움직일 수 있습니다.
 
 <details>
@@ -248,9 +257,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v3.2.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v3.2-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v3.2-update.zip` | 웹 v2.1·v3.0·v3.1 폴더에 덮어쓰는 53개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.3.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.3-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v3.3-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2 폴더에 덮어쓰는 56개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 `npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품에 우선권을 주고, 환경 GLB는 최대 3개씩 불러옵니다. 이후 방문 모델은 앞선 거래를 정산할 때 준비합니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
 
@@ -260,6 +269,9 @@ python3 tests/archives.py
 
 ```sh
 npx playwright install chromium webkit
+node tests/portraits.mjs
+BROWSER=webkit IPHONE=1 CAPTURE=test-results/portrait-iphone node tests/portraits.mjs
+CAPTURE=test-results/portrait-iphone node tools/cast.mjs docs/cast.jpg
 node tests/swindler.mjs
 PHONE=1 TOUCH_DRAG=1 LANG_KO=0 node tests/swindler.mjs
 BROWSER=webkit PHONE=1 TITLE=1 RESCUE=1 node tests/swindler.mjs
@@ -322,16 +334,16 @@ BROWSER=webkit node tests/fitting.mjs
 
 ### 고화질 원본으로부터 웹 모델 다시 만들기
 
-일반 플레이에는 이 단계가 필요 없습니다. 아래 명령은 인물과 거래용 원본 17종, 가게와 거리의 원본 28종, 거래실 소품 6종을 각각 변환합니다. 녹색 장부는 거래실 입력 폴더에서 `hd_debt_ledger.glb`로 구분합니다. 입력 폴더와 출력 폴더를 분리합니다.
+아래 명령은 원본을 수정하지 않고 인물과 거래용 원본 17종, 가게와 거리의 원본 28종, 거래실 소품 6종을 각각 변환합니다. `/path/to/new-cats`에는 새 `hd_owner.glb`와 `hd_vito.glb`를 넣습니다. 이 인자를 생략하면 원본 폴더에 있는 `boss.glb`와 `vito.glb`를 사용합니다. 녹색 장부는 거래실 입력 폴더에서 `hd_debt_ledger.glb`로 구분합니다. 같은 이름의 기존 갈색 장부는 가게 장면에 남습니다.
 
 ```sh
 npm ci --prefix tools/optimize
-node tools/optimize/pack.mjs /path/to/originals/assets/models dist/converted
+node tools/optimize/pack.mjs /path/to/originals/assets/models dist/converted /path/to/new-cats
 node tools/optimize/dressing.mjs /path/to/hd-originals dist/set
 node tools/optimize/dressing.mjs /path/to/salon-originals dist/salon salon
 ```
 
-원본과 변환본의 SHA-256, 용량, 삼각형 수, 텍스처 폭을 `manifest.json`에 기록합니다. 잘못된 접선 속성만 제거하고 UV, 노멀, 금속성, 거칠기 맵을 유지합니다. 웹용은 Draco와 4:4:4 JPEG를 사용하며 기존 17개 모델에는 원본 삼각형 3,345,592개가 남습니다. 천칭과 접시 위 소품은 움직일 때, 저성능 환경에서, 또는 여러 개가 쌓일 때 같은 정점과 재질을 쓰는 별도의 간소화된 삼각형 목록을 사용합니다.
+원본과 변환본의 SHA-256, 용량, 삼각형 수, 텍스처 폭을 `manifest.json`에 기록합니다. 잘못된 접선 속성만 제거하고 UV, 노멀, 금속성, 거칠기 맵을 유지합니다. 웹용은 Draco와 4:4:4 JPEG를 사용하며 인물과 거래용 모델 17개에는 원본 삼각형 2,963,108개가 남습니다. 천칭과 접시 위 소품은 움직일 때, 저성능 환경에서, 또는 여러 개가 쌓일 때 같은 정점과 재질을 쓰는 별도의 간소화된 삼각형 목록을 사용합니다.
 
 환경 28종은 원본 394,949,332바이트에서 10,207,848바이트로 줄였습니다. 촬영 거리와 재질에 맞춰 381,118개 삼각형을 남겼습니다. 변환 결과를 검토한 뒤 `.glb`는 `assets/models/`, 명세는 순서대로 `docs/model-manifest.json`, `docs/dressing-manifest.json`, `docs/salon-manifest.json`에 넣습니다. 환경 세트는 원본 좌표와 1m 기준 축척을 사용합니다. 특정 키트의 일부를 분리하는 규칙은 이 버전의 원본에 맞춰져 있습니다.
 

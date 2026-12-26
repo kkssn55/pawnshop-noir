@@ -169,8 +169,8 @@ function render(){
  const modes=[[true,t('컷신용 성묘','Adult for close-ups')],[false,t('기존 인물','Original design')]]
  if(c.casting)modes.splice(1,0,['cat',t('이미지 → 3D','Image → 3D')])
  const casting=portrait==='cat' && c.casting
- if(casting)$('#note').textContent=t('별도 캐릭터 묶음의 inputs/'+c.slot+'.png 한 장을 Tripo에 넣으세요. 왼쪽은 현재 게임에서 사용하는 모델입니다.',
-  'Use inputs/'+c.slot+'.png from the separate casting kit in Tripo. The preview shows the model shipped in the game.')
+ if(casting)$('#note').textContent=t('Tripo에 references/'+c.slot+'/front.png 한 장을 넣으세요. 원본 전신의 정면입니다.',
+  'Use references/'+c.slot+'/front.png as the single front-view input in Tripo.')
  buttons('#switch',modes,casting?'cat':!!portrait,x=>{portrait=x;render()})
  $('#p-title').textContent=casting?t('Tripo 입력 문구','Tripo input'):t('이미지 생성 프롬프트','Image prompt')
  $('#n-title').textContent=t('네거티브 전용 입력란','Negative field only')

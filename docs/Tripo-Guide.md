@@ -1,10 +1,10 @@
-# Pawnshop Noir v3.2 · Tripo 제작 가이드
+# Pawnshop Noir v3.3 · Tripo 제작 가이드
 
-v3.2의 시작 화면에서 **3D 진열장**을 누르면 51종의 실제 배포 모델을 회전하고 확대할 수 있습니다. 이 문서는 인물 4명, 감정품 9개, 천칭과 바꿔치기 소품 3개의 제작용 프롬프트입니다. 가게 공간과 촬영 소품 28종, 거래실 소품 6종, 컷신별 재제작 우선순위는 [촬영용 Tripo 에셋 가이드](Cinematic-Assets.md)에 정리했습니다. 왼쪽 접시에 놓이는 루비는 `fake_gem.glb`의 형태와 UV를 공유합니다. 광학 재질과 수량이 다릅니다.
+v3.3의 시작 화면에서 **3D 진열장**을 누르면 51종의 실제 배포 모델을 회전하고 확대할 수 있습니다. 이 문서는 인물 4명, 감정품 9개, 천칭과 바꿔치기 소품 3개의 제작용 프롬프트입니다. 가게 공간과 촬영 소품 28종, 거래실 소품 6종, 컷신별 재제작 우선순위는 [촬영용 Tripo 에셋 가이드](Cinematic-Assets.md)에 정리했습니다. 왼쪽 접시에 놓이는 루비는 `fake_gem.glb`의 형태와 UV를 공유합니다. 광학 재질과 수량이 다릅니다.
 
 참고 이미지 ZIP은 PNG 240장입니다. 제공받은 인물과 소품 17종에서 78장, 공간과 촬영 소품 28종에서 117장, 거래실 소품 6종에서 29장을 렌더링했습니다. 나머지 16장은 루카, 마라, 비토, 주인에게 실제 게임의 보정을 적용해 정면·사선·측면·후면으로 촬영한 상반신입니다. `references/캐릭터명/fitted` 폴더에서 열 수 있습니다. 전신의 균형은 `front.png`로 잡고, 털결과 모자·안경·옷감은 `fitted/front.png`를 참고하세요. 정면과 회전축을 정리해 게임 안 물건과 방향을 맞췄습니다. 영문 문장은 같은 분위기로 새 에셋을 만들 수 있도록 작성한 제안입니다.
 
-**주인과 비토를 새로 뽑을 때**는 [고양이 제작 요청서](Tripo-Casting.md)의 01번과 02번을 사용하세요. 제작 수첩에선 주인 또는 비토를 고른 뒤 **이미지 → 3D**를 누르면 전용 영문 문구를 복사할 수 있습니다. 수첩의 PNG는 기존 GLB를 렌더링한 자료입니다. 새 의상과 체형은 별도의 캐릭터 입력 이미지 묶음에서 확인하세요.
+**주인과 비토**는 최신 GLB를 적용했습니다. [고양이 제작 가이드](Tripo-Casting.md)의 01번과 02번에 원본 파일명, 교체 슬롯과 두 인물의 영문 문구가 있습니다. 수첩에서 **이미지 → 3D**를 누르면 해당 캐릭터의 입력 이미지 위치가 표시됩니다.
 
 ## 이미지부터 GLB까지
 
@@ -37,7 +37,7 @@ clay, claymation, plasticine, putty, Play-Doh, wax, rubber, vinyl figure, toy, c
 
 ## 감정품을 다시 만들 때
 
-v3.2은 `hd_loupe_tools.glb`에서 두 금속 도구의 면을 분리해 자석과 시약 검사에 씁니다. 초록 거품과 연기는 실시간 효과입니다. 도구가 닿을 곳이 정면에서 보이도록 아래 표를 확인하세요. 같은 물건에 철심과 도금, 손상시키면 안 되는 진품 부위가 하나씩 있습니다.
+v3.3은 `hd_loupe_tools.glb`에서 두 금속 도구의 면을 분리해 자석과 시약 검사에 씁니다. 초록 거품과 연기는 실시간 효과입니다. 도구가 닿을 곳이 정면에서 보이도록 아래 표를 확인하세요. 같은 물건에 철심과 도금, 손상시키면 안 되는 진품 부위가 하나씩 있습니다.
 
 <details>
 <summary>감정 도구가 닿는 27곳 확인하기 · 게임 단서 포함</summary>
@@ -150,18 +150,18 @@ Mara, a watchful black shorthair harbor smuggler with large dark eyes, fine blac
 
 ### 12 · 비토 — `vito.glb`
 
-루카보다 넓은 얼굴, 짙은 회색 털과 낮게 깔린 눈썹, 작은 금색 장식이 특징입니다. 기존 비토는 게임에서 옷걸이의 모자를 씁니다. 새 캐릭터에 중절모까지 포함하려면 [성묘 전신 프롬프트](Cinematic-Assets.md)를 쓰세요.
+회색 털, 호박색 눈과 붉은 넥타이를 유지합니다. 열쇠를 든 앞발 반대쪽을 비우고 눈과 귀가 드러나게 하세요. 현재 게임에서는 옷걸이에 있는 중절모를 분리해 씌웁니다.
 
 ```text
-Vito, a stern charcoal-grey shorthair mafia captain with a broad whiskered muzzle, narrowed amber eyes and sharply downturned brows. Crisp tailored black three-piece suit and waistcoat, white shirt, black tie, tiny gold signet on one paw, grey tail to the side. Upright dominant posture, no hat, eyewear or cigar. One adult anthropomorphic cat in a full-body standing pose facing straight forward. Slightly enlarged expressive feline head, natural muzzle, deep reflective eyes, separate whiskers and triangular ears, real directional guard hairs over short fine fur. Art-directed game character with tailored woven cloth, clean lapel seams, silk tie and subtle variation in roughness. No human skin, no counter. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+Vito, a single adult CHARCOAL SHORTHAIR CAT with narrow amber eyes, an angular pale grey whisker pad, a dusky rose nose and strong triangular ears. Match the short dark fur and restrained brow of the reference, with one clearly defined pair of eyes and fine pale whiskers. Broad shoulders in a tailored 1940s coal-coloured worsted wool suit, subtle pinstripes, three brass buttons, ivory shirt, straight burgundy silk tie, folded white pocket square, ecru cuffs. One old brass safe key hanging from the paw on the viewer’s left, the opposite paw relaxed and empty. Front elevation in a clean T-pose, head and both paws fully visible, tail behind the trousers, complete shoes and margin around the figure. Leave the head uncovered for the detachable game fedora. Neutral studio lighting on a grey backdrop. Crisp lapel edges, directional fur, matte cloth, polished brass accents. No labels, lettering, floor or display stand.
 ```
 
 ### 13 · 전당포 주인 — `boss.glb`
 
-앞에서 볼 때 왼쪽 앞발에 돋보기를 들고 있습니다. 돋보기가 얼굴과 붙지 않게 하고 목을 움직일 수 있게 구분하세요.
+금테 안경과 녹색 넥타이, 화면 왼쪽의 장부와 오른쪽의 시계로 주인을 구분합니다. 안경테와 고양이 눈이 찌그러지지 않도록 정면 옆각도를 함께 검수합니다.
 
 ```text
-The pawnshop owner, a suspicious cream-white cat in a fitted chestnut brown three-piece suit, white shirt, dark tie, brown felt fedora with a copper band and small circular pin. Large circular black spectacles over both eyes. Holding a single small black-rimmed magnifying glass with a short wooden handle in the raised paw on the viewer’s LEFT. A clear air gap between the loupe and his glasses. Visible collar for a turning head. One adult anthropomorphic cat in a full-body standing pose facing straight forward. Slightly enlarged expressive feline head, natural muzzle, deep reflective eyes, separate whiskers and triangular ears, real directional guard hairs over short fine fur. Art-directed game character with tailored woven cloth, clean lapel seams, silk tie and subtle variation in roughness. No human skin, no counter. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+A single adult SILVER SHORTHAIR CAT, the proprietor of a 1940s pawnshop. Preserve the high pointed ears, apple-green almond eyes, pink nose, pale muzzle, angular cheek tufts and thin hexagonal wire spectacles in aged gold. Clear lenses reveal a single pair of eyes. White cotton collar, deep emerald silk tie, cocoa-black striped wool overcoat, fine brass waistcoat chain. The paw on the viewer’s left clasps the spine of a closed brown debt ledger. The paw on the right suspends one brass pocket watch from its bow. Both shoulders at the same height. Show the complete upright figure in a clean frontal T-pose, paws below the eyes, head upright, no hat. Keep the tail behind the coat. Dark leather brogues. Fine directional fur, quiet textile grain, brushed metal with controlled reflections. Neutral studio illumination, cool grey background, clear silhouette and margin all around. No letters, desk, cigar or other character.
 ```
 
 ### 14 · 천칭 저울 — `scale.glb`

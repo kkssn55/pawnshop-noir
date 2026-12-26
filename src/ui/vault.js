@@ -6,6 +6,10 @@ import { disposeObject } from '../scene/craft.js'
 import { count } from './markup.js'
 import { icon } from './icons.js'
 
+// Heights in the four delivered scans, centred on their calibrated gaze
+// pivots. The zoom and drag now orbit the muzzle instead of the belt.
+const portraits = { luca:.477, mara:.584, vito:.327, boss:.344 }
+
 // Browse the actual web GLBs in the game's only WebGL context. Ownership
 // matters: scenery and the first customer's reserved lot must survive a visit.
 export class Vault {
@@ -50,6 +54,7 @@ export class Vault {
                ['larger','+',l('확대','Zoom in')]].map(([action,label,help])=>
               `<button class="round" data-action="${action}" aria-label="${help}">${label}</button>`).join('')}
           </div>
+          <button class="vault-portrait" data-action="portrait" hidden></button>
           <div class="orbit-note">${icon('rotate')}${l('드래그하여 회전','Drag to rotate')}</div>
         </div>
         <div class="vault-caption">
@@ -62,6 +67,8 @@ export class Vault {
     this.root = this.hud.modal
     this.table = this.root.querySelector('.turntable')
     this.list = this.root.querySelector('.vault-index')
+    this.view = this.table.querySelector('.vault-portrait')
+    this.closeUp = false
     this.home = this.canvas.nextSibling
     this.counter.projecting = true
     this.table.prepend(this.canvas)
@@ -116,6 +123,10 @@ export class Vault {
     if (name === 'later') this.select(this.index+1)
     if (name === 'larger' || name === 'smaller') this.zoom(name === 'larger' ? .22 : -.22)
     if (name === 'recenter') this.recenter()
+    if (name === 'portrait' && this.face && this.current) {
+      this.closeUp = !this.closeUp
+      this.recenter()
+    }
   }
 
   async select(index) {
@@ -126,6 +137,8 @@ export class Vault {
     const l = this.hud.pick
     this.table.setAttribute('aria-busy','true')
     delete this.canvas.dataset.exhibit
+    this.view.hidden = true
+    this.face = null
     const status = this.table.querySelector('small')
     status.textContent = l('진열 중…','Unpacking…')
     this.root.querySelector('.vault-caption h3').textContent = l(...name)
@@ -165,8 +178,13 @@ export class Vault {
     this.pivot.add(this.current)
     this.pivot.updateMatrixWorld()
     const bounds = new T.Box3().setFromObject(this.current,true)
-    this.current.position.sub(bounds.getCenter(new T.Vector3()))
+    this.center = this.current.position.sub(bounds.getCenter(new T.Vector3())).clone()
     this.size = bounds.getSize(new T.Vector3())
+    const socket = this.current.userData.calibrated && portraits[slot] && this.current.getObjectByName('Gaze')
+    if (socket) {
+      this.face = socket.getWorldPosition(new T.Vector3())
+      this.view.hidden = false
+    } else this.closeUp = false
     this.recenter()
   }
 
@@ -174,6 +192,15 @@ export class Vault {
     this.yaw = this.slot === 'hd_back_shelf' ? -Math.PI/2 : -.245
     this.pitch = ['hd_ledger','hd_loupe_tools','hd_ashtray_cigar','hd_cat_bed',
       'hd_contract_set','hd_debt_ledger','hd_telephone_book','hd_treasure_pile','hd_fake_treasure'].includes(this.slot) ? .86 : .112
+    if (this.current) {
+      this.current.position.copy(this.center)
+      if (this.closeUp && this.face) {
+        this.current.position.sub(this.face)
+        this.yaw = this.pitch = 0
+      }
+    }
+    this.view.textContent = this.closeUp ? this.hud.pick('전신 보기','Full figure') : this.hud.pick('얼굴 보기','Portrait')
+    this.table.dataset.view = this.closeUp ? 'portrait' : 'full'
     this.magnification = 1
     this.draw()
   }
@@ -206,7 +233,9 @@ export class Vault {
     }
     this.camera.aspect = w/h
     this.camera.updateProjectionMatrix()
-    const fit = Math.max(this.size.x/this.camera.aspect,this.size.y,this.size.z*.79)
+    const fit = this.closeUp && this.face
+      ? portraits[this.slot]*this.current.scale.x*Math.max(1,1.04/this.camera.aspect)
+      : Math.max(this.size.x/this.camera.aspect,this.size.y,this.size.z*.79)
     this.pivot.scale.setScalar(this.magnification * 1.91 / fit)
     this.pivot.rotation.set(this.pitch,this.yaw,0,'XYZ')
     r.clear()

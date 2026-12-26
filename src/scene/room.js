@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
 import { consignment } from './props.js'
-import { motionDetail } from './motion.js'
 import { Venue } from './venue.js'
 import { dressCaller, dressOwner, dressVito } from './wardrobe.js'
 import { makeDesk } from './desk.js'
@@ -308,11 +307,9 @@ export class Counter {
     this.renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio)
   }
 
-  drawVisitor(moving) {
-    const restore = moving && this.tripo && (this.touch || this.economy)
-      ? motionDetail(this.visitor) : null
-    try { this.renderer.render(this.room, this.visitorCamera) }
-    finally { restore?.() }
+  drawVisitor() {
+    // The customer keeps the same silhouette during a drag and at rest.
+    this.renderer.render(this.room, this.visitorCamera)
   }
 
   // On software WebGL, keep a real render of each light setting behind
@@ -326,7 +323,7 @@ export class Counter {
       const ratio = motion && motion !== 'review' ? this.motionRatio : this.fullRatio
       if (this.renderer.getPixelRatio() !== ratio) this.setResolution(ratio)
       this.renderer.clear()
-      this.drawVisitor(motion && motion !== 'review')
+      this.drawVisitor()
       layer = document.createElement('canvas')
       layer.width = canvas.width
       layer.height = canvas.height
@@ -484,7 +481,7 @@ export class Counter {
       this.renderer.clear()
     } else {
       this.renderer.clear()
-      this.drawVisitor(moving || this.enter<1)
+      this.drawVisitor()
       this.renderer.clearDepth()
     }
     this.renderer.render(this.evidence, this.camera)

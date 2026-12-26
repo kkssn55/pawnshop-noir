@@ -13,6 +13,9 @@ let ready = false
 if (MeshoptDecoder.supported) MeshoptDecoder.ready.then(()=>{ready=true},()=>{})
 
 export function compact(mesh) {
+  // Guard every camera, including artist previews loading an older stream.
+  // The painted catchlights and whisker roots need their original contours.
+  if (mesh.skeleton?.getBoneByName('Head')) return
   const src = mesh.geometry
   const entry = records[mesh.name.slice(0,19)]
   if (!ready || !entry || !src.index) return

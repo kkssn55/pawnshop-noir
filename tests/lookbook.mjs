@@ -69,12 +69,12 @@ try {
     assert.equal(info.count,224)
     assert.equal(info.closeups,16)
     assert.equal(info.fittings,info.counter?17:0)
-    for (const [slot,coat] of [['boss','BLACK SMOKE CAT'],['vito','TABBY CAT']]) {
+    for (const [slot,coat] of [['boss','SILVER SHORTHAIR CAT'],['vito','CHARCOAL SHORTHAIR CAT']]) {
       await fill(slot)
       await page.click('#switch button:nth-child(2)')
       assert.ok((await page.innerText('#prompt')).includes(coat))
       assert.match(await page.innerText('#negative'),/claymation/)
-      assert.ok((await page.innerText('#note')).includes('inputs/'+slot+'.png'))
+      assert.ok((await page.innerText('#note')).includes('references/'+slot+'/front.png'))
       await shot('casting-'+slot)
     }
     await page.click('#switch button:last-child')

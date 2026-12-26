@@ -58,7 +58,13 @@ test('camera motion indices address only the vertices of their matching Tripo me
   const motion=await bytes('src/motion.bin')
   const base=4+motion.readUInt32LE(0)
   const records=JSON.parse(motion.subarray(4,base))
-  const slots=['luca','mara','scale','fake_gem','broken_watch','scrap_iron',...Object.keys(await read('src/dressing.json')),
+  for (const slot of ['luca','mara','vito','boss']) {
+    const scan=await bytes('assets/models/'+slot+'.glb')
+    const json=JSON.parse(scan.subarray(20,20+scan.readUInt32LE(12)))
+    const key=json.nodes.find(n=>n.mesh!==undefined).name.slice(0,19)
+    assert.ok(!(key in records), 'Reduced face in motion on '+slot)
+  }
+  const slots=['scale','fake_gem','broken_watch','scrap_iron',...Object.keys(await read('src/dressing.json')),
     ...Object.keys(await read('src/salon.json'))]
   const segments=[]
   for(const slot of slots) {
