@@ -160,10 +160,11 @@ export class Counter {
     if (this.alternate) this.alternate.visible = !this.tripo && !this.quick
     this.receiving = !!upgrade
     show(...models)
-    // A phone keeps the quick exposure for this visit instead of paying
-    // for shader compilation and readback in the middle of a timed turn.
+    // A late room may join the conversation on desktop. Once the lot is
+    // on the mat, keep the active backdrop as well as the clue sockets
+    // fixed. A full room redraw must never spend the player's minute.
     if (this.venue && !this.tripo && !this.startup?.priority) this.venue.ready.then(ok => {
-      if (!ok || !current() || this.still) return
+      if (!ok || !current() || this.still || (upgrade && !this.receiving)) return
       this.tripo = true
       this.quick = false
       if (this.alternate) this.alternate.visible = false

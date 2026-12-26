@@ -23,7 +23,11 @@ export class Venue {
       return ok
     }
     this.ready = this.set.ready.then(ok => {
-      if (this.set.mask?.parent) {
+      // Late furnishings must not replace an exposure during appraisal.
+      // On a software GPU even a second readback of the same room can
+      // keep pointer events queued for seconds. Refresh on the next visit.
+      const fixed = startup && counter.subject && (!counter.receiving || (counter.economy && this.last != null))
+      if (this.set.mask?.parent && !fixed) {
         this.invalidate()
         counter.invalidate()
       }
