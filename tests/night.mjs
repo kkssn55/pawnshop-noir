@@ -307,16 +307,38 @@ async function film(id) {
     await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>.05,null,{timeout:8500})
   }
   if (!env.FAIL_VIDEO) {
-    await pause(540)
-    await hit('film-sound')
-    await hit('captions')
-    assert.equal(await btn('captions').getAttribute('aria-pressed'),'false')
-    await hit('captions')
-    await hit('film-sound')
+    // Read the fixed control strip once, then tap it at pointer speed.
+    // Waiting for two stable WebGL frames before *each* input can outlast
+    // an entire short ending on a CPU renderer. No synthetic DOM events.
+    const controls=await page.locator('#cinema').evaluate(root=>Object.fromEntries(
+      [...root.querySelectorAll('[data-action]')].map(b=>{
+        const r=b.getBoundingClientRect()
+        const x=r.x+r.width/2,y=r.y+r.height/2
+        return [b.dataset.action,{x,y,front:b.contains(document.elementFromPoint(x,y)),pressed:b.getAttribute('aria-pressed')}]
+      })))
+    async function press(name) {
+      const {x,y,front}=controls[name]
+      assert.equal(front,true,name+' must be in front of the film')
+      await touch(x,y)
+    }
+    const check=async reverse=>{
+      for (const name of ['captions','film-sound']) {
+        const before=controls[name].pressed
+        assert.match(before,/^(true|false)$/)
+        assert.equal(await btn(name).getAttribute('aria-pressed'),reverse ? String(before==='false'):before)
+      }
+    }
+    await press('film-sound')
+    await press('captions')
+    await check(true)
+    await press('captions')
+    await press('film-sound')
+    await check(false)
+    await pause(405)
     await flash('4-film-'+id)
     log('ending',id,await el('#cinema').getAttribute('data-mode'),await el('#cinema').getAttribute('data-projected')!==null)
     if(!realFilm && !env.FALLBACK) await wait('#cinema[data-projected]')
-    if(!env.PLAY && !paced)await hit('skip-film')
+    if(!env.PLAY && !paced)await press('skip-film')
   }
   await page.waitForSelector('#ending[data-ending="'+id+'"]',{timeout:26000})
   await pause(560)

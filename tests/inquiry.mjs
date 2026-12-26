@@ -40,7 +40,17 @@ async function run(mobile) {
   }
   const choose = async (action, extra = '') => {
     const el = page.locator(`[data-action="${action}"]${extra}:visible`).first()
-    if (mobile) await el.tap()
+    // The live 30-second combo window includes the time consumed by
+    // Playwright's repeated stability polling on software WebGL. With
+    // transitions disabled, tap the displayed target at its actual centre.
+    if (process.env.REDUCE && await page.locator('#game[data-phase=inspect]').count()) {
+      await el.waitFor({state:'visible'})
+      const b=await el.boundingBox()
+      const x=b.x+b.width/2, y=b.y+b.height/2
+      assert.ok(await el.evaluate((n,[x,y])=>n.contains(document.elementFromPoint(x,y)),[x,y]),action)
+      if (mobile) await page.touchscreen.tap(x,y)
+      else await page.mouse.click(x,y)
+    } else if (mobile) await el.tap()
     else await el.click()
   }
   const text = selector => page.locator(selector).innerText()
@@ -102,6 +112,7 @@ async function run(mobile) {
     assert.equal(await page.locator('#overlay .examine').getAttribute('data-light'), 'lamp')
     assert.ok(await page.locator('#scrim').evaluate(e => !/blur/.test(getComputedStyle(e).backdropFilter)))
     const reward=(await text('#stakes')).match(/\+\$1[05]0/)?.[0]
+    console.log(mode, 'time at table', frozen, 'reward', reward)
     assert.ok(reward,'The table should quote a bonus for these precise finds')
     await choose('call-out')
     await shot('admission', 730)

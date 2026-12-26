@@ -338,18 +338,25 @@ async function run(name) {
       await click('approach')
       await click('present')
       await phase('inspect')
+      // The film test must not depend on combo timing, a bluff draw or
+      // tonight's warrants. Expose the three back inscriptions, then use
+      // the confession to clear the mob's leverage and pay the loan.
+      const mark=['serial','stolen','time'][i]
       if (clean) {
-        for (const [tool,part] of [['magnet',[2,2,1][i]],['acid',[0,1,0][i]]]) {
-          await click(tool)
-          await press(`.sample[data-index="${part}"]`)
-          await click('apply-tool')
-          await page.waitForSelector('#game:not([data-tool])')
-        }
+        await click('flip')
+        await click('uv')
+        const target=el(`[data-clue="${mark}"].focused`)
+        await target.waitFor({state:'visible'})
+        const box=await target.boundingBox()
+        const x=box.x+box.width/2,y=box.y+box.height/2
+        if (mobile) await page.touchscreen.tap(x,y)
+        else await page.mouse.click(x,y)
+        await page.waitForSelector('[data-action=note]')
       }
       await click('offer')
       if (clean) {
-        await press('[data-action=choose-proof][data-proof=magnet]')
-        await press(`[data-action=choose-claim][data-index="${[1,2,2][i]}"]`)
+        await press(`[data-action=choose-proof][data-proof="${mark}"]`)
+        await press(`[data-action=choose-claim][data-index="${[2,0,0][i]}"]`)
         await click('call-out')
         await phase('reply')
       }
@@ -358,8 +365,9 @@ async function run(name) {
       await click('farewell')
       assert.equal(seen.size,0,'movie fetched during the shift')
       await click('next')
-      if (i!==2) {
-        await press(`[data-id="${i?'walk':'shut'}"]`)
+      if (i!==2 || clean) {
+        const route=clean ? ['wire','betray','trap'][i] : i?'walk':'shut'
+        await press(`[data-id="${route}"]`)
         await click('move-on')
       }
     }
@@ -370,11 +378,11 @@ async function run(name) {
     assert.equal(amounts?.length,2)
     const [cashBefore,debt]=amounts.map(v=>Number(v.replace(/[$,]/g,'').replace('−','-')))
     assert.equal(debt,1500)
-    const till=cashBefore-debt
+    const till=cashBefore-debt+(clean?180:0)
     const cash=(till<0?'−':'')+'$'+Math.abs(till).toLocaleString('en-US')
     const rep=await page.locator('#rep .on').count()
     await click('answer-phone')
-    await click('silence')
+    await click(clean?'rescue':'silence')
     await clip(ending, name === 'skip')
     await page.waitForSelector(`#ending[data-ending="${ending}"]`)
     assert.equal(await page.locator('#ending [data-stat]').count(), 4)
@@ -382,7 +390,7 @@ async function run(name) {
     assert.equal(await stat('coins'), cash)
     assert.equal(await stat('star'), rep + ' / 5')
     assert.equal(await stat('eye'), '0')
-    assert.equal(await stat('book'), ending === 'clean' ? '6' : '0')
+    assert.equal(await stat('book'), clean ? '3' : '0')
     assert.equal(await el('#sound').getAttribute('aria-pressed'), String(name !== 'marked'))
     await page.waitForFunction(() => getComputedStyle(document.querySelector('#board')).opacity === '1')
     await page.waitForTimeout(470)
