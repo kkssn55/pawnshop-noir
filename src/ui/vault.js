@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { categories, exhibits } from '../game/exhibits.js'
+import { fitBuffer } from '../device.js'
 import { loadModel, preparedModel } from '../scene/models.js'
 import { disposeObject } from '../scene/craft.js'
 import { count } from './markup.js'
@@ -228,8 +229,7 @@ export class Vault {
     const r = this.renderer
     const ratio = Math.min(2,devicePixelRatio,Math.sqrt(1300000/(w*h)))
     if (this.canvas.width !== Math.floor(w*ratio) || this.canvas.height !== Math.floor(h*ratio)) {
-      r.setDrawingBufferSize(w,h,ratio)
-      r.setViewport(0,0,this.canvas.width/ratio,this.canvas.height/ratio)
+      fitBuffer(r,w,h,ratio)
     }
     this.camera.aspect = w/h
     this.camera.updateProjectionMatrix()

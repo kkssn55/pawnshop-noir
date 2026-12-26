@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { touchDevice } from '../device.js'
+import { fitBuffer, touchDevice } from '../device.js'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
 import { consignment } from './props.js'
 import { Venue } from './venue.js'
@@ -352,10 +352,7 @@ export class Counter {
 
   setResolution(ratio) {
     const canvas = this.renderer.domElement
-    this.renderer.setDrawingBufferSize(canvas.clientWidth, canvas.clientHeight, ratio)
-    // The buffer rounds down but Three's viewport rounds to nearest. Use
-    // the actual buffer so fractional DPI and reduced drag sizes agree.
-    this.renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio)
+    fitBuffer(this.renderer, canvas.clientWidth, canvas.clientHeight, ratio)
   }
 
   drawVisitor() {
