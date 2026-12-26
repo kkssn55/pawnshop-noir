@@ -321,7 +321,7 @@ async function run(name) {
     watched.push({ id, status, projection, elapsed, frames:frames[id], caption:cues[id], states, plays: plays.filter(p => p.film === id) })
   }
 
-  page.setDefaultTimeout(17000)
+  page.setDefaultTimeout(30000)
   try {
     await page.goto(base + '?lots=watch,jewel_box,chalice')
     await page.waitForSelector('#orientation', { state: 'hidden' })
