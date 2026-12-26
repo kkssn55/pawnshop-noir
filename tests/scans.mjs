@@ -47,8 +47,9 @@ try {
       const file = model.name + '.glb'
       const expected = manifest[file]
       assert.equal(model.triangles, expected.triangles)
+      if(expected.original.file) assert.equal(model.portrait+'.glb',expected.original.file)
       assert.equal(model.panTriangles, original ? undefined : expected.panTriangles)
-      const widths = original ? [4096, 4096, 4096] : expected.mapWidths
+      const widths = original ? Array(3).fill(model.portrait ? 2048 : 4096) : expected.mapWidths
       if (iphone) {
         const maxSide = ['fake_gem', 'broken_watch', 'scrap_iron'].includes(model.name) ? 512
           : ['luca', 'mara', 'vito', 'boss', 'scale'].includes(model.name) ? 1024 : 1536

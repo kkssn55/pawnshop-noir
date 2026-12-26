@@ -1,0 +1,77 @@
+// Shade the delivered atlas in the original pose. The suit's stripe must
+// wrap around a bent elbow, the eyes must follow the skull, and neither
+// texture can slip when a close lens crosses the face.
+const varyings=`
+  varying vec4 printCoord;
+`
+
+const textile=`
+float noiseFibre(vec2 p) {
+  vec3 a=fract(p.xyx*vec3(.109,.139,.141));
+  a+=dot(a,a.zxy+33.33);
+  return fract(a.x*(a.z+a.y));
+}
+float weaveLine(float x) {
+  float p=x*154.;
+  float footprint=clamp(fwidth(p),.02,1.);
+  float thread=1.-smoothstep(.009,.041+.36*footprint,abs(fract(p)-.5));
+  return mix(thread*.07/(.082+.42*footprint),.058,smoothstep(.46,.93,footprint));
+}
+vec3 flannel(vec3 base,vec3 lit,vec3 ray,vec3 n) {
+  vec3 p=printCoord.xyz;
+  float u=p.x-.013;
+  float side=abs(u);
+  float edge=pow(1.-clamp(dot(n,ray),.0,1.),2.71);
+  float key=max(.0,dot(n,normalize(vec3(-.807,.412,.588))));
+  float mass=dot(base,vec3(.277,.614,.109));
+  float t=side+.114*p.y+.073*p.z+.002*sin(19.*u+33.*p.y);
+  float sleeve=smoothstep(.092,.163,side);
+  float arm=p.y-.116*p.z+.0067*sin(17.*p.x)+.002*cos(91.*p.y+33.*p.z);
+  float line=mix(weaveLine(t),weaveLine(arm),sleeve);
+  float angle=1.-.65*smoothstep(-.071,.091,u);
+  float fibre=noiseFibre(floor((p.xy+.12*p.z)*1883.));
+  float glint=pow(max(0.,dot(reflect(-ray,n),normalize(vec3(-.576,.49,.627)))),44.);
+  float strip=1.-smoothstep(.028,.109,mass);
+  float shirt=smoothstep(.107,.593,mass);
+  float suit=(1.-smoothstep(.289,.346,abs(p.x)))*strip;
+  float silk=1.-smoothstep(.013,.031,side);
+  silk*=smoothstep(.064,.109,p.z+(house?.0:.034));
+  float bodice=1.-smoothstep(.28,.318,side);
+  float weave=.749+.261*fibre+.151*cos(83.*u+31.*p.y);
+  vec3 dye=house?vec3(.92,.89,.91):vec3(.667,.839,1.);
+  vec3 wool=(.32*min(lit,vec3(.39))+.24*base)*dye+(.005+.009*key)*dye;
+  wool+=vec3(.024,.019,.014)*key*edge*angle;
+  wool+=vec3(.219,.067,.028)*edge*angle*.23;
+  wool+=vec3(.011,.021,.037)*edge;
+  vec3 chalk=house ? vec3(.103,.074,.041):vec3(.068,.073,.081);
+  wool+=chalk*line*(.43+key*1.04)*(.63+.37*angle);
+  vec3 enamel=house ? vec3(.022,.114,.066):vec3(.151,.013,.018);
+  float hue=house ? base.g-base.r : base.r-base.g;
+  float knot=smoothstep(.009,.049,hue)*silk*(1.-smoothstep(.156,.281,mass));
+  vec3 jacket=mix(.36*lit+.11*base,wool*weave,suit);
+  jacket=mix(jacket,base*(.23+.39*key+.13*angle)+.104*lit,shirt*bodice);
+  vec3 satin=enamel*(.38+.511*key+.091*sin(543.*u))+.36*lit;
+  jacket=mix(jacket,satin+.063*glint,knot);
+  float gold=smoothstep(.077,.208,base.r-base.b)*(1.-shirt)*smoothstep(.045,.091,base.g)*(1.-smoothstep(.54,.612,p.y));
+  jacket+=gold*vec3(.532,.266,.047)*(.241+.39*key+2.71*glint);
+  float shade=1.-smoothstep(.041,.114,side);
+  jacket*=1.-.631*shade*smoothstep(house?.702:.67,house?.776:.734,p.y);
+  return jacket;
+}
+`
+
+export function stylePortrait(body,owner) {
+  const m=body.material
+  m.customProgramCacheKey=()=>owner?'watchmaker':'collector'
+  m.onBeforeCompile=shader=>{
+    const uniforms=varyings+'const bool house='+(owner?'true':'false')+';\n'
+    shader.vertexShader=uniforms+'attribute vec4 pattern;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nprintCoord=pattern;')
+    shader.fragmentShader=uniforms+textile+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 ray=normalize(vViewPosition);
+      float coat=1.-smoothstep(.02,.64,printCoord.w);
+      if(coat>0.) outgoingLight=mix(outgoingLight,flannel(diffuseColor.rgb,outgoingLight,ray,normal),coat);
+      #include <opaque_fragment>`)
+  }
+  m.needsUpdate=true
+}

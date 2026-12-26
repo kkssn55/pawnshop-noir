@@ -163,7 +163,7 @@ function hand(scan,shoulder,dispose,rest=false) {
         float t=arm.x;
         vec3 elbow=vec3(.018,.071,-.081);
         vec3 axis=mix(elbow,joint,t);
-        axis.x+=.027*sin(3.142*t);
+        axis.x+=(${rest}?-.078:.029)*sin(3.142*t);
         axis.y+=(${rest}?-.047:.028)*sin(3.142*t);
         vec3 n=normalize(joint-elbow);
         vec3 u=normalize(cross(n,vec3(0.,1.,0.)));
@@ -223,9 +223,9 @@ function hand(scan,shoulder,dispose,rest=false) {
   dispose.push(geo,mat)
   return {
     arm,
-    place(x,y,z) {
+    place(x,y,z,socket=shoulder) {
       arm.position.set(x,y,z)
-      joint.value.copy(shoulder).sub(arm.position)
+      joint.value.copy(socket).sub(arm.position)
     }
   }
 }
@@ -241,7 +241,14 @@ export function cashier(scene,scan,stamp,room,dispose) {
   scene.add(ticket,check.arm,rest.arm,stamp)
   const target=new T.Vector3()
   let probed,seat
-  return (state,time,quiet,search,loot)=>{
+  const checkJoint=new T.Vector3(), restJoint=new T.Vector3()
+  return (state,time,quiet,search,loot,address=0,coat)=>{
+    // Stitch both sleeves to the actual moving shoulders. Keep the pads
+    // independent so the contact with the velvet or slip remains exact.
+    if (coat) {
+      coat.localToWorld(checkJoint.set(.154,.068,.022))
+      coat.localToWorld(restJoint.set(-.165,.073,.031))
+    }
     const review=state.status==='review'
     const filing=state.closing && !review
     const t=review ? state.age : 0
@@ -265,7 +272,7 @@ export function cashier(scene,scan,stamp,room,dispose) {
     stamp.visible=check.arm.visible=pull>.028
     stamp.position.set(markX,height,markZ)
     shade.value=.927*pull/(1+Math.max(0,height-target.y)*21)
-    check.place(markX,height+.031,markZ)
+    check.place(markX,height+.031,markZ,coat?checkJoint:undefined)
     // Reach between the links. Measure the pads once for each settled
     // load, then let the paw make contact and lift before sealing the deal.
     const dip=quiet?0:ramp(t,.724,1.116)-ramp(t,1.266,1.54)
@@ -281,10 +288,11 @@ export function cashier(scene,scan,stamp,room,dispose) {
     }
     const reachY=loot.top+mix(.053+edge,seat??0,dip)
     const palm=mix(-.003+Math.max(0,wave)*.143,reachY,search)
+    rest.arm.visible=address<.46
     const restX=mix(-.16-.261*pull,mix(.281,xTouch,dip),search)
     const restZ=mix(-.381-.101*pull,mix(-.151,zTouch,dip),search)
-    rest.place(restX,palm+.065*Math.sin(search*Math.PI),restZ)
-    room.hand.value.set(restX,restZ,search)
+    rest.place(restX,palm+.065*Math.sin(search*Math.PI)-.44*address,restZ-.74*address,coat?restJoint:undefined)
+    room.hand.value.set(restX,restZ-.74*address,search)
     loot.paw.value.set(restX-.007,rest.arm.position.y+.017,restZ+.063,search*(.43+.57*dip))
     room.plunge.value=pull
   }

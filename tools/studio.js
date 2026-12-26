@@ -41,8 +41,10 @@ window.install = async (id, glb, fitted = false) => {
     if (fitted) {
       const root = new T.Group()
       root.name = id
-      if (!figures.includes(id) || !calibrate(object, id)) throw Error('Cannot fit ' + id)
+      const scan=calibrate(object,id)
+      if (!figures.includes(id) || !scan) throw Error('Cannot fit ' + id)
       root.userData.calibrated = true
+      if(scan.portrait) root.userData.portrait=scan.portrait
       root.add(object)
       if (id === 'vito') {
         const rack = (await loader.loadAsync('hd_coat_rack.glb')).scene

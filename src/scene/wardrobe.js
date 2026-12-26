@@ -1,142 +1,25 @@
 import * as T from 'three'
-import { tailorVito } from './bespoke.js'
-import { groom } from './groom.js'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { sleeveAxis } from './silhouette.js'
+import { stylePortrait } from './portrait.js'
 
-// The cutaway and the caller share the same fitted material. Keep these
-// controls outside userData so cloning never serializes shader state.
-const delivery = new WeakMap()
-export function expression(model) {
-  return delivery.get(model?.children[0]?.children[0]?.material)
-}
-
-// The lobby borrows Luca while his original is still available under
-// neutral exhibition lighting. Only his fitted copy owns these buffers.
-export function lobbyCostume(source) {
-  const model = clone(source)
-  model.traverse(n => {
-    if (!n.isMesh) return
-    n.geometry = n.geometry.clone()
-    const copy = m => {
-      const c = m.clone()
-      c.userData.sharedMaps = true
-      return c
-    }
-    n.material = Array.isArray(n.material) ? n.material.map(copy) : copy(n.material)
-  })
-  dressCaller(model)
-  return model
-}
-
-// The runner wears a narrow pinstripe. The smuggler's eyes sit deeper in
-// a charcoal face and the left shoulder carries her leather satchel.
-// Work in the two known scan spaces, before skinning. Replacement models
-// with different measurements keep their own proportions and materials.
+// Luca and Mara keep their scanned facial contours, UVs and normal maps.
+// Only tailor the clothes, tapering to zero below the neck seam.
 export function dressCaller(root) {
-  const mesh = root?.children[0]?.children[0]
-  if (!root?.userData.calibrated || !mesh || mesh.userData.tailored) return
-  const mara = root.name === 'mara'
-  if (!mara && root.name !== 'luca') return
-  mesh.userData.tailored = true
-  const neck = mara ? .469 : .614
-  const [eyeY,left,right,radius] = mara ? [.671,-.123,.113,.073] : [.754,-.079,.084,.056]
-  const step = T.MathUtils.smoothstep
-  const p = mesh.geometry.attributes.position
-  for (let i=0;i<p.count;i++) {
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-    const shoulder=step(y,neck-.46,neck-.238)*(1-step(y,neck-.082,neck+.002))
-    const face=step(y,neck-.033,neck+.051)
-    const sleeve=step(Math.abs(x),.05,.173)
-    const width = 1+shoulder*((mara ? .178 : .089)+sleeve*(.147+.235*step(y,neck-.19,neck-.07)))-
-      face*(mara ? .398 : .288)
-    const dx=x-(x<0 ? left : right)
-    const dy=y-eyeY
-    const eye=step(z,.089,.139)*(1-step(Math.hypot(dx,dy)/radius,.72,1.63))
-    const lift = (mara ? .081 : .039)*step(y,neck-.198,neck+.014)
-    const slant = Math.sign(x)*dx*(mara ? .156 : .173)
-    const height = y+lift-(mara ? .296 : .164)*Math.max(0,y-neck)
-    const muzzle = (1-step(Math.abs(x),.034,.14))*step(z,.091,.183)*
-      (1-step(Math.abs(y-eyeY+.064),.017,.067))
-    p.setXYZ(i,(x-dx*eye*.363)*width,
-      height+eye*(slant-(mara ? .343 : .446)*dy)+.045*shoulder*sleeve,
-      z*(1-face*(mara ? .307 : .231))+.026*muzzle-.009*eye)
+  const body=root?.children[0]?.children[0]
+  if(!root?.userData.calibrated || !body || body.userData.tailored) return
+  body.userData.tailored=true
+  const mara=root.name==='mara'
+  const p=body.geometry.attributes.position
+  const limit=mara?.422:.571
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i)
+    if(y>=limit) continue
+    const shoulder=T.MathUtils.smoothstep(y,limit-.41,limit-.173)*(1-T.MathUtils.smoothstep(y,limit-.12,limit))
+    p.setX(i,x*(1+shoulder*(mara?.42:.257)))
   }
   p.needsUpdate=true
-  mesh.geometry.computeBoundingBox()
-  mesh.geometry.computeBoundingSphere()
-  const m = mesh.material
-  const face = new T.Vector2()
-  delivery.set(m,face)
-  m.customProgramCacheKey = () => root.name + '_suit'
-  m.onBeforeCompile = shader => {
-    shader.uniforms.delivery = {value:face}
-    const profile = `
-      varying vec3 seam;
-      uniform vec2 delivery;
-      const bool darkCoat = ${mara ? 'true' : 'false'};
-      const float eyeLine = darkCoat ? .692 : .770;
-      const float pitchEye = darkCoat ? .071 : .058;
-      const float lipLine = darkCoat ? .609 : .682;
-    `
-    shader.vertexShader = profile + shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      seam=position;
-      vec2 socket = vec2(abs(position.x)-pitchEye,position.y-eyeLine);
-      float blink = (1.-smoothstep(.022,.047,length(socket)))*smoothstep(.063,.101,seam.z);
-      transformed.y -= blink*delivery.y*socket.y*.76;
-      float jaw = (1.-smoothstep(lipLine-.014,lipLine+.006,seam.y))*smoothstep(lipLine-.046,lipLine-.024,seam.y);
-      transformed.y -= .013*jaw*delivery.x*smoothstep(.074,.129,seam.z);
-    `)
-    shader.fragmentShader = profile + shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float chin = darkCoat ? .545 : .648;
-      float brow = smoothstep(eyeLine-.047,eyeLine+.059,seam.y);
-      float face = smoothstep(chin-.018,chin+.018,seam.y);
-      float brim = darkCoat ? 1. : 1.-smoothstep(.824,.853,seam.y);
-      vec2 iris = vec2(abs(seam.x)-pitchEye,seam.y-eyeLine);
-      iris.y = (iris.y-iris.x*.19)*(darkCoat ? 1.67 : 1.76);
-      float eye = (1.-smoothstep(.025,.043,length(iris)))*smoothstep(.067,.102,seam.z);
-      float shadow = 1.-brow*brim*(darkCoat ? .53 : .82);
-      vec3 viewDir = normalize(vViewPosition);
-      vec3 reflected = reflect(-viewDir,normal);
-      float catchlight = pow(max(.0,dot(reflected,normalize(vec3(-.46,.57,.68)))),51.);
-      float edge = pow(1.-clamp(dot(normal,viewDir),.0,1.),3.);
-      float cheek = (1.-smoothstep(.06,.108,abs(seam.x)))*face*(1.-brow);
-      outgoingLight *= shadow * mix(vec3(1.),vec3(.396,.218,.076),eye);
-      outgoingLight *= mix(vec3(1.),darkCoat ? vec3(.83,1.03,1.21) : vec3(.7,.91,1.16),face*brim);
-      outgoingLight *= mix(.61,1.,face);
-      outgoingLight += vec3(1.24,1.05,.74)*eye*catchlight;
-      outgoingLight += (darkCoat ? vec3(.018,.019,.026) : vec3(.005)) * cheek;
-      outgoingLight += vec3(.012,.026,.032)*edge*face*brim;
-      // Keep the catchlight against a darker socket. Fine lines follow
-      // the cheek on both sides of the scan, including during a head turn.
-      vec2 pad=vec2(abs(seam.x),seam.y-lipLine-.017);
-      float fore=smoothstep(.06,.117,seam.z);
-      float hair=atan(pad.y,pad.x+.029);
-      float tip=fract(sin(dot(floor(vec2(hair*106.,length(pad)*79.)),vec2(.591,19.044)))*416.41);
-      float streak=sin(127.*pad.y+371.*pad.x*pad.x+1.84*tip);
-      float temple=smoothstep(.053,.104,pad.x)*smoothstep(-.015,.063,pad.y);
-      outgoingLight *= 1.+face*brim*(1.-eye)*(.32*(tip-.52)-.39*temple*smoothstep(.13,.88,streak));
-      float bridge = (1.-smoothstep(.027,.067,pad.x))*smoothstep(.014,.064,pad.y);
-      outgoingLight *= 1.-.39*bridge*brim*fore;
-      float dotMask=1.-smoothstep(.021,.078,length(vec2(pad.x-.024,pad.y*1.7)));
-      vec2 whiskers=pad*vec2(124.,192.);
-      whiskers.x+=.5*mod(floor(whiskers.y),2.);
-      float pore=1.-smoothstep(.034,.34,length(fract(whiskers)-.5));
-      outgoingLight *= 1.-.56*pore*dotMask*fore;
-      vec2 lips=vec2(pad.x,pad.y+.017+.13*pad.x);
-      float part=length(lips/vec2(.029,.0024+.006*delivery.x));
-      float gap=(1.-smoothstep(.63,1.25,part))*fore;
-      outgoingLight=mix(outgoingLight,vec3(.009,.001,.002),gap*(.18+.74*delivery.x));
-      float fabric = (1.-face)*smoothstep(.059,.144,abs(seam.x));
-      float thread = pow(.5+.5*sin(393.*(seam.x+seam.y*seam.x*.31)),9.);
-      float roll = sin(92.*seam.y-28.*seam.x+2.*sin(seam.x*78.));
-      outgoingLight *= 1.+fabric*(.21*roll+.23*(tip-.5));
-      outgoingLight += (darkCoat ? vec3(.006,.008,.013) : vec3(.012,.014,.018)) *
-        fabric*(.56+thread);
-      #include <opaque_fragment>
-    `)
-  }
-  m.needsUpdate = true
+  body.geometry.computeBoundingBox()
+  body.geometry.computeBoundingSphere()
 }
 
 // Reuse the rounded end of Vito's scanned paw as the distal pad of
@@ -195,27 +78,24 @@ function articulatePaw(points,faces,uv) {
   return new T.Float32BufferAttribute(part,1)
 }
 
-// Vito was scanned standing up, with his paws at his sides. For the
+// Vito was scanned in a T-pose, a key on one side. For the
 // seated angle, take the sleeve, cuff and paw from the unobstructed side
 // of the same scan. The open seam is buried in the shoulder. Mirroring it
-// avoids duplicating the signet and the tail in the foreground.
+// keeps the key out of the contract shot.
 function sleeves(vito, body) {
   const g=body.geometry
   const p=g.attributes.position
   const vertices=[],triangles=[]
   const index=new Map()
+  const scan=g.attributes.pattern
   for (let i=0;i<p.count;i++) {
-    const x=p.getX(i)+.039,y=p.getY(i),z=p.getZ(i)-.024
-    const across=x*.941+z*.335, depth=z*.941-x*.335
-    if (y<.17 || y>.437 || depth<-.096 || across<.138+(.256-y)*.132) continue
+    const x=scan.getX(i), y=scan.getY(i), z=scan.getZ(i)
+    if (x<.139 || y<.61) continue
+    const [cy,cz]=sleeveAxis(x)
+    const length=(x-.139)*1.143
+    const gain=1.074+.32*(1-T.MathUtils.smoothstep(length,.026,.221))
     index.set(i,index.size)
-    const tuck = 1-.53*T.MathUtils.smoothstep(y,.35,.436)
-    const u = across-.177+.16*(y-.263)
-    const v = depth+.004+.268*(y-.247)
-    const cuff = tuck*Math.min(1,.053/Math.hypot(u,v))
-    const sleeve = 1+.36*T.MathUtils.smoothstep(y,.249,.378)
-    const crease = sleeve+.041*Math.sin(271*y+.56*Math.atan2(u,v))
-    vertices.push(u*cuff*crease,v*cuff*crease,(.437-y)*1.36)
+    vertices.push((y-cy)*gain,(z-cz)*gain,length)
   }
   const a=g.index.array
   for (let i=0;i<a.length;i+=3) {
@@ -275,12 +155,10 @@ function sleeves(vito, body) {
 // The shop's felt hat is part of the coat-stand scan. Its brim rests on a
 // sloping plane. Take the connected cap above that plane, level it and
 // parent it to the calibrated neck so it follows every nod and recoil.
-export function dressVito(vito,rack) {
-  const head = vito?.getObjectByName('Head')
-  const body = vito?.children[0]?.children[0]
+function feltHat(head,rack) {
   const stock = rack?.children[0]
-  if (!body?.name.startsWith('tripo_node_c1034588') || !head ||
-      !stock?.name.startsWith('tripo_node_daea9047') || body.userData.tailored) return false
+  if (!head || !stock?.name.startsWith('tripo_node_daea9047')) return false
+  if (head.getObjectByName(stock.name+'_fedora')) return true
   const source = stock.geometry
   const pos = source.attributes.position
   const index = source.index.array
@@ -357,20 +235,29 @@ export function dressVito(vito,rack) {
   felt.userData.sharedMaps = true
   const hat = new T.Mesh(geo,felt)
   hat.name = stock.name + '_fedora'
-  hat.position.set(-.027,.227,.069)
-  hat.scale.set(.998,.967,1.112)
+  hat.position.set(0,.215,.022)
   hat.rotation.set(.102,-.078,.106)
+  hat.scale.set(1.05,1,1.084)
   head.add(hat)
-
-  // Tailor the worn suit on the live copy. Source vertices, UVs, rig
-  // weights and texture maps in the shipped artist file remain intact.
-  body.userData.tailored = true
-  sleeves(vito,body)
-  const face = new T.Vector2()
-  delivery.set(body.material,face)
-  tailorVito(body,face)
-  groom(body,head,face)
   return true
 }
 
-export { dressOwner } from './proprietor.js'
+function fitPortrait(root,rack) {
+  const head=root.getObjectByName('Head')
+  const body=root.children[0].children[0]
+  const hat=root.name==='boss' || feltHat(head,rack)
+  if (!body.userData.tailored) {
+    body.userData.tailored=true
+    if(root.name==='vito') sleeves(root,body)
+    stylePortrait(body,root.name==='boss')
+  }
+  return hat
+}
+
+export function dressVito(vito,rack) {
+  return !!vito?.userData.portrait && fitPortrait(vito,rack)
+}
+
+export function dressOwner(root,rack) {
+  if (root?.userData.portrait) return fitPortrait(root,rack)
+}

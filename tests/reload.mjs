@@ -29,9 +29,9 @@ try {
   await page.locator('[data-action=start]').tap()
   await page.waitForSelector('#scene[data-models~="luca"][data-models~="watch"]')
   await page.waitForSelector('#scene[data-set=tripo]')
-  // Two opening scans, three maps each, plus 27 three-map furnishings,
+  // Three opening scans, three maps each, plus 27 three-map furnishings,
   // one single-map floor and the retried image decode.
-  assert.equal(await page.evaluate(() => window.decodes), 6+27*3+1+1)
+  assert.equal(await page.evaluate(() => window.decodes), 9+27*3+1+1)
   assert.deepEqual(errors, [])
   console.log('WebKit repeated navigation and interrupted RGBA decode PASS')
 } finally {

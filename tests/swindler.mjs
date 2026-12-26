@@ -65,6 +65,10 @@ async function swap(id){
     return
   }
   const [start,dest]=await Promise.all([item.boundingBox(),zone.boundingBox()])
+  // On slow GPUs automatic review can remove the tray while a last
+  // optional cloth is being picked up. A required drop must never miss.
+  if (id==='velvet' && (!start || !dest) && (await read()).status!=='playing') return
+  assert.ok(start && dest, 'The goods and the destination pan must be visible')
   const x=start.x+start.width*.5, y=start.y+start.height*.5
   const toX=dest.x+dest.width*.5, toY=dest.y+dest.height*.52
   if(phone){
@@ -90,7 +94,8 @@ const read=()=>page.evaluate(()=>{
   const mass=id=>Math.round(5*parseFloat(b.querySelector(id)?.textContent))
   return { ...b.dataset, left:parseFloat(b.querySelector('#turn-clock')?.textContent),
     delta:mass('.ruler b')-mass('#weight'), round:Number(b.querySelector('#round')?.textContent),
-    bars:!b.querySelector('[data-good=gilt_bar]')?.disabled }
+    bars:b.querySelector('[data-good=gilt_bar]')?.disabled===false,
+    velvet:b.querySelector('[data-good=velvet]')?.disabled===false }
 })
 try {
   await page.goto(base+(process.env.TITLE?'':'?demo=scales'))
@@ -98,6 +103,7 @@ try {
   await state('brief')
   await page.waitForSelector('#game[aria-busy=false] #scene[data-balance=salon]')
   await page.waitForFunction(()=>document.querySelector('#scene').dataset.dressing?.split(' ').length===28)
+  assert.equal(await page.locator('#scene').getAttribute('data-portrait'),'hd_owner')
   assert.equal((await page.locator('#scene').getAttribute('data-salon')).split(' ').length,6)
   await page.waitForFunction(()=>document.fonts.ready)
   await page.waitForTimeout(650)
@@ -150,19 +156,21 @@ try {
       }
       assert.equal(b.status,'playing')
       // On software renderers an animated pointer can take several frames.
-      if(b.gaze==='away' && b.left>2.09){
-        if(b.delta>0){
+      if(b.gaze==='away' && b.left>(process.env.TOUCH_DRAG?3.36:2.65)){
+        // Slide under the cloth before the final piece. Once both
+        // pans agree, automatic acceptance can fire during a gesture.
+        if(b.velvet && b.delta>0){
+          await swap('velvet')
+          await page.waitForTimeout(285)
+          await shot('cover'+b.round)
+        }else if(b.delta>0){
           const id=b.delta>=4?'scrap_iron':b.delta===3&&b.bars?'gilt_bar':b.delta>=2?'broken_watch':'fake_gem'
           await swap(id)
           log('swap',b.round,b.delta,id)
           swaps++
           if(swaps===1)await shot('first')
         } else if(b.delta<0)await act('undo')
-        else if(await page.locator('[data-good=velvet]').isEnabled()){
-          await swap('velvet')
-          await page.waitForTimeout(285)
-          await shot('center'+b.round)
-        }
+
       }
       await page.waitForTimeout(133)
     }

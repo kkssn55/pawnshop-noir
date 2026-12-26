@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { externalScale } from './scale.js'
-import { dressOwner, expression } from './wardrobe.js'
+import { dressOwner } from './wardrobe.js'
 import dialogue from '../subtitles.json'
 import { payment, latchKey } from './props.js'
 import { consignment, reveal } from './consignment.js'
@@ -18,16 +18,14 @@ const line = (a,b,f) => a.map((x,i) => mix(x,b[i],f))
 const aspect = 16/9
 const vertical = new T.Vector3(0,1,0)
 
-// Play the performance in media time. Leave a breath at the end of each
-// line and let the jaw close completely between words or after a seek.
-function speak(face, t, cues, glance, glare) {
-  if (!face) return
+// Derive a small nod from each line in media time. A seek, a replay and
+// a skipped line all leave the neck at exactly the requested pose.
+function inflection(t, cues) {
   const line = cues.find(c => t >= c.in && t < c.out)
-  const syllable = line ? t-line.in : 0
-  const speech = line ? ramp(syllable,0,.143)*ramp(line.out-t,0,.218) : 0
-  const stress = .35+.65*Math.pow(Math.sin(syllable*6.07+.39),2)
-  const beat = Math.sin(syllable*13.02+.61*Math.cos(syllable*8.51))
-  face.set(speech*stress*(.2+.8*beat*beat),Math.min(1,glance+glare))
+  if (!line) return 0
+  const age = t - line.in
+  const stress = ramp(age,0,.143)*ramp(line.out-t,0,.218)
+  return stress*(.015+.019*Math.sin(age*6.07+.39)+.007*Math.sin(age*12.18))
 }
 
 // New bones, shared geometry and textures. The scale can be moving while
@@ -84,7 +82,7 @@ export async function cast(counter, id) {
         ? { scale, jewel, boss } : null
     }
     const [scale, jewel, boss] = await Promise.all(['scale','fake_gem','boss'].map(preparedModel))
-    dressOwner(boss)
+    dressOwner(boss,set.library.coat_rack)
     return scale && jewel && boss ? { scale, jewel, boss } : null
   }
   const vito = counter.enforcer, boss = counter.performer
@@ -101,7 +99,6 @@ export class Reels {
   constructor(set, id, cast, economy = false) {
     this.set = set
     this.id = id
-    this.delivery = expression(cast.vito)
     this.materials = []
     this.gems = []
     this.tokens = []
@@ -159,8 +156,6 @@ export class Reels {
   }
 
   close() {
-    this.delivery?.set(0,0)
-    this.delivery?.glance?.set(0,0)
     this.set.camera.zoom = 1
     this.set.camera.updateProjectionMatrix()
     this.fullDetail()
@@ -344,13 +339,12 @@ export class Reels {
     s.foot.value.set(-.453,-.398,.284)
     const nod = ramp(t,3.29,4.36)-ramp(t,4.591,6.417)
     const press = ramp(t,8.34,10.94)
-    const blink = Math.max(...[3.76,7.87,11.73].map(at=>1-ramp(Math.abs(t-at),.014,.138)))
-    // His eyes go to the paper just before he reaches for it. The
-    // lids and the glint move independently of the turn of his head.
+    // Glance down to the ledger before reaching across. Keep the eyes,
+    // the hat and every whisker locked to the skull during the turn.
     const check=ramp(t,5.98,6.28)-ramp(t,7.72,7.9)
-    this.delivery?.glance?.set(.0021*nod+.0029*check-.0006*press,-.0058*check+.00061*press)
-    speak(this.delivery,t,dialogue.hook,blink,.128*press+.149*check)
-    look(this.vito,-.146+.037*nod-.014*press,.047+.014*nod-.02*press+.051*check,.015*press+.007*Math.sin(t*1.93),.16-.35*nod)
+    const pitch=.047+.028*nod-.02*press+.107*check+inflection(t,dialogue.hook)
+    look(this.vito,-.146+.037*nod-.014*press+.054*check,pitch,
+      .015*press+.007*Math.sin(t*1.93),.16-.35*nod)
     if (this.paws) {
       const [right,left] = this.paws
       // Curl the paw onto the cover before the book starts to move.
@@ -360,7 +354,7 @@ export class Reels {
       const lift=.085*Math.sin(Math.PI*reach)
       const push=sign*reach, yaw=-.094*push
       right.rotation.set(-.082*gesture,0,1.175-.227*gesture,'YXZ')
-      lower(right,.926-.015*reach,.03275+.06253*reach+lift+.051*gesture,
+      lower(right,.926-.015*reach,.04152+.06395*reach+lift+.051*gesture,
         -1.293+.157*reach,1.67,-.19-.366*reach-.341*gesture)
       right.scale.z=1.933+.971*reach+.311*gesture
       right.position.x-=.31
@@ -370,7 +364,7 @@ export class Reels {
       right.position.z+=-.17+.256*push
       right.rotateOnWorldAxis(vertical,yaw)
       left.rotation.set(-.164*caution,0,-1.175+.699*caution,'YXZ')
-      lower(left,-.168,.03261+.071*caution,-1.173+.061*press,1.696,.035-.172*caution)
+      lower(left,-.168,.04196+.071*caution,-1.173+.061*press,1.696,.035-.172*caution)
       left.scale.x*=-1
       left.scale.z=2.079
       n.wrists.value.set(.846-(.457+.066*sign)*reach,-.675+(.38+.254*sign)*reach,-.154,-.491+.054*press)
@@ -399,13 +393,10 @@ export class Reels {
     lower(n.ledger,-1.299,-.228,-3.14,.647,2.95)
     n.ashtray_cigar.visible=false
     const command=ramp(t,1.05,3.05)-ramp(t,4.46,6.24)
-    speak(this.delivery,t,dialogue.marked.slice(0,2),0,.33*command)
     const walk=ramp(t,5.15,9.27)
     lower(this.vito,-2.114+.061*command-.132*walk,.106,-1.864,.315,1.91+1.07*walk)
     lower(this.boss,-.768+1.626*walk,-.047,-1.927-.401*walk,.269,-1.972-1.206*walk)
-    this.boss.scale.x *= .906
-    this.boss.scale.z *= .793
-    look(this.vito,.21*command,.08+command*.068,.097*command)
+    look(this.vito,.21*command,.08+command*.068+inflection(t,dialogue.marked.slice(0,2)),.097*command)
     look(this.boss,-.73*ramp(t,3.45,5.81),.036+.21*command,.064)
     s.key.position.set(-.371,.194,-3.136)
     s.key.color.set(0xffda9a)

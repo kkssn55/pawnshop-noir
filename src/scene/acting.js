@@ -69,6 +69,12 @@ export function actor(index, parent, scan, fallback) {
       head.rotation.y += yaw * (pose + recoil * 0.42)
       head.rotation.x += pitch * pose - Math.abs(tilt) * recoil * 0.61
       head.rotation.z += tilt * (pose + recoil * 0.73)
+      // A scan has no movable iris. Lead with a quick turn, followed by
+      // the larger recoil. Keep artist-supplied gaze rigs independent.
+      if (scan?.userData.calibrated && !reduced) {
+        head.rotation.y += .067 * gaze * glance
+        head.rotation.x += .018 * Math.sin(t * spec.tempo * 1.53) * pose
+      }
     } else root.rotation.y += yaw * pose
     if (eyes) eyes.position.x = restX + gaze * glanceX * glance
     if (fallback) fallback.eyes.forEach(eye => { eye.children[0].position.x = gaze * 0.043 * glance })

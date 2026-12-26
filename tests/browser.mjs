@@ -150,6 +150,9 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
     }
     for (const slot of names) {
       await page.waitForSelector(`#scene[data-models~="${slot}"]`)
+      if ((slot === 'vito' || slot === 'boss') && models === 'drive') {
+        assert.equal(await one('#scene').getAttribute('data-portrait'), slot==='boss' ? 'hd_owner' : 'hd_vito')
+      }
       loaded.add(slot)
     }
   }
@@ -340,13 +343,17 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
   const solve = async () => {
     const fields = () => page.evaluate(() => {
       const b = document.querySelector('#balance')
-      return { ...b.dataset, round: Number(document.querySelector('#round')?.textContent), left: parseFloat(document.querySelector('#turn-clock')?.textContent) }
+      const mass = sel => Math.round(5 * parseFloat(b.querySelector(sel)?.textContent))
+      return { ...b.dataset, round: Number(b.querySelector('#round')?.textContent),
+        left: parseFloat(b.querySelector('#turn-clock')?.textContent),
+        missing: mass('.ruler b') - mass('#weight'),
+        bars: !b.querySelector('[data-good=gilt_bar]')?.disabled }
     })
-    let last = 0, guess = 2
-    // A short poll-count cap can expire while the player still has
-    // time left. Allow the full challenge and a final rendered frame.
-    const timeout = performance.now() + (LIMIT + 55) * 1000
-    while (performance.now() < timeout) {
+    let last = 0
+    // The shop and perk screens pause the deal. Include time spent
+    // reading them in wall-clock measurements and in the test watchdog.
+    const timeout = performance.now() + (LIMIT + 55) * 1000 - readMs
+    while (performance.now() < timeout + readMs) {
       const ui = await fields()
       if (ui.status === 'won') return
       if (ui.status === 'review') {
@@ -359,12 +366,15 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
         continue
       }
       if (ui.status === 'gift') {
-        await read('.offers')
+        // The second visit offers the same stock. Read the next target
+        // weight and the chosen perk again, without rereading the catalogue.
+        if (last === 1) await read('.offers')
+        else await read('.gifts .lot-label', '[data-action=perk][data-id=veil]')
         await press('[data-action=perk][data-id=veil]')
         continue
       }
       if (ui.status === 'shop') {
-        await read('.shopping .stock')
+        await read(last === 1 ? '.shopping .stock' : '[data-action=buy][data-id=alarm]')
         await press('[data-action=buy][data-id=alarm]')
         await click('next-lot')
         continue
@@ -373,25 +383,27 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       if (ui.round !== last) {
         log('deal', ui.round)
         last = ui.round
-        guess = 2
       }
-      if (ui.gaze !== 'away' || ui.left < 1.23 || ui.tilt === 'level') {
+      if (ui.gaze !== 'away' || ui.left < 2.1 || !ui.missing) {
         await time(115)
         continue
       }
-      if (ui.tilt === 'heavy') {
+      if (ui.missing < 0) {
         await click('undo')
-        guess = Math.max(0, guess - 1)
       } else {
+        // Read the two visible weights before picking an item. Heavier
+        // pieces cover 0.8 or 0.6 kg, the watch 0.4 kg and the gem 0.2 kg.
+        const item = ui.missing >= 4 ? 'scrap_iron' : ui.missing === 3 && ui.bars ? 'gilt_bar' :
+          ui.missing >= 2 ? 'broken_watch' : 'fake_gem'
         const target = one('#drop-zone')
-        const button = page.locator('[data-good]').nth(guess)
+        const button = one('[data-good=' + item + ']')
         const center = ({ x, y, width, height }) => [x + width / 2, y + height / 2]
         const start = center(await button.boundingBox())
         const end = center(await target.boundingBox())
         if (!mobile) {
           await page.mouse.move(...start)
           await page.mouse.down()
-          await page.mouse.move(...end, { steps: 4 })
+          await page.mouse.move(...end, { steps: 2 })
           await page.mouse.up()
         } else if (engine === 'chromium') {
           const cdp = await context.newCDPSession(page)
@@ -467,8 +479,8 @@ async function run(name, { mobile = false, variant = 0, choices, ending, locale 
       }
     })
     if (models !== 'drive') {
-      await context.route('**/models/*.glb', route => {
-        const slot = route.request().url().split('/').at(-1)
+      await context.route(/\/models\/[^/]+\.glb(\?.*)?$/, route => {
+        const slot = new URL(route.request().url()).pathname.split('/').at(-1)
         const legacy = /^(cat|item)_[123]/.test(slot)
         if (models === 'legacy' && !legacy && /^(watch|jewel_box|chalice|luca|mara|vito)\./.test(slot)) {
           return route.fulfill({ status: 204 })

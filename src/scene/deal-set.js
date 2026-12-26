@@ -77,6 +77,8 @@ const table = `
 
 const leather = `
   vec2 uv=p.xz*vec2(4.16,7.49)+vec2(.0,.047);
+  // The ledger is carried a few centimetres above the felt.
+  float shadow=feltSpot(uv,vec2(-.621,-.351),vec2(.184,.113))*ledger;
   float fabric=dot(diffuseColor.rgb,vec3(.72,1.54,.17));
   float pore=fract(sin(dot(floor(uv*1129.),vec2(87.279,72.241)))*1943.416);
   float grain=.487+.409*sin(uv.x*47.+uv.y*13.+cos(uv.y*73.)*2.+fabric*2.);
@@ -101,7 +103,7 @@ const leather = `
   float stem=feltSpot(uv,vec2(-.013,-.088),vec2(.061,.274));
   float stamp=feltSpot(uv,contract+vec2(.094,.0),vec2(.051,.065))*plunge;
   float ao=clamp(.572*base+.687*heel+left+right+.608*arm+.618*palm+.719*paper+
-    .263*stem+.579*stamp,.0,.928);
+    .263*stem+.579*stamp+.791*shadow,.0,.928);
   float stash=feltSpot(uv,vec2(.651,-.083),vec2(.23,.183));
   field*=(1.-ao)*(1.-.398*spilled*stash);
   if(spilled>.0 && uv.x>.319){
@@ -127,7 +129,7 @@ export function dealRoom(scene, library, business, dispose) {
   const uniforms={
     ground:Array.from({length:5},()=>new T.Vector4()),
     hand:new T.Vector3(), panL:new T.Vector3(-.343,.2,.0), panR:new T.Vector3(.343,.2,.0),
-    contract:new T.Vector2(-.638,.112), plunge:0, clock:0, business, level:0, spilled:0
+    contract:new T.Vector2(-.638,.112), plunge:0, clock:0, business, level:0, ledger:0, spilled:0
   }
   const controls=Object.fromEntries(Object.entries(uniforms).map(([k,value])=>[k,{value}]))
   const build=(id,name,position,scale,code,helpers='',bend=false)=>{
@@ -161,6 +163,7 @@ export function dealRoom(scene, library, business, dispose) {
           uniform vec2 contract;
           uniform float plunge,clock,level,spilled;
           uniform vec4 ground[5];
+          uniform float ledger;
           uniform sampler2D business;
         `+helpers+shader.fragmentShader.replace('#include <opaque_fragment>',code+'\n#include <opaque_fragment>')
       }
@@ -181,7 +184,7 @@ export function dealRoom(scene, library, business, dispose) {
   const spot=light(scene,0xffcf73,1.041,.062,1.31,.131,2.1)
   const red=light(scene,0xff2234,3.28,-.218,.67,-1.431,1.37)
   light(scene,0x8878ff,1.89,-.882,.762,-1.244,1.34)
-  light(scene,0xe49c52,.197,-.518,.576,-.442,.831)
+  light(scene,0xffc283,.294,-.481,.849,-.421,.862)
   light(scene,0xff8c3d,.38,-.853,.312,.61,1.56)
   return { ...controls, spot, red, felt }
 }
@@ -221,6 +224,10 @@ export function cigar(boss,scan,resources) {
   }
   const roll=new T.Mesh(geo,mat)
   roll.name=name+'_cigar'
+  if(boss.userData.portrait) {
+    roll.position.set(.005,-.005,-.083)
+    roll.scale.set(.806,.717,.775)
+  }
   head.add(roll)
   resources.push(geo,mat)
   const tip=new T.Vector3()

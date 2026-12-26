@@ -3,7 +3,7 @@ import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
 import { consignment } from './props.js'
 import { motionDetail } from './motion.js'
 import { Venue } from './venue.js'
-import { dressCaller, dressOwner, dressVito, expression } from './wardrobe.js'
+import { dressCaller, dressOwner, dressVito } from './wardrobe.js'
 import { makeDesk } from './desk.js'
 import { makeLamp } from './lamp.js'
 import { makeCustomer } from './customer.js'
@@ -117,6 +117,7 @@ export class Counter {
     this.mood = 0
     this.enter = this.lift = 1
     this.renderer.domElement.dataset.models = ''
+    delete this.renderer.domElement.dataset.portrait
   }
 
   // Install a scene atomically. A stale load (restart, next visit, exit
@@ -144,7 +145,7 @@ export class Counter {
       this.tripo = true
       this.alternate.visible = false
       if (this.venue.index === 2) dressVito(this.performer,this.venue.set.library.coat_rack)
-      if (this.venue.index === 3) dressOwner(this.performer)
+      if (this.venue.index === 3) dressOwner(this.performer,this.venue.set.library.coat_rack)
       this.invalidate()
     })
     this.invalidate()
@@ -154,8 +155,9 @@ export class Counter {
   addCustomer(index, model) {
     if (index < 2) dressCaller(model)
     if (index === 2 && this.tripo) dressVito(model, this.venue.set.library.coat_rack)
-    if (index === 3 && this.tripo) dressOwner(model)
+    if (index === 3 && this.tripo) dressOwner(model,this.venue.set.library.coat_rack)
     this.performer = model
+    if (model?.userData.portrait) this.renderer.domElement.dataset.portrait = model.userData.portrait
     if (model) this.visitor.add(model)
     else {
       this.cat = makeCustomer(index)
@@ -359,7 +361,7 @@ export class Counter {
   }
 
   render(t, balance, dragging, review = null) {
-    if (balance && this.bout) return this.bout.present(balance,t,this.reducedMotion)
+    if (balance && this.bout) return this.bout.present(balance,t,this.reducedMotion,dragging)
     const act = review ? null : this.reaction
     const age = act ? act.time / act.duration : 0
     const pose = act && this.economy ? age < .58 ? .23 : .81 : age
@@ -405,10 +407,6 @@ export class Counter {
     } else this.visitor.rotation.y = 0
     const light = review ? Number(!!review.clue?.uv) : this.uv
     const visit = this.tripo ? this.venue.index : 0
-    if (visit < 3) {
-      const moving = weight && !act?.reduced ? weight : 0
-      expression(this.performer)?.set(moving*(.4-.4*Math.cos(pose*41)), moving*.54)
-    }
     this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, light)
     this.fill.color.set([0x59deed,0x81c2ff,0x46bace,0x72ded9][visit])
     this.fill.intensity = visit === 1 ? 3.4 : 2.8

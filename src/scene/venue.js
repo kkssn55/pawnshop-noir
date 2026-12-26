@@ -2,8 +2,7 @@ import * as T from 'three'
 import { motionDetail } from './motion.js'
 import { Pawnshop } from './set.js'
 import { disposeObject } from './craft.js'
-import { lobbyCostume } from './wardrobe.js'
-import { preparedModel } from './models.js'
+import { dressVito } from './wardrobe.js'
 
 // The scenery and the animated visitor use exactly the same perspective.
 // Freeze only the scenery between lighting/camera changes. A second pass
@@ -61,8 +60,13 @@ export class Venue {
     this.lean = this.target = 0
     this.opened = performance.now()
     this.canvas.hidden = true
-    Promise.all([this.ready, preparedModel('luca')]).then(([ok, star]) => {
-      if (ok && star && this.sequence === session) this.star = lobbyCostume(star)
+    // The opening is Vito's calling card. Never substitute a different
+    // visitor when loading is slow, or borrow the first customer's rig.
+    Promise.all([this.ready, this.counter.load('vito')]).then(([ok, star]) => {
+      if (!star) return
+      if (!ok || this.sequence !== session) return disposeObject(star)
+      dressVito(star, this.set.library.coat_rack)
+      this.star = star
     })
   }
 

@@ -6,7 +6,6 @@ import { cashier } from './cashier.js'
 import { dealRoom, cigar } from './deal-set.js'
 import { compact } from './motion.js'
 import { Loot } from './loot.js'
-import { ownerFace } from './proprietor.js'
 import { REVIEW } from '../game/balance.js'
 
 const step=T.MathUtils.smoothstep
@@ -30,9 +29,10 @@ export class ScaleBout {
       if(n.isMesh)n.geometry=compact(n) || n.geometry
       if(n.skeleton)this.resources.push(n.skeleton)
     })
-    this.delivery=ownerFace(boss)
     this.head=boss.getObjectByName('Head')
     this.coat=boss.getObjectByName('Jacket')
+    this.watch=boss.getObjectByName('Watch')
+    this.book=boss.getObjectByName('Book')
     this.cigar=cigar(boss,set.library.ashtray_cigar,this.resources)
     const balance=this.balance=clone(counter.scale.root)
     for(const socket of ['WeightAnchor','CargoAnchor']) balance.getObjectByName(socket).clear()
@@ -113,23 +113,30 @@ export class ScaleBout {
     const address=this.address,search=this.search
     boss.position.x+=.067*search
     boss.position.z+=.059*search
-    boss.position.x-=.066*address
-    boss.position.z+=.234*address
-    boss.scale.setScalar((.145+.042*address)*counter.performer.scale.x)
+    boss.position.x-=.076*address
+    boss.position.y+=.021*address
+    boss.position.z+=.163*address
+    boss.scale.setScalar((.153+.063*address)*counter.performer.scale.x)
     // A replacement from Tripo can be an unrigged single mesh. Turn its
     // shoulders with its gaze until a dedicated Head node is available.
     boss.rotation.y=.303+turn*(head ? .149 : 1.34)
     const nod=quiet?0:address*Math.sin(Math.PI*step(counter.reveal,0,1))
-    if(this.delivery){
-      const {speech,eyes}=this.delivery
-      const tell=state.gaze==='warning' && state.status==='playing'
-      const blink=quiet?0:Math.max(0,1-15*Math.abs((time+1.71)%4.13-2.06))
-      speech.set(quiet?0:.632*address*(.5+.5*Math.cos(time*16.)),blink)
-      eyes.set(tell?-.0043:turn*.003+.0039*search,.0012*(1-turn)-.002*this.push-.0037*search)
-    }
-    if(head) head.rotation.set(.117+.181*search+.036*Math.sin(time*1.966)+.171*nod-.072*address,
-      -.248+.476*search+turn*1.194+.062*address,-.071+.089*turn-.046*nod)
+    // Tip the entire face towards the player before the turn, keeping
+    // the spectacle rims and pupils on the original painted surface.
+    const tell=state.gaze==='warning' && state.status==='playing'
+    const warning=tell&&!quiet ? -.135*turn : 0
+    const accent=quiet ? 0 : .023*address*Math.sin(time*6.3)
+    if(head) head.rotation.set(.117+.181*search+.036*Math.sin(time*1.966)+.171*nod-.072*address+accent,
+      -.248+.476*search+turn*1.194+.062*address+warning,-.071+.089*turn-.046*nod)
     if(coat) coat.rotation.x=.091+.128*this.push
+    // Put away the book and the watch before the inspector's close-up.
+    // The scale and props remain anchored to the independent counter.
+    if(this.watch && this.book) {
+      const lower=1-step(address,.22,1)
+      this.watch.rotation.x=-.34+1.84*lower
+      this.book.rotation.x=-.287+1.735*lower
+      this.watch.rotation.z=.095*address
+    }
     const paid=state.status==='won'||state.status==='haul'
     const age=state.age
     const bounce=paid&&!quiet ? -.316*Math.sin(age*8)*Math.exp(-age*2.786) : 0
@@ -142,12 +149,13 @@ export class ScaleBout {
     this.pans[1].rotation.x=.067*jolt
     this.pans[1].rotation.z+=.047*jolt
     this.loot.move(state,quiet)
-    this.inspect?.(state,time,quiet,search,this.loot)
+    this.inspect?.(state,time,quiet,search,this.loot,this.watch ? address : 0,this.watch ? coat : null)
     this.jewellery.glow.set(!state.difference && !state.closing ? 1 : 0,state.difference<0?.43:0)
     const paidOut=state.closing && state.status!=='review'
     this.jewellery.tray.set(state.round+1,state.goods.length,
       !paidOut?0:paid && !quiet ? step(state.age,.04,.77) : 1, Number(!!state.cover&&!paidOut))
     room.level.value=this.jewellery.glow.x
+    room.ledger.value=address
     room.clock.value=time
     room.spilled.value=!paidOut?0:(paid&&!quiet?step(age,.376,.547):1)
     room.panL.value.copy(rig.cargo.getWorldPosition(this.spot))
@@ -163,8 +171,13 @@ export class ScaleBout {
     return []
   }
 
-  present(state,time,quiet) {
+  present(state,time,quiet,dragging) {
     const c=this.counter
+    // On a software GPU, a full WebGL readback during a drag can swallow
+    // the return warning. Track the held item and weight in the DOM while
+    // the pointer is down. Never defer a turn, warning, drop or timeout.
+    if (c.economy && dragging && state.gaze==='away' && state.carry && c.turn>.96 &&
+        state.status==='playing' && Math.abs(state.speed)<.04 && c.lastFrame) return null
     const canvas=c.renderer.domElement
     const moving=Math.abs(state.speed)>.04 || state.status==='review' ||
       (state.status==='haul'||state.status==='won')&&state.age<1.47
@@ -187,8 +200,6 @@ export class ScaleBout {
   }
 
   close(){
-    this.delivery?.speech.set(0,0)
-    this.delivery?.eyes.set(0,0)
     this.jewellery.close()
     for(const r of this.resources)r.dispose()
   }

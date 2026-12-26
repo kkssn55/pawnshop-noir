@@ -541,7 +541,7 @@ html, body, #game, #board { overflow: clip }
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/lobby.webp") 75% center / cover no-repeat;
+  background: #070f10 url("./assets/lobby.webp?v=3.3.0") 75% center / cover no-repeat;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
@@ -593,7 +593,7 @@ html, body, #game, #board { overflow: clip }
 html[lang="en"] .title-block .primary { font-size: .95em; text-transform: uppercase; letter-spacing: .103em }
 @keyframes titleEnter { from { opacity: 0; translate: 0 8px } to { opacity: 1; translate: 0 } }
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp") center 32% / cover no-repeat }
+  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=3.3.0") center 32% / cover no-repeat }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
@@ -1703,7 +1703,7 @@ dialog.pairing { width: min(92%, 39em) }
 
 .swag {
   display: inline-block; aspect-ratio: 1; flex-shrink: 0;
-  background-image: url('./assets/props/swindler.png?v=3.2.1'); background-size: 400% 200%;
+  background-image: url('./assets/props/swindler.png?v=3.3.0'); background-size: 400% 200%;
   filter: drop-shadow(.036em .174em .12em #0a03096b);
 }
 .swag-fake_gem { background-position: 0 0 }

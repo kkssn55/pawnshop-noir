@@ -72,8 +72,10 @@ export class Lens {
           float z = metres(uv);
           float coc = clamp(abs(1. - optics.z / z) * optics.w, .0, .023);
           if(table.x>.0) {
-            float distant = smoothstep(optics.z+.237,optics.z+1.17,z);
-            coc = min(.028,coc*.178+table.y*distant);
+            // Keep the teller readable just behind the pans. Only the
+            // curtains and city lights should melt into large discs.
+            float distant = smoothstep(optics.z+.854,optics.z+1.726,z);
+            coc = min(.028,coc*.204+table.y*distant);
           }
           vec3 col = texture2D(plate, uv).rgb;
           // A small, rotated aperture for glints on chains, glass and brass.
@@ -166,7 +168,7 @@ export class Lens {
             // foreground metal. Tiny defocused specks travel through it.
             vec2 light = (screen-vec2(table.z,table.w))*ar;
             float cone = exp(-pow(abs(light.x)*max(1.64,3.996+light.y*2.9),2.));
-            float depth = smoothstep(optics.z+.156,optics.z+.99,z);
+            float depth = smoothstep(optics.z+.495,optics.z+1.52,z);
             float fog = depth*cone*smoothstep(-.59,.181,light.y);
             float height = 1.-.63*abs(light.y+.198);
             vec2 sky = p*vec2(9.,8.)+vec2(time*.063,-time*.129);

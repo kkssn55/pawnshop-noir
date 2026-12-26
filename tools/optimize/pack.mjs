@@ -9,8 +9,8 @@ import draco from 'draco3dgltf'
 import sharp from 'sharp'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
-const [, , src, dest] = process.argv
-if (!src || !dest || resolve(src) === resolve(dest)) throw Error('Usage: node pack.mjs SOURCE_DIR NEW_OUTPUT_DIR')
+const [, , src, dest, portraits] = process.argv
+if (!src || !dest || resolve(src) === resolve(dest)) throw Error('Usage: node pack.mjs SOURCE_DIR NEW_OUTPUT_DIR [NEW_CAST_DIR]')
 const names = Object.keys(JSON.parse(await readFile(new URL('../../src/slots.json', import.meta.url))))
 const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
   'draco3d.encoder': await draco.createEncoderModule(),
@@ -36,7 +36,8 @@ const same = (a, b) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)
 await mkdir(dest, { recursive: true })
 for (const slot of names) {
   const name = slot + '.glb'
-  const input = await readFile(join(src, name))
+  const file = { boss:'hd_owner.glb', vito:'hd_vito.glb' }[slot]
+  const input = await readFile(file && portraits ? join(portraits, file) : join(src, name))
   const doc = await io.readBinary(input)
   const root = doc.getRoot()
   const [material] = root.listMaterials()
@@ -57,9 +58,9 @@ for (const slot of names) {
   // Preserve full chroma in tangent-space normals and packed material maps.
   const factor = ['fake_gem', 'broken_watch', 'scrap_iron'].includes(slot) ? 0.5 : 1
   const maps = [
-    [material.getBaseColorTexture(), 2048, 93],
-    [material.getNormalTexture(), 1536, 94],
-    [material.getMetallicRoughnessTexture(), 1024, 91]
+    [material.getBaseColorTexture(), 2048, file?92:93],
+    [material.getNormalTexture(), file?1024:1536, 94],
+    [material.getMetallicRoughnessTexture(), 1024, file?90:91]
   ]
   for (const [tex, width, quality] of maps) {
     const data = await sharp(tex.getImage()).resize({ width: width * factor, withoutEnlargement: true })
@@ -111,7 +112,7 @@ for (const slot of names) {
     if (!accessor.getArray().every(Number.isFinite)) throw Error('Nonfinite data in ' + name)
   }
   manifest[name] = {
-    original: { bytes: input.length, sha256: sha(input) },
+    original: { bytes: input.length, sha256: sha(input), file: portraits ? file : undefined },
     web: { bytes: packed.length, sha256: sha(packed) },
     triangles, panTriangles, mapWidths: maps.map(([, width]) => width * factor)
   }

@@ -6,10 +6,10 @@ const shelves = [
       'A black sedan circles the block. Luca keeps his hat on.'],
     ['mara','마라','Mara','세관이 문 닫는 시간과 항구에 안개가 끼는 시간을 누구보다 잘 안다.',
       'She knows the hour customs closes and the minute the fog rolls in.'],
-    ['vito','비토','Vito','그가 값을 먼저 부르면 흥정은 끝난 셈이다.',
-      'Once he names a price, the negotiation is over.'],
-    ['boss','전당포 주인','The pawnbroker','왼쪽 눈엔 감정용 루페. 오른쪽 눈으론 내 손을 본다.',
-      'One eye on the loupe. The other on my hands.']
+    ['vito','비토','Vito','붉은 넥타이를 맨 간부. 저 열쇠로 어느 금고를 여는지는 묻지 말자.',
+      'The executive in the burgundy tie. Best not to ask which safe that key opens.'],
+    ['boss','전당포 주인','The pawnbroker','금테 안경 너머 초록 눈이 회중시계와 내 손 사이를 오간다.',
+      'Behind gold wire frames, his green eyes flick between the watch and my hands.'],
   ]],
   [['전당품','Lots'], [
     ['watch','금빛 회중시계','Gold pocket watch','한밤중의 창고. 총성 한 발. 초침이 다시 움직이기까지 몇 초가 걸렸다.',

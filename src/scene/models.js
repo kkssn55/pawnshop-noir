@@ -76,7 +76,7 @@ export async function requestSlot(slot) {
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js')
+    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=3.3.0')
     const deadline = setTimeout(() => finish(null), 15000)
     function finish(data, reuse = false) {
       clearTimeout(deadline)
@@ -100,7 +100,8 @@ function fit(scene, slot) {
   let scale
   if (scan?.height) {
     scale = scan.height
-    center.y = scan.crop
+    if (scan.portrait) center.set(0, scan.crop, 0)
+    else center.y = scan.crop
   } else if (['luca', 'mara', 'vito', 'boss'].includes(slot)) {
     const portrait = visitorFit(size)
     scale = portrait.scale
@@ -118,6 +119,7 @@ function fit(scene, slot) {
   const root = new T.Group()
   root.name = slot
   root.userData.calibrated = !!scan
+  if (scan?.portrait) root.userData.portrait = scan.portrait
   if (scan) {
     bounds.translate(center.clone().negate()).applyMatrix4(
       new T.Matrix4().makeScale(scale, scale, scale))
@@ -133,6 +135,9 @@ function fit(scene, slot) {
 
 // Only the next scene (visitor and lot or the scale set) can be prefetched.
 // Transferring ownership on take prevents disposed meshes leaking into replays.
+// Ignore stale exports if a proxy or an old partial update serves them
+// under the same filename. Other replacements keep their artist's rig.
+const retired = ['ab313a3b','e97b1002','c1034588','9853e587']
 const upcoming = new Map()
 export function prepareModels(slots) {
   for (const [id, promise] of upcoming) {
@@ -202,6 +207,8 @@ export async function readModel(slot, buffer) {
         view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||
         view.getUint32(16, true) !== 0x4e4f534a) return null
     const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))))
+    if ((slot==='boss' || slot==='vito') &&
+        retired.some(id=>meta.nodes?.some(n=>n.name?.startsWith('tripo_node_'+id)))) return null
     // Avoid broken sidecar URLs and keep user-provided models self-contained.
     const resources = [...(meta.buffers || []), ...(meta.images || [])]
     if (!meta.meshes?.length || resources.some(r => r.uri && !r.uri.startsWith('data:'))) return null

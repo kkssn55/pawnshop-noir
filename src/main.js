@@ -823,7 +823,7 @@ class Game {
       counter.turn += (target - counter.turn) * speed
     } else this.inspection.update(dt, reduced)
     counter.reducedMotion = this.motion.matches
-    const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.inspection.pointers.size > 0)
+    const points = counter.render(reduced ? 0 : this.elapsed, this.balance, this.balance ? !!this.pointer : this.inspection.pointers.size > 0)
     if (!counter.bout) this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)

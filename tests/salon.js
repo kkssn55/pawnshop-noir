@@ -28,7 +28,8 @@ let bout
 
 window.stage=(async()=>{
   const [boss,scale,...pieces]=await Promise.all(['boss','scale',...GOODS].map(loadModel))
-  dressOwner(boss)
+  await set.ready
+  dressOwner(boss,set.library.coat_rack)
   counter.performer=boss
   counter.scale=externalScale(scale,true)
   counter.goods=Object.fromEntries(GOODS.map((key,i)=>[key,pieces[i]]))

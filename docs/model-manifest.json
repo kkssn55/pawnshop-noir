@@ -129,17 +129,18 @@
   },
   "vito.glb": {
     "original": {
-      "bytes": 25507000,
-      "sha256": "e9bb947587ff6241c9213987a3779774a6e8fed6c0e1757f535eed6a2420f166"
+      "bytes": 4410272,
+      "sha256": "15553e3aff892c7f383c98bfe87cebde99c9042f91616c44f544908761525367",
+      "file": "hd_vito.glb"
     },
     "web": {
-      "bytes": 2370624,
-      "sha256": "cabfd37a014c04edd2194e56ec1aa5c9b816085f6a2705ed9007091bd1d334ca"
+      "bytes": 1037872,
+      "sha256": "f4fdf28a7b31cac39a65c3cd3a2af7b57331adcd27298814747cfcf9e9295d46"
     },
-    "triangles": 197342,
+    "triangles": 4812,
     "mapWidths": [
       2048,
-      1536,
+      1024,
       1024
     ]
   },
@@ -193,17 +194,18 @@
   },
   "boss.glb": {
     "original": {
-      "bytes": 16973496,
-      "sha256": "5bd333a40e486db3369f2bbf42517a8125d5b4ff979f122561f981c19640b95f"
+      "bytes": 4690436,
+      "sha256": "54fb33df711c5db78503f1c7fe7c80af1558d5b6e009a686378e18ca69875e92",
+      "file": "hd_owner.glb"
     },
     "web": {
-      "bytes": 1774008,
-      "sha256": "71aa05fe243034554126c808e54a2fe1f6a4689ef265f9a53f31ce1a0d4adfc9"
+      "bytes": 1117176,
+      "sha256": "a1e844c9e6ee41e690548c4989418e21661e40f91a3611eb18fedef02cc992d7"
     },
-    "triangles": 194292,
+    "triangles": 4338,
     "mapWidths": [
       2048,
-      1536,
+      1024,
       1024
     ]
   },

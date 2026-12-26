@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fittings, bindPortrait } from './silhouette.js'
 
 // Some exports include a non-standard 3-vector TANGENT with NaNs. Let
 // Three derive a tangent frame from the UVs while keeping the normal map.
@@ -16,8 +17,7 @@ export function repairTangents(scene) {
 const scans = {
   luca: { id: '3171517f', height: 7.82, crop: 0.473 },
   mara: { id: 'f663a18b', height: 6.17, crop: 0.331 },
-  vito: { id: 'c1034588', height: 6.99, crop: 0.411 },
-  boss: { id: '9853e587', height: 6.2, crop: 0.328 },
+  ...fittings,
   watch: { id: 'd7acdb17', rotation: [0.205, 0.436, 0.094, 'ZXY'], pivot: [-0.091, 0.411, 0.082], size: 2.2 },
   lighter: { id: '2b7a4dc1', pivot: [0.076, 0.36, 0], size: 2.3 },
   camera: { id: 'b8486e8b', pivot: [0, 0.319, -0.048], size: 2.42 },
@@ -95,59 +95,14 @@ function rigScale(mesh) {
   })
 }
 
-// Separate the head from the loupe and raised paw. Above the collar the
-// loupe is disconnected from the head, even where they overlap on screen.
-// Union coincident points at UV seams before tracing connected triangles.
-function headIsland(geo, collar) {
-  const points = geo.getAttribute('position')
-  const parents = new Int32Array(points.count).fill(-1)
-  const seams = new Map()
-  let top = 0
-  for (let i = 0; i < points.count; i++) {
-    if (points.getY(i) <= collar) continue
-    if (points.getY(i) > points.getY(top)) top = i
-    const key = Math.round(points.getX(i) * 1e5) * 1e10 +
-      Math.round(points.getY(i) * 1e5) * 1e5 + Math.round(points.getZ(i) * 1e5)
-    if (!seams.has(key)) seams.set(key, i)
-    parents[i] = seams.get(key)
-  }
-  const root = i => {
-    while (parents[i] !== i) {
-      parents[i] = parents[parents[i]]
-      i = parents[i]
-    }
-    return i
-  }
-  const indices = geo.index.array
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i], b = indices[i + 1], c = indices[i + 2]
-    if (parents[a] < 0 || parents[b] < 0 || parents[c] < 0) continue
-    const id = root(a)
-    parents[root(b)] = id
-    parents[root(c)] = id
-  }
-  const head = root(top)
-  return i => parents[i] >= 0 && root(i) === head
-}
-
-function rigBoss(mesh) {
-  const body = bone(null, 'Jacket')
-  const head = bone(body, 'Head', 0, 0.407, -0.014)
-  const belongs = headIsland(mesh.geometry, 0.389)
-  skin(mesh, [body, head], (x, y, z, i) =>
-    belongs(i) ? [1, T.MathUtils.smoothstep(y, 0.389, 0.431)] : [0])
-}
-
-// Measured collar, shoulder pivot and eye centres in the original scans.
-// Blend into the jacket at the neck. Only the frontal eye patches receive
-// a few millimetres of sideways motion, leaving whiskers and hat intact.
+// Measured collar and shoulder pivots. The gaze socket tracks the acting
+// cue, but owns no skin. Eyes, lids and pupils are one painted surface.
 const visitors = {
-  luca: [0.614, 0.46, 0.754, -0.079, 0.084, 0.056],
-  mara: [0.469, 0.32, 0.671, -0.123, 0.113, 0.073],
-  vito: [0.514, 0.39, 0.709, -0.131, 0.065, 0.061]
+  luca: [0.614, 0.46, 0.754],
+  mara: [0.469, 0.32, 0.671],
 }
 
-function rigVisitor(mesh, [neck, shoulder, eyeY, left, right, radius]) {
+function rigVisitor(mesh, [neck, shoulder, eyeY]) {
   const base = bone(null, 'Hips')
   const body = bone(base, 'Jacket', 0, shoulder)
   const head = bone(body, 'Head', 0, neck - shoulder)
@@ -155,10 +110,6 @@ function rigVisitor(mesh, [neck, shoulder, eyeY, left, right, radius]) {
   skin(mesh, [base, body, head, eyes], (x, y, z) => {
     if (y < neck - 0.035) return [1, T.MathUtils.smoothstep(y, shoulder - 0.07, shoulder + 0.064)]
     if (y < neck + 0.035) return [2, T.MathUtils.smoothstep(y, neck - 0.035, neck + 0.035), 1]
-    if (z > 0.056 && Math.abs(y - eyeY) < radius) {
-      const distance = Math.hypot(x - (x < 0 ? left : right), y - eyeY)
-      if (distance < radius) return [3, 1 - T.MathUtils.smoothstep(distance, radius * 0.45, radius), 2]
-    }
     return [2]
   })
 }
@@ -167,8 +118,11 @@ export function calibrate(scene, slot) {
   const scan = alignScan(scene, slot)
   if (!scan) return null
   const mesh = scene.children[0]
+  if (scan.portrait) {
+    bindPortrait(mesh,scan,bone,skin)
+    return scan
+  }
   if (slot === 'scale') rigScale(mesh)
-  if (slot === 'boss') rigBoss(mesh)
   if (visitors[slot]) rigVisitor(mesh, visitors[slot])
   return scan
 }

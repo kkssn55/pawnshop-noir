@@ -1,7 +1,6 @@
 // Browser-only test entry point, never included in the playable bundle.
 import * as T from 'three'
 import { Counter } from '../src/scene/room.js'
-import { expression } from '../src/scene/wardrobe.js'
 import { Balance, GOODS } from '../src/game/balance.js'
 import { pools } from '../src/game/catalog.js'
 
@@ -33,7 +32,8 @@ const describe = root => {
     throw Error('Wrong colour space or packed channels on ' + root.name)
   }
   return {
-    name: root.name, triangles: (detail?.full || indices) / 3,
+    name: root.name, triangles: mesh.geometry.userData.sourceTriangles ?? (detail?.full || indices) / 3,
+    portrait: root.userData.portrait,
     pixels: [map, normalMap, metalnessMap].every(t => t.isDataTexture && !t.flipY &&
       t.generateMipmaps && t.image.data.byteLength === 4 * t.image.width * t.image.height),
     panTriangles: detail ? detail.count / 3 : undefined,
@@ -123,7 +123,6 @@ window.inspectScan = async slot => {
     const head = visitor.getObjectByName('Head')
     const jacket = visitor.getObjectByName('Jacket')
     const eyes = visitor.getObjectByName('Gaze')
-    const face = expression(visitor)
     if (!head || !jacket || !eyes) throw Error('Missing expression rig')
     for (const kind of ['lie', 'wait', 'caught']) {
       counter.react(kind)
@@ -136,11 +135,14 @@ window.inspectScan = async slot => {
       }
       if (!head.rotation.y || !jacket.rotation.x || !eyes.position.x ||
           ((kind === 'lie') !== (counter.camera.zoom > 1))) throw Error('Missing reaction ' + kind)
-      if (venue && !(face?.x > 0 && face.y > 0)) throw Error('Static expression ' + slot + '/' + kind)
+      const scale=head.getWorldScale(new T.Vector3())
+      if (!head.rotation.z || Math.max(scale.x,scale.y,scale.z)-Math.min(scale.x,scale.y,scale.z)>1e-5) {
+        throw Error('Invalid head pose ' + slot + '/' + kind)
+      }
     }
     counter.advanceFX(3)
     counter.render(0, null, false)
-    if (head.rotation.y || jacket.rotation.x || eyes.position.x || face?.lengthSq() || counter.camera.zoom !== 1) {
+    if (head.rotation.y || jacket.rotation.x || eyes.position.x || head.rotation.z || counter.camera.zoom !== 1) {
       throw Error('Rig did not return to rest')
     }
   } else {
