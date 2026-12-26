@@ -97,6 +97,12 @@ class Game {
     area.addEventListener('touchstart', e => {
       if (e.target.closest('[data-good]')) e.preventDefault()
     }, { passive: false })
+    // A keyboard or accessibility device can activate an item without
+    // issuing pointer events. Ignore the click following a drag or tap.
+    area.addEventListener('click', e => {
+      const button = e.target.closest('[data-good]')
+      if (button && !button.disabled && e.detail === 0) this.selectGood(button.dataset.good)
+    })
     area.addEventListener('pointerdown', e => this.beginDrag(e))
     area.addEventListener('pointermove', e => this.drag(e))
     area.addEventListener('pointerup', e => this.endDrag(e))
@@ -330,7 +336,9 @@ class Game {
         hud.notify(hud.translate(s.voice.wait), '', 'time')
       }
       if (s.patience <= 15) this.beat(1 - s.patience / 15)
-    } else if (b && b.status !== 'brief' && b.status !== 'ready') {
+    } else if (b) {
+      // Dialogue advances the camera without spending any trading time.
+      if (b.status === 'brief' || b.status === 'ready') return b.advance(dt)
       const { gaze, status, age, held, overload } = b
       b.advance(dt)
       if (status === 'playing' && b.status === 'playing') {

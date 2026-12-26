@@ -302,10 +302,18 @@ export function dressVito(vito,rack) {
   const cap=geo.attributes.position
   for(let i=0;i<cap.count;i++) {
     const x=cap.getX(i),y=cap.getY(i),z=cap.getZ(i)
-    const high=T.MathUtils.smoothstep(y,.032,.111)
-    const brim=T.MathUtils.smoothstep(Math.hypot(x,z),.087,.143)
-    const pinch=high*Math.exp(-((Math.abs(x)-.046)**2+((z-.037)*.74)**2)/.00061)
-    cap.setXYZ(i,x*(1.+high*.084-.078*pinch),y-.009*pinch-.008*high+.065*brim*x*x,z-.013*pinch)
+    const radius=Math.hypot(x,z*.927)
+    const crown=T.MathUtils.smoothstep(y,.011,.047)
+    const high=T.MathUtils.smoothstep(y,.023,.111)
+    const brim=T.MathUtils.smoothstep(radius,.089,.154)
+    const pinch=high*Math.exp(-((Math.abs(x)-.051)**2+((z-.051)*.79)**2)/.00057)
+    const roll=brim*(.017*(1-T.MathUtils.smoothstep(z,-.16,.014))+.172*x*x)
+    const taper=.092-.008*high
+    const band=1+.62*crown*(1-T.MathUtils.smoothstep(y,.081,.11))*
+      T.MathUtils.smoothstep(radius,.038,.081)*(taper/Math.max(radius,.025)-1)
+    const fold=.017*Math.exp(-((x/.045)**2+((z-.02)/.082)**2))
+    const height=T.MathUtils.lerp(y,.111-fold-.043*Math.abs(x),T.MathUtils.smoothstep(y,.089,.129))
+    cap.setXYZ(i,x*band*(1.+high*.133-.129*pinch),height-.005*pinch+roll,z*band-.012*pinch)
   }
   geo.computeVertexNormals()
   const felt = stock.material.clone()
@@ -315,30 +323,43 @@ export function dressVito(vito,rack) {
   felt.metalness = 0
   felt.customProgramCacheKey = () => 'hat'
   felt.onBeforeCompile = shader => {
-    shader.vertexShader='varying vec3 shell;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nshell=position;')
-    shader.fragmentShader = 'varying vec3 shell;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float rim = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.), 3.);
-      float grain=fract(sin(dot(floor(shell.xy*1987.),vec2(.7112,4.819)))*7166.);
-      float band=smoothstep(.004,.007,shell.y)*(1.-smoothstep(.027,.031,shell.y));
-      float hem=1.-smoothstep(.0,.002,abs(shell.y-.03));
-      float side=1.-smoothstep(-.121,.034,shell.x);
-      float felt=max(0.,dot(normal,normalize(vec3(-.87,.34,.216))));
-      float surface=.0081+.029*felt+.0081*rim;
-      vec3 lit=vec3(.947,.983,1.)*(surface+side*.018)*(.861+.269*grain);
-      lit+=min(vec3(.013),outgoingLight*.131);
-      lit+=vec3(.037,.017,.016)*rim*side;
-      lit*=1.-.346*band-.414*hem*band;
-      outgoingLight=lit*(1.-.39*smoothstep(.006,.088,shell.x));
+    const shell='varying vec3 shell; varying vec3 radial;\n'
+    shader.vertexShader=shell+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      shell=position;
+      radial=normalMatrix*vec3(position.x,.013+.039*smoothstep(.089,.114,position.y),.87*position.z);
+      `)
+    shader.fragmentShader=shell+shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float tall=smoothstep(.008,.022,shell.y);
+      vec3 surface=normalize(mix(normal,normalize(radial),.781*tall));
+      float rim=pow(1.-clamp(dot(surface,normalize(vViewPosition)),.0,1.),2.);
+      float stitch=fract(sin(dot(floor((shell.xy+.36*shell.z)*1726.),vec2(.71,4.819)))*7166.);
+      float line=shell.y+.023*shell.x;
+      float band=smoothstep(.009,.012,line)*(1.-smoothstep(.034,.036,line));
+      float hem=1.-smoothstep(.0,.0016,abs(line-.036));
+      float side=1.-smoothstep(-.112,.029,shell.x);
+      float felt=max(0.,dot(surface,normalize(vec3(-.943,.372,.229))));
+      float depth=smoothstep(.024,.087,shell.z);
+      float dent=exp(-length(vec2((abs(shell.x)-.056)*51.,(shell.y-.089)*71.)))*depth;
+      float pinch=exp(-length(vec2((abs(shell.x)-.065)*61.,(shell.y-.087)*39.)))*depth;
+      float soft=.0053+.036*felt+.0042*rim;
+      vec3 lit=vec3(.975,.981,1.)*(soft+side*.013)*(1.-.95*dent+.67*pinch);
+      lit+=min(vec3(.007),outgoingLight*.091);
+      lit+=vec3(.061,.024,.019)*rim*side;
+      lit*=1.-.24*band-.488*hem;
+      lit*=1.-.38*smoothstep(.031,.082,shell.x);
+      lit*=1.-.675*(1.-tall)*smoothstep(.02,.41,-normal.y);
+      lit+=vec3(.105,.079,.063)*side*(1.-smoothstep(.0,.004,abs(length(shell.xz*vec2(1.,1.014))-.157)));
+      outgoingLight=lit*(.906+.183*stitch);
       #include <opaque_fragment>
     `)
   }
   felt.userData.sharedMaps = true
   const hat = new T.Mesh(geo,felt)
   hat.name = stock.name + '_fedora'
-  hat.position.set(-.027,.231,.065)
+  hat.position.set(-.027,.227,.069)
   hat.scale.set(.998,.967,1.112)
-  hat.rotation.set(.123,-.068,.101)
+  hat.rotation.set(.102,-.078,.106)
   head.add(hat)
 
   // Tailor the worn suit on the live copy. Source vertices, UVs, rig

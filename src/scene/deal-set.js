@@ -63,11 +63,15 @@ const table = `
     return exp(-dot(d,d));
   }
   float panOcclusion(vec2 uv, vec3 location) {
-    vec2 q=uv-location.xz;
-    float d=length(q*vec2(.963,1.));
-    float penumbra=.011+.098*max(.0,location.y);
-    float shadow=1.-smoothstep(.167-penumbra,.174+penumbra,d);
-    return .728*shadow;
+    // Project from the warm practical through the plane of each moving
+    // tray. A lifted tray casts a wider and softer shadow on the felt.
+    float h=clamp(location.y/1.31,.0,.44);
+    vec2 q=mix(uv,vec2(.062,.131),h)-location.xz;
+    float d=length(q);
+    float penumbra=.007+.182*h;
+    float shadow=1.-smoothstep(.143-penumbra,.154+penumbra,d);
+    float clip=1.-smoothstep(.134,.218,d);
+    return (.768-.294*h)*shadow+.138*clip;
   }
 `
 
@@ -76,13 +80,13 @@ const leather = `
   float fabric=dot(diffuseColor.rgb,vec3(.72,1.54,.17));
   float pore=fract(sin(dot(floor(uv*1129.),vec2(87.279,72.241)))*1943.416);
   float grain=.487+.409*sin(uv.x*47.+uv.y*13.+cos(uv.y*73.)*2.+fabric*2.);
-  float weave=.56+.338*fabric+.34*pore+.073*grain;
+  float weave=.553+.413*fabric+.265*pore+.079*grain;
   float beam=feltSpot(uv,vec2(.0,-.054),vec2(.623,.49));
   float corner=feltSpot(uv,vec2(.238,.247),vec2(.593,.517));
   float red=feltSpot(uv,vec2(-.321,-.468),vec2(.79,.281));
   float slit=1.-smoothstep(.011,.032,abs(uv.y+.734));
   vec3 oak=vec3(.019,.007,.012);
-  oak+=vec3(.236,.054,.036)*beam+vec3(.068,.02,.022)*corner;
+  oak+=vec3(.247,.057,.027)*beam+vec3(.074,.021,.016)*corner;
   oak+=vec3(.539,.073,.039)*red*(.271+.83*slit);
   oak+=vec3(.209,.041,.027)*feltSpot(uv,vec2(.524,-.63),vec2(.317,.104));
   float side=1.-smoothstep(.679,1.48,abs(uv.x));
@@ -91,10 +95,13 @@ const leather = `
   float base=1.-smoothstep(.094,.145,length(uv));
   float left=panOcclusion(uv,panL);
   float right=panOcclusion(uv,panR);
-  float arm=feltSpot(uv,vec2(-.217,-.219),vec2(.094,.617))*plunge;
+  float arm=feltSpot(uv,vec2(-.201,-.219),vec2(.084,.574))*plunge;
   float palm=feltSpot(uv,vec2(-.232,-.382),vec2(.079,.14))*(1.-plunge);
-  float paper=feltSpot(uv,contract,vec2(.159,.103));
-  float ao=clamp(.572*base+.617*heel+left+right+.597*arm+.618*palm+.661*paper,.0,.918);
+  float paper=feltSpot(uv,contract,vec2(.195,.126));
+  float stem=feltSpot(uv,vec2(-.013,-.088),vec2(.061,.274));
+  float stamp=feltSpot(uv,contract+vec2(.094,.0),vec2(.051,.065))*plunge;
+  float ao=clamp(.572*base+.687*heel+left+right+.608*arm+.618*palm+.719*paper+
+    .263*stem+.579*stamp,.0,.928);
   float stash=feltSpot(uv,vec2(.651,-.083),vec2(.23,.183));
   field*=(1.-ao)*(1.-.398*spilled*stash);
   if(spilled>.0 && uv.x>.319){
@@ -107,7 +114,9 @@ const leather = `
   }
   field+=vec3(.066,.043,.014)*heel;
   field+=vec3(.046,.024,.014)*beam*(1.-left-right)*(1.-spilled*stash);
-  field+=vec3(.024,.008,.003)*(left+right)*weave;
+  field+=vec3(.039,.012,.006)*(left+right)*weave;
+  float pool=pow(.5+.5*cos(24.*uv.x+4.*grain),2.)*heel;
+  field+=vec3(.093,.039,.003)*pool*smoothstep(.0,.11,uv.y);
   field+=vec3(.011,.027,.021)*level*(left+right);
   outgoingLight=mix(diffuseColor.rgb*.027,field,smoothstep(.607,.657,p.y));
 `

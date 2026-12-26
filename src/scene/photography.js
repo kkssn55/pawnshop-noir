@@ -17,7 +17,7 @@ export class Lens {
       plate: this.frame.texture, depth: this.frame.depthTexture,
       optics: new T.Vector4(), viewport: new T.Vector2(),
       heightRay: new T.Vector4(), curb: new T.Vector2(),
-      table: new T.Vector4(), sun: new T.Vector3(), time: 0, lift: 1, wet: 0, dawn: 0, fade: 0, warmth: 0, dust: 0,
+      table: new T.Vector4(), sun: new T.Vector3(), time: 0, lift: 1, wet: 0, dawn: 0, fade: 0, warmth: 0, dust: 0, diffusion: 0,
       bank: new T.Vector3(), practical: new T.Vector3(), neon: new T.Vector3(), ember: new T.Vector3()
     }
     this.u = Object.fromEntries(Object.entries(uniforms).map(([id, value]) => [id, { value }]))
@@ -37,7 +37,7 @@ export class Lens {
         uniform vec4 heightRay, table;
         uniform vec2 curb;
         uniform vec3 bank, practical, neon, ember, sun;
-        uniform float time, lift, wet, dawn, fade, warmth, dust;
+        uniform float time, lift, wet, dawn, fade, warmth, dust, diffusion;
         float hash(vec2 p) {
           vec3 h = fract(p.xyx * vec3(.1031, .1030, .0973));
           h += dot(h, h.yzx + 33.33);
@@ -178,6 +178,19 @@ export class Lens {
             col+=table.x*(vec3(.336,.167,.058)*fog*height+
               vec3(1.,.64,.184)*sparkle*cone*(.1+.23*depth)+.202*glow*smoothstep(.291,.931,glow.r));
           }
+          if (diffusion > .0) {
+            // Split the same exposure into the lens core, a narrow halo
+            // along the fur and a wider bloom from the practicals.
+            float bias=log2(max(viewport.y/720.,.63));
+            vec3 fine=textureLod(plate,uv,1.13+bias).rgb;
+            vec3 veil=textureLod(plate,uv,3.12+bias).rgb;
+            vec3 wide=textureLod(plate,uv,5.19+bias).rgb;
+            float focus=1.-smoothstep(.61,4.,coc*viewport.y);
+            col=mix(col,fine,diffusion*.423*focus);
+            col=mix(col,veil,.07*diffusion);
+            col+=diffusion*(vec3(.073,.041,.034)*veil+vec3(.139,.089,.064)*wide);
+            col+=vec3(.0017,.0012,.0009)*diffusion;
+          }
           // Film shoulder, cool toe, and optical falloff. No crushing solid
           // black areas of the cat's coat when the window light goes blue.
           col *= lift * vec3(1.+warmth*.24, 1.+warmth*.083, 1.-warmth*.21);
@@ -202,7 +215,7 @@ export class Lens {
     this.frame.setSize(width, height)
     u.viewport.value.set(width, height)
     u.optics.value.set(camera.near, camera.far, options.focus, options.iris)
-    for (const key of ['time', 'wet', 'warmth', 'fade', 'dust','dawn']) u[key].value = options[key] || 0
+    for (const key of ['time', 'wet', 'warmth', 'fade', 'dust','dawn','diffusion']) u[key].value = options[key] || 0
     u.lift.value = options.lift ?? 1
     if (options.table) u.table.value.copy(options.table)
     else u.table.value.set(0,0,0,0)

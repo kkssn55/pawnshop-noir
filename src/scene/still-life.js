@@ -57,14 +57,14 @@ function bind(src,stand=false) {
       if(${stand}){
         float hoop=1.-smoothstep(.002,.009,min(abs(u-.14),abs(u-.057)));
         float bevel=.81+.19*cos(136.*leaf.y);
-        dye*=.76*bevel;
+        dye*=(.91+.287*light)*bevel;
         dye+=vec3(.198,.096,.042)*(.24*hoop+.197*line+.119*gild)*wear;
       }else{
         float ribbon=1.-smoothstep(.004,.009,u);
         float crossband=1.-smoothstep(.003,.009,abs(leaf.z-.028));
         float rub=smoothstep(.012,.046,margin);
         float faint=(.28+light*.77)*wear;
-        dye*=.786+.21*pores;
+        dye*=.624+.199*pores;
         dye=mix(dye,vec3(.098,.061,.036)*wear*(.23+.322*light),pages);
         dye+=vec3(.122,.086,.043)*(rub*.4+marginEdge+inset*.31)*faint;
         dye=mix(dye,vec3(.096,.065,.041)*wear*(.41+light),max(ribbon,crossband));
@@ -122,6 +122,8 @@ export function dressContract(set) {
       if(tint) {
         n.material=n.material.clone()
         n.material.color.setHex(tint)
+        n.material.emissive.setHex(tint)
+        n.material.emissiveIntensity=key==='fan'?.105:key==='safe'?.067:.049
         release.push(n.material)
       }
     })
@@ -159,12 +161,11 @@ export function dressContract(set) {
       folio([1.88,.032+.066*i,-1.683],[1.26,.913,.683],-.857+.094*Math.sin(i*14),
         [0xa46a49,0x8a6943,0x483831,0x835741][i])
     }
-    for(let i=0;i<3;i++) {
-      folio([-.498,.037+.073*i,-2.072],[1.303,1.1,.946],-.19+Math.sin(5*i)*.09,palette[i+1])
-    }
+    folio([-.519,.035,-2.072],[1.413,1.09,.946],-.19,palette[1])
+    folio([-.523,.107,-2.061],[1.417,.813,.971],-.163,palette[0])
     folio([-.997,-.004,.396],[1.176,1.641,1.06],.434,0x52322c)
     folio([-.969,.102,.405],[.984,.861,.959],.143,0x41322d)
-    folio([.788,.002,.389],[1.033,.913,1.036],.381,0x4e3725)
+    folio([.761,.002,.354],[1.015,.937,1.05],.388,0x765135)
     folio([.967,.009,-.037],[1.082,1.186,1.437],-.718,0xae7246)
     const row=new T.InstancedMesh(closeCover(page),bind(original,true),volumes.length)
     row.name=book.name+'_library'
@@ -177,14 +178,23 @@ export function dressContract(set) {
   }
   place('counter',[-.846,-.666,-2.479],[2.278,1.039,3.48],-.032,0x6c5047)
   place('counter',[-.846,-.769,-2.35],[2.28,1.051,2.337],-.032,0x3a2d31)
-  place('telephone',[-1.232,.024,-2.043],[.39,.328,.403],.419,0x92554e)
+  place('telephone',[-1.172,.038,-1.921],[.398,.316,.429],.393,0xa36c61)
+  place('safe',[-.516,.149,-2.081],[.445,.159,.344],-.229,0xa04538)
+  place('safe',[-1.744,.031,-1.943],[.513,.518,.493],.526,0x83412c)
+  // Set a shallow sideboard against the shelves. A brass fan and the
+  // old register sit at different depths from the spines behind them.
+  place('counter',[1.741,-.682,-1.738],[1.54,1.036,1.68],-.674,0xc29677)
+  place('fan',[1.619,.026,-1.716],[.417,.479,.437],-.893,0xc49e73)
+  place('cash_register',[2.193,.025,-1.301],[.427,.401,.437],-.788,0xa27151)
   place('wall_panel',[1.67,-.923,-2.916],[3.059,3.982,1.46],-.684,0x48221e)
   for(const key of ['shelf_goods_a','shelf_goods_b','shelf_goods_c']){
     nodes[key].traverse(n=>{
       if(!n.isMesh) return
       fittings.push([n,n.material])
       n.material=n.material.clone()
-      n.material.color.setHex(0x9b6d63)
+      n.material.color.setHex(0xa97058)
+      n.material.emissive.setHex(0x241713)
+      n.material.emissiveIntensity=.41
       release.push(n.material)
     })
   }

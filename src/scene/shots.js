@@ -170,6 +170,7 @@ export class Reels {
 
   close() {
     this.delivery?.set(0,0)
+    this.delivery?.glance?.set(0,0)
     this.set.camera.zoom = 1
     this.set.camera.updateProjectionMatrix()
     this.fullDetail()
@@ -388,8 +389,12 @@ export class Reels {
     const nod = ramp(t,3.29,4.36)-ramp(t,4.591,6.417)
     const press = ramp(t,8.34,10.94)
     const blink = Math.max(...[3.76,7.87,11.73].map(at=>1-ramp(Math.abs(t-at),.014,.138)))
-    speak(this.delivery,t,dialogue.hook,blink,.16*press)
-    look(this.vito,-.108+.086*nod-.012*press,.049-.043*nod-.017*press,.015*press+.007*Math.sin(t*1.93),.19-.68*nod)
+    // His eyes go to the paper just before he reaches for it. The
+    // lids and the glint move independently of the turn of his head.
+    const check=ramp(t,5.98,6.28)-ramp(t,7.72,7.9)
+    this.delivery?.glance?.set(.0021*nod+.0029*check-.0006*press,-.0058*check+.00061*press)
+    speak(this.delivery,t,dialogue.hook,blink,.128*press+.149*check)
+    look(this.vito,-.146+.037*nod-.014*press,.047+.014*nod-.02*press+.051*check,.015*press+.007*Math.sin(t*1.93),.16-.35*nod)
     if (this.paws) {
       const [right,left] = this.paws
       // Curl the paw onto the cover before the book starts to move.

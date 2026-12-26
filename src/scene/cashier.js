@@ -71,85 +71,132 @@ function paper(scan,dispose) {
   return {ticket,sign,shade,mark}
 }
 
-// Reuse the cashier's sleeve, fingertips and wrist from the Tripo receipt
-// close-up. Positions behind the cuff blend into a curved sleeve. Shoulders
-// stay behind the counter while the actual grip can travel to the paper.
+// Work in the scan's palm frame, with reach measured out from the cuff.
+// The knuckles travel around the stamp's vertical axis. Fold the thumb
+// against the index from the other direction, keeping the tips clear of
+// the seal and preserving the gaps and nail beds of the original mesh.
+function grip(p,i,d,s,h) {
+  const thumb=ramp(s,.047,.122)*(1-ramp(h,-.031,.023))
+  const short=1-ramp(s,-.073,-.021)
+  const fore=ramp(s,.07,.097)
+  const middle=ramp(s,-.021,.019)*(1-fore)
+  // Straighten the last phalanx in the source frame before bending it
+  // around the turned wood. The little finger closes a little earlier.
+  const q=d-.331*(h-.109)
+  const joint=ramp(q,.127,.219)
+  const bend=ramp(q,.18,.284)
+  const end=ramp(q,.284,.437)
+  const back=.011+.051*joint+.049*bend-.073*end+.005*middle-
+    (.024*fore+.037*short)*bend+.042*end*short
+  const radius=.035+.013*(1-bend)
+  const r=radius+.015*Math.tanh(33.*(h-back))
+  const angle=(q-.228+.021*short)*11.831
+  const x=r*Math.cos(angle),z=r*Math.sin(angle)
+  const arc=(q-.225)*12.98
+  const thumbR=.036+.014*Math.tanh(-31.*(h+.059))
+  const base=.064+.317*(s-.023)
+  const crest=(1-ramp(d,.075,.182))
+  const height=base-.001*bend-.002*end+.007*crest
+  const wrap=ramp(q,.115,.245)
+  const palmX=.007+.38*h
+  const palmZ=-.069+.211*(d-.055)
+  const thumbY=.084+.403*(s-.126)-.021*ramp(q,.265,.363)
+  const travel=ramp(q,.131,.229)
+  p.setXYZ(i,
+    mix(mix(palmX,x,wrap),-thumbR*Math.cos(arc),thumb*travel),
+    mix(height,thumbY,thumb*travel),
+    mix(mix(palmZ,z,wrap),thumbR*Math.sin(arc),thumb*travel))
+}
+
+// The forearm bones remain behind the desk as the grip comes forward.
 function hand(scan,shoulder,dispose,rest=false) {
   const part=liftFrom(scan,'856431a2',(x,y,z)=>z<.128 && y+.129*z>.093)
   if(!part)return
   const {geo,mat,name}=part
   const p=geo.attributes.position
-  const sleeve=[]
+  const sleeve=[], palm=[]
   for(let i=0;i<p.count;i++) {
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
     const u=(x+.042)*.581+(y-.339)*.691-(z+.178)*.422
     const section=T.MathUtils.clamp((u+.066)/.616,0,1)
     const side=(x+.042)*.591+(z+.178)*.807
     const above=(y-.339)*.722-(x+.042)*.558+(z+.178)*.408
-    // The fingers curl around the handle instead of clipping the paper.
-    const palm=1-ramp(section,.018,.16)
-    const dx=(x+.176)*.356
-    const dy=(y-.063)*.357
-    const dz=(z-.033)*.382
-    const pinch=ramp(.276-y,.0,.2)*palm
-    // Pull the lower tips inward around the far side of the knob.
-    // Flatten the relaxed hand only. Its fingertips rest on the cloth.
+    palm.push(-u-.331*(above-.109),side,above)
     if(rest){
       const curl=ramp(-u,.057,.26)
-      p.setXYZ(i,dx+.018*curl,(dy-.009)*(1-.838*curl),dz+.049*pinch)
-    }else {
-      const curl=pinch*ramp(z,-.125,-.003)
-      const contact=pinch*(1-ramp(Math.abs(dx),.061,.085))
-      p.setXYZ(i,dx*(1-.376*pinch)+.007*curl,
-        dy+.013*contact-.003*pinch,dz+.023*pinch-.011*curl*curl)
+      const pinch=ramp(.276-y,.0,.2)*(1-ramp(section,.018,.16))
+      p.setXYZ(i,(x+.176)*.356+.018*curl,((y-.063)*.357-.009)*(1-.838*curl),(z-.033)*.382+.049*pinch)
+      sleeve.push(section,side*.433,above*.397)
+    } else {
+      grip(p,i,-u,side,above)
+      sleeve.push(section,(above+.018)*.452,(side-.014)*.44)
     }
-    sleeve.push(section,side*.433,above*.397)
+  }
+  if(!rest) {
+    // Mirror the dealer's left hand for the opposing grip.
+    const tri=geo.index.array
+    for (let i=0;i<tri.length;i+=3) [tri[i+1],tri[i+2]]=[tri[i+2],tri[i+1]]
   }
   geo.setAttribute('arm',new T.Float32BufferAttribute(sleeve,3))
+  geo.setAttribute('palm',new T.Float32BufferAttribute(palm,3))
   geo.computeVertexNormals()
   const joint={value:new T.Vector3()}
-  mat.customProgramCacheKey=()=>'inspector'
+  mat.normalScale?.setScalar(.34)
+  mat.customProgramCacheKey=()=>'inspector'+rest
   mat.onBeforeCompile=shader=>{
     shader.uniforms.joint=joint
-    shader.vertexShader='attribute vec3 arm; uniform vec3 joint; varying vec3 cuff;\n'+shader.vertexShader.replace(
+    const grip='varying vec3 cuff; varying vec3 handPoint;\n'
+    shader.vertexShader=grip+'attribute vec3 arm,palm; uniform vec3 joint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`
         #include <begin_vertex>
         cuff=arm;
+        handPoint=palm;
         float t=arm.x;
-        vec3 elbow=vec3(.034,.084,-.062);
+        vec3 elbow=vec3(.018,.071,-.081);
         vec3 axis=mix(elbow,joint,t);
         axis.x+=.027*sin(3.142*t);
         axis.y+=.028*sin(3.142*t);
         vec3 n=normalize(joint-elbow);
         vec3 u=normalize(cross(n,vec3(0.,1.,0.)));
         vec3 v=cross(u,n);
-        float fold=1.+.031*sin(69.*t+arm.z*13.);
+        float fold=1.+.022*sin(45.*t+arm.z*17.+sin(30.*t));
         vec3 jacket=axis+(u*arm.y+v*arm.z)*fold*(1.+t*.329);
         transformed=mix(position,jacket,smoothstep(.0,.192,t));`)
-    shader.fragmentShader='varying vec3 cuff;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader=grip+shader.fragmentShader.replace('#include <opaque_fragment>',`
         float t=cuff.x;
-        float sn=sin(atan(cuff.z,cuff.y+.00001)*21.+.17*sin(23.*t)+2.*t);
-        float stripe=smoothstep(.944-min(.241,fwidth(sn)*.46),.987,sn);
-        float silk=.5+.5*cos(47.*t+sin(cuff.y*43.));
+        float sn=sin(atan(cuff.z,cuff.y+.00001)*20.+.14*sin(21.*t)+1.31*t);
+        float stripe=smoothstep(.951-min(.163,fwidth(sn)*.346),.992,sn);
+        float silk=.5+.5*cos(37.*t+sin(cuff.y*43.));
         float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
         float key=clamp(.5+cuff.z*8.1,.0,1.);
-        vec3 wool=vec3(.013,.009,.009)+(.246+key)*vec3(.042,.029,.021)*(.56+silk);
-        wool+=stripe*vec3(.294,.186,.114)*key;
+        vec3 wool=vec3(.007,.006,.006)+(.156+key)*vec3(.031,.019,.012)*(.62+silk);
+        wool+=stripe*vec3(.236,.177,.126)*key;
         vec3 face=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-        vec3 n=normalize(face*.273+.727*normal);
+        vec3 n=normalize(face*.08+.92*normal);
         vec3 lamp=normalize(vec3(.18,.891,.437));
         float facing=max(0.,dot(n,lamp));
         float edgeLight=pow(max(0.,dot(face,normalize(vec3(-.82,.31,.41)))),2.);
         float glint=pow(max(0.,dot(reflect(-normalize(vViewPosition),n),lamp)),16.);
         wool*=.38+key*.7+.32*abs(face.y);
-        wool+=vec3(.37,.217,.054)*edgeLight*.436;
+        wool+=vec3(.29,.177,.054)*edgeLight*.281;
         vec3 linen=vec3(.913,.678,.438)*(.18+.67*key+.42*abs(face.y));
-        wool=mix(wool,linen,smoothstep(.024,.033,t)*(1.-smoothstep(.047,.061,t)));
+        wool=mix(wool,linen,smoothstep(.007,.015,t)*(1.-smoothstep(.049,.058,t)));
         float foldShade=.28+.57*facing+.23*max(0.,face.y)+.43*diffuseColor.r;
-        vec3 hide=vec3(.351,.083,.026)*(.121+1.188*facing)*foldShade;
-        hide+=vec3(.173,.058,.023)*edge+.171*min(outgoingLight,vec3(.377));
-        hide+=vec3(.92,.569,.183)*(glint+.42*edgeLight);
-        outgoingLight=mix(hide,wool,smoothstep(.02,.04,t));
+        vec3 hide=vec3(.431,.091,.029)*(.08+1.032*facing)*foldShade;
+        hide+=vec3(.119,.036,.018)*edge+.132*min(outgoingLight,vec3(.321));
+        hide+=vec3(.93,.526,.142)*(.86*glint+.26*edgeLight);
+        if(!${rest}){
+          float d=handPoint.x, s=handPoint.y;
+          float ring=(1.-smoothstep(.018,.022,abs(d-.345)))*(1.-smoothstep(.021,.031,abs(s+.022)));
+          float bevel=(1.-smoothstep(.001,.004,abs(abs(d-.345)-.014)));
+          float shine=pow(max(0.,dot(n,normalize(vec3(.19,.62,.81)))),8.);
+          float bounce=pow(.5+.5*sin(d*283.),6.);
+          vec3 gold=vec3(.813,.263,.026)*(.18+.48*facing+.32*bevel+.31*bounce);
+          gold+=vec3(1.53,.91,.13)*(glint+shine+.36*edgeLight);
+          hide=mix(hide,gold,ring);
+          hide*=.43+.571*smoothstep(-.061,.144,s);
+        }
+        outgoingLight=mix(hide,wool,smoothstep(.005,.015,t));
         #include <opaque_fragment>`)
   }
   const arm=new T.Mesh(geo,mat)

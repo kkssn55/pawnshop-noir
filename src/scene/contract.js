@@ -29,5 +29,5 @@ function dolly(t) {
 export function offerLens(set, time) {
   const [,x,y,z,u,v,fov] = dolly(time)
   const focus = set.aim([x,y,z],[u,v,-.92],fov,16/9)
-  return {focus:focus-.026,iris:.0098,dust:.09,warmth:-.137,lift:1.04,neon:null,ember:null}
+  return {focus:focus-.087,iris:.0117,dust:.063,diffusion:1,warmth:-.039,lift:1.13,neon:null,ember:null}
 }

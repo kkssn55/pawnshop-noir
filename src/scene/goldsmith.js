@@ -53,7 +53,6 @@ function fit(geo, playable) {
       z *= 1+extra
     } else if (y<.194) {
       const t = smooth(y,.078,.191)
-      const theta = Math.atan2(x,z)
       if (playable) {
         // Turn the oblong foot into a round plinth below the petals.
         const radius = Math.hypot(x,z)
@@ -91,11 +90,14 @@ function fit(geo, playable) {
         const arm=beam+(y-.748)*(.64-.16*waist)
         y=arm+.008*waist+.018*end
         z*=1-.367*end
-      } else y = beam + (y-.748)*(1-.071*waist)
+      } else {
+        const arch=Math.sin(Math.PI*smooth(r,.067,.311))
+        y=beam+(y-.748)*(1-.076*waist)+.019*arch
+      }
     } else {
       const rise=smooth(y,.795,.834)
-      const k = playable ? .169 : 1.567
-      const w = playable ? .353 : 1.45
+      const k = playable ? .169 : 1.641
+      const w=playable ? .353 : .287+1.142*smooth(y,.852,.882)
       x *= lerp(.96,w,rise)
       z *= lerp(.96,w,rise)
       y = beam+(playable?.027:.043)+(y-.791)*k
@@ -204,7 +206,7 @@ function curves(source, name, pedestal, arm, beam, material, play) {
     // Brass under-scroll, curled foliage above the beam, and the end eye.
     mobile.chase(stockBar, [
       [.021,-.012,.012],[.058,-.034,.018],[.101,-.029,.02],[.139,-.01,.023],[.181,-.007,.022]
-    ],leaf,s)
+    ],play ? leaf : t=>.006+.005*Math.sin(t*Math.PI),s)
     mobile.chase(stockBar, [
       [.025,.014,.021],[.061,.051,.016],[.094,.05,.014],[.121,.031,.017],
       [.12,.019,.018],[.105,.017,.018],[.099,.025,.017],[.108,.032,.016]
@@ -238,14 +240,20 @@ function curves(source, name, pedestal, arm, beam, material, play) {
       // A double lyre around the crown. The central figures are re-strikes
       // of the original fleur-de-lis, including its uneven edge and seams.
       fixed.chase(stockBar,[
-        [.012,.691,.004],[.037,.741,.008],[.04,.793,.004],[.066,.853,.001],
-        [.046,.849,.004],[.022,.851,.008]
-      ],t=>.0048+.0048*t,s)
+        [.009,.702,.004],[.046,.733,.008],[.042,.816,.004],[.061,.872,.001],
+        [.037,.861,.008],[.003,.861,.011]
+      ],t=>.0099+.0026*t,s)
       fixed.chase(rail,[
-        [.009,.731,.011],[.024,.782,.01],[.026,.819,.012]
-      ],.0037,s)
-      fixed.cast(point,(x,y,z,t)=>[s*(.024+.038*t)+x*.513,.835+.051*t,z*.732])
-      fixed.cast(bell,(x,y,z,t)=>[s*(.313-.044*t)+x*.736,.002+t*.046,z*.741+.127])
+        [.008,.723,.011],[.035,.737,.018],[.028,.815,.017],[.032,.844,.012],[.009,.842,.009]
+      ],.0045,s)
+      mobile.chase(rail,[
+        [.002,.062,.032],[.037,.031,.034],[.042,.001,.037],[.03,-.026,.042],[.002,-.055,.029]
+      ],.0087,s)
+      mobile.chase(stockBar,[
+        [.006,.002,.032],[.057,-.014,.026],[.139,.031,.028],[.216,.026,.027],[.266,-.016,.022]
+      ],.0064,s)
+      fixed.cast(point,(x,y,z,t)=>[s*(.019+.066*t)+x*.754,.842+.044*t,z*.851+.009])
+      fixed.cast(bell,(x,y,z,t)=>[s*(.313-.036*t)+x*.769,.0015+t*.056,z*.758+.123])
       fixed.cast(bell,(x,y,z,t)=>[s*(.313-.044*t)+x*.736,.002+t*.046,z*.741-.127])
       for (let j=0;j<3;j++) {
         const x=.09*j
@@ -256,6 +264,16 @@ function curves(source, name, pedestal, arm, beam, material, play) {
         ],t=>.0047+.0056*(1-t),s)
       }
     }
+  }
+  if (!play) {
+    // The dealer's crest has a small round boss over the rectangular pivot.
+    mobile.cast(stockBar,(x,y,z,t)=>{
+      const r=(.021+.006*Math.sin(t*9.14)-.02*t**6)/(.031-.009*t)
+      return [x*r,-z*r,.03+.044*t]
+    })
+    fixed.cast(bell,(x,y,z,t)=>[x*.796,.123+t*.158,z*.796])
+    fixed.cast(bell,(x,y,z,t)=>[x*.615,.564+t*.105,z*.615])
+    fixed.cast(point,(x,y,z,t)=>[x*.726,.852+.057*t,z*1.16-.004])
   }
   if (play) {
     // The visible head of the axle, the fluted skirt and beaded skirt rim
@@ -385,7 +403,7 @@ function brass(material, play, glow, tray, trim=false) {
           amber*=1.387+.338*daylight;
           amber+=vec3(.093,.052,.003)*pow(.5+.5*sin(die.y*651.),4.)*daylight;
         }
-        if(base) amber*=1.28;
+        if(base) amber*=1.12;
         if(!trimEdge && die.y>.185 && die.y<.428 && abs(die.x)<.044){
           float flute=pow(.5+.5*cos(atan(die.x,die.z+.0001)*11.),3.);
           amber*=.831+.577*flute;
@@ -402,8 +420,12 @@ function brass(material, play, glow, tray, trim=false) {
         if(trimEdge || die.y>.448) amber+=vec3(.058,.393,.136)*verdict.x*(.33+edge);
         if(trimEdge && die.z>.023 && die.y>.117 && abs(die.x)<.014) amber+=vec3(.719,.513,.095);
       } else {
-        amber=mix(amber,vec3(dot(amber,vec3(.21,.71,.08))),.164);
-        amber*=.872;
+        amber=mix(amber,vec3(dot(amber,vec3(.21,.71,.08))),.109);
+        amber*=.609+.128*daylight;
+        amber+=vec3(.312,.149,.047)*pow(strip,1.74)*daylight;
+        amber+=vec3(.426,.356,.233)*pow(lamp,3.)+.08*rim;
+        if(base) amber*=.796;
+        if(plate) amber*=.847;
       }
       outgoingLight=amber;
       #include <opaque_fragment>`)
@@ -441,7 +463,7 @@ export function chaseBalance(root,play=false) {
   const tray={value:new T.Vector4()}
   brass(mesh.material,play,glow,tray)
   const trim=brass(mesh.material.clone(),play,glow,tray,true)
-  const stockModel=play ? (compact({name:mesh.name,geometry:original}) || original) : original
+  const stockModel=compact({name:mesh.name,geometry:original}) || original
   const parts=curves(stockModel,mesh.name,post,arm,beam,trim,play)
   if (play) parts.push(...instrument(stockModel,mesh.name,post,arm,beam,trim))
   return {
@@ -547,8 +569,15 @@ export function assayKit(root) {
   })
   marking.cast(seal,(x,y,z)=>{
     const depth=T.MathUtils.lerp(.187,.513,smooth(y,.076,.108))
-    const cap=(1+.591*smooth(y,.148,.267))*(1-.99*smooth(y,.312,.386))
+    const cap=(1+.631*smooth(y,.148,.267))*(1-.99*smooth(y,.319,.386))
     return [(x-.003)*depth*cap,Math.min(y,.386)*.299,z*depth*cap]
+  })
+  // Turn a second section of the shaft for the lacquered top that peeks
+  // through the folded thumb and the index finger.
+  const top=stock(source)
+  marking.cast(top,(x,y,z,t)=>{
+    const r=(.021+.003*Math.sin(t*4.2)-.018*t**7)/(.031-.009*t)
+    return [x*r,.081+.053*t,z*r]
   })
   const frame=new T.Group()
   const finish=(stamp)=>{
@@ -573,6 +602,10 @@ export function assayKit(root) {
           float join=1.-smoothstep(.001,.003,abs(mark.y-.052));
           vec3 oak=vec3(.082,.011,.004)*(.463+.468*edge+.331*lamp+.262*sin(mark.y*561.));
           if(mark.y>.026) metal=mix(oak+.121*shine,metal,join);
+          if(mark.y>.113) {
+            float lip=1.-smoothstep(.0,.002,abs(mark.y-.124));
+            metal=vec3(.262,.006,.011)*(.43+lamp)+.48*shine+.43*metal*lip;
+          }
           outgoingLight=mix(metal*.716,vec3(.271,.007,.013),band);
         } else {
           vec2 p=abs(mark.xz);
