@@ -1,5 +1,6 @@
 import { Counter, createRenderer } from './scene/room.js'
-import { prepareModels } from './scene/models.js'
+import { prepareModels, prepareInterior } from './scene/models.js'
+import interiorSlots from './interior-slots.json'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
 import { Cinema } from './ui/cinema.js'
@@ -28,7 +29,7 @@ class Game {
     this.lastClock = this.lastFrame = now()
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
-    this.restart()
+    this.restart(true)
     this.display.sync()
     if (this.display.mobile && !preference('play-guide')) {
       this.hud.playGuide(this.display.ios, this.display.installed)
@@ -134,7 +135,23 @@ class Game {
     this.action('close')
   }
 
-  restart() {
+  // Progress between customers, saved as plain JSON. A damaged or outdated
+  // save is ignored and the shift simply starts from the beginning.
+  saved() {
+    try {
+      return JSON.parse(preference('save') || 'null')
+    } catch {
+      return null
+    }
+  }
+
+  save() {
+    const s = this.session
+    const active = s.history.length > 0 && s.history.length < s.lineup.length && !s.settlement
+    preference('save', active ? JSON.stringify(s) : '')
+  }
+
+  restart(resume = false) {
     // Draw every refresh up to 100 Hz. Faster screens skip evenly, so 120 Hz
     // gets 60 frames. The limit has to stay clear of any refresh interval.
     this.spacing = 0.0092
@@ -145,8 +162,11 @@ class Game {
     this.hud.loading(false)
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
     const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
-    this.session = new Session(drawCases(previous, preset))
-    this.prepareVisit(0)
+    const saved = resume ? this.saved() : null
+    const wanted = preset.some(Boolean) ? preset : saved?.lots || []
+    this.session = new Session(drawCases(previous, wanted))
+    if (!(saved && this.session.restore(saved))) preference('save', '')
+    this.prepareVisit(this.session.index)
     this.hud.close()
     this.hud.setLight(false)
     this.hud.tip.hidden = true
@@ -158,6 +178,7 @@ class Game {
   prepareVisit(index) {
     const c = this.session.lineup[index]
     if (c) prepareModels([c.character, c.model])
+    if (!this.counter?.interior.ready) prepareInterior(Object.keys(interiorSlots))
   }
 
   async loadScene(pending) {
@@ -166,6 +187,7 @@ class Game {
     await pending
     if (this.counter.version !== version) return
     this.hud.loading(false)
+    this.freshCut = 2
     this.lastClock = this.lastFrame = now()
   }
 
@@ -178,7 +200,11 @@ class Game {
     hud.setLight(false)
     this.draw()
     this.layoutCounter()
-    this.loadScene(this.counter.showCase(session.index, session.current))
+    this.loadScene(this.counter.showCase(session.index, session.current, pct => hud.loadingProgress(pct)).then(() => {
+      if (this.session === session && session.phase === 'intro') {
+        this.counter.rig.beginIntro(session.index, this.motion.matches)
+      }
+    }))
     this.inspection.reset(session.current.pose)
     this.arrival = 0
     // Without motion the visitor is there at once. A slow device keeps the
@@ -196,6 +222,7 @@ class Game {
     if (this.session.phase !== 'arrival') return
     this.session.arrive()
     this.counter.enter = this.counter.lift = 1
+    this.counter.rig.snapToAnchor()
     this.sound.play('wood')
     this.hud.game.dataset.phase = 'inspect'
     this.hud.markers.hidden = false
@@ -306,6 +333,7 @@ class Game {
   leaveSecret() {
     this.cancelDrag()
     if (!this.balance || !this.session.leaveSecret(this.balance.status)) return
+    preference('save', '')
     this.hud.close()
     this.balance = null
     this.cinema.play(this.session.ending, () => {
@@ -455,12 +483,18 @@ class Game {
         s.approach(Number(data.index))
         hud.speak(s)
         this.counter.mood = 1
+        this.counter.rig.focusCounter(this.motion.matches)
+        this.lastFrame = now()
         sound.play('click')
         return
       case 'present':
         if (hud.busy) return
         s.present()
         this.arrival = 0
+        this.freshCut = 1
+        this.counter.rig.beginAppraisal(this.counter.itemHome, this.motion.matches)
+        this.counter.renderer.domElement.dataset.camera = this.counter.rig.stage
+        this.lastFrame = now()
         this.draw()
         return
       case 'dismiss-tip':
@@ -498,7 +532,7 @@ class Game {
         this.lastClock = this.lastFrame = now()
         return
       case 'confirm-restart': hud.confirmRestart(); return
-      case 'restart': this.restart(); return
+      case 'restart': preference('save', ''); this.restart(); return
       case 'farewell':
         s.farewell()
         hud.speak(s)
@@ -508,6 +542,7 @@ class Game {
       case 'next':
         if (s.phase !== 'receipt') return
         s.next()
+        this.save()
         if (s.phase === 'handoff') this.cinema.play('teaser', () => this.openSecret())
         else this.begin()
         return
@@ -532,6 +567,7 @@ class Game {
         return
       case 'ultimatum':
         s.ultimatum()
+        this.save()
         hud.close()
         hud.urgent(false)
         hud.game.dataset.phase = s.phase
@@ -556,6 +592,7 @@ class Game {
         return
       case 'settle': {
         if (!s.settle(data.choice)) return
+        this.save()
         if (s.settlement) prepareModels(['boss', 'scale', ...GOODS])
         else this.prepareVisit(s.index + 1)
         hud.close()
@@ -673,8 +710,61 @@ class Game {
         const at = list.indexOf(document.activeElement)
         e.preventDefault()
         list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
+      } else if (!e.repeat && this.hud.active === 'bargain' && (/^[1-3]$/.test(key) || /^[abc]$/.test(key))) {
+        const idx = /^[1-3]$/.test(key) ? Number(key) - 1 : 'abc'.indexOf(key)
+        e.preventDefault()
+        this.action('argue', { index: idx })
+      } else if (!e.repeat && this.hud.active === 'offer' && /^[1-5]$/.test(key)) {
+        const btn = this.hud.modal.querySelectorAll('.offer-btn:not([disabled])')[Number(key) - 1]
+        if (btn) {
+          e.preventDefault()
+          this.action(btn.dataset.action, btn.dataset)
+        }
+      } else if (!e.repeat && (key === 'enter' || key === ' ') && !e.target.closest?.('button')) {
+        const cta = this.hud.modal.querySelector('.primary:not([disabled])')
+        if (cta) {
+          e.preventDefault()
+          this.action(cta.dataset.action, cta.dataset)
+        }
       }
       return
+    }
+    if (this.hud.busy) return
+    const { phase } = this.session
+    const freeFocus = !e.target.closest?.('button')
+    if (!e.repeat) {
+      if (phase === 'opening' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action('start')
+        return
+      }
+      if (phase === 'intro') {
+        if (this.session.question === null && (key === '1' || key === '2')) {
+          e.preventDefault()
+          this.action('approach', { index: Number(key) - 1 })
+          return
+        }
+        if (this.session.question !== null && (key === 'enter' || key === ' ') && freeFocus) {
+          e.preventDefault()
+          this.action('present')
+          return
+        }
+      }
+      if (phase === 'receipt' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action(this.session.departing ? 'next' : 'farewell')
+        return
+      }
+      if (phase === 'ending' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action('restart')
+        return
+      }
+      if (phase === 'secret' && this.balance && this.balance.status !== 'playing' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action(this.balance.status === 'brief' ? 'talk' : 'start-balance')
+        return
+      }
     }
     if (this.balance?.status === 'playing') {
       if (key === 'backspace') this.action('undo')
@@ -684,12 +774,12 @@ class Game {
       e.preventDefault()
       return
     }
-    if (this.session.phase !== 'inspect' || this.bench.applying) return
+    if (phase !== 'inspect' || this.bench.applying) return
     if (this.bench.tool && !['1', '2', '3', '4', 'u'].includes(key)) {
       if (/^[abc]$/.test(key)) {
         this.action('site', { index: 'abc'.indexOf(key) })
         this.hud.ledger.querySelector('[data-action=apply-tool]')?.focus({ preventScroll: true })
-      } else if (key === 'enter' && !e.repeat && !e.target.closest('button')) this.action('apply-tool')
+      } else if (key === 'enter' && !e.repeat && freeFocus) this.action('apply-tool')
       else return
       e.preventDefault()
       return
@@ -710,6 +800,9 @@ class Game {
       case '3': if (!e.repeat) this.action('magnet'); break
       case '4': if (!e.repeat) this.action('acid'); break
       case 'f': if (!e.repeat) this.action('flip'); break
+      case 'h': if (!e.repeat) this.action('hint'); break
+      case 'n': if (!e.repeat) this.action('offer'); break
+      case 'i': if (!e.repeat && this.session.incident) this.action('intercept'); break
       default: return
     }
     e.preventDefault()
@@ -775,14 +868,18 @@ class Game {
     const before = counter.reveal
     counter.advanceFX(Math.min(.28, dt))
     if (before < .65 && counter.reveal >= .65) this.sound.play('clank')
+    const maxStep = counter.economy ? 0.42 : 0.12
+    const stepDt = this.freshCut > 0 ? (this.freshCut--, 0.016) : Math.min(maxStep, Math.max(0, dt))
     if (s.phase === 'intro') {
-      this.arrival += dt
+      this.arrival += stepDt
       counter.enter = reduced ? 1 : ease(this.arrival / 0.63)
+      counter.rig.update(stepDt, counter.itemHome, this.motion.matches)
     } else if (s.phase === 'arrival') {
-      this.arrival += dt
+      this.arrival += stepDt
       counter.enter = 1
-      counter.lift = ease(this.arrival / 0.45)
-      if (this.arrival >= 0.45 || reduced) this.finishArrival()
+      counter.lift = this.motion.matches ? 1 : ease(this.arrival / 0.72)
+      counter.rig.update(stepDt, counter.itemHome, this.motion.matches)
+      if (this.arrival >= 1.45 || this.motion.matches) this.finishArrival()
     }
     counter.mood *= 1 - Math.min(1, dt * 1.03)
     counter.uv += (Number(this.uv && !this.bench.tool) - counter.uv) * speed

@@ -1,6 +1,7 @@
 {
   "clean": "ending-clean-exit",
   "hook": "ending-on-the-hook",
+  "ledger": "ending-clean-exit",
   "marked": "ending-marked",
   "teaser": "teaser-scales"
 }

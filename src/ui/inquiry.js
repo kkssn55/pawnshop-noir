@@ -54,7 +54,11 @@ export class Inquiry {
     }).join('')
     const ask = s.asked.has(s.topic) ? '' :
       `<button class="text-btn ask" data-action="ask">${icon('bubble')}${t(s.topic.question)}</button>`
-    return `<div class="speaker"><h2>${t(s.current.name)}</h2><i></i><span>${l('대사를 눌러 반박', 'Tap to call out')}</span></div>
+    const ready = (s.found.size + s.tests.size) > 0 && !s.proof
+    const guide = ready
+      ? l('증거 확보 · 대사를 눌러 반박!', 'Proof ready · Tap a lie!')
+      : l('대사를 눌러 반박', 'Tap to call out')
+    return `<div class="speaker ${ready ? 'ready-callout' : ''}"><h2>${t(s.current.name)}</h2><i></i><span>${guide}</span></div>
       <div class="statements">${rows}</div>${ask}`
   }
 

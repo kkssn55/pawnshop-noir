@@ -1,36 +1,55 @@
 # Pawnshop Noir: Chapter Zero
 
-> 비가 그치면 빚쟁이가 온다. 자정 전까지 남은 손님은 셋. 그들의 거짓말에서 300달러를 벌어야 내일도 이 가게 문을 연다.
+> **한 줄 훅:** 비가 그치면 빚쟁이가 온다 — 자정 전까지 찾아오는 마피아 고양이 손님 3명의 유물을 60초 안에 감정하고 거짓말을 꿰뚫어 **$1,500의 빚**과 목숨을 건지는 **1인칭 3D 누아르 감정·심문 스릴러**.
 
-**Tripothon S1.5 Game Jam · Chapter Zero v3.0 · 한국어 / English · 1인칭 3D 감정 게임**
+**Tripothon S1.5 Game Jam · Chapter Zero v3.0 · 한국어 / English · 무설치 WebGL 2 · 평균 7~10분 완주**
 
-《사기꾼의 저울》의 프롤로그입니다. 손님은 마피아 고양이 셋, 각자 물건 세 가지 중 하나를 들고 옵니다. 물건을 돌려 보고, 빛을 바꾸고, 손님의 말과 증거를 대조하세요. 돈이 모자라면 진품을 가짜라고 우겨도 됩니다. 비토가 마지막 서랍을 열면 전당포 주인이 황동 천칭을 꺼냅니다. 주인이 등을 돌린 틈에 마지막 거래까지 마쳐야 합니다.
+| 오프닝 & 즉시 진입 | 3D 전당포 카운터 & 60초 감정 |
+| :---: | :---: |
+| ![비 오는 골목의 전당포와 오프닝](docs/opening.jpg) | ![루카와 회중시계를 만나는 1인칭 카운터](docs/counter.jpg) |
+| **UV 형광 단서 & 거짓말 반박** | **다이아몬드 선택 파급 & 4종 결말 도감** |
+| ![UV 조명으로 보석함의 숨은 문양을 살피는 화면](docs/uv.jpg) | ![네 가지 결말 도감과 진실의 장부 결산](docs/ending-4-true-ledger.jpg) |
 
-![비 오는 골목의 전당포와 오프닝](docs/opening.jpg)
+## 30초 즉시 실행 (Quick Run)
 
-## 바로 실행
-
-- **직접 열기용** `Pawnshop-Noir-Chapter-Zero-v3.0.zip`을 폴더에 모두 풀고 맨 위의 `index.html`을 엽니다. 로컬 파일과 WebGL 2를 허용하는 최신 데스크톱 브라우저를 권장합니다. 외부 서버나 인터넷 연결이 필요 없습니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip`은 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. ZIP 루트에 `index.html`이 있습니다. 휴대폰에서는 파일 앱의 미리보기 대신 브라우저로 배포 주소에 접속하세요. 영상과 포스터, 홈 화면용 아이콘을 포함해 약 48.9MB입니다.
-- **Git 저장소**에는 빌드된 번들과 17개 모델이 들어 있습니다. Node.js를 설치한 환경에서 아래 명령을 실행하고 [localhost:3000](http://localhost:3000/)을 엽니다. 서버 실행에 패키지 설치는 필요 없습니다. 저장소나 웹 배포본을 `file://`로 열면 브라우저의 보안 제한 때문에 프로시저럴 모델이 표시됩니다.
+외부 패키지 설치나 빌드 없이 Node.js 기본 내장 모듈만으로 즉시 실행됩니다.
 
 ```sh
 node tools/serve.mjs
+# 브라우저에서 http://localhost:3000 접속 (Enter 키로 즉시 시작)
 ```
 
-**English quick start** — Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and visit [localhost:3000](http://localhost:3000/). Upload the web ZIP to static hosting. Play in a WebGL 2 browser. The game starts in English unless the browser language begins with `ko`. Switch languages in Settings.
+- **오프라인 직접 열기 (`file://`)**: `Pawnshop-Noir-Chapter-Zero-v3.0.zip` 압축 해제 → `index.html` 더블클릭 (서버·인터넷 불필요)
+- **정적 웹 호스팅**: `Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` 업로드 (17종 인물·유물 + 28종 3D 실내 GLB + 영상 4편 포함)
+- **English Quick Start**: Run `node tools/serve.mjs` → open [http://localhost:3000](http://localhost:3000/) (or extract the offline ZIP and open `index.html`). You owe **$1,500** by midnight across 3 mafia feline visitors. Inspect 3D relics in 60s under lamp/UV/magnet/acid, pair clues with lies to slash the ask, weigh alley rumors across a diamond-branching narrative toward 4 endings, and survive the owner’s after-hours brass scale. Switch **한국어 / English** anytime in Settings (`Esc`).
 
-You owe $1,500 by midnight. Each visitor gives you 60 seconds of active inspection. Drag to rotate, scroll or pinch to zoom and tap glints under the lamp or UV. Try a magnet on rust and acid on flaking metal. Damaging an original costs time and money. Tap a statement, match a piece of evidence and choose **Call out** to lower the ask. Chain precise finds and call out a lie with 30 seconds left to earn a bonus. Identify a genuine part to unlock a risky lowball. After Vito’s visit, switch the goods on the brass scale when the owner looks away. This is the prologue to *Scales of the Swindler*.
+## 플레이 방법 (4단계 핵심 루프)
 
-### v2.1에서 업데이트
+1. **관찰·감정 (60초)**: 유물을 드래그해 돌리고 확대해 반짝이는 흔적을 찾습니다. **UV 라이트(`U`)**로 숨은 형광 각인을 비추고, 의심 부위(A·B·C)에 **자석(`3`)·산성 시약(`4`)**을 시험합니다(진품 훼손 시 인내심 `−20s` 및 배상금 차감).
+2. **거짓말 반박 (`들이밀기`)**: 단서만 찾으면 감정 수당만 받습니다. 좌측 **손님의 대사**를 누르고 모순되는 증거를 들이밀어야 요구 매입가가 내려갑니다(`30s` 이상 남기고 `16s` 내 정밀 연속 발견 후 반박 시 `$100~$200` 콤보 보너스).
+3. **협상과 골목 소문**: 정직하게 감가 매입할지, 진품을 위조품이라 속여 후려칠지(허세 확률·적발 리스크), 밀수꾼의 제보를 살지 결정합니다. 모든 선택은 **평판과 골목 소문**으로 남아 다음 손님의 인내심(`±8~10초`), 악명 할증(`+$120`), 전용 선택지(`마라의 제보`, `비토 정면 추궁`)를 바꿉니다.
+4. **자정 비밀 거래와 4종 결말**: 마지막 손님 비토가 떠난 뒤 전당포 주인이 등을 돌린 틈(`초록 눈`)에 **황동 천칭**의 수평을 맞춰 위조품 3건을 바꿔치기하고, 누적 자금·평판·단서·소문 조합에 따라 **4가지 결말 도감**을 해금합니다.
 
-기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`를 교체하고 `assets/video/`에 MP4 4개와 JPG 4개를 추가합니다. 홈 화면용 `manifest.webmanifest`와 `assets/icons/`의 아이콘 3개를 포함해 15개 파일과 폴더 구조를 모두 유지하세요. v2.1의 GLB 17개와 폴더 구조는 그대로 둡니다. 새 HTML에서 CSS와 JS 주소가 `?v=3.0.7`로 끝나는지 확인하세요. 구버전이 보이면 웹 호스트의 HTML 캐시를 갱신하세요. 첫 설치에는 전체 ZIP이 필요합니다.
+## 핵심 차별점 (Key Differentiators)
+
+- **풀 3D 전당포 실내 & 4단계 시네마틱 카메라**: 28종 Tripo HD 실내 소품(Draco+Meshopt 2단 LOD, `376.7MB → 9.46MB` 경량화)과 창밖 빗줄기·네온 역광 속에서 `입장 돌리 → 카운터 클로즈업 → 감정 줌 → 플레이 고정점`으로 끊김 없이 이어지는 1인칭 원근 연출 ([컷씬 스틸컷 5종](docs/cutscene-2-counter-closeup.jpg)).
+- **손끝으로 검증하는 포렌식 감정**: 단순 클릭 찾기가 아니라 유물 회전 각도에 반응하는 표면 반짝임, UV 자외선 형광 투사, 진품 훼손 리스크가 걸린 자석·시약 물리 검사, 8초 돌발 사건 제지가 맞물리는 밀도 높은 60초.
+- **겉보기가 아닌 실질적 다이아몬드 분기**: 손님 3명(루카 → 마라 → 비토)의 선택이 합류 지점마다 대사·인내심·할증·증언 보상으로 돌아오며 4개의 고유 결말로 수렴 ([다이아몬드 분기 Mermaid 플로우차트](docs/diamond-branch.md)).
+- **외부 에셋 의존 0% 실시간 합성 사운드 & 다중 폴백**: 16마디 누아르 재즈, 빗소리, 심장박동, 도구 효과음을 Web Audio API로 실시간 합성하며, 무음 플레이 시각 경고·WebGL 2 안내 카드·비디오 포스터 폴백·프로시저럴 3D 대체 모델을 모두 내장.
+- **데스크톱·모바일 세로/가로·풀 키보드 완주**: `320×568`부터 와이드 모니터까지 겹침 없는 반응형 UI와 마우스 없이 타이틀부터 엔딩까지 완주 가능한 키보드 단축키 지원 ([공모전 3라운드 심사·검증 기록](docs/contest-audit.md) · [QA 완주 계측](docs/QA.md)).
+
+<details>
+<summary>v2.1에서 v3.0 업데이트 안내 및 Safari 메모리 최적화 세부 사항</summary>
+
+기존 웹 배포 폴더에 `Pawnshop-Noir-v3.0-update.zip`을 풀면 `index.html`, `style.css`, `assets/game.min.js`, 3D 실내 GLB 28종(`assets/interior/`), `assets/video/`의 MP4 4개와 JPG 4개를 갱신합니다. 홈 화면용 `manifest.webmanifest`와 `assets/icons/`의 아이콘 3개를 포함해 폴더 구조를 모두 유지하세요. 새 HTML에서 CSS와 JS 주소가 `?v=3.0.7`로 끝나는지 확인하세요. 첫 설치에는 전체 ZIP이 필요합니다.
 
 Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도록 모델의 색상·노멀·금속성 및 거칠기 맵을 RGBA 픽셀로 읽어 올립니다. 터치형 Apple 기기에서는 메모리 사용량을 줄이기 위해 맵의 긴 변을 감정품 1,536px, 인물과 천칭 1,024px, 저울용 소품 512px 이내로 맞춥니다. GLB 파일과 메시, 단서 위치는 유지합니다.
 
-## 한밤의 플레이
+</details>
 
-![루카와 회중시계를 만나는 1인칭 카운터](docs/counter.jpg)
+## 한밤의 플레이 상세 가이드
+
+![대사와 증거를 짝짓는 화면](docs/call-out.jpg)
 
 시작 자금은 **$1,200**, 자정까지 갚아야 할 빚은 **$1,500**입니다. 손님 세 명과 저울 한 판까지 일반적인 진행은 **약 7~10분**입니다. 단서 없이 바로 협상할 수도 있습니다. 한국어 자동 플레이에서 세 물건의 증거 21개를 모두 모으고 아홉 진술을 반박한 경로는 영상 두 편과 결산까지 13분 29초가 걸렸습니다. 읽는 속도와 재시도 횟수에 따라 달라집니다. [측정 조건과 완주 기록](docs/QA.md)을 참고하세요.
 
@@ -41,20 +60,17 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 5. **거래를 결정합니다.** 마지막 질문에는 정답 수당 $15이 걸립니다. 감가에 성공하면 낮춘 가격으로 매입할 수 있습니다. 진품 부위를 확인하면 ‘진품을 가짜로 몰기’도 열립니다. 예상 수익과 성공 확률을 보고 결정하세요. 들키면 평판이 2 떨어지고 보스 적대도와 적발 횟수가 각각 1 늘어납니다.
 6. **시간을 확인하세요.** 수첩에서 증거를 읽거나 대화·반박·협상·설정 창을 연 동안, 물리 검사 연출 중, 탭이 숨겨진 동안 시계는 멈춥니다. 단서를 전부 찾아도 협상 전에는 시간이 흐릅니다. 15초부터 심장 소리가 빨라집니다. 시간이 다 되면 수당이 사라지고 루카는 물건을 낚아챕니다. 마라는 마지막 제안만 받고 비토는 증언 보상을 막습니다.
 
-![대사와 증거를 짝짓는 화면](docs/call-out.jpg)
-
-![UV 조명으로 보석함의 숨은 문양을 살피는 화면](docs/uv.jpg)
-
 ### 조작
 
 | 기능 | 마우스와 터치 | 키보드 |
 | --- | --- | --- |
+| 진행 · 대화 선택 | 시작 / 감정 시작 / 다음 손님 / 선택지 클릭 | `Enter` 또는 `Space` 진행 · `1`~`5` 선택지 즉시 선택 |
 | 회전 · 뒤집기 | 드래그 · 빈 곳 더블탭 또는 뒤집기 | 방향키 · `F` |
 | 확대 · 초기화 | 휠, 두 손가락, 확대 버튼 · 회전 버튼 | `+` / `−` · `R` |
 | 감정 조명 | 스탠드 / UV 라이트 | `1` / `2` 또는 `U` |
 | 물리 검사 | 자석 또는 시약 → 부위 선택 → 검사 버튼 | `3` / `4` · `A` / `B` / `C` · `Enter` · `Esc`로 내려놓기 |
 | 거짓말 반박 | 대사 → 증거 → 들이밀기 | `Tab` 이동 후 `Enter` |
-| 단서 · 협상 | 반짝임, 힌트, 수첩, 협상 버튼 | `Tab` 이동 후 `Enter` |
+| 힌트 · 협상 · 돌발 | 반짝임, 힌트, 수첩, 협상, 돌발 제지 버튼 | `H` 힌트 · `N` 협상 · `I` 돌발 제지 |
 | 설정 · 화면 | 오른쪽 위 소리, 전체화면, 설정 | `Esc` 취소 / 닫기 / 전체화면 종료 |
 | 비밀 거래 | 소품을 오른쪽 접시로 드래그하거나 선택 후 접시를 탭 | `1`~`3` 선택 · `Space` 놓기 · `Backspace` 하나 빼기 |
 
@@ -78,6 +94,7 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 | --- | --- | --- |
 | 비토 → 비밀 거래 | `teaser-scales.mp4` | `teaser-scales-poster.jpg` |
 | 빚 청산 성공 · Clean Exit | `ending-clean-exit.mp4` | `ending-clean-exit-poster.jpg` |
+| 진실의 장부 · The True Ledger | `ending-clean-exit.mp4` *(전용 자막)* | `ending-clean-exit-poster.jpg` |
 | 보스의 거래 · On the Hook | `ending-on-the-hook.mp4` | `ending-on-the-hook-poster.jpg` |
 | 붉은 낙인 · Marked | `ending-marked.mp4` | `ending-marked-poster.jpg` |
 
@@ -100,13 +117,16 @@ Safari에서 주인의 얼굴과 천칭이 검은 거울처럼 보이지 않도�
 60초 안에 세 거래를 끝내면 **Scales of the Swindler — Coming to Steam** 예고가 나옵니다. 저울에 도전하기 전 거래를 거절해도 결산할 수 있습니다. 실패한 판은 다시 도전하면 지워집니다. 적발된 상태로 결산하면 적발 횟수와 평판에 반영됩니다.
 
 <details>
-<summary>세 결말과 자정 정산 조건 보기</summary>
+<summary>네 결말과 다이아몬드 분기 · 자정 정산 조건 보기</summary>
+
+손님 3명(루카 → 마라 → 비토)의 선택과 합류 효과가 이어지는 전체 Mermaid 플로우차트와 조건 표는 **[다이아몬드 분기 구조](docs/diamond-branch.md)** 문서에서 확인할 수 있습니다.
 
 - **붉은 낙인 · Marked** — $1,500이 모자라거나, 근거 없이 비토를 고발하거나, 후려치기가 두 번 이상 들키면 낙인이 남습니다. 저울 거래에서 들킨 결과를 받아들여도 이 결말입니다.
 - **보스의 거래 · On the Hook** — 빚을 갚았어도 후려치기로 보스의 적대감을 샀거나, 계약에 서명하거나, 침묵을 사거나, 보상 없는 고발을 했다면 조직에 발이 묶입니다. 계약을 고르면 부족한 금액은 비토가 댑니다.
-- **빚 청산 성공 · Clean Exit** — 위 위험 없이 빚을 갚습니다. 비토를 정면으로 고발하려면 유효한 반박과 평판 3 이상, 남은 인내심이 필요합니다.
+- **진실의 장부 · The True Ledger** — 세 손님 모두 정직하게 거래하고(루카 매입/감가, 마라 위조 거절/제보 거래, 비토 증거 반박/장부 압박), 허세 적발 없이 표면·UV 단서 15개를 모두 수집한 뒤 황동 저울 거래까지 성공하면 도달합니다.
+- **빚 청산 성공 · Clean Exit** — 위 위험 없이 자력으로 빚을 갚았으나 단서 일부를 놓쳤거나 중립·허세 거래를 섞었거나 저울 도전을 건너뛴 경우 도달합니다. 비토를 정면으로 고발하려면 유효한 반박과 평판 3 이상, 남은 인내심이 필요합니다.
 
-결말 카드의 최종 자금은 빚을 한 번 차감한 잔액입니다. 음수는 갚지 못한 금액입니다. 단서 수에는 성공한 물리 검사도 포함합니다.
+결말 카드의 최종 자금은 빚을 한 번 차감한 잔액입니다. 음수는 갚지 못한 금액입니다. 단서 수에는 성공한 물리 검사도 포함합니다. 진행 중인 거래 상태는 손님이 바뀔 때마다 로컬 저장소에 자동 저장되어 새로고침 후 이어할 수 있습니다.
 
 </details>
 
@@ -172,10 +192,10 @@ python3 tests/archives.py
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
 | `dist/Pawnshop-Noir-Chapter-Zero-v3.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 15개 파일. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v3.0-web.zip` | 정적 웹 서버 전용. 중복 오프라인 사본을 빼고 인물·유물 17종 및 실내 28종 GLB 포함 |
+| `dist/Pawnshop-Noir-v3.0-update.zip` | 기존 v2.1 폴더에 덮어쓰는 43개 파일(번들·PWA·영상 4편·실내 GLB 28종). 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
-`npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님과 감정품만 미리 읽고 이후 방문의 모델은 앞선 거래를 정산할 때 불러옵니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
+`npm run package`가 번들도 갱신합니다. 일반 웹 요청에서는 오프라인 사본을 받지 않습니다. 첫 손님·감정품과 실내 소품을 타이틀 화면에서 백그라운드로 미리 준비하고, 이후 방문의 인물·유물 모델은 앞선 거래를 정산할 때 불러옵니다. `tests/archives.py`는 이 릴리스의 [모델 명세](docs/model-manifest.json) 및 [실내 모델 명세](docs/interior-manifest.json)와 압축본을 비교하므로 새 모델을 배포할 때는 명세도 갱신하세요.
 
 ### 고화질 원본으로부터 웹 모델 다시 만들기
 
@@ -199,6 +219,6 @@ MODELS=/path/to/originals/assets/models OUTPUT=dist/references node tools/refere
 ## 출처와 라이선스
 
 - [엔딩 영상 3종과 저울 티저, 포스터 4종](assets/video/)은 프로젝트에서 제공한 웹용 Omni 파일을 그대로 사용했습니다.
-- 고양이 4명, 감정품 9개, 천칭과 비밀 거래용 물건 3개는 이 프로젝트를 위해 제공된 Tripo GLB를 사용했습니다. [모델 명세](docs/model-manifest.json)에서 버전과 파일 해시를 확인할 수 있습니다.
+- 고양이 4명, 감정품 9개, 천칭과 비밀 거래용 물건 3개, 그리고 전당포 실내 소품 28종은 이 프로젝트를 위해 제공된 Tripo GLB를 사용했습니다. [모델 명세](docs/model-manifest.json)와 [실내 모델 명세](docs/interior-manifest.json)에서 버전과 파일 해시를 확인할 수 있습니다.
 - `assets/rainy-district.png`와 `assets/night-shift.png`는 프로젝트용으로 이미지 생성 도구를 사용해 제작했습니다. 카운터, 스탠드, 단서, 저울의 봉인 주머니와 대체 모델은 코드로 렌더링합니다.
 - [Three.js](assets/Three-LICENSE.txt)와 [meshoptimizer](assets/Meshoptimizer-LICENSE.txt)는 MIT, [Draco](assets/Draco-LICENSE.txt)는 Apache 2.0 라이선스를 따릅니다. [Cinzel](assets/fonts/Cinzel-OFL.txt), [Noto Sans KR](assets/fonts/NotoSansKR-OFL.txt), [Noto Serif KR](assets/fonts/NotoSerifKR-OFL.txt)은 SIL Open Font License 1.1로 제공됩니다. 해당 라이선스를 ZIP에 포함합니다.

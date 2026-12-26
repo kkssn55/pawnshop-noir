@@ -267,8 +267,18 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
 #tip strong { font-family: var(--serif); color: var(--gold); font-size: 1.17em }
 #tip .icon { margin-top: .21em; color: var(--gold) }
 #tip p { font-size: .94em; color: #eadfc7; margin-top: .23em; line-height: 1.66 }
-#unsupported, noscript { z-index: 40; position: absolute; inset: 0; padding: 20cqh 8cqw; background: #0c1012f5; text-align: center }
-#unsupported h2 { font-family: var(--display); color: var(--gold); margin-bottom: 1em }
+#unsupported, noscript {
+  z-index: 60; position: absolute; inset: 0; padding: 6cqh 6cqw;
+  background: radial-gradient(ellipse at center, #0c191a 0%, #060b0c 72%);
+  display: flex; align-items: center; justify-content: center; text-align: center;
+}
+#surface:has(#unsupported:not([hidden])) #board { visibility: hidden }
+.unsupported-card { position: relative; max-width: 31em; width: 100%; margin: auto }
+.unsupported-card img { margin-bottom: .75em }
+#unsupported h2 { font-family: var(--display); color: var(--gold); font-size: 2.1em; margin: .25em 0 .75em }
+.unsupported-card p { color: #e6d8c0; line-height: 1.72; margin: 0 auto .9em }
+.unsupported-card p b { color: var(--gold) }
+.unsupported-card .primary { max-width: 15em; margin: .6em auto 0 }
 
 
 /* Evidence notes, bargaining, settings and the final ledger */
@@ -326,6 +336,7 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   color: #f9dc9d; text-shadow: 0 2px 24px #b9862b42;
 }
 #ending[data-ending="marked"] h2 { color: #f4a68b }
+#ending[data-ending="ledger"] h2 { color: #bff3d8; text-shadow: 0 2px 24px #4fbf9a52 }
 .ending-content p { font: 600 1.16em/1.94 var(--serif); color: #e3d6bc; text-wrap: pretty; max-width: 29em; margin: 0 auto }
 .totals { display: flex; align-items: center; justify-content: center; gap: .72em; margin: 1.37em auto; color: var(--gold); font: 600 1.08em/1.3 var(--display) }
 .totals .divider { height: 1.27em }
@@ -1044,14 +1055,32 @@ blockquote b { color: var(--gold); margin-right: .87em }
 
 /* Keep the hand-off on the counter seamless. Never show the previous
    visitor, a flash of placeholder art or a running timer during decode. */
-#game[aria-busy="true"] #play { visibility: hidden }
-#game[aria-busy="true"] #board::before {
-  content: "Preparing the counter…"; position: absolute; z-index: 4;
-  color: var(--gold); font: 600 1.02em var(--serif); letter-spacing: .035em;
-  left: 25%; top: 33%; translate: -50% -50%; text-shadow: 0 1px 6px #000;
-  animation: arrive .28s .38s both;
+#board {
+  background: linear-gradient(180deg, #060e10 0%, #0a1617 59%, #1b110c 61.2%, #100a08 75%, #070606 100%);
 }
-html[lang="ko"] #game[aria-busy="true"] #board::before { content: "카운터 준비 중…" }
+#game[aria-busy="true"] #play { visibility: hidden }
+#game[aria-busy="true"][data-phase="intro"] #dialogue { visibility: hidden; pointer-events: none }
+#game[aria-busy="true"] #board::before {
+  content: "Opening the pawnshop…"; position: absolute; z-index: 6;
+  color: #f6dcb0; font: 600 1.08em/1.4 var(--serif); letter-spacing: .04em;
+  left: 50%; top: 53%; transform: translate(-50%, -50%); text-shadow: 0 2px 10px #000;
+  min-width: 16.4em; text-align: center;
+  padding: 1.05em 2.1em 1.65em; border: 1px solid #c99e6099; border-radius: 3px;
+  background: linear-gradient(125deg, #0d1818f4, #081011f8);
+  box-shadow: 0 12px 38px #000b, inset 0 0 24px #0006;
+  white-space: nowrap; animation: arrive .18s both;
+}
+html[lang="ko"] #game[aria-busy="true"] #board::before { content: "전당포 카운터 여는 중…" }
+#game[aria-busy="true"] #board::after {
+  content: ""; position: absolute; z-index: 7;
+  left: calc(50% - 5.75em); top: calc(53% + 1.05em);
+  width: 11.5em; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, #c9964c, #fbe0a2);
+  box-shadow: 0 0 12px #e5ad5580;
+  transform-origin: left center;
+  transform: translateY(-50%) scaleX(var(--load-pct, .08));
+  transition: transform .16s ease-out;
+}
 #game[aria-busy="true"] .primary:disabled { opacity: .58; cursor: progress }
 
 /* Chapter Zero · statements and cross-examination */
@@ -1360,4 +1389,108 @@ html[lang="en"] #cinema p:not(:has(b)) { font-style: italic }
   }
   #cinema .film-sub b { display: block; margin: 0 0 .1em; font-size: .86em }
   #cinema .film-sub b::after { content: none }
+}
+.resume { color: var(--gold); font: 600 .95em/1.6 var(--display); letter-spacing: .04em; margin: .8em 0 0 }
+
+/* High-contrast glint markers on both ivory dials and dark surfaces */
+.marker { color: #ffd97d }
+.marker.special { color: #7dffea }
+.marker::before { border-width: 1.8px; box-shadow: 0 0 0 1.5px #060b0ce0, 0 0 8px #000c }
+.marker::after {
+  width: 40%; height: 40%; border-width: 1.8px; opacity: .94;
+  background: radial-gradient(circle, #060d0f99 0%, #060d0fc9 62%, transparent 78%);
+  box-shadow: 0 0 0 1.5px #060b0ce8, 0 0 10px #000e;
+}
+.marker.precise::after {
+  border-width: 2px;
+  box-shadow: 0 0 0 2px #060b0cf0, 0 0 14px currentColor;
+}
+.marker b {
+  width: 15%; height: 15%;
+  box-shadow: 0 0 0 2.2px #060b0cf5, 0 0 12px currentColor;
+}
+
+/* Keep impact stamps clear of open dialog buttons */
+#surface:has(dialog[open]) .stamp {
+  top: max(4.5cqh, 14px); bottom: auto;
+  font-size: clamp(14px, min(2.15cqw, 3.3cqh), 30px);
+}
+#surface:has(dialog[open]) #effects i { top: 9%; bottom: auto }
+
+/* Goal, unpaired rebuttal prompt, diamond merge carry-over & 4-ending dossier */
+#funds.goal-met small { color: #90ebc9 }
+#funds.goal-met strong { color: #c7f8e3 }
+.speaker.ready-callout span {
+  color: #ffe29a; background: #9b6e2845; border: 1px solid #eab96899;
+  padding: .16em .56em; border-radius: 3px; font-weight: 600;
+}
+.callout-hint {
+  display: flex; align-items: center; gap: .48em; margin: -.32em 0 .74em;
+  padding: .42em .64em; border-radius: 2px; border: 1px solid #d9ab6266;
+  background: #8a622729; color: #f6d899; font-size: .84em; line-height: 1.38;
+}
+.callout-hint .icon { width: 1.08em; height: 1.08em; color: var(--gold) }
+.echo-badge {
+  display: inline-flex; align-items: center; gap: .52em; margin: .1em 0 .45em;
+  padding: .34em .74em; border-radius: 3px; font-size: .88em; line-height: 1.4;
+  border: 1px solid #cfa56385; background: #172726eb; color: #f5dba4;
+}
+.echo-badge.good { border-color: #6bcfa899; background: #0f2924ed; color: #b9f5dc }
+.echo-badge.bad { border-color: #e47c6199; background: #2b1512eb; color: #ffc0ad }
+.echo-badge .icon { width: 1.08em; height: 1.08em }
+.receipt-note.honest-note { color: #9cead0 }
+.ending-dossier {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .48em .64em;
+  margin: .85em auto .95em; max-width: 34em; text-align: left;
+}
+.dossier-chip {
+  display: flex; align-items: center; gap: .56em; padding: .42em .68em;
+  border-radius: 3px; border: 1px solid #9f825559; background: #0a1314b8; font-size: .86em;
+}
+.dossier-chip b {
+  font: 600 .92em/1 var(--display); color: var(--gold); min-width: 1.55em; text-align: center;
+}
+.dossier-chip em { font-style: normal; color: #bfb49f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.dossier-chip.unlocked { border-color: #d9b06ca6; background: #1a2623cc }
+.dossier-chip.unlocked em { color: #f8e3b8; font-weight: 600 }
+.dossier-chip.current { border-color: #8ee8c8; box-shadow: inset 0 0 12px #52cfa333 }
+
+/* Silent/muted visual warnings on brass scale pan & urgent timer */
+#balance[data-gaze="warning"] #drop-zone { opacity: .96 }
+#balance[data-gaze="warning"] #drop-zone i {
+  border-color: #ff8057; border-style: solid; background: #b8291438;
+  box-shadow: 0 0 1.5em #ff603785;
+}
+#balance[data-gaze="warning"] #drop-zone span { color: #ffb39a; font-weight: 700 }
+.urgent #patience { color: #ff8f78; text-shadow: 0 0 10px #ff47267a }
+
+/* Comfortable pointer & touch targets without breaking 320x568 or short screens */
+@container game (min-aspect-ratio: 11/10) and (min-height: 640px) {
+  #dialogue .ask { min-height: 36px; padding: .28em .45em }
+  .evidence-header .text-btn { min-height: 36px; padding: .24em .5em }
+  .gestures button { min-height: 36px; padding: .28em .48em }
+}
+@container game (max-aspect-ratio: 11/10) {
+  .callout-hint { display: none }
+  .ending-dossier { grid-template-columns: 1fr; gap: .38em }
+}
+@container game (max-aspect-ratio: 11/10) and (min-width: 381px) and (min-height: 760px) {
+  .top { gap: 1.45cqw }
+  .brand { gap: .38em }
+  .brand img { width: min(5.5cqw, 4.1cqh) }
+  .brand h1 { font-size: clamp(12px, min(3.32cqw, 2.3cqh), 24px) }
+  .status { font-size: .92em }
+  .settings { gap: .24em }
+  .round { width: max(2.65em, 40px); height: max(2.65em, 40px) }
+  .statements { gap: .32em }
+  .statement { min-height: 41px }
+  #dialogue .ask { min-height: 40px; padding: .28em .42em }
+  .evidence-header .text-btn { min-height: 40px; min-width: 44px; padding: .22em .52em }
+  .gestures button { min-height: 40px; padding-inline: .36em }
+  #ledger:not(.settled):not(.assay) { bottom: calc(var(--bottom) + 7.95em) }
+}
+@container game (min-aspect-ratio: 11/10) and (max-height: 600px) {
+  .callout-hint { display: none }
+  .ending-dossier { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .32em; margin: .45em auto }
+  .dossier-chip { padding: .24em .42em; font-size: .78em }
 }

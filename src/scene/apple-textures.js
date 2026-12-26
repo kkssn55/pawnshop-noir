@@ -57,8 +57,10 @@ export function useAppleTextures(loader, slot) {
   if (!ios && !navigator.vendor?.startsWith('Apple')) return
   const touch = ios || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
   const prop = GOODS.includes(slot)
+  const interior = slot.startsWith('hd_')
+  const heroInterior = slot === 'hd_counter' || slot === 'hd_desk_lamp'
   const fixed = ['luca', 'mara', 'vito', 'boss', 'scale'].includes(slot)
-  const maxSide = !touch ? Infinity : prop ? 512 : fixed ? 1024 : 1536
+  const maxSide = !touch ? Infinity : prop ? 512 : interior ? (heroInterior ? 768 : 512) : fixed ? 1024 : 1536
   const pixelLoader = {
     load(url, done, progress, fail) {
       // The five-model scene can request fifteen JPEG decodes at once.
