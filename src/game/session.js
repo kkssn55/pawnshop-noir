@@ -90,7 +90,8 @@ export class Session {
   get authentic() { return this.found.has(this.file.original.id) }
   get canBluff() { return this.authentic && !this.damage && !this.rushed }
   get value() { return this.terms.resale - this.damage }
-  get stances() { return this.history.map((h, i) => STANCE[i]?.[h.choice.id] ?? 'neutral') }
+  stanceFor(id, slot = this.index) { return STANCE[slot]?.[id] ?? 'neutral' }
+  get stances() { return this.history.map((h, i) => this.stanceFor(h.choice.id, i)) }
   get honesty() { return this.stances.filter(x => x === 'honest').length }
   get ruthless() { return this.stances.filter(x => x === 'ruthless').length }
   // Trust earned from earlier visitors: extra hands-on time, extra fee for a confrontation.

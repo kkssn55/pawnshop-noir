@@ -64,9 +64,14 @@
       <div id="effects" aria-live="polite"></div>
       <section id="cinema" role="dialog" aria-modal="true" hidden></section>
       <section id="unsupported" hidden>
-        <h2>Pawnshop Noir</h2>
-        <p>3D 화면을 열 수 없습니다. WebGL 2와 하드웨어 가속을 켜고 새로고침해 주세요.</p>
-        <p>Enable WebGL 2 and hardware acceleration, then reload the game.</p>
+        <div class="unsupported-card paper">
+          <img src="./assets/emblem.svg" width="68" height="68" alt="">
+          <div class="subtitle">WebGL 2 Required</div>
+          <h2>Pawnshop Noir</h2>
+          <p>3D 전당포 화면을 열 수 없습니다. 브라우저 설정에서 <b>WebGL 2</b>와 <b>하드웨어 가속</b>을 켠 뒤 새로고침해 주세요.</p>
+          <p>3D rendering is unavailable. Enable <b>WebGL 2</b> and <b>hardware acceleration</b> in your browser settings, then reload.</p>
+          <button class="primary" type="button" onclick="location.reload()">새로고침 · Reload</button>
+        </div>
       </section>
       <noscript>플레이하려면 JavaScript를 켜 주세요. Please enable JavaScript to play.</noscript>
     </div>

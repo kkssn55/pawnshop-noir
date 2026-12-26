@@ -29,6 +29,7 @@ function light(scene, color, intensity, x, y, z) {
 }
 
 export function createRenderer(canvas) {
+  if (!globalThis.WebGL2RenderingContext) throw new Error('WebGL 2 unavailable')
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   // A lost 3D context takes everything with it that was made there. Three.js
   // still deletes those things later, for example when a visitor leaves, and
@@ -155,13 +156,22 @@ export class Counter {
 
   // Install a scene atomically. A stale load (restart, next visit, exit
   // from the boss's dialogue) can neither change a clue nor start a clock.
-  async install(slots, show) {
+  async install(slots, show, onProgress) {
     const version = this.version
-    const models = await Promise.all(slots.map(loadModel))
+    onProgress?.(0.08)
+    let slotDone = 0
+    const models = await Promise.all(slots.map(async slot => {
+      const model = await loadModel(slot)
+      slotDone++
+      onProgress?.(this.interior.ready ? slotDone / slots.length : 0.08 + 0.17 * (slotDone / slots.length))
+      return model
+    }))
     // Decode visitor and relic slots first so decoder fault recovery never stalls;
     // when the GLB pipeline is active, hydrate the 28-prop 3D interior once for the session.
     if (models.some(Boolean) && !this.interior.ready) {
-      await this.interior.ensure()
+      await this.interior.ensure(pct => onProgress?.(0.25 + 0.75 * pct))
+    } else {
+      onProgress?.(1)
     }
     if (version !== this.version) {
       for (const model of models) if (model) disposeObject(model)
@@ -182,7 +192,7 @@ export class Counter {
     if (index < 3) this.acting = actor(index, this.visitor, model, this.cat)
   }
 
-  showCase(index, current = cases[index]) {
+  showCase(index, current = cases[index], onProgress) {
     this.clear()
     this.interior.setSecret(false)
     this.itemScale = ({
@@ -231,7 +241,7 @@ export class Counter {
         this.focus.add(this.chain.root)
       }
       this.pivot.rotation.set(...current.pose)
-    })
+    }, onProgress)
   }
 
   react(kind, reduced = false) {

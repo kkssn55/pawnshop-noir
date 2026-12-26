@@ -1,5 +1,6 @@
 import { Counter, createRenderer } from './scene/room.js'
-import { prepareModels } from './scene/models.js'
+import { prepareModels, prepareInterior } from './scene/models.js'
+import interiorSlots from './interior-slots.json'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
 import { Cinema } from './ui/cinema.js'
@@ -177,6 +178,7 @@ class Game {
   prepareVisit(index) {
     const c = this.session.lineup[index]
     if (c) prepareModels([c.character, c.model])
+    if (!this.counter?.interior.ready) prepareInterior(Object.keys(interiorSlots))
   }
 
   async loadScene(pending) {
@@ -198,7 +200,7 @@ class Game {
     hud.setLight(false)
     this.draw()
     this.layoutCounter()
-    this.loadScene(this.counter.showCase(session.index, session.current).then(() => {
+    this.loadScene(this.counter.showCase(session.index, session.current, pct => hud.loadingProgress(pct)).then(() => {
       if (this.session === session && session.phase === 'intro') {
         this.counter.rig.beginIntro(session.index, this.motion.matches)
       }
@@ -708,8 +710,61 @@ class Game {
         const at = list.indexOf(document.activeElement)
         e.preventDefault()
         list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
+      } else if (!e.repeat && this.hud.active === 'bargain' && (/^[1-3]$/.test(key) || /^[abc]$/.test(key))) {
+        const idx = /^[1-3]$/.test(key) ? Number(key) - 1 : 'abc'.indexOf(key)
+        e.preventDefault()
+        this.action('argue', { index: idx })
+      } else if (!e.repeat && this.hud.active === 'offer' && /^[1-5]$/.test(key)) {
+        const btn = this.hud.modal.querySelectorAll('.offer-btn:not([disabled])')[Number(key) - 1]
+        if (btn) {
+          e.preventDefault()
+          this.action(btn.dataset.action, btn.dataset)
+        }
+      } else if (!e.repeat && (key === 'enter' || key === ' ') && !e.target.closest?.('button')) {
+        const cta = this.hud.modal.querySelector('.primary:not([disabled])')
+        if (cta) {
+          e.preventDefault()
+          this.action(cta.dataset.action, cta.dataset)
+        }
       }
       return
+    }
+    if (this.hud.busy) return
+    const { phase } = this.session
+    const freeFocus = !e.target.closest?.('button')
+    if (!e.repeat) {
+      if (phase === 'opening' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action('start')
+        return
+      }
+      if (phase === 'intro') {
+        if (this.session.question === null && (key === '1' || key === '2')) {
+          e.preventDefault()
+          this.action('approach', { index: Number(key) - 1 })
+          return
+        }
+        if (this.session.question !== null && (key === 'enter' || key === ' ') && freeFocus) {
+          e.preventDefault()
+          this.action('present')
+          return
+        }
+      }
+      if (phase === 'receipt' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action(this.session.departing ? 'next' : 'farewell')
+        return
+      }
+      if (phase === 'ending' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action('restart')
+        return
+      }
+      if (phase === 'secret' && this.balance && this.balance.status !== 'playing' && (key === 'enter' || key === ' ') && freeFocus) {
+        e.preventDefault()
+        this.action(this.balance.status === 'brief' ? 'talk' : 'start-balance')
+        return
+      }
     }
     if (this.balance?.status === 'playing') {
       if (key === 'backspace') this.action('undo')
@@ -719,12 +774,12 @@ class Game {
       e.preventDefault()
       return
     }
-    if (this.session.phase !== 'inspect' || this.bench.applying) return
+    if (phase !== 'inspect' || this.bench.applying) return
     if (this.bench.tool && !['1', '2', '3', '4', 'u'].includes(key)) {
       if (/^[abc]$/.test(key)) {
         this.action('site', { index: 'abc'.indexOf(key) })
         this.hud.ledger.querySelector('[data-action=apply-tool]')?.focus({ preventScroll: true })
-      } else if (key === 'enter' && !e.repeat && !e.target.closest('button')) this.action('apply-tool')
+      } else if (key === 'enter' && !e.repeat && freeFocus) this.action('apply-tool')
       else return
       e.preventDefault()
       return
@@ -745,6 +800,9 @@ class Game {
       case '3': if (!e.repeat) this.action('magnet'); break
       case '4': if (!e.repeat) this.action('acid'); break
       case 'f': if (!e.repeat) this.action('flip'); break
+      case 'h': if (!e.repeat) this.action('hint'); break
+      case 'n': if (!e.repeat) this.action('offer'); break
+      case 'i': if (!e.repeat && this.session.incident) this.action('intercept'); break
       default: return
     }
     e.preventDefault()

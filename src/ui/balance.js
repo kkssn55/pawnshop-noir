@@ -92,6 +92,11 @@ export class BalanceView {
       $('look').textContent = watch ? l('감시 중', 'Watching') : away ? l('한눈파는 중', 'Looking away') : l('돌아본다!', 'Turning back!')
       $('caution').textContent = watch ? l('손대면 들킵니다.', 'Hands off the goods.') :
         away ? l('오른쪽 접시에 놓으세요.', 'Drag to the right pan.') : l('손을 떼세요!', 'Let go now!')
+      const dropLabel = this.zone.querySelector('span')
+      if (dropLabel) {
+        dropLabel.textContent = away ? l('여기에 놓기', 'Drop here')
+          : watch ? l('감시 중 · 대기', 'Watching · Wait') : l('돌아본다 · 손 떼기!', 'Turning · Hands off!')
+      }
     }
     if (carry !== previous.carry || state.total !== previous.total) {
       this.root.dataset.pieces = state.goods.join(' ')

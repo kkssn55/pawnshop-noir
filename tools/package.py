@@ -9,8 +9,10 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
+INTERIOR = json.loads((ROOT / "src/interior-slots.json").read_text(encoding="utf-8"))
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
-MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
+MEDIA = [f"assets/video/{slug}{ext}" for slug in dict.fromkeys(MOVIES.values()) for ext in (".mp4", "-poster.jpg")]
+INTERIOR_FILES = [f"assets/interior/{slot}.glb" for slot in INTERIOR if (ROOT / f"assets/interior/{slot}.glb").is_file()]
 PWA = ["manifest.webmanifest", "assets/icons/apple-touch-icon.png",
        "assets/icons/icon-192.png", "assets/icons/icon-512.png"]
 FILES = [
@@ -32,11 +34,11 @@ def write(archive, name, data):
 
 
 def package_update():
-    """Changed runtime, home screen assets, films and posters."""
+    """Changed runtime, home screen assets, 3D interior GLBs, films and posters."""
     DIST.mkdir(exist_ok=True)
     destination = DIST / "Pawnshop-Noir-v3.0-update.zip"
     with ZipFile(destination, "w") as archive:
-        for name in ("assets/game.min.js", "index.html", "style.css", *MEDIA, *PWA):
+        for name in ("assets/game.min.js", "index.html", "style.css", *MEDIA, *PWA, *INTERIOR_FILES):
             write(archive, name, (ROOT / name).read_bytes())
     print(f"{destination} ({destination.stat().st_size:,} bytes, requires Chapter Zero v2.1)")
 
@@ -48,6 +50,9 @@ def package(http_only=False):
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in FILES:
+            write(archive, name, (ROOT / name).read_bytes())
+        write(archive, "assets/interior/", b"")
+        for name in INTERIOR_FILES:
             write(archive, name, (ROOT / name).read_bytes())
         write(archive, "assets/models/", b"")
         for slot, aliases in SLOTS.items():

@@ -66,7 +66,8 @@ function decoder() {
   // Prime the embedded decoder before GLTFLoader starts any image work.
   // Safari can revoke blob access during navigation. Avoid starting new
   // decoder workers for a model whose textures have already been cancelled.
-  const loader = new Decoder(manager).setWorkerLimit(2)
+  const workers = Math.min(4, Math.max(2, globalThis.navigator?.hardwareConcurrency || 2))
+  const loader = new Decoder(manager).setWorkerLimit(workers)
   // One failure is not final. The next model starts over with a new decoder.
   loader.failed.catch(() => {
     release()
@@ -179,6 +180,10 @@ export function prepareModels(slots) {
   for (const id of slots) if (!upcoming.has(id)) upcoming.set(id, readModel(id))
 }
 
+export function waitUpcoming() {
+  return Promise.allSettled([...upcoming.values()])
+}
+
 export function loadModel(slot) {
   const pending = upcoming.get(slot)
   upcoming.delete(slot)
@@ -196,12 +201,14 @@ async function attachSecondaryIndices(geometry, data, key) {
       count < 3 || count % 3 || count >= full || typeof indices !== 'string') return
   try {
     await MeshoptDecoder.ready
-    const source = Uint8Array.from(atob(indices), ch => ch.charCodeAt(0))
+    const bin = atob(indices)
+    const source = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) source[i] = bin.charCodeAt(i)
     const merged = new Uint32Array(full + count)
     merged.set(geometry.index.array)
     const reduced = merged.subarray(full)
     MeshoptDecoder.decodeIndexBuffer(new Uint8Array(merged.buffer, reduced.byteOffset), count, 4, source)
-    if (reduced.some(i => i >= vertices)) return
+    for (let i = 0; i < count; i++) if (reduced[i] >= vertices) return
     geometry.setIndex(new T.BufferAttribute(merged, 1))
     geometry.setDrawRange(0, full)
     geometry.userData[key] = { full, count }
@@ -283,7 +290,7 @@ async function requestInterior(slot) {
   }
 }
 
-export async function loadInteriorModel(slot) {
+async function parseInteriorModel(slot) {
   try {
     const data = await requestInterior(slot)
     const meta = validateGlb(data)
@@ -311,6 +318,38 @@ export async function loadInteriorModel(slot) {
   } catch {
     return null
   }
+}
+
+const interiorUpcoming = new Map()
+let interiorWarming = false
+
+export function prepareInterior(slots) {
+  if (interiorWarming || location.protocol === 'file:') return
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.vendor?.startsWith('Apple')
+  if (apple) return
+  interiorWarming = true
+  ;(async () => {
+    const settled = await waitUpcoming()
+    if (settled.length && !settled.some(r => r.status === 'fulfilled' && r.value)) return
+    const queue = slots.filter(slot => !interiorUpcoming.has(slot))
+    let cursor = 0
+    const worker = async () => {
+      while (cursor < queue.length) {
+        const slot = queue[cursor++]
+        if (interiorUpcoming.has(slot)) continue
+        const p = parseInteriorModel(slot)
+        interiorUpcoming.set(slot, p)
+        await p
+      }
+    }
+    await Promise.all(Array.from({ length: 6 }, worker))
+  })().finally(() => { interiorWarming = false })
+}
+
+export function loadInteriorModel(slot) {
+  const pending = interiorUpcoming.get(slot)
+  interiorUpcoming.delete(slot)
+  return pending || parseInteriorModel(slot)
 }
 
 async function readModel(slot) {

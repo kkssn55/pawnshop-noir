@@ -2,10 +2,17 @@ import * as T from 'three'
 
 // Some exports include a non-standard 3-vector TANGENT with NaNs. Let
 // Three derive a tangent frame from the UVs while keeping the normal map.
+function hasInvalidTangent(array) {
+  for (let i = 0; i < array.length; i++) {
+    if (!Number.isFinite(array[i])) return true
+  }
+  return false
+}
+
 export function repairTangents(scene) {
   scene.traverse(node => {
     const attr = node.geometry?.getAttribute('tangent')
-    if (attr && (attr.itemSize !== 4 || !attr.array.every(Number.isFinite))) {
+    if (attr && (attr.itemSize !== 4 || hasInvalidTangent(attr.array))) {
       node.geometry.deleteAttribute('tangent')
     }
   })

@@ -1,5 +1,6 @@
 import { Inquiry } from './inquiry.js'
 import { icon } from './icons.js'
+import { preference } from './display.js'
 import { $, money, count, rule, signed, stars, primary, totals } from './markup.js'
 import { forget, keep } from '../scene/pictures.js'
 import { cases, endings } from '../game/cases.js'
@@ -32,9 +33,16 @@ export class HUD {
   loading(on) {
     this.busy = on
     this.game.setAttribute('aria-busy', String(on))
-    for (const button of this.game.querySelectorAll('[data-action=present],[data-action=start-balance]')) {
+    if (on) this.loadingProgress(0.06)
+    else this.game.style.removeProperty('--load-pct')
+    for (const button of this.game.querySelectorAll('[data-action=approach],[data-action=present],[data-action=start-balance]')) {
       button.disabled = on
     }
+  }
+
+  loadingProgress(pct) {
+    if (!this.busy) return
+    this.game.style.setProperty('--load-pct', Math.max(0.05, Math.min(1, pct)).toFixed(3))
   }
 
   sound(muted, unavailable = false) {
@@ -56,7 +64,12 @@ export class HUD {
     $('menu').setAttribute('aria-label', $('menu').title + ' / Settings')
     this.sound(muted)
     this.fullscreen(this.screenActive)
-    $('funds').innerHTML = `${icon('coins')}<div><small>${l('보유 자금', 'Cash')}</small><strong>${money(session.cash)}</strong></div>`
+    const settled = session.phase === 'secret' || session.phase === 'ending' || session.phase === 'handoff'
+    const goalTag = settled ? l('자정 정산 후', 'After debt')
+      : session.cash >= DEBT ? l(`보유 자금 · 목표 ${money(DEBT)} 달성`, `Cash · ${money(DEBT)} met`)
+        : l(`보유 자금 · 목표 ${money(DEBT)}`, `Cash · Goal ${money(DEBT)}`)
+    $('funds').classList.toggle('goal-met', !settled && session.cash >= DEBT)
+    $('funds').innerHTML = `${icon('coins')}<div><small>${goalTag}</small><strong>${money(session.cash)}</strong></div>`
     $('rep').innerHTML = `<div><small>${l('평판', 'Reputation')}</small>${stars(session.rep)}</div>`
     const index = session.index
     const progress = cases.map((_, i) => `<i class="${i <= index ? 'reached' : ''}"></i>`).join('<b></b>')
@@ -169,8 +182,18 @@ export class HUD {
       this.dialogue.innerHTML = this.inquiry.statements(s)
       return
     }
-    let actions = ''
+    let actions = '', carry = ''
     if (s.phase === 'intro') {
+      if (s.index > 0 && s.history.length) {
+        const parts = []
+        if (s.goodwill > 0) parts.push(l(`우호 소문 · 인내심 +8초 (${s.limit}s)`, `Trusted · +8s patience (${s.limit}s)`))
+        else if (s.goodwill < 0) parts.push(l(`매정한 소문 · 인내심 −8초 (${s.limit}s)`, `Wary · −8s patience (${s.limit}s)`))
+        else parts.push(l(`엇갈린 소문 · 기본 시간 (${s.limit}s)`, `Mixed word · standard time (${s.limit}s)`))
+        if (s.index === 2 && s.informant) parts.push(l('마라의 제보 · 목격 단서 확보', 'Mara’s tip · witness note ready'))
+        else if (s.index === 2 && s.surcharge) parts.push(l(`악명 할증 +${money(s.surcharge)}`, `Notoriety +${money(s.surcharge)}`))
+        const tone = s.goodwill > 0 ? 'good' : s.goodwill < 0 ? 'bad' : 'mixed'
+        carry = `<div class="echo-badge ${tone}">${icon(s.goodwill < 0 ? 'warning' : 'bubble')}<span>${parts.join(' · ')}</span></div>`
+      }
       actions = s.question === null ? `<div class="approach">${c.questions.map(([q], i) =>
         `<button class="secondary" data-action="approach" data-index="${i}">${icon('bubble')}${t(q)}${icon('chevron')}</button>`).join('')}</div>`
         : `<div class="present">${primary('present', l('감정 시작', 'Begin inspection') + ' · ' + s.limit + 's', 'time')}
@@ -179,7 +202,7 @@ export class HUD {
     }
     const opening = s.phase === 'intro' && s.question !== null ? `<p class="first-offer">${t(c.opening)}</p>` : ''
     this.dialogue.innerHTML = `<div class="speaker"><h2>${t(c.name)}</h2><i></i><span>${t(c.role)}</span></div>
-      <p>${t(s.line)}</p>${opening}${actions}`
+      ${carry}<p>${t(s.line)}</p>${opening}${actions}`
     if (this.busy) this.loading(true)
   }
 
@@ -194,13 +217,20 @@ export class HUD {
       const row = (key, value) => `<div class="quote"><span>${key}</span><b>${value}</b></div>`
       const bluff = choice.id === 'bluff'
       const title = caught ? l('허세 적발', 'Bluff exposed') : bluff ? l('후려치기 성공', 'Bluff paid off') : t(choice.title)
+      const stance = s.stanceFor(choice.id, s.history.length - 1)
+      const rumor = s.settlement ? '' : choice.id === 'tip'
+        ? l('마라의 쪽지 확보 · 비토 단서 선점', 'Mara’s tip · Vito lead secured')
+        : stance === 'honest' ? l('골목 소문: 정직 (다음 손님 우호)', 'Alley word: Honest (+patience)')
+          : stance === 'ruthless' ? l('골목 소문: 매정 (다음 손님 경계)', 'Alley word: Ruthless (−patience)')
+            : l('골목 소문: 중립', 'Alley word: Neutral')
       const note = [
+        rumor,
         caught && l('보스 적대도', 'Hostility') + ' ' + s.hostility,
         advance && l('비토의 대납', 'Vito covers') + ' ' + money(advance),
         damage && l('손상 배상', 'Damage') + ' −' + money(damage)
       ].filter(Boolean).join(' · ')
       this.ledger.innerHTML = `${heading(l('거래 정산', 'Receipt'), 'coins')}<h2>${title}</h2>
-        ${note ? `<small class="receipt-note">${note}</small>` : ''}
+        ${note ? `<small class="receipt-note ${stance === 'honest' ? 'honest-note' : ''}">${note}</small>` : ''}
         ${row(l('지불액', 'Paid'), money(cost))}
         ${row(l('회수액', 'Proceeds'), money(income))}
         ${row(l('수당·보너스', 'Fees & bonus'), money(fees))}
@@ -214,6 +244,7 @@ export class HUD {
     const rows = c.clues.map((clue, i) => !found.has(clue.id) ? '' : `<li>
       <button class="clue known" data-action="note" data-index="${i}">
         <span class="check">${icon('tick')}</span><span>${t(clue.title)}</span>${icon('chevron')}</button></li>`).join('')
+    const unpaired = (found.size + s.tests.size) > 0 && !s.proof
     this.ledger.innerHTML = `${heading(l('감정 수첩', 'Appraisal'), 'book')}
       <div class="item-name"><h2>${t(c.item)}</h2>
         <div class="quote ask-price"><span>${l('요구가', 'Ask')}</span>
@@ -232,6 +263,7 @@ export class HUD {
       </div>
       ${s.damage ? `<small class="damaged">${l('손상', 'Damage')} −${money(s.damage)} · ${l('잔존 가치', 'Value')} ${money(s.value)}</small>` : ''}
       <ol>${rows || `<li class="empty">${s.tests.size ? l('검사 결과를 눌러 대사와 대조하세요.', 'Tap a test result to match it to a claim.') : l('단서를 찾으면 여기에 기록합니다.', 'Your findings will appear here.')}</li>`}</ol>
+      ${unpaired ? `<div class="callout-hint">${icon('link')}<span>${l('왼쪽 대사를 눌러 반박하면 요구가가 내려갑니다', 'Tap a lie on the left to drop the ask')}</span></div>` : ''}
       <button class="primary" data-action="offer">${icon('balance')}${l('가격 협상', 'Negotiate')}</button>`
     const event = incidents[s.current.model]
     $('incident').innerHTML = `${icon(['eye', 'sound', 'bubble'][s.index])}<span><small>${t(event.title)}</small>${t(event.act)}</span>${icon('chevron')}<i></i>`
@@ -447,11 +479,22 @@ export class HUD {
       const q = s.quote(opt)
       const price = q.cost ? money(q.cost) : l('지불 없음', 'No payment')
       if (opt.id === 'bluff') return `<button class="offer-btn gambit" data-action="bluff">
-        <span>${t(opt.title)}<small>${l('적발 시 평판 −2 · 적대도 +1', 'Risk −2 stars · +1 hostility')}</small></span>
+        <span>${t(opt.title)}<small>${l('적발 시 평판 −2 · 적대도 +1 · 매정 소문', 'Risk −2 stars · +1 hostility · Ruthless word')}</small></span>
         <b>${s.bluffChance}% ${l('성공', 'odds')}</b>${icon('chevron')}</button>`
       const payout = s.index === 2 ? l('빚 정산 후', 'After debt') : l('거래 후', 'New cash')
-      const detail = opt.id === 'contract' ? l('부족한 돈을 대고 날 고용한다', 'He covers the shortfall. I work for him.')
+      const unsupported = s.index === 1 && opt.id === 'refuse' && !s.proof
+      const repDelta = unsupported ? 0 : opt.rep
+      const repTag = repDelta ? `${l('평판', 'Rep')} ${signed(repDelta)}` : ''
+      const stance = s.stanceFor(opt.id)
+      const stanceTag = opt.id === 'tip' ? l('비토 제보 확보', 'Vito lead')
+        : opt.id === 'contract' ? l('보스 종속', 'Bound to boss')
+          : s.index < 2
+            ? (stance === 'honest' ? l('정직 소문', 'Honest word') : stance === 'ruthless' ? l('매정 소문', 'Ruthless word') : '')
+            : (opt.id === 'blind' ? l('침묵 매수', 'Buys silence') : '')
+      const baseDetail = opt.id === 'contract'
+        ? l('부족한 돈을 대고 날 고용한다', 'He covers the shortfall. I work for him.')
         : payout + ' ' + money(q.cash - (s.index === 2 ? DEBT : 0))
+      const detail = [baseDetail, repTag, stanceTag].filter(Boolean).join(' · ')
       return `<button class="offer-btn" data-action="settle" data-choice="${opt.id}">
         <span>${t(opt.title)}<small>${detail}</small></span>
         <b>${opt.id === 'contract' ? l('서명', 'Sign') : price}</b>${icon('chevron')}</button>`
@@ -514,6 +557,24 @@ export class HUD {
   ending(session) {
     const l = this.pick, t = this.translate
     const end = endings[session.ending]
+    const seenSet = new Set((preference('endings') || '').split(',').filter(k => endings[k]))
+    if (session.ending && endings[session.ending]) {
+      seenSet.add(session.ending)
+      preference('endings', [...seenSet].join(','))
+    }
+    const endingOrder = [
+      ['clean', l('자력 빚 청산', 'Clear $1,500 cleanly')],
+      ['hook', l('비토 계약·침묵·적대', 'Contract or boss hook')],
+      ['marked', l('빚 미달 또는 적발', 'Short of debt or caught')],
+      ['ledger', l('3인 정직 · 15단서 · 저울 승리', '3 honest · 15 clues · win scale')]
+    ]
+    const dossier = endingOrder.map(([key, hint]) => {
+      const item = endings[key]
+      const unlocked = seenSet.has(key)
+      const current = key === session.ending
+      return `<span class="dossier-chip ${unlocked ? 'unlocked' : 'locked'} ${current ? 'current' : ''}">
+        <b>${item.number}</b><em>${unlocked ? t(item.title) : hint}</em></span>`
+    }).join('')
     const stats = [
       ['coins', l('최종 자금', 'Final cash'), money(session.cash)],
       ['star', l('평판', 'Reputation'), session.rep + ' / 5'],
@@ -523,12 +584,13 @@ export class HUD {
     this.end.dataset.ending = session.ending
     this.end.innerHTML = `<div class="ending-content">
       <img src="./assets/emblem.svg" width="82" height="82" alt="">
-      <div class="subtitle">${l('결말', 'Ending')} ${end.number}</div>
+      <div class="subtitle">${l('결말', 'Ending')} ${end.number} · ${seenSet.size} / 4</div>
       <h2>${t(end.title)}</h2>${rule}
       <p>${t(end.text)}</p>
       <small class="debt">${l('자정 결산', 'Midnight settlement')} · ${money(session.cash + DEBT)} − ${money(DEBT)}</small>
       <dl class="final-stats">${stats.map(([name, label, value]) =>
         `<div><dt>${icon(name)}${label}</dt><dd data-stat="${name}">${value}</dd></div>`).join('')}</dl>
+      <div class="ending-dossier" aria-label="${l('달성한 결말', 'Unlocked endings')}">${dossier}</div>
       <h3>${l('《사기꾼의 저울》에서 계속됩니다.', 'To be continued in Scales of the Swindler…')}</h3>
       <div class="ending-actions">
         ${primary('restart', l('다시하기', 'Play again'), 'retry')}

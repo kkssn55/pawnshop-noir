@@ -26,7 +26,7 @@ function normalizeProp(source, { preRotate, anchor = 'bottom', span = 2, boxSize
   pivot.add(source)
   pivot.updateMatrixWorld(true)
 
-  const bounds = new T.Box3().setFromObject(pivot, true)
+  const bounds = new T.Box3().setFromObject(pivot)
   const size = bounds.getSize(new T.Vector3())
   const center = bounds.getCenter(new T.Vector3())
   if (bounds.isEmpty() || !size.lengthSq()) return { root: holder, size: new T.Vector3(1, 1, 1) }
@@ -46,7 +46,7 @@ function normalizeProp(source, { preRotate, anchor = 'bottom', span = 2, boxSize
     holder.scale.setScalar(s)
   }
   holder.updateMatrixWorld(true)
-  const worldSize = new T.Box3().setFromObject(holder, true).getSize(new T.Vector3())
+  const worldSize = new T.Vector3(size.x * holder.scale.x, size.y * holder.scale.y, size.z * holder.scale.z)
   return { root: holder, size: worldSize }
 }
 
@@ -351,11 +351,21 @@ export function makeInterior(room, desk, lamp) {
     get padTopY() { return this.counterTopY + 0.14 },
     get lodStats() { return lodStats },
 
-    async ensure() {
-      if (ready) return loadedSlots
+    async ensure(onProgress) {
+      if (ready) {
+        onProgress?.(1)
+        return loadedSlots
+      }
       if (loadingPromise) return loadingPromise
       loadingPromise = (async () => {
-        const models = await Promise.all(SLOT_NAMES.map(loadInteriorModel))
+        let done = 0
+        const total = SLOT_NAMES.length
+        const models = await Promise.all(SLOT_NAMES.map(async slot => {
+          const model = await loadInteriorModel(slot)
+          done++
+          onProgress?.(done / total)
+          return model
+        }))
         const present = []
         for (let i = 0; i < SLOT_NAMES.length; i++) {
           if (models[i]) {
