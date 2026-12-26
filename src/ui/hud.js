@@ -531,7 +531,7 @@ export class HUD {
       ['magnet', l('녹에는 자석, 들뜬 도금에는 시약을 쓰세요. 진품에 쓰면 20초와 물건 가치를 잃습니다.', 'Test rust with the magnet and peeling metal with acid. Touch an original and lose 20s plus its value.')],
       ['warning', l('진품도 가짜라 우겨 싸게 살 수 있습니다. 적발 시 평판과 보스와의 관계가 나빠집니다.', 'Call a real piece fake to buy it cheap. Getting caught costs stars and angers the boss.')],
       ['heart', l('감정 60초. 단서 없이도 협상할 수 있습니다. 수첩을 읽거나 협상하는 동안 시간은 멈춥니다.', 'You have 60 seconds. Negotiate with any evidence, even none. Reading and bargaining pause the clock.')],
-      ['tip', l('방향키 회전 · F 뒤집기 · +/− 확대 · U 자외선 · 3 자석 · 4 시약 · R 초기화 · Esc 메뉴', 'Arrows rotate · F flip · +/− zoom · U UV · 3 magnet · 4 acid · R reset · Esc menu')]
+      ['tip', l('Enter 진행 · 1~5 선택 · 방향키 회전 · F 뒤집기 · U 자외선 · 3 자석 · 4 시약 · H 힌트 · N 협상 · Esc 메뉴', 'Enter advance · 1–5 choose · Arrows rotate · F flip · U UV · 3 magnet · 4 acid · H hint · N negotiate · Esc menu')]
     ]
     const opening = this.game.dataset.phase === 'opening'
     this.open('menu', `${this.title('Pawnshop Noir', l('설정 및 조작법', 'Settings & controls'))}

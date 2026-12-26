@@ -1063,7 +1063,7 @@ blockquote b { color: var(--gold); margin-right: .87em }
 #game[aria-busy="true"] #board::before {
   content: "Opening the pawnshop…"; position: absolute; z-index: 6;
   color: #f6dcb0; font: 600 1.08em/1.4 var(--serif); letter-spacing: .04em;
-  left: 50%; top: 53%; translate: -50% -50%; text-shadow: 0 2px 10px #000;
+  left: 50%; top: 53%; transform: translate(-50%, -50%); text-shadow: 0 2px 10px #000;
   min-width: 16.4em; text-align: center;
   padding: 1.05em 2.1em 1.65em; border: 1px solid #c99e6099; border-radius: 3px;
   background: linear-gradient(125deg, #0d1818f4, #081011f8);
@@ -1073,12 +1073,12 @@ blockquote b { color: var(--gold); margin-right: .87em }
 html[lang="ko"] #game[aria-busy="true"] #board::before { content: "전당포 카운터 여는 중…" }
 #game[aria-busy="true"] #board::after {
   content: ""; position: absolute; z-index: 7;
-  left: calc(50% - 5.75em); top: calc(53% + 1.05em); translate: 0 -50%;
+  left: calc(50% - 5.75em); top: calc(53% + 1.05em);
   width: 11.5em; height: 3px; border-radius: 2px;
   background: linear-gradient(90deg, #c9964c, #fbe0a2);
   box-shadow: 0 0 12px #e5ad5580;
   transform-origin: left center;
-  transform: scaleX(var(--load-pct, .08));
+  transform: translateY(-50%) scaleX(var(--load-pct, .08));
   transition: transform .16s ease-out;
 }
 #game[aria-busy="true"] .primary:disabled { opacity: .58; cursor: progress }
@@ -1475,6 +1475,12 @@ html[lang="en"] #cinema p:not(:has(b)) { font-style: italic }
   .ending-dossier { grid-template-columns: 1fr; gap: .38em }
 }
 @container game (max-aspect-ratio: 11/10) and (min-width: 381px) and (min-height: 760px) {
+  .top { gap: 1.45cqw }
+  .brand { gap: .38em }
+  .brand img { width: min(5.5cqw, 4.1cqh) }
+  .brand h1 { font-size: clamp(12px, min(3.32cqw, 2.3cqh), 24px) }
+  .status { font-size: .92em }
+  .settings { gap: .24em }
   .round { width: max(2.65em, 40px); height: max(2.65em, 40px) }
   .statements { gap: .32em }
   .statement { min-height: 41px }
