@@ -80,6 +80,13 @@ test('a film lets the last syllable finish but never replays an expired line on 
   assert.ok(alignTake(audio,1.7,2.65))
   assert.equal(audio.currentTime,1.1)
   assert.equal(audio.playbackRate,1)
+  // The first frame of Marked arrived at 0.87 s on a busy WebKit
+  // decoder. The subtitle has time for the whole line without a seek.
+  Object.assign(audio,{duration:1.15,currentTime:0,seeking:false})
+  assert.ok(alignTake(audio,.27,1.7))
+  assert.equal(audio.currentTime,0)
+  assert.ok(alignTake(audio,.6,1.7))
+  assert.equal(audio.currentTime,.6)
 })
 
 test('the optional local session agrees with both subtitle columns, all context labels and all MP3 paths', async () => {

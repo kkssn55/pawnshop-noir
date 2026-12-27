@@ -27,7 +27,7 @@ npm start
 - The installer checks 690 IDs, both subtitle columns, speakers and contexts against the `f0bc6fe` script. It checks the ordered MP3 digests against the approved session. The old English pack has identical filenames but fails this check. The Korean packs stay outside the game.
 - A successful import puts the MP3s in `assets/voice/en/` and the script in `assets/voice/dialogue.json`. These paths are ignored by Git. It also activates the local `assets/voice.js` index. Keep that local change and the recordings out of source-only PRs.
 - `python3 tools/voices.py` should print `690 English takes, 28,511,287 bytes`. The release script rejects incomplete sessions. The private script, CSV and recording reports never enter the playable archives.
-- Every file keeps its original `pnNNNN_en.mp3` name. The runtime requests only the current take, with a session revision on the URL for caching. Serve MP3s as `audio/mpeg` and support byte ranges for WebKit. Voice playback uses one reusable HTML audio element with `preload="none"`. No account, credentials or external voice API are needed.
+- Every file keeps its original `pnNNNN_en.mp3` name. The counter loads the current take on demand. Once an ending has been chosen, the same player can prepare the next line of that film during a pause in dialogue. Each URL carries a session revision for caching. Serve MP3s as `audio/mpeg` and support byte ranges for WebKit. Voice playback uses one HTML audio element with `preload="none"` by default. It switches to `auto` only to prepare a film cue and returns to `none` on release. No account, credentials or external voice API are needed.
 
 ## What plays
 
@@ -45,7 +45,7 @@ The recordings for `pn0656`–`pn0658` assign the owner's serial question to the
 node tools/voice-audit.mjs /tmp/Pawnshop-Noir-EN-pickups.csv
 ```
 
-The [player](../src/voice/player.js) highlights the current line on playback, lowers the background mix, cancels interrupted exchanges and pauses for settings or a hidden tab. A failed or delayed request never locks a choice. Film voices follow the video clock, including pause, seek, buffering, sound and skip. CC controls only text. The sound cue for the final gunshot has no voice. Two existing films, *On the Hook* and *Marked*, use ambience from the same footage under the new dialogue. Their encoded picture streams are unchanged. Three short cue windows allow extra time for decoder startup. The player tolerates up to 240 ms of offset before correcting position so a small delay does not cut off the final consonant. Seeking beyond a take discards it.
+The [player](../src/voice/player.js) highlights the current line on playback, lowers the background mix, cancels interrupted exchanges and pauses for settings or a hidden tab. A failed or delayed request never locks a choice. Film voices follow the video clock, including pause, seek, buffering, sound and skip. CC controls only text. The sound cue for the final gunshot has no voice. Two existing films, *On the Hook* and *Marked*, use ambience from the same footage under the new dialogue. Their encoded picture streams are unchanged. Three short cue windows allow extra time for decoder startup. The player allows 240 ms of decoder drift before correcting position. A longer cue can absorb up to 320 ms when there is room to finish. A buffering video pauses the current voice and keeps the prepared source. Seeking beyond a take discards it.
 
 ## Release and verification
 
@@ -66,11 +66,14 @@ node tests/audio.mjs
 DUB=1 PLAY=1 TAPES=1 ROUTE=clean node tests/night.mjs
 BROWSER=webkit IPHONE=1 DUB=1 PLAY=1 TAPES=1 ROUTE=marked VARIANT=2 node tests/night.mjs
 DUB=1 SCRUB=1 ROUTE=hook node tests/night.mjs
+SPEED=5 node tests/voice-films.mjs
+SPEED=2.5 node tests/voice-films.mjs
+BROWSER=webkit node tests/voice-films.mjs
 ```
 
-The five routes are `clean`, `hook`, `marked`, `arrested` and `silenced`. Set a different `CAPTURE` directory for each run to retain screens and `play.json`. The observer records native media events, active file, speaker, visible caption, playback position and film time. An uninterrupted viewing must also produce a native `ended` event for every spoken line before the next subtitle. It counts a take only after its unmuted media clock advances beyond 100 ms. Failure injection is isolated in `voice-edge.mjs`.
+The five routes are `clean`, `hook`, `marked`, `arrested` and `silenced`. Set a different `CAPTURE` directory for each run to retain screens and `play.json`. The observer records native media events, active file, speaker, visible caption, playback position and film time. An uninterrupted viewing must also produce a native `ended` event for every spoken line before the next subtitle. It counts a take only after its unmuted media clock advances beyond 100 ms. Failure injection is isolated in `voice-edge.mjs`. The focused `voice-films.mjs` check uses the actual cinema and voice modules with a real media clock. It checks all five endings for unintended seeks, extra requests and clipped lines. On Chromium, `SPEED` sets the simulated bandwidth in Mbit/s with a 120 ms latency.
 
-The 27 December 2026 local release checks used Chromium at 1280 × 720 and touch WebKit at 390 × 844. All five films reached their native end event on both engines. All 13 spoken film captions had moving audio clocks in both subtitle languages. Both engines played the question and its reply in order and kept the voice opt-out after reload. The direct-open edition also completed *On the Hook* with the HTTP server disabled. The WebKit run used Linux media libraries. It does not establish physical iPhone performance.
+The 27 December 2026 local release checks used Chromium at 1280 × 720 and touch WebKit at 390 × 844. All five films reached their native end event on both engines. All 13 spoken film captions had moving audio clocks in both subtitle languages. In the focused cinema check each voice reached its natural end without a seek on WebKit and on Chromium at 2.5 and 5 Mbit/s with 120 ms simulated latency. Both engines played the question and its reply in order and kept the voice opt-out after reload. The direct-open edition also completed *On the Hook* with the HTTP server disabled. The WebKit run used Linux media libraries. It does not establish physical iPhone performance.
 
 The pack adds 27.19 MiB of MP3s on disk. Both title screens requested **zero MP3 bytes** before the first gesture. The active index is 7,474 bytes. The fixed watch route starts with a single 72,769-byte Luca clip. The optional title narration is 162,108 bytes when requested. Three.js, fonts and the existing scene warm-up have their own network costs. In a cold Chromium run throttled to 5 Mbit/s and 120 ms latency, starting as soon as the button was available yielded a first `playing` event 500 ms after the click. Actual startup depends on the device and connection.
 

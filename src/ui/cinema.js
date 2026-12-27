@@ -59,6 +59,9 @@ export class Cinema {
       const t = video.currentTime
       const line = cues.find(c => t >= c.in && t < c.out)
       voice?.follow(video, id, line, held)
+      if (!held && !video.paused && !video.muted && !video.seeking) {
+        voice?.prime(id, cues.find(c => c.in > t && c.in - t < 1.5))
+      }
       const cue = captions && line || null
       if (cue === shown) return
       shown = cue
@@ -217,7 +220,9 @@ export class Cinema {
     // buffered. Retry only that freeze, once, from the local HTTP cache
     // when available. A slow transfer keeps its original stall deadline.
     video.onwaiting = video.onstalled = () => {
-      if (video.readyState < 3) voice?.stop()
+      // Preserve the prepared URL and the current syllable across stalls.
+      // Only an actual seek, skip or mute should discard the decoder.
+      if (video.readyState < 3 && voice?.current) voice.pause()
       if (done || still || held || recovery || !/^https?:$/.test(location.protocol)) return
       const at = video.currentTime
       if (!at || !Number.isFinite(video.duration)) return
@@ -265,6 +270,7 @@ export class Cinema {
     // clock check keeps captions and the stall guard independent of it.
     sampling = setInterval(progress, 50)
     video.src = base + '.mp4'
+    if (!video.muted) voice?.prime(id, cues[0])
     if (!document.hidden) start()
   }
 

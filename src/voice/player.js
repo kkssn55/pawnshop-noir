@@ -7,7 +7,9 @@ import { actors, cueSheet, exchange, filmCue } from './lines.js'
 // consonant. A scrub past the take must never start it from the beginning.
 export function alignTake(audio, offset, windowSeconds) {
   if (!Number.isFinite(audio.duration)) return true
-  const tolerance = .24
+  // A late frame need not chop off the first syllable when the cue has
+  // spare room. Cap that allowance so a real scrub still aligns promptly.
+  const tolerance = Math.max(.24, Math.min(.32, windowSeconds - audio.duration - .08))
   const rate = Math.max(1, Math.min(1.25, audio.duration / windowSeconds))
   if (audio.playbackRate !== rate) audio.playbackRate = rate
   const at = Math.max(0, offset * rate)
@@ -66,13 +68,30 @@ export class Dialogue {
     this.next()
   }
 
+  path(cue) {
+    return `./assets/voice/en/${cue.id}_en.mp3?v=${this.revision}`
+  }
+
+  // Reserve just the next line of the selected film on the same element.
+  // It stays paused and unlabelled until the caption's media clock starts.
+  prime(film, subtitle) {
+    const audio = this.player
+    if (!subtitle || this.current || !this.audible || this.paused || audio.hasAttribute('src')) return
+    const cue = filmCue(this.take, film, subtitle)
+    if (!cue) return
+    audio.preload = 'auto'
+    audio.src = this.path(cue)
+  }
+
   next() {
-    this.release()
+    if (this.current) this.release()
     const cue = this.queue.shift()
     if (!cue || !this.audible) return
     const audio = this.player
     this.current = cue
-    audio.src = `./assets/voice/en/${cue.id}_en.mp3?v=${this.revision}`
+    const src = this.path(cue)
+    if (audio.getAttribute('src') !== src || audio.error) audio.src = src
+    else this.identify()
     this.resume()
   }
 
@@ -169,10 +188,11 @@ export class Dialogue {
   }
 
   release() {
-    if (!this.current) return
+    const audio = this.player
+    if (!this.current && !audio.hasAttribute('src')) return
     this.pause()
     this.current = null
-    const audio = this.player
+    audio.preload = 'none'
     audio.playbackRate = 1
     delete audio.dataset.take
     delete audio.dataset.actor
@@ -191,8 +211,14 @@ export class Dialogue {
   // Use the film's media clock, not elapsed wall time. The CC button only
   // changes visible subtitles. Seeking, muting and buffering follow the film.
   follow(video, film, cue, held) {
-    if (!this.audible || video.muted || !cue) {
-      if (this.film) this.stop()
+    if (!this.audible || video.muted) {
+      this.stop()
+      return
+    }
+    if (!cue) {
+      // Keep a paused, prepared line through the gap between captions.
+      if (this.current) this.stop()
+      else this.film = null
       return
     }
     if (held || video.paused || video.seeking || video.readyState < 2 || document.hidden) {
@@ -201,7 +227,7 @@ export class Dialogue {
     }
     const offset = video.currentTime - cue.in
     if (cue !== this.film) {
-      this.stop()
+      if (this.current) this.stop()
       this.film = cue
       const line = filmCue(this.take, film, cue)
       if (!line) return // Sound-only caption, e.g. the gunshot.
@@ -209,8 +235,10 @@ export class Dialogue {
       this.next()
     }
     const audio = this.player
-    if (!this.matches() || audio.readyState < 1) return
-    if (!alignTake(audio, offset, cue.out - cue.in)) return this.release()
+    if (!this.current) return
+    if (this.matches() && audio.readyState >= 1 && !alignTake(audio, offset, cue.out - cue.in)) {
+      return this.release()
+    }
     if (audio.paused && !audio.ended && !this.paused) this.resume()
   }
 }
