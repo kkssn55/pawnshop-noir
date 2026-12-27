@@ -37,7 +37,26 @@ export class HUD {
     }
   }
 
+  listen(label) {
+    return this.voice?.available
+      ? `<button class="listen" data-action="listen" aria-label="${label}" title="${label}" aria-pressed="false">${icon('dub')}${icon('skip')}</button>`
+      : ''
+  }
+
+  voiceControl() {
+    const l = this.pick
+    const button = this.modal.querySelector('[data-action=dub-toggle]')
+    const on = this.voice?.enabled
+    if (button) {
+      button.setAttribute('aria-pressed', String(on))
+      button.innerHTML = icon('dub') + l('영어 더빙', 'English voices') +
+        '<b>' + (on ? l('켜짐', 'On') : l('꺼짐', 'Off')) + '</b>'
+    }
+    this.game.toggleAttribute('data-dub', !!this.voice?.audible)
+  }
+
   sound(muted, unavailable = false) {
+    this.voiceControl()
     const button = $('sound')
     if (unavailable) button.disabled = true
     muted ||= button.disabled
@@ -114,7 +133,7 @@ export class HUD {
       <div class="title-block">
       <div class="chapter"><span></span><img src="./assets/emblem.svg" alt=""><span></span></div>
       <h1>Pawnshop <strong>Noir</strong></h1>
-      <div class="chapter-name">Chapter Zero</div>
+      <div class="chapter-name">Chapter Zero${this.listen(l('오프닝 듣기 · 영어', 'Listen to the prologue'))}</div>
       <p>${l('자정까지 갚을 빚 <b>$1,500</b>. 금고엔 <b>$1,200</b>.<br>마피아가 훔친 물건이 내 가게로 들어온다.<br>경찰은 번호를 원하고, 조직은 빈 장부를 원한다.<br><b>세 손님. 한밤의 전당포.</b>',
         'I owe <b>$1,500</b> by midnight. There’s <b>$1,200</b> in the till.<br>The mob is bringing stolen goods to my door.<br>The cops want serial numbers. The mob wants blank pages.<br><b>Three customers. One night.</b>')}</p>
       ${primary('start',l('야간 영업을 시작한다','Begin night shift'))}
@@ -137,9 +156,10 @@ export class HUD {
             'Turn the item into the light. Tap flaws. Zoom under UV to lift a serial. Use evidence at the table.')}</small></div>`
     }
     const opening = s.phase === 'intro' && s.question !== null ? `<p class="first-offer">${t(c.opening)}</p>` : ''
-    this.dialogue.innerHTML = `<div class="speaker"><h2>${t(c.name)}</h2><i></i><span>${t(c.role)}</span></div>
+    this.dialogue.innerHTML = `<div class="speaker"><h2>${t(c.name)}</h2><i></i><span>${t(c.role)}</span>
+      ${this.listen(l('대사 다시 듣기 · 영어','Replay dialogue'))}</div>
       ${s.phase==='intro' && s.question===null && s.echo ? '<p class="echo">“'+t(s.echo)+'”</p>':''}
-      <p>${t(s.line)}</p>${opening}${actions}`
+      <p class="spoken">${t(s.line)}</p>${opening}${actions}`
     if (this.busy) this.loading(true)
   }
 
@@ -318,10 +338,15 @@ export class HUD {
 
   notify(text, detail = '', symbol = 'eye') {
     clearTimeout(this.hideTimer)
+    if (this.voice?.current?.target?.startsWith('#tip')) this.voice.stop()
     this.tip.innerHTML = icon(symbol) + `<div><strong>${text}</strong>${detail ? `<p>${detail}</p>` : ''}</div>
       <button data-action="dismiss-tip" aria-label="${this.pick('닫기', 'Close')}">${icon('close')}</button>`
     this.tip.hidden = false
-    this.hideTimer = setTimeout(() => { this.tip.hidden = true }, detail ? 4200 : 2900)
+    const hide = () => {
+      if (this.voice?.current?.target?.startsWith('#tip')) this.hideTimer = setTimeout(hide, 180)
+      else this.tip.hidden = true
+    }
+    this.hideTimer = setTimeout(hide, detail ? 4200 : 2900)
   }
 
 
@@ -346,6 +371,7 @@ export class HUD {
   }
 
   open(kind, html, dismiss = true) {
+    if (!['menu','confirm'].includes(kind)) this.voice?.stop()
     if (!this.active) this.previousFocus = document.activeElement
     this.active = kind
     this.tip.hidden = true
@@ -360,6 +386,7 @@ export class HUD {
   }
 
   close() {
+    if (!['menu','confirm'].includes(this.active)) this.voice?.stop()
     this.active = null
     this.modal.close()
     this.modal.replaceChildren()
@@ -418,10 +445,12 @@ export class HUD {
         <button aria-pressed="${this.lang === 'ko'}" data-action="ko">한국어</button>
         <button aria-pressed="${this.lang === 'en'}" data-action="en">English</button>
       </div>
+      ${this.voice?.available ? '<button class="dub-switch" data-action="dub-toggle"></button>' : ''}
       <div class="instructions">${sections.map(([name, text]) =>
         `<div>${icon(name)}<span>${text}</span></div>`).join('')}</div>
       ${primary('close', opening ? l('돌아가기', 'Back') : l('계속하기', 'Resume'))}
       ${opening ? '' : `<button class="text-btn" data-action="confirm-restart">${icon('retry')}${l('처음부터 다시하기','Restart')}</button>`}`)
+    this.voiceControl()
   }
 
   confirmRestart() {

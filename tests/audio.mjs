@@ -1,5 +1,5 @@
 // Render the score and effects in the browser's own Web Audio engine.
-// Nothing in the game needs a recording or a network request for sound.
+// Only the optional English voice track uses recorded media.
 import assert from 'node:assert/strict'
 import { harness, diagnostics } from './setup.mjs'
 import { bundle } from '../tools/build.mjs'
@@ -109,6 +109,16 @@ try {
   await page.click('#sound')
   await page.waitForFunction(() => window.master.gain.value > .51)
   assert.equal(await page.evaluate(() => window.started), 1)
+  if (await page.locator('#opening .listen').count()) {
+    await page.click('#opening .listen')
+    await page.waitForFunction(() => {
+      const a = document.querySelector('#voice')
+      return !a.paused && a.currentTime > .25 && window.master.gain.value < .25
+    })
+    await page.click('#opening .listen')
+    await page.waitForFunction(() => document.querySelector('#voice').paused && window.master.gain.value > .51)
+    console.log(engine, 'background ducks under speech and returns after skip')
+  }
   await page.goto(base + '?fail')
   await page.click('#menu')
   await page.waitForSelector('#sound:disabled')

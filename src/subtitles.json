@@ -11,7 +11,7 @@
   ],
   "marked": [
     { "in": 0.6, "out": 2.3, "ko": "시간이 없어.", "en": "We're out of time." },
-    { "in": 2.7, "out": 4.8, "ko": "남은 거 챙겨서 나가.", "en": "Take what's left and get out." },
+    { "in": 2.7, "out": 5.2, "ko": "남은 거 챙겨서 나가.", "en": "Take what's left and get out." },
     { "in": 9.2, "out": 14.4, "ko": "가게 열쇠를 내놓고도 놓아주지 않는다.", "en": "Handing over the keys doesn't buy my freedom." }
   ],
   "arrested": [

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { harness,diagnostics } from './setup.mjs'
 import { watchMedia } from './media-watch.mjs'
+import { listen, evidence } from './listen.mjs'
 import { pools } from '../src/game/catalog.js'
 import { printFor } from '../src/game/ledger.js'
 import { testimony } from '../src/game/testimony.js'
@@ -26,6 +27,7 @@ await mkdir(out,{recursive:true})
 const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale,
   deviceScaleFactor:Number(env.DPR||1),reducedMotion:env.MOTION || paced?'no-preference':'reduce'})
 await page.addInitScript(watchMedia)
+if (env.DUB) await page.addInitScript(listen)
 page.setDefaultTimeout(16000)
 const {errors,warnings}=diagnostics(page)
 const requests=new Set()
@@ -339,7 +341,47 @@ async function film(id) {
     await flash('4-film-'+id)
     assert.equal(await page.locator('#cinema canvas').count(),0)
     log('ending',id,await el('#cinema').getAttribute('data-state'))
-    if(!env.PLAY && !paced)await press('skip-film')
+    if (env.SCRUB) {
+      assert.equal(id,'hook','Use SCRUB=1 DUB=1 ROUTE=hook without PLAY')
+      const active = async take => page.waitForFunction(take=>{
+        const a=document.querySelector('#voice')
+        return a.dataset.take===take && a.currentTime>.1 && !a.paused && a.readyState>=2
+      },take,{timeout:6500})
+      const quiet = async () => page.waitForFunction(()=>{
+        const a=document.querySelector('#voice')
+        return a.paused && !a.getAttribute('src')
+      })
+      await active('pn0616')
+      await press('hold-frame')
+      await quiet()
+      const scrub=el('#cinema input[type=range]')
+      const {x,y,width,height}=await scrub.boundingBox()
+      const max=Number(await scrub.getAttribute('max'))
+      await touch(x+width*5.65/max,y+height/2)
+      await page.waitForFunction(()=>{
+        const v=document.querySelector('#cinema video')
+        return v.paused && v.currentTime>=5.1 && v.currentTime<7 && !v.seeking
+      })
+      await quiet()
+      const sub=el('.film-sub')
+      assert.match(await sub.textContent(),ko?/모든 것엔/:/has a price/)
+      await flash('4-held')
+      await press('captions')
+      assert.equal(await sub.textContent(),'')
+      await press('hold-frame')
+      await active('pn0617')
+      const delta=await video.evaluate(v=>Math.abs(v.currentTime-5.1-document.getElementById('voice').currentTime))
+      assert.ok(delta<.38,'Audio must resume at the seek offset, drift '+delta)
+      await press('film-sound')
+      await quiet()
+      await press('captions')
+      await press('film-sound')
+      await active('pn0618')
+      await flash('4-scrubbed')
+      log('scrub, CC, mute and resume verified. Seconds of drift',delta.toFixed(3))
+      await press('skip-film')
+      assert.ok(!await el('#voice').evaluate(a=>a.dataset.take==='pn0618' && !a.paused))
+    } else if(!env.PLAY && !paced)await press('skip-film')
     else if (env.CAPTURE) {
       await page.waitForFunction(t=>document.querySelector('#cinema video')?.currentTime>=t ||
         document.querySelector('#cinema').hidden,id==='hook'?2.25:3.6)
@@ -356,6 +398,20 @@ async function film(id) {
     assert.deepEqual(clips.posters,[])
     if(env.PLAY || paced) assert.deepEqual(clips.ended.slice(ended),[id])
   }
+  if (env.DUB) await page.waitForFunction(()=>{
+    const a=document.querySelector('#voice')
+    return a.dataset.actor==='narration' && a.currentTime>.28 && !a.paused
+  })
+  if (env.DUB && (env.PLAY || paced) && !env.FAIL_VIDEO) {
+    const voiced={clean:[613,614,615],hook:[616,617,618],marked:[619,620,621],arrested:[622,623],silenced:[624,625]}
+    const {events} = await evidence(page)
+    const heard=events.filter(e=>e.film===id && e.playing && e.played>.12)
+    for (const code of voiced[id]) {
+      const sample=heard.find(e=>e.take==='pn0'+code)
+      assert.ok(sample, 'No live audio for film cue '+code)
+      assert.ok(sample.subtitle && /[가-힣]/.test(sample.subtitle)===ko,JSON.stringify(sample))
+    }
+  }
   await flash('5-result-'+id)
 }
 try {
@@ -364,6 +420,10 @@ try {
   const url=base+'?lots='+cast.map(c=>c.model).join(',')+(env.LITE?'&lite=1':'')
   await page.goto(url)
   await btn('start').waitFor()
+  if (env.DUB) {
+    assert.ok(await page.evaluate(()=>window.PawnshopVoice?.keys.length===690))
+    assert.ok(![...requests].some(url=>url.endsWith('.mp3')))
+  }
   began=Date.now()
   await read('#opening')
   await hit('start')
@@ -373,6 +433,10 @@ try {
   await checkView('midnight')
   await hit('answer-phone')
   await phase('phone')
+  if (env.DUB) await page.waitForFunction(()=>{
+    const a=document.querySelector('#voice')
+    return a.dataset.actor==='han' && a.currentTime>.45 && !a.paused
+  })
   await read('.call-line',...(route==='trap'?['.rescue']:['.slips']))
   await flash('4-phone')
   if(!noPrint) {
@@ -394,6 +458,19 @@ try {
   await flash('6-chart')
   await checkView('chart')
   assert.equal(await page.locator('#overlay [data-action=rewind]').count(),4)
+  if (env.TAPES) {
+    await hit('tape')
+    await wait('.transcript')
+    assert.equal(await page.locator('.reel-strip button').count(),8)
+    await page.waitForFunction(()=>document.querySelector('#voice').currentTime>.3)
+    await flash('7-tapes')
+    await hit('tape','[data-choice="1"]')
+    await page.waitForFunction(()=>document.querySelector('#voice').currentTime>.3)
+    await flash('8-answer')
+    await select(el('#overlay [data-action=chart]'))
+    await wait('.chapter-node')
+    assert.ok(await page.locator('#voice').evaluate(a=>a.paused && !a.hasAttribute('src')))
+  }
   if (env.REWIND) {
     assert.equal(route,'clean')
     const cash=await text('[data-stat=coins]')
@@ -436,8 +513,16 @@ try {
   assert.equal(media.draws,0)
   assert.equal(media.overlays,0)
   assert.deepEqual(errors,[])
+  if (env.DUB) {
+    const log = await evidence(page)
+    assert.deepEqual(log.errors,[])
+    for (const e of log.events) assert.ok(e.file?.startsWith(e.take+'_en.mp3'),JSON.stringify(e))
+    assert.ok(log.actors.includes('han') && log.actors.includes('narration'))
+    assert.ok(await page.locator('#voice').evaluate(a=>a.paused && !a.hasAttribute('src')))
+    console.log('Audible events',log.heard.length,log.actors)
+  }
   const result={media,engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,
-    full,paced,assets:requests.size,errors,warnings:warnings.size}
+    full,paced,assets:requests.size,errors,warnings:warnings.size,warningMessages:[...warnings]}
   console.log(JSON.stringify(result))
   await writeFile(out+'/result.json',JSON.stringify(result,null,2))
 } catch(error) {
@@ -445,5 +530,6 @@ try {
   console.error('failure',await el('#game').getAttribute('data-phase'),(await text('#surface')).slice(-640),errors.slice(0,2))
   throw error
 } finally {
+  if (env.DUB) await writeFile(out+'/play.json',JSON.stringify(await evidence(page),null,2))
   await close()
 }

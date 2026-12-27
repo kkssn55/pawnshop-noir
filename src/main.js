@@ -12,11 +12,14 @@ import { FinalAct } from './ui/finale.js'
 import { Display, preference } from './ui/display.js'
 import { $, money } from './ui/markup.js'
 import { Session, initialLanguage, angleFor, ZOOM } from './game/session.js'
-import { drawCases, incidents } from './game/catalog.js'
+import { drawCases, incidents, deadlines } from './game/catalog.js'
 import { Inspection } from './game/inspection.js'
 import { INK, HINT_COST } from './game/ledger.js'
 import { Bench } from './bench.js'
 import { Sound } from './sound.js'
+import { Dialogue } from './voice/player.js'
+import { tapes } from './ui/tapes.js'
+import { endings } from './game/cases.js'
 
 const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3)
 const now = () => performance.now()
@@ -24,7 +27,11 @@ const now = () => performance.now()
 class Game {
   constructor() {
     this.hud = new HUD(initialLanguage(navigator.language))
-    this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
+    this.sound = new Sound(preference('muted') === 'true', () => {
+      this.voice?.stop()
+      this.hud.sound(true, true)
+    })
+    this.voice = this.hud.voice = new Dialogue(this.hud, this.sound)
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
     this.display = new Display(() => this.resize())
     this.incoming = new Arrival(this.hud)
@@ -101,7 +108,9 @@ class Game {
     $('scrim').addEventListener('click', e => {
       if (e.target === $('scrim') && this.hud.active!=='pairing') this.dismiss()
     })
+    window.addEventListener('pagehide', () => this.voice.stop())
     document.addEventListener('visibilitychange', () => {
+      this.voice.hold('hidden', document.hidden)
       if (this.cinema.active) this.cinema.visibility?.()
       else this.sound.pause(document.hidden)
       this.lastClock = this.lastFrame = now()
@@ -118,6 +127,8 @@ class Game {
   }
 
   restart() {
+    this.voice.stop()
+    this.voice.hold('settings', false)
     this.bench?.close(this.session)
     this.counter?.clear()
     this.incoming.clear()
@@ -175,6 +186,7 @@ class Game {
     this.uv = false
     hud.setLight(false)
     this.draw()
+    this.voice.scene(session)
     this.loadScene(this.counter.showCase(session.index, session.current))
     this.finale.prepare(session.index<2 ? [session.current.character] : ['phone',...(session.admissions?['duel']:[])])
     this.inspection.reset(session.current.pose)
@@ -200,6 +212,7 @@ class Game {
   }
 
   setMuted(muted) {
+    if (muted) this.voice.stop()
     this.sound.setMuted(muted)
     preference('muted', String(muted))
     this.hud.sound(muted)
@@ -263,6 +276,7 @@ class Game {
     marker.hidden = true
     hud.speak(s)
     hud.log(s)
+    this.voice.say(this.voice.take(s.current.character, clue.reply))
     const title = hud.translate(clue.title)
     if (clue.id===s.file.original.id && s.authentic)
       hud.notify(l('진품 확인','Original part')+' +'+money(s.terms.premium),
@@ -280,6 +294,7 @@ class Game {
     counter.lastFrame=null
     this.draw()
     this.lastClock = this.lastFrame = now()
+    this.voice.scene(s)
     const { correct, before, after, bonus } = outcome
     const l = hud.pick
     if (correct) {
@@ -306,12 +321,14 @@ class Game {
     hud.game.dataset.phase = 'expired'
     hud.markers.hidden = true
     hud.expired(s)
+    this.voice.say(this.voice.take('narration', deadlines[s.index].text, '#overlay p'))
   }
 
   afterChoice() {
     const {session:s,hud}=this
     hud.game.dataset.phase=s.phase
     fork(hud,s)
+    this.voice.scene(s)
     const id=s.history.at(-1).branch.id
     this.finale.react(id)
     this.sound.play(({shut:'knock',shelter:'wood',wire:'phone',boat:'horn',tape:'uv',betray:'coins',walk:'bell',
@@ -322,6 +339,7 @@ class Game {
     this.hud.close()
     this.draw()
     nightCall(this.hud,this.session)
+    this.voice.scene(this.session)
     this.sound.play('phone')
     this.finale.ring()
   }
@@ -335,8 +353,13 @@ class Game {
     fileNight(s)
     this.cinema.play(s.ending,()=>{
       if (s.ending==='clean') this.sound.play('ending')
-      this.draw()
+      this.results()
     })
+  }
+
+  results() {
+    this.draw()
+    this.voice.say(this.voice.take('narration', endings[this.session.ending].text, '#ending .ending-content p'))
   }
 
   // Time-critical decisions share a real clock with input. A late
@@ -375,6 +398,7 @@ class Game {
         this.waitShown = true
         this.counter.react('wait', this.motion.matches)
         hud.notify(hud.translate(s.voice.wait), '', 'time')
+        if (!this.voice.current) this.voice.say(this.voice.take(s.current.character, s.voice.wait, '#tip strong'))
       }
       if (s.patience <= 15) this.beat(1 - s.patience / 15)
     }
@@ -395,12 +419,26 @@ class Game {
     if (this.graphics.paused || this.cinema.active || hud.active!==modal) return
     if (this.bench?.applying && action !== 'sound') return
     if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
+    const v = this.voice
     switch (action) {
+      case 'dub-toggle':
+        if (modal !== 'menu' || !v.available) return
+        v.toggle()
+        hud.voiceControl()
+        return
+      case 'listen':
+        if (v.current) v.stop()
+        else if (s.phase === 'ending') this.results()
+        else v.scene(s)
+        return
       case 'replay':
         if (s.phase === 'ending' && data.film === s.ending) {
           // Settlement has already run. Only repaint the existing ledger.
-          this.cinema.play(data.film, () => this.draw())
+          this.cinema.play(data.film, () => this.results())
         }
+        return
+      case 'tape':
+        tapes(hud, s, Number(data.index ?? 0), Number(data.choice ?? -1))
         return
       case 'chart':
         if (s.phase==='ending') chart(hud,s)
@@ -435,6 +473,7 @@ class Game {
       case 'approach':
         s.approach(Number(data.index))
         hud.speak(s)
+        v.scene(s)
         this.counter.mood = 1
         sound.play('click')
         return
@@ -447,8 +486,10 @@ class Game {
         s.present()
         this.arrival = 0
         this.draw()
+        v.scene(s)
         return
       case 'dismiss-tip':
+        if (v.current?.target?.startsWith('#tip')) v.stop()
         hud.tip.hidden = true
         return
       case 'sound':
@@ -460,6 +501,7 @@ class Game {
         this.inspection?.centerLamp()
         this.bench?.close(s)
         sound.play('click')
+        v.hold('settings', true)
         hud.menu()
         return
       case 'ko':
@@ -475,6 +517,7 @@ class Game {
         if (['pairing','offer','last-call','expired'].includes(modal)) return
         if (s.rubbing) s.rubbing=null
         hud.close()
+        v.hold('settings', false)
         hud.game.dataset.phase = s.phase
         if (this.counter) this.counter.lastFrame = null
         this.lastClock = this.lastFrame = now()
@@ -484,6 +527,7 @@ class Game {
       case 'farewell':
         s.farewell()
         hud.speak(s)
+        v.scene(s)
         hud.log(s)
         sound.play('click')
         return
@@ -495,6 +539,7 @@ class Game {
         } else if (s.phase==='crossroads') {
           hud.game.dataset.phase=s.phase
           fork(hud,s)
+          v.scene(s)
           this.finale.ring(s.index===2?'duel':s.current.character)
           sound.play(['knock','horn','clank'][s.index])
           this.lastClock=now()
@@ -515,6 +560,7 @@ class Game {
         sound.play('click')
         hud.game.dataset.phase=s.phase
         nightCall(hud,s)
+        v.scene(s)
         this.lastClock=now()
         return
       case 'rescue':
@@ -596,6 +642,7 @@ class Game {
           hud.stamp(label, (net > 0 ? '+' : '') + money(net), net >= 0 ? 'gold' : 'red', true)
         }
         this.draw()
+        v.scene(s)
         return
       }
     }
@@ -616,7 +663,7 @@ class Game {
       case 'bulletin': bulletin(hud,s); break
       case 'ask':
       case 'probe': {
-        const topic = action === 'probe' ? hud.lastNote : s.topic
+        const topic = action === 'probe' ? hud.lastNote : s.current
         if (!s.ask(topic)) return
         hud.tip.hidden = true
         hud.speak(s)
@@ -627,6 +674,8 @@ class Game {
           hud.open('story', hud.title(t(s.current.name), t(topic.question)) +
             `<p>${t(topic.story)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
         }
+        v.say(v.take('owner', topic.question, action === 'ask' ? '#modal-title' : null),
+          v.take(s.current.character, topic.story, action === 'ask' ? '#overlay p' : '#overlay blockquote'))
         this.counter.mood = 1
         sound.play('click')
         break
@@ -636,12 +685,14 @@ class Game {
         sound.play('combo')
         hud.log(s)
         hud.notify(t(incidents[s.current.model].title) + '  +$20', t(incidents[s.current.model].result))
+        v.say(v.take('narration', incidents[s.current.model].result, '#tip p'))
         break
       case 'witness': {
         if (!s.witness) return
         const record = incidents[s.current.model]
         hud.open('story', hud.title(l('사건 기록', 'Incident note'), t(record.title)) +
           `<p>${t(record.result)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
+        v.say(v.take('narration', record.result, '#overlay p'))
         break
       }
       case 'flip': inspection.flip(); sound.play('click'); break
@@ -653,6 +704,11 @@ class Game {
       case 'note': {
         const i = Number(data.index)
         hud.note(s, i, this.counter.marks[i])
+        const clue = s.current.clues[i]
+        if (clue && s.found.has(clue.id)) {
+          v.say(v.take('narration', clue.description, '.exhibit p'),
+            v.take(s.current.character, s.asked.has(clue) ? clue.story : clue.reply, '#overlay blockquote'))
+        }
         break
       }
       case 'hint': {

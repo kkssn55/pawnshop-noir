@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const project = fileURLToPath(new URL('../', import.meta.url))
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
   '.webmanifest': 'application/manifest+json', '.webp': 'image/webp',
-  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' }
+  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' }
 
 export function serve(modelDirectory, directory = project) {
   const root = resolve(directory) + sep
@@ -35,9 +35,9 @@ export function serve(modelDirectory, directory = project) {
         'Content-Length': entry.size,
         'Cache-Control': 'no-cache'
       }
-      // Safari probes MP4 files with small byte ranges before streaming.
+      // Safari probes media files with small byte ranges before streaming.
       let range
-      if (extname(file) === '.mp4') {
+      if (['.mp4', '.mp3'].includes(extname(file))) {
         headers['Accept-Ranges'] = 'bytes'
         const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
         if (match && req.method === 'GET') {

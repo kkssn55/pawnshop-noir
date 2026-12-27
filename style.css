@@ -1945,3 +1945,81 @@ dialog.pairing { width: min(92%, 39em) }
   .last-call .phone-actions button { min-height:3.55em; padding:.59em .63em; line-height:1.42 }
   .phone-actions .countdown { margin:.33em 0 .69em }
 }
+
+/* English performance, independently localized dialogue. Keep the title
+   and controls in place when a take begins or a subtitle is replaced. */
+.dub-switch {
+  display: flex; justify-content: center; align-items: center; gap: .8em;
+  margin: -.28em auto 1.2em; padding: .5em 1em; min-height: 44px;
+  color: #e7d4b6; border: 1px solid #ac8c5b88; border-radius: .3em;
+}
+.dub-switch .icon { width: 1.2em; height: 1.2em }
+.dub-switch b { background: #453732; padding: .18em .6em; border-radius: 1em; color: #ecd4bf }
+.dub-switch[aria-pressed="true"] b { color: #101413; background: var(--gold) }
+.listen {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  color: #f4ca84; border-radius: 50%; width: 1.85em; height: 1.85em; flex: 0 0 auto;
+  border: 1px solid #ecc27480; background: #0b1213c9; letter-spacing: normal;
+}
+.listen::before { content: ""; position: absolute; min-width: 44px; min-height: 44px }
+.listen .icon { width: 1.1em; height: 1.1em }
+.listen:hover, .listen[aria-pressed="true"] { color: #161414; background: #f4ce90 }
+.listen[aria-pressed="false"] .icon:last-child, .listen[aria-pressed="true"] .icon:first-child,
+#game:not([data-dub]) .listen { display: none }
+.chapter-name { position: relative }
+.chapter-name .listen { position: absolute; left: calc(50% + 10.5em) }
+#dialogue .speaker:has(.listen)::after { flex: 1 }
+#dialogue .speaker .listen { margin-block: -.35em }
+.speaking { text-shadow: 0 0 .7em #ffbc5247, 0 2px 5px #020403 }
+#dialogue p.speaking, #overlay .speaking, #ending p.speaking, #opening p.speaking { color: #ffe5af }
+#voice-sub {
+  position: absolute; z-index: 17; left: 50%; transform: translateX(-50%);
+  top: max(13cqh, calc(env(safe-area-inset-top) + 54px)); pointer-events: none;
+  max-width: min(70cqw, 41em); width: max-content; background: #080f10f0;
+  border-block: 1px solid #ab8758b0; padding: .63em 1.14em; text-align: center;
+  font: 600 clamp(14px, 2.2cqh, 24px)/1.55 var(--serif); color: var(--cream);
+  text-wrap: pretty; box-shadow: 0 .3em 1.6em #0005;
+}
+#voice-sub b { color: var(--gold); margin-right: .76em; white-space: nowrap }
+#voice-sub b::after { content: " ◆"; font-size: .62em; vertical-align: .14em }
+#overlay .origin { display: flex; margin: .45em auto; min-height: 44px }
+@container game (max-aspect-ratio: 11/10) {
+  #voice-sub { max-width: 94cqw; font-size: clamp(13px, 3.65cqw, 21px); top: max(13cqh, 92px) }
+  .chapter-name .listen { left: calc(50% + 10.15em) }
+}
+@container game (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  #voice-sub { font-size: 13px; padding: .36em .7em; max-width: 64cqw }
+}
+
+/* The sealed ledger has a set of playable, alternate interview takes. */
+.languages button[aria-pressed="true"]:hover { background-color: var(--gold) }
+#overlay.tapes { width: min(94%, 39em); padding: 1.9em 2.05em }
+.tapes .reel-strip, .tapes .tape-actions {
+  display: flex; justify-content: space-between; align-items: center; gap: .25em;
+}
+.tapes .reel-strip button {
+  flex: 1 1 0; font: 600 .97em var(--display); min-height: 44px;
+  border: 1px solid var(--line); color: var(--gold); border-radius: .2em;
+}
+.tapes .reel-strip button[aria-pressed="true"] { background: var(--gold); color: #15130f }
+.tapes .transcript { margin: 1em 0; text-align: left; text-wrap: pretty }
+.tapes .transcript p {
+  padding: .64em .78em; border-left: 2px solid transparent; margin-bottom: .43em;
+  font: 500 1.04em/1.63 var(--serif);
+}
+.tapes .transcript p.speaking { background: #ecb05a0f; border-color: #e9bf75 }
+.tapes .transcript p b { color: var(--gold); display: block; font: 600 .86em/1.5 var(--ui) }
+.tapes .transcript .secondary {
+  width: 100%; text-align: left; justify-content: flex-start; gap: .9em;
+  min-height: 44px; margin-top: .43em; line-height: 1.46; white-space: normal;
+}
+.tapes .transcript .secondary .icon { margin-left: auto }
+.tapes .transcript small { color: #cdbfae }
+.tapes .tape-actions { border-top: 1px solid var(--line); padding-top: .64em; flex-wrap: wrap }
+.tapes .tape-actions button { min-height: 44px }
+@container game (max-width: 550px) {
+  #overlay.tapes { padding: 2.12em 1em 1em }
+  .tapes .transcript .secondary { padding: .73em .8em }
+  .tapes .tape-actions button { font-size: max(.89em, 12px) }
+  .tapes .reel-strip { gap: 2px }
+}

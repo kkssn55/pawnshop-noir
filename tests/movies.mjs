@@ -65,6 +65,7 @@ async function run(name) {
     })
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function(...args) {
+      if (this.tagName !== 'VIDEO') return play.apply(this, args)
       window.cutscenes.plays.push({ film: this.parentNode.dataset.film, muted: this.muted })
       if (deny && !this.muted) {
         deny = false
@@ -72,7 +73,7 @@ async function run(name) {
       }
       return play.apply(this, args)
     }
-    document.addEventListener('ended', e => window.cutscenes.ends.push(e.target.parentNode.dataset.film), true)
+    document.addEventListener('ended', e => e.target.tagName==='VIDEO' && window.cutscenes.ends.push(e.target.parentNode.dataset.film), true)
   }, name === 'hook')
   const el = selector => page.locator(selector).first()
   const press = async selector => mobile ? el(selector).tap() : el(selector).click()

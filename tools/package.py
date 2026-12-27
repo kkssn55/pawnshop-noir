@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from voices import installed
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
@@ -16,7 +18,7 @@ MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
 ADDITIONS = [
     *[f"assets/night-{shot}.webp" for shot in ("luca", "mara", "phone", "duel")],
-    *MEDIA, "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+    "assets/voice.js", *MEDIA, "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
     "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"
 ]
 FILES = [
@@ -39,12 +41,13 @@ def write(archive, name, data):
 def package_update():
     """Web host update with the Tripo set, app manifest and five native films."""
     DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v4.1-update.zip"
+    tracks = installed()
+    destination = DIST / "Pawnshop-Noir-v4.1.1-update.zip"
     with ZipFile(destination, "w") as archive:
         models = [f"assets/models/{slot}.glb" for slot in (*DRESSING, "boss", "vito")]
-        for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models):
+        for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models, *tracks):
             write(archive, name, (ROOT / name).read_bytes())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x or v4.0)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1)")
 
 
 def package_tripo(folder):
@@ -85,10 +88,11 @@ def package_tripo(folder):
 def package(http_only=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v4.1{suffix}.zip"
+    tracks = installed()
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v4.1.1{suffix}.zip"
     embedded = []
     with ZipFile(destination, "w") as archive:
-        for name in FILES:
+        for name in [*FILES, *tracks]:
             write(archive, name, (ROOT / name).read_bytes())
         write(archive, "assets/models/", b"")
         for slot, aliases in SLOTS.items():
@@ -115,14 +119,14 @@ def package(http_only=False):
             raise RuntimeError(f"Invalid game archive: {broken}")
     with ZipFile(destination) as archive:
         count = sum(name.endswith(".glb") for name in archive.namelist())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, {count} GLBs, {len(embedded)} offline copies)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, {count} GLBs, {len(embedded)} offline copies, {len(tracks)} English takes)")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x or v4.0 distribution to v4.1")
+    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1 distribution to v4.1.1")
     mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:

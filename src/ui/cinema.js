@@ -20,6 +20,8 @@ export class Cinema {
   play(id, next) {
     if (this.active || !Object.hasOwn(movies, id)) return
     const { root, hud, sound } = this
+    const voice = hud.voice
+    voice?.stop()
     const board = $('board')
     const l = hud.pick
     const base = './assets/video/' + movies[id]
@@ -55,7 +57,9 @@ export class Cinema {
 
     const caption = () => {
       const t = video.currentTime
-      const cue = captions && cues.find(c => t >= c.in && t < c.out) || null
+      const line = cues.find(c => t >= c.in && t < c.out)
+      voice?.follow(video, id, line, held)
+      const cue = captions && line || null
       if (cue === shown) return
       shown = cue
       sub.textContent = cue ? l(cue.ko, cue.en) : ''
@@ -82,7 +86,8 @@ export class Cinema {
       recovery?.abort()
       video.onwaiting = video.onstalled = video.onloadedmetadata = null
       video.ontimeupdate = video.onseeked = video.ondurationchange = null
-      video.onended = video.onerror = null
+      video.onended = video.onerror = video.onpause = video.onseeking = null
+      voice?.stop()
       video.pause()
       sub.textContent = ''
     }
@@ -179,6 +184,7 @@ export class Cinema {
       video.muted = !video.muted
       this.mute(video.muted)
       showVolume()
+      caption()
       if (!held && video.paused) start()
     }
     skip.onclick = finish
@@ -191,6 +197,7 @@ export class Cinema {
         video.pause()
         clearTimeout(watchdog)
         seek.value = video.currentTime
+        voice?.stop()
       } else {
         position = video.currentTime
         watch()
@@ -202,6 +209,7 @@ export class Cinema {
     }
     seek.oninput = () => {
       if (!held || done || still) return
+      voice?.stop()
       position = video.currentTime = seek.valueAsNumber
       caption()
     }
@@ -209,6 +217,7 @@ export class Cinema {
     // buffered. Retry only that freeze, once, from the local HTTP cache
     // when available. A slow transfer keeps its original stall deadline.
     video.onwaiting = video.onstalled = () => {
+      if (video.readyState < 3) voice?.stop()
       if (done || still || held || recovery || !/^https?:$/.test(location.protocol)) return
       const at = video.currentTime
       if (!at || !Number.isFinite(video.duration)) return
@@ -235,6 +244,7 @@ export class Cinema {
         } catch { /* The same watchdog still advances to the result. */ }
       }, 400)
     }
+    video.onpause = video.onseeking = () => voice?.stop()
     video.onended = finish
     video.onerror = fallback
     video.ontimeupdate = video.onseeked = progress
@@ -242,6 +252,7 @@ export class Cinema {
       if (done || still) return
       watch()
       if (document.hidden) {
+        voice?.stop()
         ++attempt
         video.pause()
       } else if (!held) start()
@@ -252,7 +263,7 @@ export class Cinema {
     watch()
     // WebKit can defer timeupdate even while video advances. A small
     // clock check keeps captions and the stall guard independent of it.
-    sampling = setInterval(progress, 100)
+    sampling = setInterval(progress, 50)
     video.src = base + '.mp4'
     if (!document.hidden) start()
   }

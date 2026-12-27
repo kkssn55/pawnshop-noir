@@ -1,6 +1,6 @@
 import { jazz } from './jazz.js'
 
-// Entire soundtrack synthesized locally. Nothing starts before a user gesture.
+// The score and effects are synthesized locally. Dialogue uses its own media element.
 export class Sound {
   constructor(muted, onUnavailable) {
     this.onUnavailable = onUnavailable
@@ -64,6 +64,13 @@ export class Sound {
     this.onUnavailable?.()
   }
 
+  duck(speaking) {
+    if (speaking === this.speaking) return
+    this.speaking = speaking
+    if (!this.ctx || this.muted || this.paused) return
+    this.main.gain.setTargetAtTime(speaking ? 0.23 : 0.52, this.ctx.currentTime, speaking ? .035 : .15)
+  }
+
   setMuted(muted) {
     this.muted = muted
     if (!muted) this.unlock()
@@ -73,7 +80,10 @@ export class Sound {
   pause(hidden) {
     this.paused = hidden
     if (!this.ctx) return
-    if (!hidden && !this.muted) return this.unlock()
+    if (!hidden && !this.muted) {
+      this.main.gain.setTargetAtTime(this.speaking ? 0.23 : 0.52, this.ctx.currentTime, .035)
+      return this.unlock()
+    }
     try { this.ctx.suspend()?.catch(() => {}) } catch { /* Already interrupted. */ }
   }
 

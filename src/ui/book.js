@@ -1,3 +1,4 @@
+import { phoneLine } from '../voice/lines.js'
 import { icon } from './icons.js'
 import { count, money, primary } from './markup.js'
 import { endings } from '../game/cases.js'
@@ -26,6 +27,7 @@ export function bulletin(h,s) {
     <p>${l('세 자리가 모두 같으면 수배품. 한 자리라도 다른 번호를 신고하면 벌금 $125.', 'All three digits must match. A false report costs $125.')}</p>
     </div><p>${l('손님에게 보여 주지 않은 탁본은 자정에 증인 보호와 바꿀 수 있다. 신고하거나 번호를 지우면 탁본도 사라진다.',
     'Keep the print private for a chance at protection at midnight. Reporting or erasing it spends the print.')}</p>
+    ${s.asked.has(c) ? '' : `<button class="text-btn origin" data-action="ask">${icon('bubble')} ${t(c.question)}</button>`}
     ${primary('close',l('물건으로 돌아가기','Back to the item'))}`)
 }
 
@@ -105,14 +107,6 @@ export function deal(h,s) {
     ${s.rushed ? '' : `<button class="text-btn" data-action="resume-table">${icon('undo')}${l('협상 테이블로','Back to the table')}</button>`}`,false)
 }
 
-function phoneCopy(s,l) {
-  if (s.lifeline==='confession') return l('“총을 쐈다고 제 입으로 말했어. 자네가 증언만 해 주면 비토는 끝이야.”','“He said he fired first. Put your name on the statement and I’ve got him.”')
-  if (s.suspicion>=LIMIT) return l('“커튼을 닫지 마. 가게 안에 이미 한 놈이 있어.”','“Leave the curtains open. One of them is already inside.”')
-  if (s.heat>=LIMIT) return l('“앞문에 영장 든 형사 둘. 나한테 딱 한 건만 넘겨.”','“Two detectives outside with a warrant. Give me one serial.”')
-  if (s.dirty) return l('“비토가 장부 먹지를 들고 있어. 거래 한 건이면 없애 주지.”','“Vito has the carbon. Give me one good lead and I can bury it.”')
-  return l('“여긴 항만 경찰서. 전당표 한 장이면 자네를 빼낼 수 있어.”','“Harbor police. I can get you out for the price of one ticket.”')
-}
-
 // The conversation starts by picking up. No timer is spent reading the
 // receipts, waiting for WebGL or bringing the app back to the foreground.
 export function nightCall(h,s) {
@@ -133,8 +127,7 @@ export function nightCall(h,s) {
       <div class="subtitle">${icon('receiver')} ${talking ? l('한 형사','Det. Han') : '23:59'}</div>${exposure(s,l)}
     </div>
     <h2 id="modal-title">${talking ? l('무슨 말을 할까?','What do I tell him?') : l('마지막 전화','The last call')}</h2>
-    <p class="call-line">${talking ? phoneCopy(s,l) : l('셔터가 반쯤 내려갔다. 골목에서 구둣소리가 둘로 갈린다. 전화가 울린다.',
-      'The shutter sticks halfway down. Two sets of footsteps split off in the alley. The phone rings.')}</p>
+    <p class="call-line">${talking ? "“" + t(phoneLine(s)) + "”" : t(phoneLine(s))}</p>
     <div class="till">${l('잔고','Cash')} ${money(s.cash)} · ${l('빚','Debt')} ${money(DEBT)}</div>
     <div class="slips">${records}</div>
     <small class="fine-print">${!privatePrint ? l('남은 비공개 탁본이 없다.','No private prints left.') :
@@ -254,6 +247,7 @@ export function chart(h,s) {
       <div class="time-travel">
         <small>${l('손님을 다시 만나거나 전화를 다시 받으세요. 그 시점의 돈과 증거로 돌아갑니다.',
           'Revisit the same night. Your cash and evidence return to that moment.')}</small>
+        ${h.voice?.available ? `<button class="return-node" data-action="tape">${icon('dub')}${l('취조 녹음','Interview tapes')}</button>` : ''}
         ${replay(s.history.length,'23:59',l('마지막 전화 다시 받기','Replay last call'))}
       </div></header>
     <div class="branches">${visits}</div>
