@@ -46,14 +46,27 @@ try {
   await page.waitForSelector('#game[aria-busy=false]')
   if(mobile && await page.locator('#game').getAttribute('data-screen')!=='window')await click('fullscreen')
   await shot('02-entrance')
-  await click('menu')
-  const paused=await page.locator('#voice').evaluate(a=>({time:a.currentTime,paused:a.paused}))
-  assert.ok(paused.paused)
+  // A cold WebGL upload or a slow screenshot can outlast the whole line.
+  // Exercise the real replay control before testing a mid-sentence pause.
+  const openSettings = async () => {
+    await click('menu')
+    return page.locator('#voice').evaluate(a=>({take:a.dataset.take,time:a.currentTime,paused:a.paused}))
+  }
+  let paused=await openSettings()
+  if (!paused.take || paused.time>=4) {
+    await click('close')
+    await stopped()
+    await click('listen')
+    await live('pn0001')
+    paused=await openSettings()
+  }
+  assert.equal(paused.take,'pn0001')
+  assert.ok(paused.paused && paused.time>0)
   await click(other)
   assert.equal(await page.locator('html').getAttribute('lang'),other)
   await shot('03-settings')
   await click('close')
-  if (paused.time<4) await live('pn0001',paused.time+.05)
+  await live('pn0001',paused.time+.05)
   await click('approach')
   await live('pn0005')
   await shot('04-question')
