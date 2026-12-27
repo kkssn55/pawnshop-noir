@@ -416,19 +416,24 @@ async function film(id) {
   }
   await flash('5-result-'+id)
 }
-try {
+async function play() {
   if(env.FAIL_VIDEO)await page.route('**/*.mp4*',r=>r.fulfill({status:200,contentType:'video/mp4',body:'missing'}))
   if(env.FALLBACK)await page.route('**/assets/models/*.glb*',r=>r.fulfill({status:200,body:'missing'}))
   const url=base+'?lots='+cast.map(c=>c.model).join(',')+(env.LITE?'&lite=1':'')
   await page.goto(url)
   await btn('start').waitFor()
   if (env.DUB) {
-    assert.ok(await page.evaluate(()=>window.PawnshopVoice?.keys.length===690))
+    assert.ok(await page.evaluate(()=>window.PawnshopVoice?.revision && [690,726].includes(window.PawnshopVoice.keys.length)))
     assert.ok(![...requests].some(url=>url.endsWith('.mp3')))
   }
   began=Date.now()
   await read('#opening')
   await hit('start')
+  if(route==='pickups') {
+    assert.ok(env.DUB, 'Run the pickup route with DUB=1')
+    const {checkPickups}=await import('./voice-pickups.mjs')
+    return checkPickups({page,cast,hit,phase,wait,text,flash,collect,argue,checkView,log,out})
+  }
   for(const [i,lot] of cast.entries())await visit(lot,i)
   await phase('midnight')
   await read('.last-call')
@@ -527,6 +532,10 @@ try {
     full,paced,assets:requests.size,errors,warnings:warnings.size,warningMessages:[...warnings]}
   console.log(JSON.stringify(result))
   await writeFile(out+'/result.json',JSON.stringify(result,null,2))
+}
+
+try {
+  await play()
 } catch(error) {
   await flash('failure').catch(()=>{})
   console.error('failure',await el('#game').getAttribute('data-phase'),(await text('#surface')).slice(-640),errors.slice(0,2))

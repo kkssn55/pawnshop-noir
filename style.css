@@ -1972,6 +1972,9 @@ dialog.pairing { width: min(92%, 39em) }
 #dialogue .speaker .listen { margin-block: -.35em }
 .speaking { text-shadow: 0 0 .7em #ffbc5247, 0 2px 5px #020403 }
 #dialogue p.speaking, #overlay .speaking, #ending p.speaking, #opening p.speaking { color: #ffe5af }
+#overlay [data-vault-line].speaking {
+  color: #ffd386; text-decoration: underline .07em #e2ac5b9c; text-underline-offset: .21em;
+}
 #voice-sub {
   position: absolute; z-index: 17; left: 50%; transform: translateX(-50%);
   top: max(13cqh, calc(env(safe-area-inset-top) + 54px)); pointer-events: none;

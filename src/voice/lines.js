@@ -60,7 +60,10 @@ export function exchange(take, s) {
     case 'inspect': return [guest(s.current.opening, '#dialogue .statements p')]
     case 'reply': return [guest(s.line, '#dialogue .spoken')]
     case 'receipt': return [s.departing && take('owner', s.current.parting), guest(s.line, '#dialogue .spoken')]
-    case 'crossroads': return [guest(s.fork.intro, '.fork-card blockquote')]
+    case 'crossroads':
+      return s.fork.introLines
+        ? s.fork.introLines.map((fact, i) => guest(fact, `.fork-card [data-vault-line="${i}"]`))
+        : [guest(s.fork.intro, '.fork-card blockquote')]
     case 'aftermath': return [guest(s.line, '.fork-card blockquote')]
     case 'midnight':
     case 'phone': return [take(s.phase === 'phone' ? 'han' : 'narration', phoneLine(s), '.call-line')]

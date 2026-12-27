@@ -261,8 +261,11 @@ export function chart(h,s) {
 // The price is settled. A decision about the witness now changes the next
 // scene, with an actual no-answer path rather than a timeout retry.
 export function fork(h,s) {
-  const {pick:l,translate:t}=h, {options,lead,title,hour,intro}=s.fork
+  const {pick:l,translate:t}=h, {options,lead,title,hour,intro,introLines}=s.fork
   const aftermath=s.phase==='aftermath'
+  const quote=aftermath ? t(s.line) : introLines
+    ? introLines.map((line,i)=>`<span data-vault-line="${i}">${t(line)}</span>`).join(' ')
+    : t(intro)
   const group=s.history.at(-1)
   const row=option=>{
     const {id,title,lock,money:amount,mob,police}=option
@@ -282,7 +285,7 @@ export function fork(h,s) {
   h.open('crossroads',`<div class="fork-card">
       <header class="cut-header"><div><span>${hour} · ${t(s.current.name)}</span>
       <h2 id="modal-title">${t(title)}</h2></div>${exposure(s,l)}</header>
-      <blockquote>“${t(aftermath ? s.line : intro)}”</blockquote>
+      <blockquote>“${quote}”</blockquote>
       ${aftermath ? `<div class="turning">${icon('branch')}${t(routes[group.branch.id])}</div>
         ${primary('move-on',s.index===2?l('자정의 전화','Midnight call'):l('다음 손님','Next customer'))}` :
         `<div class="countdown"><span id="choice-time">${WINDOW}s</span><i><b></b></i></div>

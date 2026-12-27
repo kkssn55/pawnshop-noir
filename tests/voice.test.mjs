@@ -6,32 +6,76 @@ import { audit } from '../tools/voice-audit.mjs'
 import { serve } from '../tools/serve.mjs'
 import { cueSheet, exchange, filmCue, phoneLine } from '../src/voice/lines.js'
 import { alignTake } from '../src/voice/player.js'
+import { confrontation } from '../src/game/witness.js'
 import { Session } from '../src/game/session.js'
 import { pools } from '../src/game/catalog.js'
 import { printFor, callback } from '../src/game/ledger.js'
 
 const pack = globalThis.PawnshopVoice
 const take = cueSheet(pack)
+const originalOnly = pack.revision === 'd5a78da21604e37f'
 const clean = value => value.trim().replace(/\s+/gu, ' ')
 
 test('English v2 cue sheet covers active story and post-credit interviews, with eight miscasts held out', () => {
   const {found,unused,pickups} = audit()
-  assert.equal(new Set(pack.keys).size,690)
-  assert.equal(found.size,682)
-  assert.equal([...found.values()].filter(c=>!c.tape).length,486)
+  assert.equal(new Set(pack.keys).size,originalOnly ? 690 : 726)
+  assert.equal(found.size,originalOnly ? 682 : 718)
+  assert.equal([...found.values()].filter(c=>!c.tape).length,originalOnly ? 486 : 522)
+  assert.equal([...found.values()].filter(c=>c.tape).length,196)
   assert.deepEqual(unused,['pn0656','pn0657','pn0658','pn0675','pn0676','pn0677','pn0678','pn0679'])
-  assert.equal(pickups.length,36)
+  assert.equal(pickups.length,originalOnly ? 36 : 0)
   assert.ok(pickups.every(row=>row.en && row.ko && row.voice && !take(row.speaker,row)))
 })
 
 test('take selection uses the actor as well as the line and never substitutes an unrecorded speaker', () => {
   const serial = printFor(pools[0][0],'123','123').clues.at(-1)
   assert.deepEqual(['luca','mara','vito'].map(role=>take(role,serial.reply).id),['pn0653','pn0654','pn0655'])
-  assert.equal(take('owner',serial.question),null)
+  assert.equal(take('owner',serial.question)?.id, originalOnly ? undefined : 'pn0691')
   assert.equal(take('narration',serial.description),null)
-  assert.equal(take('vito',callback({branch:{id:'betray'}},2)),null)
+  assert.equal(take('vito',callback({branch:{id:'betray'}},2))?.id,originalOnly ? undefined : 'pn0713')
+  assert.deepEqual(['luca','mara','vito'].map(role=>take(role, printFor(pools[0][0],'123','123').warrant.claim.words)?.id),
+    originalOnly ? [undefined,undefined,undefined] : ['pn0692','pn0697','pn0708'])
   assert.equal(cueSheet(null)('luca',pools[0][0].entrance),null)
   assert.equal(take('luca',{en:'Never recorded.'}),null)
+})
+
+test('the 36 pickups fill precisely the English v2 omissions with their assigned speakers', () => {
+  const {pickups} = audit({keys:pack.keys.slice(0,690)})
+  assert.equal(pickups.length,36)
+  const {found}=audit()
+  for (const row of pickups) {
+    const cue = take(row.speaker,row)
+    if (originalOnly) assert.equal(cue,null)
+    else {
+      assert.equal(cue.id,row.proposed_id)
+      assert.ok(found.get(cue.id).contexts.has(row.context))
+      assert.deepEqual(found.get(cue.id).text,{ko:row.ko,en:row.en})
+    }
+  }
+})
+
+test('Vault 17 speaks only the recorded admissions in receipt order across 54 possible accusations', () => {
+  const facts={watch:716,lighter:717,camera:718,jewel_box:719,dagger:720,perfume:721,chalice:722,ring:723,mask:724}
+  const scripts=new Set()
+  for(const a of pools[0]) for(const b of pools[1]) for(const c of pools[2]) {
+    for(const omitted of [-1,0,1,2]) {
+      const history=[a,b,c].map(({model},i)=>({model,told:i!==omitted}))
+      const ids=history.filter(r=>r.told).map(r=>facts[r.model])
+      const fork=confrontation({history,admissions:ids.length})
+      const seq=exchange(take,{phase:'crossroads',current:c,fork})
+      const expected=[...ids,ids.length===3 ? 726 : 725]
+      scripts.add(fork.intro.en)
+      assert.equal(seq.length,expected.length)
+      if(originalOnly) {
+        assert.ok(seq.every(cue=>cue===null))
+        continue
+      }
+      assert.deepEqual(seq.map(cue=>cue.id),expected.map(n=>'pn0'+n))
+      assert.ok(seq.every((cue,i)=>cue.speaker==='vito' && cue.target==='.fork-card [data-vault-line="'+i+'"]'))
+      for(const lang of ['ko','en']) assert.equal(seq.map(cue=>cue.text[lang]).join(' '),fork.intro[lang])
+    }
+  }
+  assert.equal(scripts.size,54)
 })
 
 test('both subtitle languages use the same English sequence on all nine lots', () => {
@@ -95,10 +139,10 @@ test('the optional local session agrees with both subtitle columns, all context 
     await assert.rejects(readFile('assets/voice/en/pn0001_en.mp3'),{code:'ENOENT'})
     return
   }
-  assert.equal(pack.revision,'d5a78da21604e37f')
+  assert.equal(pack.revision,originalOnly ? 'd5a78da21604e37f' : 'ed197b012741a9e7')
   const rows = JSON.parse(await readFile('assets/voice/dialogue.json'))
   const {found} = audit()
-  assert.equal(rows.length,690)
+  assert.equal(rows.length,pack.keys.length)
   for (const row of rows) {
     assert.equal(take(row.speaker,row).id,row.id)
     const cue=found.get(row.id)

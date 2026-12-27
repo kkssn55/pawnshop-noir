@@ -20,6 +20,7 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 | 2026-12-27 | Muse supplied Cartesia recordings, then regenerated **Korean v2** using native Korean voices and stronger delivery. This was a listening experiment. Its recordings are archived outside the game. Korean subtitles remain available. | Korean v2 session report |
 | 2026-12-27 | Muse regenerated **English v2** with three levels of tension. High-intensity objections, threats and endings use emotional direction and pauses. The final performance has 263 high, 366 medium and 61 low-intensity lines. | English v2 session report, 690 MP3s |
 | 2026-12-27 | Connected the English takes to actor and scene, added independent voice preferences, interruption and resume, and aligned 13 dialogue cues with five film clocks. Edited out the embedded English dialogue in two older films, retaining the picture. Added a post-shift listening room for unused interview exchanges. Measured WebKit startup lag and adjusted three cue windows so each recording can finish. Tested slower connections and prepared just the next film line on the same player to protect the opening syllable. | `feat/chapter-zero-dubbing`, [integration and checks](Dubbing.md) |
+| 2026-12-27 | Muse recorded 36 more English takes in Cartesia with the same casting and tension direction as English v2. Connected the serial question, denials, second exhibits, parting threats and reactions to the last deal. Vito now voices only the admissions in the ledger, then asks a different question for two or three statements. | `pn0691`–`pn0726`, [pickup checks](../tests/voice-pickups.mjs) |
 
 ## Reuse, tools and credits
 
@@ -34,3 +35,5 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 2026년 12월 21일 빈 저장소에서 시작했습니다. 12월 22일에는 17개 모델과 물건 9종, 첫 결말 3편을 적용했습니다. 12월 25~26일에는 실내와 거리 소품을 늘리고 비토와 전당포 주인을 새 Tripo 고양이로 교체했습니다. 26일 별도 브랜치에서 선택이 갈라졌다 다시 모이는 다이아몬드 분기를 실험했습니다. 본편은 거래 결과와 증언을 다음 손님과 자정 전화로 이어 가며, 현행범과 입막음을 더해 결말이 5개가 됐습니다.
 
 12월 27일 더빙 작업은 기존 v4.1 `f0bc6fe`의 대사와 장면을 이어받았습니다. Muse가 Cartesia로 만든 한국어 v2는 청취용으로 보관했습니다. 최종 게임에는 긴장 강도를 세 단계로 연출한 영어 v2만 사용합니다. 한국어와 영어 자막을 선택할 수 있고, 대사 넘기기와 영화 탐색은 재생 중인 목소리에도 반영됩니다. 이 기록은 제작 과정과 재사용 범위를 남기기 위한 문서입니다.
+
+2026년 12월 27일 추가 작업으로 Muse가 영어 v2와 같은 배역과 긴장감으로 Cartesia에서 36개 대사(`pn0691`~`pn0726`)를 더 녹음했습니다. 등록 번호를 추궁하는 주인과 이를 부인하는 손님, 두 번째 증거를 내밀 때의 반응, 신고·허위 신고·장물 세탁 후 작별 인사와 다음 손님의 반응에 연결했습니다. 17번 금고에서는 비토가 장부에 남은 증언만 순서대로 읽고, 증언이 두 건인지 세 건인지에 따라 마지막 질문을 달리합니다.

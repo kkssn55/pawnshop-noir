@@ -10,6 +10,7 @@ from voices import installed
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
 DRESSING = json.loads((ROOT / "src/dressing.json").read_text(encoding="utf-8"))
 DRESSING.update(json.loads((ROOT / "src/salon.json").read_text(encoding="utf-8")))
@@ -42,12 +43,12 @@ def package_update():
     """Web host update with the Tripo set, app manifest and five native films."""
     DIST.mkdir(exist_ok=True)
     tracks = installed()
-    destination = DIST / "Pawnshop-Noir-v4.1.1-update.zip"
+    destination = DIST / f"Pawnshop-Noir-v{VERSION}-update.zip"
     with ZipFile(destination, "w") as archive:
         models = [f"assets/models/{slot}.glb" for slot in (*DRESSING, "boss", "vito")]
         for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models, *tracks):
             write(archive, name, (ROOT / name).read_bytes())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1.x)")
 
 
 def package_tripo(folder):
@@ -89,7 +90,7 @@ def package(http_only=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
     tracks = installed()
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v4.1.1{suffix}.zip"
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v{VERSION}{suffix}.zip"
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in [*FILES, *tracks]:
@@ -126,7 +127,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1 distribution to v4.1.1")
+    mode.add_argument("--update-only", action="store_true", help=f"Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1.x distribution to v{VERSION}")
     mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:

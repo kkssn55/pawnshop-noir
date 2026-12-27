@@ -2,7 +2,7 @@
 
 > 자정까지 갚아야 할 돈은 $1,500. 금고에 든 돈은 $1,200. 손님은 셋. 경찰은 물건의 번호를 원하고, 조직은 빈 장부를 원한다.
 
-**Tripothon S1.5 Game Jam · v4.1.1 · 한국어 / English · HTML + Three.js**
+**Tripothon S1.5 Game Jam · v4.1.2 · 한국어 / English · HTML + Three.js**
 
 [잼 개발 일지 · Devlog](docs/DEVLOG.md) · [영어 더빙과 재생 검수 · English voices](docs/Dubbing.md)
 
@@ -12,18 +12,20 @@
 
 ## 열기
 
-- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.1.1.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.1.1-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
+- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.1.2.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.1.2-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
 - **저장소에서 실행**할 때는 번들과 모델이 포함되어 있으므로 Node.js로 `node tools/serve.mjs`를 실행하고 [localhost:3000](http://localhost:3000/)을 여세요. 서버가 없는 PC에서는 바로 열기용 ZIP을 사용하세요.
 
 ### 목소리와 자막
 
 영어 v2 음성 팩이 설치된 빌드에서는 설정의 **영어 더빙**으로 대사만 끌 수 있습니다. 한국어와 영어는 자막 및 메뉴 언어입니다. 상단 스피커는 영화와 효과음을 포함한 전체 소리를 제어합니다. 표지의 파형을 누르면 프롤로그를 듣고, 손님 옆 파형으로 대사를 다시 듣습니다. 대사를 넘기면 현재 목소리와 대기 중인 답변도 끊깁니다. 엔딩 후 **나의 분기표 → 취조 녹음**에서 그날의 소품에 관한 문답을 재생할 수 있습니다.
 
-MP3는 별도 관리합니다. 소스만 설치하면 자막과 게임 효과음으로 플레이할 수 있습니다. 승인된 영어 v2 ZIP을 보유하고 있다면 저장소 루트에서 다음 명령으로 적용합니다. 음성이 포함된 플레이 ZIP에는 이미 적용돼 있습니다.
+17번 금고에서는 비토가 확보한 증언을 하나씩 짚을 때 해당 문장에 밑줄이 표시됩니다. 선택지를 누르면 남은 대사도 함께 건너뜁니다.
+
+MP3는 별도 관리합니다. 소스만 설치하면 자막과 게임 효과음으로 플레이할 수 있습니다. 영어 v2와 추가 녹음 36개가 담긴 ZIP 두 개가 있다면 저장소 루트에서 다음 명령으로 적용합니다. 음성이 포함된 플레이 ZIP에는 이미 적용돼 있습니다.
 
 ```sh
-python3 tools/voices.py /path/to/pawnshop-dubbing-en-v2.zip
+python3 tools/voices.py /path/to/pawnshop-dubbing-en-v2.zip /path/to/pawnshop-dubbing-pickups36.zip
 python3 tools/voices.py
 ```
 
@@ -31,7 +33,7 @@ python3 tools/voices.py
 
 Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and open [localhost:3000](http://localhost:3000/). Use the web ZIP for static hosting. Non-Korean browsers start in English. Switch languages in the top-right settings.
 
-The optional voice pack plays English v2 in both text languages. Use **Settings → English voices** to mute only the dialogue. Tap the waveform on the title card for the prologue. After the ending, open **My choices → Interview tapes**. Install the supplied pack with `python3 tools/voices.py /path/to/pawnshop-dubbing-en-v2.zip`. A checkout without the recordings remains playable with subtitles.
+The optional voice pack plays English v2 in both text languages. Use **Settings → English voices** to mute only the dialogue. Tap the waveform on the title card for the prologue. After the ending, open **My choices → Interview tapes**. Install both supplied packs with `python3 tools/voices.py /path/to/pawnshop-dubbing-en-v2.zip /path/to/pawnshop-dubbing-pickups36.zip`. A checkout without the recordings remains playable with subtitles.
 
 The counter and collection use real-time Tripo models. Your final choice loads one native MP4. Use CC for subtitles, P to pause and scrub, Esc to skip. Caught Red-Handed and Silenced use temporary pre-rendered Tripo clips pending the two [Flow exports](docs/Flow-Shots.md).
 
@@ -94,7 +96,7 @@ The counter and collection use real-time Tripo models. Your final choice loads o
 
 ### 결말 영상 교체
 
-| 결말 | `assets/video/`의 MP4 | v4.1.1에 넣은 소스 |
+| 결말 | `assets/video/`의 MP4 | v4.1.2에 넣은 소스 |
 | --- | --- | --- |
 | 빚 청산 성공 | `ending-clean-exit.mp4` | 기존 제공 영상 |
 | 보스의 거래 | `ending-on-the-hook.mp4` | 제공 영상, 원본 내장 대사를 같은 장면의 빗소리로 교체 |
@@ -192,9 +194,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.1.1.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.1.1-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v4.1.1-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.1.2.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.1.2-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v4.1.2-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 ### 브라우저 검수
 
@@ -323,7 +325,7 @@ node tests/lookbook.mjs dist/Tripo
 ## 출처와 라이선스
 
 - [기존 엔딩 영상 3종과 포스터 3종](assets/video/)은 프로젝트에서 제공한 웹용 Omni 파일을 사용했습니다. 보스의 거래와 붉은 낙인은 영상 프레임을 보존하고 기존 목소리가 들어간 구간의 오디오만 편집했습니다.
-- 영어 v2 더빙은 팀이 Cartesia로 제작해 제공했습니다. [개발 일지](docs/DEVLOG.md)에 배역과 제작 과정을 기록했습니다. 음성 파일은 별도 관리합니다.
+- 영어 v2와 추가 녹음 36개는 Muse가 Cartesia로 제작해 제공했습니다. [개발 일지](docs/DEVLOG.md)에 배역과 제작 과정을 기록했습니다. 음성 파일은 별도 관리합니다.
 - 고양이 4명, 감정품 9개, 천칭과 진열장 물건 3개는 이 프로젝트를 위해 제공된 Tripo GLB를 사용했습니다. [모델 명세](docs/model-manifest.json)에서 버전과 파일 해시를 확인할 수 있습니다.
 - 가구와 카운터, 거리와 서류도 제공된 [Tripo 환경 28종](docs/dressing-manifest.json)과 [거래실 6종](docs/salon-manifest.json)에서 왔습니다. 비토의 모자는 옷걸이에서, 감정 도구는 루페 세트에서 분리했습니다. 네온 글자, 도장, 단서, 비, 연기와 빛은 렌더링 효과로 더했습니다. WebP 3개는 같은 세트를 게임에서 직접 렌더링한 로딩 화면입니다. 이전 버전의 생성 이미지 `rainy-district.png`와 `night-shift.png`는 이 배포본에 포함되지 않습니다.
 - [Three.js](assets/Three-LICENSE.txt)와 [meshoptimizer](assets/Meshoptimizer-LICENSE.txt)는 MIT, [Draco](assets/Draco-LICENSE.txt)는 Apache 2.0 라이선스를 따릅니다. [Cinzel](assets/fonts/Cinzel-OFL.txt), [Noto Sans KR](assets/fonts/NotoSansKR-OFL.txt), [Noto Serif KR](assets/fonts/NotoSerifKR-OFL.txt)은 SIL Open Font License 1.1로 제공됩니다. 해당 라이선스를 ZIP에 포함합니다.

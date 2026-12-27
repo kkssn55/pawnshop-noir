@@ -16,8 +16,8 @@ const cast = { owner:'Clive', narration:'Quentin', luca:'Henry', mara:'Jolene', 
 const clean = s => s.replace(/\s+/gu, ' ').trim()
 const subtitles = JSON.parse(await readFile(new URL('../src/subtitles.json',import.meta.url)))
 
-export function audit() {
-  const take = cueSheet(globalThis.PawnshopVoice)
+export function audit(pack = globalThis.PawnshopVoice) {
+  const take = cueSheet(pack)
   const found = new Map(), missing = new Map()
   function record(speaker, text, context, tape = false) {
     if (!text?.en) throw Error('Expected a bilingual line in ' + context)
@@ -117,16 +117,15 @@ export function audit() {
     }
   })
   for(const opt of confrontation({history:[],admissions:3}).options)record('vito',opt.reply,'witness:confrontation')
-  // The Vault 17 accusation concatenates only the admissions the player heard.
-  // Nine short facts plus two tails cover 54 possible complete sentences.
-  const suffix = n=>confrontation({history:[],admissions:n}).intro
-  const cut = (fn)=>({ko:fn('ko'),en:fn('en')})
-  for(const lot of pools.flat()) {
-    const model=lot.model
-    const actual=confrontation({history:[{told:true,model}],admissions:2}).intro
-    record('vito',cut(lang=>actual[lang].slice(0,-suffix(2)[lang].length)+'.'),'vault:fact-'+model)
+  // Audit the same sentence boundaries the player uses, independent of subtitle language.
+  for(const {model} of pools.flat()) {
+    const {introLines}=confrontation({history:[{told:true,model}],admissions:2})
+    record('vito',introLines[0],'vault:fact-'+model)
   }
-  for(const n of [2,3])record('vito',cut(lang=>suffix(n)[lang].slice(2)),'vault:tail-'+n)
+  for(const admissions of [2,3]) {
+    const {introLines}=confrontation({history:[],admissions})
+    record('vito',introLines.at(-1),'vault:tail-'+admissions)
+  }
   for(const state of [{lifeline:'confession'},{suspicion:4},{heat:4},{dirty:1},{}])record('han',phoneLine(state),'phone:han')
   record('narration',phoneLine({phase:'midnight'}),'phone:midnight')
   for (const [key,end] of Object.entries(endings)) {
@@ -136,8 +135,8 @@ export function audit() {
       filmCue((actor,text)=>record(actor,text,'ending-film:'+key),key,cue)
     }
   }
-  const pickups = [...missing.values()].map((row,i)=>({proposed_id:'pn'+String(i+691).padStart(4,'0'),...row}))
-  const unused=globalThis.PawnshopVoice.keys.map((_,i)=>'pn'+String(i+1).padStart(4,'0')).filter(id=>!found.has(id))
+  const pickups = [...missing.values()].map((row,i)=>({proposed_id:'pn'+String(pack.keys.length+i+1).padStart(4,'0'),...row}))
+  const unused=pack.keys.map((_,i)=>'pn'+String(i+1).padStart(4,'0')).filter(id=>!found.has(id))
   return {found,pickups,unused}
 }
 
@@ -146,7 +145,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const archive=[...found.values()].filter(r=>r.tape).length
   console.log({live:found.size-archive,archive,unused,pickups:pickups.length})
   if (process.argv[2]) {
-    const rows=[Object.keys(pickups[0]),...pickups.map(row=>Object.values(row))]
+    const rows=[['proposed_id','speaker','voice','context','ko','en'],...pickups.map(row=>Object.values(row))]
     await writeFile(process.argv[2],'\ufeff'+rows.map(r=>r.map(s=>'"'+s.replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n')
   }
 }

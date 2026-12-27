@@ -25,20 +25,24 @@ const admissions = {
   mask:l('열 시 십 분에 내가 연 뒷문','That door I opened at 10:10')
 }
 function challenge(s,complete) {
-  const facts=s.history.filter(row=>row.told).map(row=>admissions[row.model])
-  const said=lang=>facts.map(f=>f[lang]).join('. ')+'.'
-  return complete
-    ? l(`${said('ko')} 그래서 내가 방아쇠를 당겼다고?`,
-        `${said('en')} And that puts my finger on the trigger?`)
-    : l(`${said('ko')} 그 두 장에 얼마면 되겠나?`,
-        `${said('en')} Name your price for those two pages.`)
+  const lines=s.history.filter(row=>row.told).map(row=>{
+    const fact=admissions[row.model]
+    return l(fact.ko+'.',fact.en+'.')
+  })
+  lines.push(complete
+    ? l('그래서 내가 방아쇠를 당겼다고?', 'And that puts my finger on the trigger?')
+    : l('그 두 장에 얼마면 되겠나?', 'Name your price for those two pages.'))
+  return lines
 }
 export function confrontation(s) {
   const complete=s.admissions===3
+  // Keep each recorded sentence intact, including the final two- or three-page response.
+  const introLines=challenge(s,complete)
+  const text=lang=>introLines.map(line=>line[lang]).join(' ')
   return {
     title:l('17번 금고','Vault 17'),hour:'23:57',
     lead:complete ? l('세 진술이 일치한다','Three accounts line up'):null,
-    intro:challenge(s,complete),
+    intro:l(text('ko'),text('en')), introLines,
     options:[
       pick('trap',l('수화기를 열고 비토를 떠본다','Let Han hear Vito talk'),
         l('“열 시 십 분, 경비가 돌아봤어. 내가 먼저 쐈지.” …이봐. 전화가 언제부터 연결돼 있었지?',
