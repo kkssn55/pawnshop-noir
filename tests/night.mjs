@@ -409,6 +409,8 @@ async function film(id) {
     for (const code of voiced[id]) {
       const sample=heard.find(e=>e.take==='pn0'+code)
       assert.ok(sample, 'No live audio for film cue '+code)
+      assert.ok(events.some(e=>e.type==='ended' && e.film===id && e.take===sample.take),
+        'Film voice stopped before its own ended event '+code)
       assert.ok(sample.subtitle && /[가-힣]/.test(sample.subtitle)===ko,JSON.stringify(sample))
     }
   }

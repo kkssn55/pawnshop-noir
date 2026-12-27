@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { audit } from '../tools/voice-audit.mjs'
 import { serve } from '../tools/serve.mjs'
 import { cueSheet, exchange, filmCue, phoneLine } from '../src/voice/lines.js'
+import { alignTake } from '../src/voice/player.js'
 import { Session } from '../src/game/session.js'
 import { pools } from '../src/game/catalog.js'
 import { printFor, callback } from '../src/game/ledger.js'
@@ -64,6 +65,21 @@ test('thirteen film voices follow five bilingual reels, leaving the gunshot to t
   const films = JSON.parse(await readFile('src/subtitles.json'))
   const cues = Object.entries(films).flatMap(([id,lines])=>lines.map(line=>filmCue(take,id,line)?.id))
   assert.deepEqual(cues,[...Array.from({length:13},(_,i)=>'pn0'+(613+i)),undefined])
+})
+
+test('a film lets the last syllable finish but never replays an expired line on seek', () => {
+  // WebKit played Silenced 150 ms behind the film clock on a cold decoder.
+  const audio = { duration:2.35, currentTime:2.2, seeking:false, playbackRate:1 }
+  assert.ok(alignTake(audio,2.36,2.65))
+  assert.equal(audio.currentTime,2.2)
+  audio.currentTime=0
+  assert.equal(alignTake(audio,2.5,2.65),false)
+  assert.ok(alignTake(audio,1.1,2.65))
+  assert.equal(audio.currentTime,1.1)
+  audio.seeking=true
+  assert.ok(alignTake(audio,1.7,2.65))
+  assert.equal(audio.currentTime,1.1)
+  assert.equal(audio.playbackRate,1)
 })
 
 test('the optional local session agrees with both subtitle columns, all context labels and all MP3 paths', async () => {

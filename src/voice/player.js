@@ -2,6 +2,20 @@ import { $ } from '../ui/markup.js'
 import { preference } from '../ui/display.js'
 import { actors, cueSheet, exchange, filmCue } from './lines.js'
 
+// A newly opened decoder can trail the video by a few frames. Within
+// that tolerance let the MP3 reach its own ended event, including the last
+// consonant. A scrub past the take must never start it from the beginning.
+export function alignTake(audio, offset, windowSeconds) {
+  if (!Number.isFinite(audio.duration)) return true
+  const tolerance = .24
+  const rate = Math.max(1, Math.min(1.25, audio.duration / windowSeconds))
+  if (audio.playbackRate !== rate) audio.playbackRate = rate
+  const at = Math.max(0, offset * rate)
+  if (at >= audio.duration) return audio.currentTime > 0 && audio.duration - audio.currentTime <= tolerance
+  if (!audio.seeking && Math.abs(audio.currentTime - at) > tolerance) audio.currentTime = at
+  return true
+}
+
 // Reuse the element activated by the player's gesture, including on file://.
 // No microphone, speech service, preload sweep, or timer to advance the game.
 export class Dialogue {
@@ -196,16 +210,7 @@ export class Dialogue {
     }
     const audio = this.player
     if (!this.matches() || audio.readyState < 1) return
-    if (Number.isFinite(audio.duration)) {
-      const rate = Math.max(1, Math.min(1.25, audio.duration / (cue.out - cue.in)))
-      if (audio.playbackRate !== rate) audio.playbackRate = rate
-      const at = Math.max(0, offset * rate)
-      if (at >= audio.duration) {
-        this.release()
-        return
-      }
-      if (!audio.seeking && Math.abs(audio.currentTime - at) > .16) audio.currentTime = at
-    }
+    if (!alignTake(audio, offset, cue.out - cue.in)) return this.release()
     if (audio.paused && !audio.ended && !this.paused) this.resume()
   }
 }

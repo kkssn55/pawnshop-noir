@@ -45,7 +45,7 @@ The recordings for `pn0656`–`pn0658` assign the owner's serial question to the
 node tools/voice-audit.mjs /tmp/Pawnshop-Noir-EN-pickups.csv
 ```
 
-The [player](../src/voice/player.js) highlights the current line on playback, lowers the background mix, cancels interrupted exchanges and pauses for settings or a hidden tab. A failed or delayed request never locks a choice. Film voices follow the video clock, including pause, seek, buffering, sound and skip. CC controls only text. The sound cue for the final gunshot has no voice. Two existing films, *On the Hook* and *Marked*, use ambience from the same footage under the new dialogue. Their encoded picture streams are unchanged.
+The [player](../src/voice/player.js) highlights the current line on playback, lowers the background mix, cancels interrupted exchanges and pauses for settings or a hidden tab. A failed or delayed request never locks a choice. Film voices follow the video clock, including pause, seek, buffering, sound and skip. CC controls only text. The sound cue for the final gunshot has no voice. Two existing films, *On the Hook* and *Marked*, use ambience from the same footage under the new dialogue. Their encoded picture streams are unchanged. Three short cue windows allow extra time for decoder startup. The player tolerates up to 240 ms of offset before correcting position so a small delay does not cut off the final consonant. Seeking beyond a take discards it.
 
 ## Release and verification
 
@@ -68,7 +68,7 @@ BROWSER=webkit IPHONE=1 DUB=1 PLAY=1 TAPES=1 ROUTE=marked VARIANT=2 node tests/n
 DUB=1 SCRUB=1 ROUTE=hook node tests/night.mjs
 ```
 
-The five routes are `clean`, `hook`, `marked`, `arrested` and `silenced`. Set a different `CAPTURE` directory for each run to retain screens and `play.json`. The observer records native media events, active file, speaker, visible caption, playback position and film time. It counts a take only after its unmuted media clock advances beyond 100 ms. Failure injection is isolated in `voice-edge.mjs`.
+The five routes are `clean`, `hook`, `marked`, `arrested` and `silenced`. Set a different `CAPTURE` directory for each run to retain screens and `play.json`. The observer records native media events, active file, speaker, visible caption, playback position and film time. An uninterrupted viewing must also produce a native `ended` event for every spoken line before the next subtitle. It counts a take only after its unmuted media clock advances beyond 100 ms. Failure injection is isolated in `voice-edge.mjs`.
 
 The 27 December 2026 local release checks used Chromium at 1280 × 720 and touch WebKit at 390 × 844. All five films reached their native end event on both engines. All 13 spoken film captions had moving audio clocks in both subtitle languages. Both engines played the question and its reply in order and kept the voice opt-out after reload. The direct-open edition also completed *On the Hook* with the HTTP server disabled. The WebKit run used Linux media libraries. It does not establish physical iPhone performance.
 
