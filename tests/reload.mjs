@@ -29,13 +29,14 @@ try {
   await page.locator('[data-action=start]').tap()
   await skipCut(page, true)
   await page.waitForSelector('#scene[data-models~="luca"][data-models~="watch"]')
-  await page.waitForSelector('#scene[data-set=tripo]')
-  // Entering immediately cancels the mobile title guest. Only Luca and
-  // the watch, then 27 three-map furnishings, a floor and one retry.
-  assert.equal(await page.evaluate(() => window.decodes), 6+27*3+1+1)
+  await page.waitForSelector('#scene[data-set=exposure]')
+  // Touch devices fetch Luca, the watch and the two moving foreground
+  // props. Each scan has three maps. Only the interrupted one retries.
+  const decodes = await page.evaluate(() => window.decodes)
+  assert.equal(decodes, 4 * 3 + 1)
   assert.equal(await page.locator('#game').getAttribute('data-quality'), 'standard')
   assert.deepEqual(errors, [])
-  console.log('WebKit repeated navigation and interrupted RGBA decode PASS')
+  console.log('WebKit repeated navigation and interrupted RGBA decode PASS', decodes, 'attempts')
 } finally {
   await close()
 }

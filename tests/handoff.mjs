@@ -1,10 +1,10 @@
-// Delay the actual video at the last call → contract boundary. Even a
-// portrait counter full of props must never leak into the 16:9 poster.
+// Delay the actual video at the last call → contract boundary. A full
+// counter must never leak into the 16:9 poster, even on a narrow phone.
 import { watchMedia } from './media-watch.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
-import { harness, diagnostics } from './setup.mjs'
+import { harness, diagnostics, skipCut } from './setup.mjs'
 
 const { engine,browser,base,close } = await harness()
 const phone = engine === 'webkit' || !!process.env.PHONE
@@ -23,7 +23,12 @@ await page.route('**/ending-on-the-hook.mp4',async r=>{
   await r.continue().catch(()=>{})
 })
 const one=selector=>page.locator(selector).first()
-const tap=selector=>phone ? one(selector).tap() : one(selector).click()
+const tap=async selector=>{
+  // The opening, first offer and late calls can all cover the next button.
+  // Use the public control rather than clicking through an active film.
+  await skipCut(page,phone)
+  await (phone ? one(selector).tap() : one(selector).click())
+}
 const act=name=>tap('[data-action="'+name+'"]:visible')
 const stats={}
 await page.addInitScript(watchMedia)
@@ -55,7 +60,10 @@ try {
     }
   }
   await act('answer-phone')
-  await Promise.all([page.waitForRequest('**/ending-on-the-hook.mp4'),act('silence')])
+  await Promise.all([
+    page.waitForRequest('**/ending-on-the-hook.mp4'),
+    act('silence').then(()=>skipCut(page,phone))
+  ])
   await page.waitForSelector('#cinema[data-state=loading] [data-action=skip-film]')
   await page.waitForTimeout(420)
   await shot('waiting')
