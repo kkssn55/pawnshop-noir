@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Pawnshop } from './set.js'
+import { counterAspect, weatherAt } from './exposure.js'
 import entrance from '../arrivals/shop.webp'
 
 // The scenery and the animated visitor use exactly the same perspective.
@@ -65,6 +66,19 @@ export class Venue {
     if (this.index === index) return
     this.index = index
     this.invalidate()
+    this.plates = null
+    if (this.counter.startup && (this.set.fixedView || this.counter.economy) &&
+        index < 3 && !this.counter.startup.light) {
+      const plates = this.plates = [new Image(),new Image()]
+      for (const [i,img] of plates.entries()) {
+        img.decoding = 'async'
+        img.fetchPriority = 'low'
+        img.onload = () => {
+          if (this.plates === plates && Number(this.counter.uv>=.5) === i) this.counter.invalidate()
+        }
+        img.src = './assets/plates/'+index+(i?'-uv':'')+'.webp?v=4.2.1'
+      }
+    }
   }
 
   hide() {
@@ -77,6 +91,28 @@ export class Venue {
     if (to.width !== src.width) to.width = src.width
     if (to.height !== src.height) to.height = src.height
     to.getContext('2d', { alpha: false }).drawImage(src,0,0)
+  }
+
+  plateBackground(uv) {
+    const {counter,canvas} = this
+    const aspect = counter.w/10
+    const plate = (!counter.quick || this.set.fixedView) && this.plates?.[Number(uv)]
+    const ready = plate?.naturalHeight && !counter.compact && !counter.still &&
+      aspect <= plate.naturalWidth/plate.naturalHeight
+    // The embedded arrival is always underneath, including on file:
+    // when a separate image failed or a narrow split view is in use.
+    if (canvas.hidden !== !ready) canvas.hidden = !ready
+    if (!ready) {
+      this.last = null
+      this.weather = null
+      return
+    }
+    if (this.last === uv) return
+    canvas.height = plate.naturalHeight
+    canvas.width = Math.round(plate.naturalHeight*aspect)
+    canvas.getContext('2d',{alpha:false}).drawImage(plate,Math.round((canvas.width-plate.naturalWidth)/2),0)
+    this.weather = weatherAt(this.index,aspect)
+    this.last = uv
   }
 
   background(uv) {
@@ -144,10 +180,17 @@ export class Venue {
         this.edge.renderOrder = -5
         counter.room.add(this.edge)
       }
-      this.canvas.hidden = true
-      this.weather = null
-      this.set.frameCounter(counter.w/10,0)
+      this.plateBackground(uv >= .5)
+      this.set.frameCounter(counter.w/10,this.last == null ? 0 : this.index)
       this.camera.copy(this.set.camera)
+    } else if (this.plates?.[Number(uv>=.5)]?.naturalHeight && !counter.compact && counter.w/10 <= counterAspect) {
+      // Software GL also benefits from avoiding a second full shop readback.
+      // Keep the actual geometry for the counter's occlusion mask.
+      if (this.last !== (uv >= .5)) {
+        this.plateBackground(uv >= .5)
+        this.set.alignCounter(counter.w/10,uv >= .5,this.index)
+        camera.copy(this.set.camera)
+      }
     } else this.background(uv >= .5)
     if (this.edge) this.edge.visible = counter.quick
     const factor = counter.compact ? .413 : .293

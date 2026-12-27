@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { bundle } from '../tools/build.mjs'
 import { harness,diagnostics } from './setup.mjs'
-const sizes=[[1280,720],[1024,768],[768,1024],[720,720],[390,844],[394,652],[320,568],
-  [430,932],[844,390],[652,394],[568,320],[960,540],[1366,625],[2560,1080]]
+const sizes=[[1280,720],[1024,768],[1180,820],[820,672],[844,320],[852,310],[667,375],
+  [932,430],[844,390],[652,394],[568,320],[960,540],[1366,625],[2560,1080]]
 const modes=['luca','mara','duel','midnight','phone','bargain','deal','chart']
 const capture=process.env.CAPTURE||'test-results/branches'
 await mkdir(capture,{recursive:true})
@@ -52,7 +52,7 @@ const {outputFiles}=await bundle({stdin:{resolveDir:process.cwd(),contents:`
   }
 `},logLevel:'error',write:false})
 const {browser,base,close,engine}=await harness()
-const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ko-KR',reducedMotion:'reduce'})
+const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,locale:'ko-KR',reducedMotion:'reduce'})
 const {errors}=diagnostics(page)
 const checks=[],failures=[]
 try {

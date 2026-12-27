@@ -2,7 +2,7 @@
 
 > 자정까지 갚아야 할 돈은 $1,500. 금고에 든 돈은 $1,200. 손님은 셋. 경찰은 물건의 번호를 원하고, 조직은 빈 장부를 원한다.
 
-**Tripothon S1.5 Game Jam · v4.2.0 · 한국어 / English · HTML + Three.js**
+**Tripothon S1.5 Game Jam · v4.2.1 · 한국어 / English · HTML + Three.js**
 
 [잼 개발 일지 · Devlog](docs/DEVLOG.md) · [영어 더빙과 재생 검수 · English voices](docs/Dubbing.md)
 
@@ -12,8 +12,8 @@
 
 ## 열기
 
-- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.2.0.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.2.0-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
+- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.2.1.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.2.1-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
 - **저장소에서 실행**할 때는 번들과 모델이 포함되어 있으므로 Node.js로 `node tools/serve.mjs`를 실행하고 [localhost:3000](http://localhost:3000/)을 여세요. 서버가 없는 PC에서는 바로 열기용 ZIP을 사용하세요.
 
 ### 목소리와 자막
@@ -87,12 +87,18 @@ The counter and collection use real-time Tripo models. Your final choice loads o
 | 장면 재생 | 소리, CC, 건너뛰기. 일시정지 후 막대로 탐색 | `P` 정지·재생 · `Esc` 건너뛰기 |
 | 설정 · 화면 | 우상단 소리, 전체화면, 설정 | `Esc` 취소 / 닫기 / 전체화면 종료 |
 
-브라우저 언어가 `ko`로 시작하면 한국어, 그 밖에는 영어로 시작합니다. 첫 세로 실행에는 약 2초간 가로 전환 안내가 나옵니다. 브라우저가 전체화면이나 화면 방향 잠금을 허용하지 않으면 게임 안에서 가로 보기와 세로 복귀를 선택할 수 있습니다. iPhone에서 화면 선택이나 브라우저 확대 없이 물건을 조작할 수 있도록 터치 처리를 분리했습니다.
+브라우저 언어가 `ko`로 시작하면 한국어, 그 밖에는 영어로 시작합니다.
+
+### 휴대폰 전체화면
+
+- **가로로 돌린 뒤 시작을 누르세요.** 휴대폰과 터치 태블릿은 세로에서 안내 화면만 보입니다. 세로로 돌리면 감정 시간과 음성, 컷신이 함께 멈춥니다. 가로로 돌아오면 이어집니다. 직접 멈춘 영상은 재생을 눌러야 합니다.
+- 지원하는 브라우저에서는 처음 시작할 때 전체화면을 요청한 뒤 가로 방향 잠금을 시도합니다. 화면 상단 버튼으로 전체화면을 종료하거나 다시 요청할 수 있습니다. 다른 사이트 안에서 열 때는 호스트가 iframe에 `allow="fullscreen"`을 허용해야 할 수 있습니다.
+- **iPhone Safari에서 주소창이 남으면** 전체화면 버튼을 누르고 안내 영역을 위로 쓸어 올리거나 페이지 메뉴에서 **도구 막대 가리기**를 선택하세요. **공유 → 홈 화면에 추가** 후 아이콘으로 열어도 됩니다. 게임은 주소창 높이와 화면의 안전 영역을 반영합니다. 브라우저가 창 확장이나 방향 잠금을 차단할 때 페이지에서 이를 강제할 수 없습니다.
 
 ### 장면과 로딩
 
 - 첫 손님과 물건을 우선 준비합니다. 카운터 장식이나 다음 장면을 기다릴 필요가 없습니다. **기다리지 않고 진행**을 누르거나 기본 대기 시간 6초가 지나면 준비된 자원으로 진행합니다. 첫 렌더 시간은 기기에 따라 달라집니다. 대화 중에는 늦게 도착한 모델을 적용합니다. 60초 감정이 시작되면 이번 손님의 배경과 증거 위치를 고정해 늦은 다운로드가 조작을 방해하지 않도록 합니다.
-- 소프트웨어 렌더링을 사용하는 데스크톱의 첫 가로 화면에서는 같은 카메라로 미리 촬영한 전당포 배경을 재사용합니다. 인물, 전당품, 깊이 가림, 빗방울과 단서 판정은 3D 장면과 같은 좌표를 씁니다. 세로 화면과 초광폭 화면, 하드웨어 가속 환경은 원래의 세트 촬영 경로를 유지합니다.
+- 휴대폰에서는 손님 3명의 원래 카메라와 두 조명으로 촬영한 Tripo 배경을 사용합니다. 손님과 물건, 감정 단서는 실시간 3D입니다. 예를 들어 첫 손님이 회중시계를 가져오면 기본 모델 요청은 4개입니다. 조작 중에는 같은 모델의 정점을 선별한 경량 메시를 사용하고, 손을 떼면 정밀 메시로 돌아옵니다. 단서 위치와 감정 판정은 원본 기준입니다. 진열장은 선택한 GLB를 별도로 불러옵니다.
 - WebKit은 RGBA 텍스처 경로를 유지합니다. WebGL 컨텍스트 손실 시 게임 시계를 멈춥니다. 복구가 지연되면 [가벼운 모드](http://localhost:3000/?lite=1)로 다시 시작할 수 있습니다. 진행 중인 거래는 초기화됩니다.
 - [촬영 목록](src/direction/footage.json)의 26개 컷은 게임의 Tripo 모델로 촬영했습니다. 발화 중에는 영어 음성의 재생 위치에 맞춰 [204개 구간](src/direction/score.json)으로 자막을 나눕니다. 현재 컷의 무음 MP4와 필요한 스틸만 불러옵니다. 재생할 수 없는 장면에는 해당 스틸이 남습니다. 촬영·검증은 [더빙 문서](docs/Dubbing.md)를 참고하세요.
 - 선택 중에는 기존 Tripo 배경 스틸을 사용합니다. 카운터 감정과 진열장에서는 모델을 직접 돌려 볼 수 있습니다.
@@ -199,9 +205,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v4.2.0-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.1.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.1-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v4.2.1-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x·v4.2.0 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 ### 브라우저 검수
 
@@ -225,12 +231,30 @@ MOVIES=1 SPEED=2.5 RTT=160 node tests/cellular.mjs
 IPHONE=1 BROWSER=webkit node tests/movies.mjs
 ```
 
+[v4.2.1 프레임 비교와 모바일 검수 기록](docs/MobileQA.md)
+
+**휴대폰에서 직접 측정하기** — 게임 URL 끝에 `?fps=1`을 붙여 열고 가로로 돌린 뒤 측정을 시작하세요. 회중시계를 일반 조명과 UV에서 각 5.2초씩 돌립니다. 결과에는 초당 실제로 그리기를 요청한 3D 프레임 수, 프레임 간격의 95백분위(P95), 진입 중 가장 긴 간격, 화면 크기와 전체화면 상태가 표시됩니다. 화면 패널의 갱신 주기나 GPU 표시 완료 횟수와는 차이가 있습니다. 값은 기기 화면에만 남습니다. 비교할 때 기종과 OS, 브라우저, 절전 모드 여부를 함께 기록하세요.
+
+브라우저 자동 검사는 `node tests/landscape.mjs`와 `node tests/frame-pacing.mjs`를 사용합니다. `BROWSER=webkit`을 붙이면 Linux 또는 macOS WebKit으로 검사합니다. `DESKTOP=1`을 붙이면 프레임 측정 창을 1280×720으로 설정합니다. `GAME_ROOT`로 두 빌드의 경로를 바꿔 같은 환경에서 비교할 수 있습니다.
+
 [통신 검사](tests/cellular.mjs)는 `SPEED`로 초당 메가비트, `RTT`로 지연 밀리초를 지정합니다. 기본 모드에서는 첫 손님을 불러오고 UV를 켭니다. `MOVIES=1`로 실행하면 같은 조건에서 한국어 플레이어의 결말 5편을 건너뛰지 않고 재생한 뒤 요청한 용량과 재생 결과를 기록합니다.
 
 [완주 스크립트](tests/night.mjs)는 실제 페이지에서 물건을 돌려 증거를 누르고, 종이에 획을 그은 뒤 거래합니다. `COMPLETE=1`은 세 단계 모든 증거를 수집하고 `VARIANT=0`, `1`, `2`는 전당품 조합을 고릅니다. `PACED=1`은 지정된 텍스트에 한국어 초당 8자 또는 영어 분당 210단어의 읽기 시간을 적용합니다. `CAPTURE=경로`로 스크린샷을 저장할 수 있습니다. `GAME_ROOT=압축을_푼_경로`로 배포본을, `GAME_URL=file:///절대경로/index.html`로 오프라인 실행을 확인합니다.
 
 <details>
 <summary>Tripo 아티스트와 개발자를 위한 촬영·최적화 도구</summary>
+
+### 카운터 최적화 자료 갱신
+
+교체 모델의 검수와 슬롯 보정을 끝낸 뒤 아래 명령을 저장소 루트에서 실행합니다. 회전용 인덱스 11개는 `assets/detail/`에, 배경 6장은 `assets/plates/`에, 반사광과 창문 위치는 `src/scene/lighting.bin`과 `lighting.json`에 저장됩니다. 이미 촬영한 MP4와 컷신 스틸에는 새 GLB가 자동으로 반영되지 않으므로 해당 컷도 다시 촬영하세요.
+
+```sh
+npm ci --prefix tools/optimize
+npx playwright install chromium
+node tools/optimize/orbits.mjs
+node tools/optimize/counter.mjs
+npm run build
+```
 
 ### 컷신 검수 도구
 
@@ -333,4 +357,4 @@ node tests/lookbook.mjs dist/Tripo
 - Muse가 Cartesia로 영어 v2와 추가 녹음 36개를 제작하고, 최종판에 쓸 핵심 장면 94줄을 새로 녹음했습니다. [개발 일지](docs/DEVLOG.md)에 배역과 제작 과정을 기록했습니다. 음성 파일은 별도 관리합니다.
 - 고양이 4명, 감정품 9개, 천칭과 진열장 물건 3개는 이 프로젝트를 위해 제공된 Tripo GLB를 사용했습니다. [모델 명세](docs/model-manifest.json)에서 버전과 파일 해시를 확인할 수 있습니다.
 - 가구와 카운터, 거리와 서류도 제공된 [Tripo 환경 28종](docs/dressing-manifest.json)과 [거래실 6종](docs/salon-manifest.json)에서 왔습니다. 비토의 모자는 옷걸이에서, 감정 도구는 루페 세트에서 분리했습니다. 네온 글자, 도장, 단서, 비, 연기와 빛은 렌더링 효과로 더했습니다. WebP 3개는 같은 세트를 게임에서 직접 렌더링한 로딩 화면입니다. 이전 버전의 생성 이미지 `rainy-district.png`와 `night-shift.png`는 이 배포본에 포함되지 않습니다.
-- [Three.js](assets/Three-LICENSE.txt)와 [meshoptimizer](assets/Meshoptimizer-LICENSE.txt)는 MIT, [Draco](assets/Draco-LICENSE.txt)는 Apache 2.0 라이선스를 따릅니다. [Cinzel](assets/fonts/Cinzel-OFL.txt), [Noto Sans KR](assets/fonts/NotoSansKR-OFL.txt), [Noto Serif KR](assets/fonts/NotoSerifKR-OFL.txt)은 SIL Open Font License 1.1로 제공됩니다. 해당 라이선스를 ZIP에 포함합니다.
+- [Three.js](assets/Three-LICENSE.txt), [meshoptimizer](assets/Meshoptimizer-LICENSE.txt), [fflate](assets/fflate-LICENSE.txt)는 MIT, [Draco](assets/Draco-LICENSE.txt)는 Apache 2.0 라이선스를 따릅니다. [Cinzel](assets/fonts/Cinzel-OFL.txt), [Noto Sans KR](assets/fonts/NotoSansKR-OFL.txt), [Noto Serif KR](assets/fonts/NotoSerifKR-OFL.txt)은 SIL Open Font License 1.1로 제공됩니다. 해당 라이선스를 ZIP에 포함합니다.

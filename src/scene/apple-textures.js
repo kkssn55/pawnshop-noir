@@ -76,9 +76,8 @@ async function decode(url, maxSide) {
   return pixels(url, maxSide)
 }
 
-// The shop remains resident across four scenes. Limit its staging textures
-// on touch devices while preserving the original 17 inspection budgets.
-// Keep colour sharpest on the physical objects seen in extreme close-up.
+// Preserve the close-up colour resolution on touch devices. The packed
+// metal and normal maps rarely cover more than a few hundred screen pixels.
 const foreground = new Set(['hd_counter','hd_ledger','hd_hand_closeup','hd_ashtray_cigar','hd_desk_lamp',
   'hd_window_rain','hd_key_board','hd_telephone','hd_loupe_tools',
   'hd_balance_scale','hd_contract_set','hd_treasure_pile'])
@@ -90,13 +89,16 @@ export function mobileSide(slot, albedo = true) {
     const size = foreground.has(slot) ? 768 : distant.has(slot) ? 384 : 512
     return albedo ? size : size/2
   }
-  return GOODS.includes(slot) ? 512 : ['luca','mara','vito','boss','scale'].includes(slot) ? 1024 : 1536
+  if (GOODS.includes(slot)) return 512
+  const guest = ['luca','mara','vito','boss','scale'].includes(slot)
+  if (albedo) return guest ? 1024 : 1536
+  return guest ? 768 : 1024
 }
 
 export function useAppleTextures(loader, slot) {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   const touch = ios || touchDevice()
-  if (!ios && !navigator.vendor?.startsWith('Apple') && !(touch && slot.startsWith('hd_'))) return
+  if (!touch && !navigator.vendor?.startsWith('Apple')) return
   const pixelLoader = maxSide => ({
     load(url, done, progress, fail) {
       // The five-model scene can request fifteen JPEG decodes at once.

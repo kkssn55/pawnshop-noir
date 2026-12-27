@@ -14,12 +14,38 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
   <link rel="preload" href="./assets/lobby.webp?v=4.1.0" as="image" media="(aspect-ratio > 11/10)">
   <link rel="preload" href="./assets/lobby-tall.webp?v=4.1.0" as="image" media="(aspect-ratio <= 11/10)">
-  <script>if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'</script>
-  <link rel="stylesheet" href="./style.css?v=4.2.0">
-  <script defer src="./assets/voice.js?v=4.2.0"></script>
-  <script defer src="./assets/game.min.js?v=4.2.0"></script>
+  <script>
+    if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'
+    // Let a phone turn to the retry link even if the deferred game script
+    // has not arrived. The game takes over once the browser reports a mode.
+    if (navigator.maxTouchPoints || matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+      const guide = () => {
+        if (document.getElementById('game')?.dataset.screen) return removeEventListener('resize',guide)
+        document.documentElement.toggleAttribute('data-portrait',innerHeight >= innerWidth)
+      }
+      addEventListener('resize',guide)
+      guide()
+    }
+  </script>
+  <link rel="stylesheet" href="./style.css?v=4.2.1">
+  <script defer src="./assets/voice.js?v=4.2.1"></script>
+  <script defer src="./assets/game.min.js?v=4.2.1"></script>
 </head>
 <body>
+  <section id="orientation" role="dialog" aria-modal="true" aria-labelledby="rotate-title" tabindex="-1">
+    <div class="rotate-brand"><img src="./assets/emblem.svg" width="52" height="52" alt="">Pawnshop Noir</div>
+    <svg viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+      <path d="M8 63a56 56 0 0 1 55-55m-10-5 11 5-9 8m65 49a56 56 0 0 1-55 55m10 5-11-5 9-8"/>
+      <g><rect x="42" y="24" width="44" height="80" rx="7"/><path d="M60 31h8m-11 65h14"/></g>
+    </svg>
+    <h2 id="rotate-title"><span lang="ko">기기를 가로로 돌려주세요</span><span lang="en">Rotate to landscape to play</span></h2>
+    <p><span lang="ko">화면이 바뀌지 않으면<br>기기의 회전 잠금을 해제하세요.</span><span lang="en">If the screen stays upright,<br>turn off orientation lock.</span></p>
+    <button id="rotate-fullscreen" hidden></button>
+  </section>
+  <aside id="screen-help" role="status" hidden>
+    <div></div>
+    <button aria-label="닫기 / Close">×</button>
+  </aside>
   <main id="game" data-phase="opening">
     <div id="surface">
       <div id="board">
@@ -81,13 +107,6 @@
       <div id="effects" aria-live="polite"></div>
       <section id="cutscene" role="dialog" aria-modal="true" hidden></section>
       <section id="cinema" role="dialog" aria-modal="true" hidden></section>
-      <div id="orientation" hidden>
-        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
-          <path d="M6 48a44 44 0 0 1 44-42m-8 9 9-9-10-4m53 50a44 44 0 0 1-44 42m8-9-9 9 10 4"/>
-          <g><rect x="32" y="16" width="36" height="68" rx="6"/><path d="M46 22h8m-7 55h6"/></g>
-        </svg>
-        <span></span>
-      </div>
       <section id="recovery" role="alert" hidden>
         <h2>Pawnshop Noir</h2>
         <p></p><a id="lighter-version" href="?lite=1"></a>

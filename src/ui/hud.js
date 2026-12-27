@@ -81,7 +81,7 @@ export class HUD {
     $('menu').title = l('설정 · 조작법 · 언어', 'Settings · Controls · Language')
     $('menu').setAttribute('aria-label', $('menu').title + ' / Settings')
     this.sound(muted)
-    this.fullscreen(this.screenActive)
+    this.fullscreen(this.game.dataset.screen)
     $('funds').innerHTML = `${icon('coins')}<div><small>${l('보유 자금', 'Cash')}</small><strong>${money(session.cash)}</strong></div>`
     $('rep').innerHTML = `<div><small>${l('평판', 'Reputation')}</small>${stars(session.rep)}</div>`
     const index = session.index
@@ -121,22 +121,26 @@ export class HUD {
     this.prepareMarkers(session)
   }
 
-  fullscreen(active, rotation = this.rotationButton) {
-    this.screenActive = !!active
-    this.rotationButton = rotation
+  fullscreen(mode) {
+    if (this.screenMode === mode && this.screenLanguage === this.lang) return
+    this.screenMode = mode
+    this.screenLanguage = this.lang
+    const active = mode === 'native'
     const button = $('fullscreen')
-    button.title = rotation
-      ? active ? this.pick('세로 보기로 돌아가기', 'Return to portrait') : this.pick('가로 보기', 'Landscape view')
-      : active ? this.pick('전체화면 종료', 'Exit fullscreen') : this.pick('전체화면 · 자동 가로 전환', 'Fullscreen · Auto landscape')
+    button.hidden = mode === 'standalone'
+    button.title = active ? this.pick('전체화면 종료','Exit fullscreen') :
+      mode === 'fit' ? this.pick('전체화면 · 주소창 숨기는 방법','Fullscreen · Hide the address bar') :
+      this.pick('전체화면 · 자동 가로 전환','Fullscreen · Auto landscape')
     button.setAttribute('aria-label', button.title)
     button.setAttribute('aria-pressed', String(!!active))
-    button.innerHTML = icon(rotation ? 'phone' : active ? 'exit' : 'fullscreen')
+    button.innerHTML = icon(active ? 'exit' : 'fullscreen')
   }
 
   openScene() {
     const l = this.pick
     this.opening.innerHTML = `<button class="vault-open" data-action="vault">
       ${icon('rotate')}${l('3D 진열장', '3D collection')}</button>
+      <span class="toolbar-swipe">${l('위로 쓸어 주소창 접기', 'Swipe up to hide the address bar')}</span>
       <div class="title-block">
       <div class="chapter"><span></span><img src="./assets/emblem.svg" alt=""><span></span></div>
       <h1>Pawnshop <strong>Noir</strong></h1>
@@ -241,17 +245,22 @@ export class HUD {
       $('incident').hidden = true
       return
     }
-    $('patience-fill').style.transform = `scaleX(${s.patience / s.limit})`
+    // Finer than a pixel on the pressure gauge. Avoid invalidating the
+    // entire HUD every frame while only the model is moving.
+    const fill = `scaleX(${(s.patience / s.limit).toFixed(3)})`
+    const gauge = $('patience-fill')
+    if (gauge.style.transform !== fill) gauge.style.transform = fill
     const combo = $('combo')
-    combo.hidden = !s.streak
+    if (combo.hidden !== !s.streak) combo.hidden = !s.streak
     if (s.streak) {
       const text = s.streak === 1 ? l('정밀', 'Precise') : `×${s.multiplier.toFixed(1)}`
       if (text !== combo.textContent) combo.textContent = text
       combo.style.setProperty('--chain', s.chain / CHAIN_TIME)
       combo.classList.toggle('ready', !!s.comboReward)
     }
-    $('incident').hidden = !s.incident || s.phase !== 'inspect'
-    if (s.incident) $('incident').style.setProperty('--left', s.incident / INCIDENT_TIME)
+    const incident = $('incident'), hide = !s.incident || s.phase !== 'inspect'
+    if (incident.hidden !== hide) incident.hidden = hide
+    if (s.incident) incident.style.setProperty('--left', s.incident / INCIDENT_TIME)
   }
 
   urgent(on) {

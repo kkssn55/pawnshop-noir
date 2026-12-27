@@ -22,6 +22,7 @@ export class Cinema {
   play(id, next) {
     if (this.active || !Object.hasOwn(movies, id)) return
     const { root, hud, sound } = this
+    const suspended = () => document.hidden || hud.game.inert
     const voice = hud.voice
     voice?.stop()
     const board = $('board')
@@ -111,8 +112,10 @@ export class Cinema {
       video.load()
       if (localURL) URL.revokeObjectURL(localURL)
     }
+    let deferredEnd = false
     const finish = () => {
       if (done) return
+      if (suspended()) { deferredEnd = true; return }
       done = true
       stop()
       this.visibility = null
@@ -124,7 +127,7 @@ export class Cinema {
         root.replaceChildren()
         for (const name of ['held','film','state']) delete root.dataset[name]
         unload()
-        sound.pause(document.hidden)
+        sound.pause(suspended())
         next()
         board.inert = !!hud.active
         board.querySelector('#ending:not([hidden]) button')?.focus({ preventScroll: true })
@@ -153,14 +156,14 @@ export class Cinema {
     }
     const watch = () => {
       clearTimeout(watchdog)
-      if (!document.hidden && !held) watchdog = setTimeout(() => {
-        if (done || still || held || document.hidden) return
+      if (!suspended() && !held) watchdog = setTimeout(() => {
+        if (done || still || held || suspended()) return
         if (video.ended) return finish()
         if (!progress()) fallback()
       }, STALL_MS)
     }
     const progress = () => {
-      if (done || still || document.hidden || video.readyState < 2 || !video.videoWidth) return false
+      if (done || still || suspended() || video.readyState < 2 || !video.videoWidth) return false
       caption()
       if (held || video.currentTime <= position) return false
       position = video.currentTime
@@ -177,7 +180,7 @@ export class Cinema {
       try {
         await video.play()
       } catch {
-        if (done || still || request !== attempt || held || document.hidden) return
+        if (done || still || request !== attempt || held || suspended()) return
         if (video.muted || video.error) return fallback()
         // An autoplay-policy mute is local to this one clip.
         video.muted = true
@@ -238,7 +241,7 @@ export class Cinema {
       if (done || still || held || recovery || !/^https?:$/.test(location.protocol)) return
       const at = video.currentTime
       if (!at || !Number.isFinite(video.duration)) return
-      const frozen = () => !done && !still && !held && !document.hidden && !video.paused &&
+      const frozen = () => !done && !still && !held && !suspended() && !video.paused &&
         !video.ended && video.currentTime === at && video.buffered.length &&
         video.buffered.end(video.buffered.length - 1) >= video.duration - .15
       clearTimeout(retryTimer)
@@ -266,9 +269,11 @@ export class Cinema {
     video.onerror = fallback
     video.ontimeupdate = video.onseeked = progress
     this.visibility = () => {
-      if (done || still) return
+      if (done) return
+      if (deferredEnd && !suspended()) return finish()
+      if (still) return
       watch()
-      if (document.hidden) {
+      if (suspended()) {
         voice?.stop()
         ++attempt
         video.pause()
@@ -283,7 +288,7 @@ export class Cinema {
     sampling = setInterval(progress, 50)
     video.src = base + '.mp4'
     if (!video.muted) voice?.prime(id, cues[0])
-    if (!document.hidden) start()
+    if (!suspended()) start()
   }
 
   key(e) {

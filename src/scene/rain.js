@@ -11,6 +11,10 @@ export class Rain {
       x: 0.151 + rng() * 0.678, y: rng(), speed: 0.1 + rng() * 1.1,
       length: 0.004 + rng() * 0.03, fade: 0.043 + rng() * 0.26
     }))
+    // Batch drops of the same tint and approximate transparency. A busy
+    // shop has two panes, but at most 32 strokes instead of 700 per beat.
+    this.bands = Array.from({length:8},(_,i)=>this.drops.filter(
+      d=>Math.min(7,Math.floor((d.fade-.043)*8/.26))===i))
     this.resize()
   }
 
@@ -21,7 +25,8 @@ export class Rain {
   }
 
   draw(seconds, weather) {
-    if (this.lastDraw === seconds && this.weather === weather) return
+    if (this.lastDraw != null && this.weather === weather &&
+        seconds >= this.lastDraw && seconds-this.lastDraw < 1/32) return
     this.weather = weather
     this.lastDraw = seconds
     const { width, height } = this.canvas
@@ -36,16 +41,22 @@ export class Rain {
         ctx.rect(0,0,w,h)
         ctx.clip()
         ctx.lineWidth = .9
-        for (const d of this.drops) {
-          const f = (d.y+seconds*d.speed*.83)%1
-          const x = (d.x-.151)/.678*w-f*9
-          const y = f*h
-          ctx.globalAlpha = d.fade*(i ? .37 : .88)
-          ctx.strokeStyle = Math.abs(x+pane.x*width-weather.neon.x*width)<height*.093 ? '#ffa477':'#a5eaff'
-          ctx.beginPath()
-          ctx.moveTo(x,y)
-          ctx.lineTo(x-.65,y+d.length*h)
-          ctx.stroke()
+        const neon = (weather.neon.x-pane.x)*width
+        for (const [j,band] of this.bands.entries()) {
+          const blue = new Path2D(), red = new Path2D()
+          for (const d of band) {
+            const f = (d.y+seconds*d.speed*.83)%1
+            const x = (d.x-.151)/.678*w-f*9
+            const y = f*h
+            const path = Math.abs(x-neon)<height*.093 ? red : blue
+            path.moveTo(x,y)
+            path.lineTo(x-.65,y+d.length*h)
+          }
+          ctx.globalAlpha = (.043+(j+.5)*.26/8)*(i ? .37 : .88)
+          ctx.strokeStyle = '#a5eaff'
+          ctx.stroke(blue)
+          ctx.strokeStyle = '#ffa477'
+          ctx.stroke(red)
         }
         ctx.restore()
       }

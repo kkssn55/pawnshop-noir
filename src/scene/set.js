@@ -463,10 +463,17 @@ export class Pawnshop {
     this.light()
     this.read = read
     this.streams = startup.priority ? 2 : 3
+    this.fixedView = !!startup.priority
     // The ready promise deliberately resolves to a boolean. It must not
     // retain the first guest or let a refused asset block the foreground.
     this.ready = startup.light ? Promise.resolve(false) :
-      Promise.resolve(startup.priority).then(() => this.load()).catch(() => false)
+      Promise.resolve(startup.priority).then(async () => {
+        if (!this.fixedView) return this.load()
+        // Only these two scans have moving parts in the mobile foreground.
+        await this.stream(['hd_loupe_tools','hd_coat_rack'])
+        this.renderer.domElement.dataset.set = 'exposure'
+        return false
+      }).catch(() => false)
   }
 
   // The salon is behind the third customer. Opening the title or the

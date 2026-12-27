@@ -15,7 +15,7 @@ import { Box3,Vector3 } from 'three'
 const {scenes}=plan
 const env=process.env
 const mobile=!!env.IPHONE
-const [width,height]=(env.VIEWPORT||(mobile?'390x844':'1280x720')).split('x').map(Number)
+const [width,height]=(env.VIEWPORT||(mobile?'844x390':'1280x720')).split('x').map(Number)
 const locale=env.LOCALE||(mobile?'ko-KR':'en-US')
 const ko=locale.startsWith('ko')
 const variant=Number(env.VARIANT || '0')
@@ -24,7 +24,7 @@ const full=!!env.COMPLETE, paced=!!env.PACED
 const noPrint=['marked','hook','idle','expiry'].includes(route)
 const cast=pools.map(pool=>printFor(pool[variant],'123','123'))
 const {engine,base,browser,close}=await harness()
-const out=env.CAPTURE||'test-results/'+engine+'-'+route+(mobile?'-portrait':'')
+const out=env.CAPTURE||'test-results/'+engine+'-'+route+(mobile?'-landscape':'')
 await mkdir(out,{recursive:true})
 const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale,
   deviceScaleFactor:Number(env.DPR||1),reducedMotion:env.MOTION || paced?'no-preference':'reduce'})
@@ -262,7 +262,6 @@ async function visit(lot,i) {
   await phase('intro')
   await finishCut()
   await wait('#game[aria-busy=false]')
-  if(mobile&&i===0&&width<height&&await el('#game').getAttribute('data-screen')!=='window') await hit('fullscreen')
   const models=await el('#scene').getAttribute('data-models')
   if(!env.FALLBACK) assert.ok(models.split(' ').includes(model),'Expected '+model+', received '+models)
   log(model,models)

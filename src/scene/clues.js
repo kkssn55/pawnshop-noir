@@ -188,16 +188,40 @@ function artwork(clue) {
   })
 }
 
-export function makeMark(parent, model, clue, external) {
+function project(model, clue, external) {
   const { point, normal, size = clue.size, surface } = external ? locateClue(model, clue) :
     { point: vec(...clue.p), normal: vec(...clue.n).normalize() }
   const texture = artwork(clue)
+  const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
+  const projected = surface && projectInk(surface, point, rotation, size)
+  return { point, normal, size, texture, rotation, projected }
+}
+
+// A ray and a decal each visit the original triangles. Spread that work
+// across idle title/receipt frames instead of blocking the first movie.
+// No GPU resource or extra model is retained if a visit is abandoned.
+const prepared = new WeakMap()
+export function prepareClues(model, clues, pending) {
+  if (!model?.userData.calibrated || prepared.has(model)) return
+  const queue = new Map()
+  prepared.set(model,queue)
+  const step = () => {
+    if (model.parent || !pending() || document.hidden) return
+    const clue = clues[queue.size]
+    queue.set(clue,project(model,clue,true))
+    if (queue.size < clues.length) requestAnimationFrame(step)
+  }
+  if (clues.length) requestAnimationFrame(step)
+}
+
+export function makeMark(parent, model, clue, external) {
+  const queue = prepared.get(model)
+  const { point, normal, size, texture, rotation, projected } = queue?.get(clue) || project(model,clue,external)
+  queue?.delete(clue)
   const mat = unlit(0xffffff, {
     map: texture, transparent: true, depthWrite: false, polygonOffset: true,
     polygonOffsetFactor: -2, polygonOffsetUnits: -1
   })
-  const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
-  const projected = surface && projectInk(surface, point, rotation, size)
   const object = mesh(parent, projected || new T.PlaneGeometry(...size), mat, ...point.toArray())
   object.quaternion.copy(rotation)
   const glow = clue.uv ? halo(object, 0, 0, -0.002, size[0] * 1.85, size[1] * 1.85,

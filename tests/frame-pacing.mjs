@@ -1,0 +1,201 @@
+// Run the same input trace against GAME_ROOT of each extracted build.
+// This samples browser callbacks and submitted WebGL frames separately.
+// No readPixels or screenshots in a measurement window.
+import assert from 'node:assert/strict'
+import { writeFile, mkdir } from 'node:fs/promises'
+import { harness, diagnostics, skipCut } from './setup.mjs'
+
+const env = process.env
+const mobile = !env.DESKTOP
+const [width,height] = (env.VIEWPORT || (mobile?'844x390':'1280x720')).split('x').map(Number)
+const dpr = Number(env.DPR || (mobile?3:1))
+const duration = Number(env.SAMPLE || 4800)
+const { engine, browser, base, close } = await harness()
+const dir = env.CAPTURE || 'test-results/pacing-'+engine
+await mkdir(dir,{recursive:true})
+const page = await browser.newPage({viewport:{width,height}, screen:{width,height}, hasTouch:mobile, isMobile:mobile,
+  deviceScaleFactor:dpr, locale:'ko-KR', reducedMotion:'no-preference'})
+const {errors,warnings} = diagnostics(page)
+const models = []
+page.context().on('response',res=>{
+  if (/\.glb(\?|$)/.test(res.url()) && res.ok()) models.push([res.url().split('/').at(-1),Number(res.headers()['content-length'])])
+})
+page.setDefaultTimeout(40000)
+const lot = env.LOT || 'watch'
+const btn = id => page.locator('[data-action="'+id+'"]').first()
+const hit = id => mobile ? btn(id).tap() : btn(id).click()
+await page.addInitScript(watchIntro => {
+  const stamp = () => performance.now()
+  const timings = window.timing = { frames:[], copies:[], actions:[], resizes:[], slow:[], events:[] }
+  if (watchIntro) {
+    timings.clips=[]
+    const seen=new WeakSet()
+    document.addEventListener('playing',event=>{
+      const video=event.target
+      if (video.tagName!=='VIDEO' || seen.has(video)) return
+      // The subsequent price line is intentionally skipped by the drag test.
+      const take=video.closest('#cutscene')?.dataset.take
+      if (!['pn0626','pn0001'].includes(take)) return
+      seen.add(video)
+      const clip={take,file:video.currentSrc.split('/').pop(),start:stamp(),samples:0}
+      timings.clips.push(clip)
+      const sample=()=>{
+        if (!video.isConnected) return
+        const q=video.getVideoPlaybackQuality?.()
+        if (q) {
+          clip.frames=q.totalVideoFrames
+          clip.dropped=q.droppedVideoFrames
+        }
+        clip.end=stamp()
+        clip.samples++
+        if (!video.paused) video.requestVideoFrameCallback?.(sample)
+      }
+      sample()
+    },true)
+  }
+  const gl = WebGL2RenderingContext.prototype
+  let calls = 0, triangles = 0
+  for (const key of ['drawElements','drawArrays']) {
+    const draw = gl[key]
+    gl[key] = function(...args) {
+      if (this.canvas.id === 'scene') {
+        calls++
+        triangles += args[key === 'drawElements' ? 1 : 2] / 3
+      }
+      return draw.apply(this,args)
+    }
+  }
+  const c = CanvasRenderingContext2D.prototype, draw = c.drawImage
+  c.drawImage = function(image,...args) {
+    if (image.id !== 'scene') return draw.call(this,image,...args)
+    const t = stamp()
+    const result = draw.call(this,image,...args)
+    timings.copies.push([t,stamp()-t,image.width,image.height])
+    return result
+  }
+  for (const event of ['click','pointerdown','pointerup']) document.addEventListener(event,e=>{
+    timings.actions.push([stamp(),event,e.target.closest('[data-action]')?.dataset.action || e.target.id])
+  },true)
+  if (window.PerformanceObserver?.supportedEntryTypes.includes('longtask')) {
+    new PerformanceObserver(list=>{
+      for (const item of list.getEntries()) timings.slow.push([item.startTime,item.duration])
+    }).observe({type:'longtask'})
+  }
+  let last = '', buffer = ''
+  function sample() {
+    const scene = document.getElementById('scene')
+    if (scene) {
+      const time = stamp()
+      timings.frames.push([time,calls,Math.round(triangles)])
+      const size = scene.width+'x'+scene.height
+      if (size !== buffer) timings.resizes.push([time,buffer=size])
+      const game=document.getElementById('game')
+      const state = [game.dataset.phase,game.getAttribute('aria-busy'),scene.dataset.backdrop,
+        document.getElementById('cutscene').hidden?'':'cut',game.dataset.screen].join('/')
+      if (state !== last) timings.events.push([time,last=state])
+    }
+    calls = triangles = 0
+    requestAnimationFrame(sample)
+  }
+  requestAnimationFrame(sample)
+},Boolean(env.WATCH_INTRO))
+const segments={}
+const mark = () => page.evaluate(()=>performance.now())
+const measure = async (id,run) => {
+  const start=await mark()
+  await run()
+  segments[id]=[start,await mark()]
+}
+const drag = async () => {
+  const start = performance.now()
+  const x = Math.floor(width*.42), y = Math.floor(height*.51)
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  while (performance.now()-start < duration) {
+    const sec = (performance.now()-start)/1000
+    await page.mouse.move(x+Math.round(width*.127*(1-Math.cos(sec*3.9))),y+Math.round(height*.107*Math.sin(sec*5)))
+    await page.waitForTimeout(12)
+  }
+  await page.mouse.up()
+}
+const sleep = ms => () => page.waitForTimeout(ms)
+const still = async id => {
+  if(env.STILLS)await page.screenshot({path:dir+'/'+id+'.jpg',quality:94})
+}
+try {
+  await page.goto(base+'?lots='+lot+',jewel_box,chalice'+(env.QUERY || ''),{waitUntil:'domcontentloaded'})
+  await btn('start').waitFor()
+  await measure('title',sleep(1400))
+  await measure('entry', async()=>{
+    await hit('start')
+    if (env.WATCH_INTRO) {
+      await page.waitForSelector('#cutscene[data-take=pn0001]')
+      await page.waitForSelector('#cutscene',{state:'hidden'})
+    } else await skipCut(page,mobile)
+    await page.locator('#game[aria-busy=false][data-phase=intro]').waitFor()
+    await page.waitForTimeout(600)
+  })
+  await measure('intro',sleep(1100))
+  await still('guest')
+  await measure('lot',async()=>{
+    await hit('approach')
+    await skipCut(page,mobile)
+    await hit('present')
+    await page.locator('#game[data-phase=inspect]').waitFor()
+    await page.waitForTimeout(900)
+  })
+  assert.match(await page.locator('#scene').getAttribute('data-models'),new RegExp(lot))
+  await measure('idle',sleep(1800))
+  await still('inspect')
+  await measure('drag',drag)
+  await measure('release',sleep(900))
+  await measure('switch',async()=>{await hit('uv');await page.waitForTimeout(1200)})
+  await measure('uvDrag',drag)
+  await measure('settle',sleep(760))
+  await still('uv')
+  await measure('offer',async()=>{await hit('offer');await page.waitForTimeout(1100)})
+  await still('offer')
+  const data = await page.evaluate(()=>{
+    const gl=document.querySelector('#scene').getContext('webgl2')
+    const debug=gl.getExtension('WEBGL_debug_renderer_info')
+    return {...window.timing, renderer:debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+      screen:[innerWidth,innerHeight,devicePixelRatio],models:document.querySelector('#scene').dataset.models,
+      resources:performance.getEntriesByType('resource').filter(r=>r.name.includes('.glb')).map(r=>[r.name.split('/').at(-1),r.encodedBodySize])}
+  })
+  const {frames,copies} = data
+  if (models.length) data.resources = models
+  const round=x=>+x.toFixed(1)
+  const stats={}
+  for (const [key,[a,b]] of Object.entries(segments)) {
+    const active=frames.filter(([t])=> t>=a && t<b)
+    const times=[a,...active.map(([t])=>t),b]
+    const gaps=times.slice(1).map((x,i)=>x-times[i]).sort((x,y)=>x-y)
+    const draws=active.filter(([,calls])=>calls>0)
+    // A callback with a cached pose is not a new draw. Report both clocks.
+    const submissions=draws.slice(1).map(([t],i)=>t-draws[i][0]).sort((x,y)=>x-y)
+    const copyTimes=copies.filter(([t])=>t>=a && t<b).map(c=>c[1])
+    stats[key]={
+      ms:round(b-a),fps:round(active.length*1000/(b-a)),glFps:round(draws.length*1000/(b-a)),
+      p95:round(gaps[Math.ceil(gaps.length*.95)-1]),max:round(gaps.at(-1)),above50:gaps.filter(t=>t>50).length,
+      submitP95:round(submissions[Math.ceil(submissions.length*.95)-1] || 0),submitMax:round(submissions.at(-1) || 0),
+      renderFrames:draws.length,trianglesPerDraw:Math.round(draws.reduce((n,e)=>n+e[2],0)/Math.max(1,draws.length)),
+      copies:copyTimes.length,copyMs:round(copyTimes.reduce((a,b)=>a+b,0))
+    }
+  }
+  const result={engine,version:browser.version(),mobile,lot,segments,stats,errors,warnings:[...warnings],...data}
+  await writeFile(dir+'/trace.json',JSON.stringify(result))
+  console.log(engine,browser.version(),data.renderer,data.screen,data.models,'GLBs',data.resources.length)
+  console.table(stats)
+  console.log('copies',data.copies.map(c=>c.map(round)),'errors',errors)
+  if (env.WATCH_INTRO) {
+    console.table(data.clips)
+    assert.equal(data.clips.length,9)
+    assert.ok(data.clips.every(c=>c.samples>1 || !c.frames))
+  }
+  assert.deepEqual(errors,[])
+  for (const id of ['drag','uvDrag']) assert.ok(stats[id].renderFrames>0,id+' must exercise the 3D object')
+} catch (err) {
+  await page.screenshot({path:dir+'/failure.jpg'})
+  console.error(errors)
+  throw err
+} finally {await close()}

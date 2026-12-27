@@ -8,7 +8,7 @@ import { harness, diagnostics } from './setup.mjs'
 
 const mobile = !!process.env.IPHONE
 const { browser, base, engine, close } = await harness(mobile ? 'webkit' : undefined)
-const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 }
+const viewport = mobile ? { width: 844, height: 390 } : { width: 1280, height: 720 }
 const capture = process.env.CAPTURE || 'test-results/films-' + engine
 await mkdir(capture, { recursive: true })
 const results = []
@@ -86,6 +86,14 @@ async function run(name) {
   const checkControls = async () => {
     for (const [width,height] of [[320,568],[390,844],[394,652],[568,320],[652,394],[844,390],[1024,768],[1280,720]]) {
       await page.setViewportSize({width,height})
+      if (mobile && width<=height) {
+        await page.waitForSelector('#orientation:visible')
+        assert.equal(await page.isVisible('#cinema video'),false)
+        assert.ok(await page.locator('#cinema video').evaluate(video=>video.paused))
+        layouts.push({width,height,blocked:true})
+        continue
+      }
+      await page.waitForSelector('#cinema video:visible')
       const controls = await page.evaluate(async()=>{
         await document.fonts.ready
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -179,6 +187,15 @@ async function run(name) {
         return v?.readyState >= 2 && v.videoWidth && [v.videoWidth,v.videoHeight]
       },null,{ timeout:4500 })
       assert.deepEqual(await size.jsonValue(), [1280, 720])
+      if (mobile && name==='clean') {
+        await page.setViewportSize({width:390,height:844})
+        await page.waitForSelector('#orientation:visible')
+        const at=await video.evaluate(v => v.currentTime)
+        await page.waitForTimeout(1200)
+        assert.ok(await video.evaluate((v,at)=>v.paused && Math.abs(v.currentTime-at)<.075,at))
+        await page.setViewportSize(viewport)
+        await page.waitForFunction(at=>document.querySelector('#cinema video')?.currentTime>at+.15,at)
+      }
       if (name === 'hook') {
         const firstTwo = await page.evaluate(() => window.cutscenes.plays.slice(0, 2).map(p => p.muted))
         assert.deepEqual(firstTwo, [false, true])

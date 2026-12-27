@@ -9,7 +9,7 @@ await mkdir(capture, { recursive: true })
 const results = []
 async function run(mobile) {
   const locale = mobile ? 'ko-KR' : 'en-US'
-  const [width, height] = (process.env.VIEWPORT || (mobile ? '390x844' : '1280x720')).split('x').map(Number)
+  const [width, height] = (process.env.VIEWPORT || (mobile ? '844x390' : '1280x720')).split('x').map(Number)
   const viewport = { width, height }
   const context = await browser.newContext({
     ...(mobile && engine === 'webkit' ? devices['iPhone 15'] : {}),

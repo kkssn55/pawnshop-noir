@@ -102,7 +102,6 @@ export async function checkPickups({page,cast,hit,phase,wait,text,flash,collect,
     if(env.LINGER) await readScene('#dialogue .spoken','intro')
     if(!deals[i]) break
     await wait('#game[aria-busy=false]')
-    if (!i && env.IPHONE && await page.locator('#game').getAttribute('data-screen')!=='window') await hit('fullscreen')
     await hit('approach')
     if(env.LINGER) await readScene('#dialogue .first-offer','intro')
     await hit('present')

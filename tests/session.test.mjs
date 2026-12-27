@@ -47,12 +47,11 @@ function choose(s,id) {
   assert.equal(s.moveOn(),false)
 }
 
-test('regional language selection and portrait-to-landscape input projection', () => {
+test('regional language selection and unrotated landscape input', () => {
   for (const code of ['ko', 'ko-KR', 'KO']) assert.equal(initialLanguage(code), 'ko')
   for (const code of [undefined, '', 'en', 'ja-JP', 'fr', 'zh-CN']) assert.equal(initialLanguage(code), 'en')
   const rect = { left: 20, right: 410, top: 12 }
-  assert.deepEqual(localPoint(130, 48, rect, false), { x: 110, y: 36 })
-  assert.deepEqual(localPoint(130, 48, rect, true), { x: 36, y: 280 })
+  assert.deepEqual(localPoint(130, 48, rect), { x: 110, y: 36 })
 })
 
 test('different lots on replay, explicit slots only in their correct stage', () => {

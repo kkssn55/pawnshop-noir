@@ -11,9 +11,10 @@ const results = []
 
 async function exercise(mobile) {
   const profile = mobile ? 'phone' : 'desktop'
-  const viewport = mobile ? { width: 390, height: 844 } : { width: 1366, height: 795 }
+  const portrait = { width:390, height:844 }
+  const viewport = mobile ? { width: 844, height: 390 } : { width: 1366, height: 795 }
   const context = await browser.newContext({
-    viewport, isMobile: mobile, hasTouch: mobile, locale: mobile ? 'ko-KR' : 'pt-BR',
+    viewport:mobile ? portrait : viewport, isMobile: mobile, hasTouch: mobile, locale: mobile ? 'ko-KR' : 'pt-BR',
     reducedMotion:process.env.REDUCE?'reduce':'no-preference'
   })
   const page = await context.newPage()
@@ -32,8 +33,7 @@ async function exercise(mobile) {
   const fire = (type, ...points) => cdp.send('Input.dispatchTouchEvent', {
     type, touchPoints: points.map(([x, y], id) => ({ x, y, id }))
   })
-  const local = (x, y) => mobile ? [(1 - y) * viewport.width, x * viewport.height]
-    : [x * viewport.width, y * viewport.height]
+  const local = (x, y) => [x * viewport.width, y * viewport.height]
   const turn = async () => {
     const start = local(0.36, 0.42), end = local(0.60, 0.42)
     if (mobile) {
@@ -48,62 +48,40 @@ async function exercise(mobile) {
     }
   }
   try {
-    let guideMs
     if (mobile) await page.addInitScript(() => {
-      // Measure from the visibility transition itself. Waiting for the page
-      // load event also waits for art and fonts, shortening the observation.
-      const observer = new MutationObserver(records => {
-        for (const { target } of records) {
-          if (target.id !== 'orientation') continue
-          if (!target.hidden) window.guideShown = performance.now()
-          else if (window.guideShown) {
-            window.guideDuration = performance.now() - window.guideShown
-            observer.disconnect()
-          }
-        }
-      })
-      observer.observe(document, { attributes: true, attributeFilter: ['hidden'], subtree: true })
-      // Reproduce a mobile webview which refuses native orientation lock.
-      Object.defineProperty(document, 'fullscreenEnabled', { value: false })
-      Object.defineProperty(document, 'webkitFullscreenEnabled', { value: false })
-      screen.orientation.lock = () => Promise.reject(new Error('No orientation lock'))
+      Object.defineProperty(document, 'fullscreenEnabled', { value:false })
+      Object.defineProperty(document, 'webkitFullscreenEnabled', { value:false })
     })
     await page.goto(base + '?lots=watch,jewel_box,chalice')
+    if (mobile) {
+      await show('#orientation')
+      await wait(2250)
+      assert.equal(await target('#orientation').isVisible(), true)
+      assert.equal(await target('#game').evaluate(el=>el.inert),true)
+      await page.setViewportSize(viewport)
+    }
     await latch('opening')
     assert.equal(await target('html').getAttribute('lang'), mobile ? 'ko' : 'en')
-    if (mobile) {
-      await page.waitForFunction(() => !!window.guideShown)
-      await page.waitForSelector('#orientation', { state: 'hidden' })
-      guideMs = Math.round(await page.evaluate(() => window.guideDuration))
-      assert.ok(guideMs >= 1950 && guideMs < 3000, '2s orientation message')
-      await page.reload()
-      await latch('opening')
-      assert.equal(await target('#orientation').isVisible(), false)
-    }
     await action('fullscreen')
     await show('#game:not([data-screen=window])')
     await wait(370)
     const screenMode = await target('#game').getAttribute('data-screen')
     if (!mobile && await page.evaluate(() => document.fullscreenEnabled)) {
-      assert.equal(screenMode, 'native')
+      assert.equal(screenMode,'native')
       assert.ok(await page.evaluate(() => document.fullscreenElement === document.documentElement))
     }
     if (mobile) {
-      assert.equal(screenMode, 'fit')
-      await show('#game.turned')
+      assert.equal(screenMode,'fit')
+      await show('#screen-help')
+      await press('#screen-help button')
+    } else {
+      await action('fullscreen')
+      await show('#game[data-screen=window]')
     }
-    await action('fullscreen')
-    await show('#game[data-screen=window]')
     await action('start')
     await skipCut(page, mobile)
     await latch('intro')
-    if (mobile) {
-      await show('#game[data-screen=window]:not(.turned)')
-      assert.equal(await target('#fullscreen').getAttribute('aria-label'), '가로 보기')
-      await action('fullscreen')
-      await show('#game.turned')
-      assert.equal(await target('#fullscreen').getAttribute('aria-label'), '세로 보기로 돌아가기')
-    }
+    if (mobile) await show('#game[data-screen=fit]')
     await action('approach')
     await skipCut(page, mobile)
     await action('present')
@@ -170,22 +148,17 @@ async function exercise(mobile) {
     assert.ok(guards.callout.every(ok => !ok))
     assert.equal(guards.style, 'none')
     if (mobile) {
-      await page.setViewportSize({ width: 844, height: 390 })
-      await show('#game:not(.turned)')
       await wait(400)
       await shot('natural-landscape')
       await press('[data-clue=crack]')
       await press('[data-action=note][data-index="2"]')
       await show('[data-action=probe]')
       await action('close')
-      await page.setViewportSize(viewport)
-      await show('#game.turned')
-      await action('fullscreen')
-      await show('#game[data-screen=window]')
-      await wait(370)
+      await page.setViewportSize(portrait)
+      await show('#orientation')
       await shot('portrait')
-      await action('fullscreen')
-      await show('#game.turned')
+      await page.setViewportSize(viewport)
+      await show('#game:not([inert]) #patience')
       // Use a new, full 60-second inspection for the rubbing. Changing
       // viewport and orientation repeatedly can consume a customer on
       // software-rendered CI before this test has even started.
@@ -196,14 +169,11 @@ async function exercise(mobile) {
       await action('start')
       await skipCut(page, mobile)
       await latch('intro')
-      if (!await target('#game.turned').count())await action('fullscreen')
-      await show('#game.turned')
       await action('approach')
       await skipCut(page, mobile)
       await action('present')
       await latch('inspect')
-      // Turned screens swap the X and Y axes. Sweep a real touch under
-      // UV, then rub side to side at two heights on the rotated canvas.
+      // Sweep under UV, then rub at two heights on the physical landscape canvas.
       await action('reset-view')
       await action('flip')
       await action('uv')
@@ -221,7 +191,7 @@ async function exercise(mobile) {
       const surface='.trace-paper canvas'
       await show(surface)
       const q=await target(surface).boundingBox()
-      const trace=(x,y)=>[q.x+q.width*(1-y),q.y+q.height*x]
+      const trace=(x,y)=>[q.x+q.width*x,q.y+q.height*y]
       await fire('touchStart',trace(.03,.33))
       await fire('touchMove',trace(.97,.33))
       await fire('touchMove',trace(.97,.66))
@@ -230,7 +200,7 @@ async function exercise(mobile) {
       await show('.readings button:enabled')
       const code=(await target(surface).getAttribute('aria-label')).replace(/\D/g,'')
       assert.equal(code.length,3)
-      await shot('turned-print')
+      await shot('landscape-print')
       await press('[data-action=read-ink][data-code="'+code+'"]')
       // The bulletin is already visible behind the modal. A touchend
       // can precede the click which records the number by one frame.
@@ -250,8 +220,8 @@ async function exercise(mobile) {
     await action('restart')
     await latch('opening')
     assert.deepEqual(errors, [])
-    results.push({ profile, guideMs, screenMode, guards, errors, warnings: [...warnings] })
-    console.log(profile, 'PASS', screenMode, guideMs)
+    results.push({ profile, screenMode, guards, errors, warnings: [...warnings] })
+    console.log(profile, 'PASS', screenMode)
   } catch (error) {
     await shot('failure').catch(() => {})
     console.error(profile, errors)

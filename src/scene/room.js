@@ -1,7 +1,10 @@
 import * as T from 'three'
 import { fitBuffer, touchDevice } from '../device.js'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
+import { drawOrbit } from './orbit.js'
+import { VisitorLayer } from './visitor-layer.js'
 import { Venue } from './venue.js'
+import { counterLightMap } from './exposure.js'
 import { dressCaller, dressOwner, dressVito } from './wardrobe.js'
 import { makeDesk } from './desk.js'
 import { makeLamp } from './lamp.js'
@@ -34,7 +37,7 @@ export class Counter {
     this.renderer.autoClear = false
     this.renderer.setClearColor(0x000000, 0)
     this.background = background
-    this.cache = new Map()
+    this.layer = new VisitorLayer()
     this.touch = touchDevice()
     const gl = this.renderer.getContext()
     const label = gl.getParameter(gl.RENDERER)
@@ -44,7 +47,7 @@ export class Counter {
       this.venue?.invalidate()
       this.invalidate()
     })
-    this.env = reflectionMap()
+    this.env = startup ? counterLightMap() : reflectionMap()
     this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
     this.camera.position.z = 24
     this.room = new T.Scene()
@@ -81,10 +84,35 @@ export class Counter {
   }
 
   invalidate() {
-    for (const layer of this.cache.values()) layer.width = layer.height = 0
-    this.cache.clear()
+    this.layer.invalidate()
     this.lastFrame = null
-    this.cachedLight = -1
+  }
+
+  warm(guest, lot) {
+    // Queue shader compilation on the title, once the two real materials
+    // are known. No draw, new scene or wait for the compiler on this path.
+    const r = this.renderer
+    if (!guest || !lot) return
+    const queue = [this.env]
+    for (const object of [guest,lot]) object.traverse(node=>{
+      const m = node.material
+      if (m) for (const map of [m.map,m.normalMap,m.metalnessMap]) if (map?.image) queue.push(map)
+    })
+    const version = this.version
+    const prepare = () => {
+      if (this.version !== version || this.projecting || document.hidden || this.renderer.domElement.closest('[inert]')) return
+      r.initTexture(queue.shift())
+      if (queue.length) requestAnimationFrame(prepare)
+    }
+    requestAnimationFrame(prepare)
+    if (!r.extensions.has('KHR_parallel_shader_compile')) return
+    const target = r.getRenderTarget()
+    try {
+      if (this.economy || this.touch) r.setRenderTarget(this.layer.target)
+      r.compile(guest,this.camera,this.room)
+    } finally { r.setRenderTarget(target) }
+    r.compile(lot,this.camera,this.evidence)
+    r.compile(this.shadow,this.camera,this.evidence)
   }
 
   clear() {
@@ -280,8 +308,10 @@ export class Counter {
     const y = compact ? 0.87 : -0.853
     const center = compact ? 0 : 0.018 * w
     const budget = this.startup?.light ? 550000 : this.touch ? 1000000 : 2200000
+    this.canvasWidth = width
+    this.canvasHeight = height
     this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(budget / (width * height)))
-    this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
+    this.motionRatio = Math.min(this.fullRatio, Math.sqrt((this.economy ? 224000 : 410000) / (width * height)))
     this.setResolution(this.fullRatio)
     this.camera.left = -w / 2
     this.camera.right = w / 2
@@ -299,45 +329,19 @@ export class Counter {
     const height = this.renderer.domElement.clientHeight
     // Map the top of the ledger to the orthographic camera. Leave enough
     // room for the glint at any angle, including the bottom of a long grip.
-    this.ledgerFloor = this.compact && top && height ? 5 - 10 * (top - 14) / height : -Infinity
-    this.lastFrame = null
+    const floor = this.compact && top && height ? 5 - 10 * (top - 14) / height : -Infinity
+    if (floor !== this.ledgerFloor) {
+      this.ledgerFloor = floor
+      this.lastFrame = null
+    }
   }
 
   setResolution(ratio) {
-    const canvas = this.renderer.domElement
-    fitBuffer(this.renderer, canvas.clientWidth, canvas.clientHeight, ratio)
+    fitBuffer(this.renderer, this.canvasWidth, this.canvasHeight, ratio)
   }
 
-  drawVisitor() {
-    // The customer keeps the same silhouette during a drag and at rest.
-    this.renderer.render(this.room, this.visitorCamera)
-  }
-
-  // On software WebGL, keep a real render of each light setting behind
-  // the canvas. Only the manipulated object needs to be drawn while dragging.
-  drawRoom(motion, light) {
-    const key = light + '/' + this.turn + '/' + motion
-    if (this.cachedLight === key) return
-    const canvas = this.renderer.domElement
-    let layer = this.cache.get(key)
-    if (!layer) {
-      const ratio = motion && motion !== 'review' ? this.motionRatio : this.fullRatio
-      if (this.renderer.getPixelRatio() !== ratio) this.setResolution(ratio)
-      this.renderer.clear()
-      this.drawVisitor()
-      layer = document.createElement('canvas')
-      layer.width = canvas.width
-      layer.height = canvas.height
-      layer.getContext('2d').drawImage(canvas, 0, 0)
-      // A reaction is transient. Never retain a screen buffer per pose.
-      if (!motion) this.cache.set(key, layer)
-    }
-    const background = this.background
-    background.width = layer.width
-    background.height = layer.height
-    background.getContext('2d').drawImage(layer, 0, 0)
-    background.hidden = false
-    this.cachedLight = key
+  drawVisitor(compact) {
+    drawOrbit(this.performer,compact,() => this.renderer.render(this.room,this.visitorCamera))
   }
 
   // Re-stage a recorded exhibit in the free space between the two controls.
@@ -371,12 +375,19 @@ export class Counter {
     const test = review ? review.test : this.assay
     const moving = dragging || !!act || (!review && !!test?.result) || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
     const reducePan = balance && (this.economy || moving || balance.goods.length > 3)
-    const resolution = moving ? this.motionRatio : this.fullRatio
-    if (this.economy) {
+    const changing = this.uv > 0 && this.uv < 1
+    const placing = this.lift > 0 && this.lift < 1
+    const orbit = !review && !balance && this.startup && (moving || placing || this.inMotion || changing)
+    // A handoff lasts just 450 ms. Keep the backing store at rest size
+    // and reduce only the moving mesh. Reallocating twice during this
+    // short animation stalls WebKit when the detailed lot comes to rest.
+    const resolution = moving || (orbit && !placing) ? this.motionRatio : this.fullRatio
+    const reuse = this.economy || (this.startup && this.touch && !balance && !this.cat)
+    if (reuse) {
       const r = this.pivot.rotation
       const signature = balance
         ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
-        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress, this.beam?.x, this.beam?.y].join('/')
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, this.enter, resolution, !!orbit, motion, test?.progress, this.beam?.x, this.beam?.y].join('/')
       if (!review && this.lastFrame === signature) return null
       this.lastFrame = signature
     }
@@ -406,13 +417,14 @@ export class Counter {
       this.visitor.position.y += Math.sin(t * 1.69) * 0.016 + this.mood * 0.048
     } else this.visitor.rotation.y = 0
     const light = review ? Number(!!review.clue?.uv) : this.uv
+    const guestLight = this.touch ? Number(light>=.5) : light
     const visit = this.tripo || this.quick ? this.venue.index : 0
-    this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, light)
+    this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, guestLight)
     this.fill.color.set([0x59deed,0x81c2ff,0x46bace,0x72ded9][visit])
     this.fill.intensity = visit === 1 ? 3.4 : 2.8
     this.edge.color.set(visit === 2 ? 0xff2716 : 0xff622f)
     this.edge.intensity = visit === 2 ? 4.19 : 1.4
-    this.key.intensity = (visit === 2 ? 2.12 : 2.42) - light * 1.36
+    this.key.intensity = (visit === 2 ? 2.12 : 2.42) - guestLight * 1.36
     this.visitorCamera = this.tripo || this.quick ? this.venue.block(light,push) : this.camera
     if (!this.tripo && !this.quick) {
       this.desk.update(light, this.lift)
@@ -478,16 +490,20 @@ export class Counter {
       for (const mark of this.marks) mark.ink.visible = false
       this.sitePoints = this.kit.points(this.sites, this.camera)
     }
-    if (this.economy) {
-      this.drawRoom(motion, light)
-      if (resolution !== this.renderer.getPixelRatio()) this.setResolution(resolution)
-      this.renderer.clear()
+    if (this.renderer.getPixelRatio() !== resolution) this.setResolution(resolution)
+    if (this.economy || (this.startup && (orbit || this.touch))) {
+      // Keep the original silhouette during a turn. Repose at the full
+      // visitor resolution when the light, expression or camera changes.
+      const key = [guestLight,this.turn,motion,this.enter,this.cat && !this.economy ? t : ''].join('/')
+      const ratio = this.fullRatio
+      this.layer.paint(this.renderer,Math.floor(this.canvasWidth*ratio),Math.floor(this.canvasHeight*ratio),
+        key, () => this.drawVisitor(!!this.startup))
     } else {
       this.renderer.clear()
-      this.drawVisitor()
+      this.drawVisitor(false)
       this.renderer.clearDepth()
     }
-    this.renderer.render(this.evidence, this.camera)
+    drawOrbit(this.subject,orbit,() => this.renderer.render(this.evidence,this.camera))
     return marks
   }
 }

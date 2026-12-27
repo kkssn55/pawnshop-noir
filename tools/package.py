@@ -19,6 +19,10 @@ MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
 CUTS = json.loads((ROOT / "src/direction/footage.json").read_text(encoding="utf-8"))
 ADDITIONS = [
+    "assets/fflate-LICENSE.txt",
+    *[f"assets/plates/{index}{light}.webp" for index in range(3) for light in ("", "-uv")],
+    *[f"assets/detail/{name}.js" for name in ("luca", "mara", "watch", "lighter", "camera",
+        "jewel_box", "dagger", "perfume", "chalice", "ring", "mask")],
     *[f"assets/cuts/{name}.{ext}" for name in CUTS for ext in ("mp4", "webp")],
     *[f"assets/night-{shot}.webp" for shot in ("luca", "mara", "phone", "duel")],
     "assets/voice.js", *MEDIA, "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
@@ -50,7 +54,7 @@ def package_update():
         models = [f"assets/models/{slot}.glb" for slot in (*DRESSING, "boss", "vito")]
         for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models, *tracks):
             write(archive, name, (ROOT / name).read_bytes())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1.x)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x or v4.2.0)")
 
 
 def package_tripo(folder):
@@ -129,7 +133,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help=f"Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 or v4.1.x distribution to v{VERSION}")
+    mode.add_argument("--update-only", action="store_true", help=f"Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x or v4.2.0 distribution to v{VERSION}")
     mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:

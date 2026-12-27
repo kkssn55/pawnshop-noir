@@ -12,7 +12,7 @@ const folder = process.env.CAPTURE || 'test-results/handoff-'+engine
 await mkdir(folder,{recursive:true})
 const page=await browser.newPage({
   ...(phone ? devices['iPhone 15'] : {}),
-  viewport:phone ? {width:394,height:652} : {width:1280,height:720},
+  viewport:phone ? {width:652,height:394} : {width:1280,height:720},
   locale:phone ? 'ko-KR' : 'en-US'
 })
 const { errors } = diagnostics(page)

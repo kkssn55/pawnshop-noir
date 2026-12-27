@@ -78,6 +78,9 @@ try {
   // Old bookmarks should land on the crime story, with no demo shortcut.
   await page.goto(base + '?demo=scales&lots=watch,jewel_box,chalice')
   assert.equal(await page.locator('[data-action=start-balance],#balance').count(),0)
+  await wait('#orientation:visible')
+  assert.ok(await page.locator('#game').evaluate(el => el.inert))
+  await page.setViewportSize(landscape)
   await page.waitForSelector('#orientation', { state: 'hidden' })
   await action('start')
   await wait('#game[data-phase=intro][aria-busy=false]')
@@ -91,13 +94,16 @@ try {
     await wait('#game[data-phase=inspect]')
     if (!i) {
       await photo('inspect')
-      await page.setViewportSize(landscape)
-      await wait('#game:not(.turned)')
       await page.waitForFunction(() => document.getElementById('scene').width > document.getElementById('scene').height)
       await page.waitForTimeout(550)
       color = await colorCheck(await photo('luca', true))
       await page.setViewportSize(portrait)
-      await wait('#game:not(.turned)')
+      await wait('#orientation:visible')
+      const frozen=await page.locator('#patience').textContent()
+      await page.waitForTimeout(1500)
+      assert.equal(await page.locator('#patience').textContent(),frozen)
+      await page.setViewportSize(landscape)
+      await wait('#game:not([inert]) #patience')
     }
     await action('offer')
     await action('proceed')
@@ -124,7 +130,7 @@ try {
   console.log(result)
   assert.ok(color.fur > 900 && color.brass > 300, 'Lost Luca’s fur or watch texture')
   assert.ok(uploads.rgba >= 18 && !uploads.black, 'Expected three RGBA maps on each visible scan')
-  assert.equal(turned, false, 'Fullscreen denial must leave a portrait page upright')
+  assert.equal(turned, false, 'No synthetic rotation in the fallback')
   assert.deepEqual(errors, [])
 } finally {
   await close()

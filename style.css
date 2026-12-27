@@ -455,7 +455,7 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   .stat small { font-size: .85em }
 }
 @container game (min-aspect-ratio: 11/10) and (max-height: 500px) {
-  #surface { --unit: clamp(10px, min(1.56cqw, 2.89cqh), 14px); --bottom: 1cqh }
+  #surface { --unit: clamp(10px, min(1.56cqw, 2.89cqh), 14px); --bottom: max(1cqh, env(safe-area-inset-bottom)) }
   .top { gap: 1.6cqw }
   #ledger { bottom: 3.28cqh; --pad: 1.11em; font-size: .95em; width: min(26cqw, 19.6em) }
   #ledger .overline { display: none }
@@ -506,31 +506,67 @@ html, body, button { touch-action: manipulation }
 html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
 body { position: fixed; inset: 0 }
 #game { container: game / size; height: 100dvh }
-#game.turned {
-  width: 100vh; width: 100dvh; height: 100vw;
-  transform-origin: 0 0; transform: translateX(100vw) rotate(90deg);
-}
-.turned #surface {
-  --margin: max(var(--edge), env(safe-area-inset-top), env(safe-area-inset-bottom));
-  --bottom: max(1.4cqh, env(safe-area-inset-left));
-}
-.turned .top { top: max(var(--top), env(safe-area-inset-right)) }
 #surface, #board { position: relative; width: 100%; height: 100% }
-#board { overflow: hidden }
-/* The rotated layout is wider than the portrait screen before its transform.
-   Don't let focus or a tap scroll that invisible box sideways. Dialogs still scroll. */
 html, body, #game, #board { overflow: clip }
 .top { z-index: 7 }
+
+/* Keep a physical portrait device outside the focus tree, including films
+   and modal choices. The prompt itself is available before the JS bundle. */
+html:not([data-portrait]) #orientation, html[lang=ko] #orientation [lang=en],
+html[lang=en] #orientation [lang=ko] { display: none }
+html[data-portrait] #game { visibility: hidden; pointer-events: none }
 #orientation {
-  position: absolute; inset: 0; z-index: 29; display: flex; gap: 1.16em; pointer-events: none;
-  flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  background: #080f13ed; padding: 9%; color: #ffdfa3; font-size: 1.23em;
-  font-family: var(--serif); animation: guide 2.08s both;
+  position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column;
+  height: 100%; height: 100dvh; align-items: center; justify-content: center;
+  padding: max(18px,env(safe-area-inset-top)) 5vw max(18px,env(safe-area-inset-bottom));
+  text-align: center; overflow: auto; touch-action: none; user-select: none;
+  color: #ffdfa3; font-family: var(--serif); outline: none;
+  background: linear-gradient(#040b10c9,#040b10a8 36%,#040b10ec 80%),
+    url("./assets/lobby-tall.webp?v=4.1.0") center / cover no-repeat, #071011;
 }
-#orientation svg { width: 5.3em }
-#orientation svg g { transform-origin: 50% 50%; animation: phone 1.75s .05s both }
-@keyframes guide { 0%,100% { opacity: 0 } 11%,79% { opacity: 1 } }
-@keyframes phone { 0%,19% { transform: rotate(0) } 67% { transform: rotate(95deg) } 83%,100% { transform: rotate(90deg) } }
+#orientation .rotate-brand {
+  font: 600 clamp(15px,4.8vw,24px) var(--display); letter-spacing: .105em;
+  display: flex; flex-direction: column; align-items: center; gap: .6em;
+}
+#orientation .rotate-brand::after {
+  content: ''; width: 68%; height: 1px; background: linear-gradient(90deg,transparent,#cda76d,transparent)
+}
+#orientation svg { width: min(34vw,19vh,164px); margin: min(8vh,66px) 0 min(5vh,38px) }
+#orientation svg g { transform-origin: 50% 50%; animation: phone 2.65s ease-in-out infinite }
+@keyframes phone { 0%,16% { transform: rotate(0) } 53%,83% { transform: rotate(90deg) } }
+@media (prefers-reduced-motion:reduce) {
+  #orientation svg g { animation: none; transform: rotate(90deg) }
+}
+#orientation h2 { font-size: clamp(18px,5.5vw,30px); text-wrap: balance }
+#orientation p { font: 500 clamp(14px,3.9vw,18px)/1.7 var(--ui); margin-top: .92em; color: #ecdcc5 }
+#rotate-fullscreen { padding: .72em 1.42em; min-height: 46px; margin-top: 1.9em; font: 600 16px var(--serif);
+  background: linear-gradient(145deg,#ffe5b2,#d4ab70); color: #211708; border: 1px solid #f7dfae;
+  border-radius: 4px; box-shadow: 0 8px 28px #02050477 }
+/* Safari needs a real root scroll range to retract its toolbars. The board
+   follows the visible viewport while only the help strip and HUD allow a
+   vertical swipe. The 3D turntable and graphite pad still own their drags. */
+html[data-fit], html[data-fit] body {
+  position: static; height: auto; overflow: visible; overscroll-behavior-y: auto; touch-action: pan-y;
+}
+html[data-fit] body { min-height: calc(100vh + 96px); min-height: calc(100lvh + 96px) }
+html[data-fit] #game { position: sticky; top: 0; height: 100vh; height: 100dvh }
+#screen-help {
+  position: fixed; z-index: 79; left: 50%; transform: translateX(-50%);
+  top: max(8px,env(safe-area-inset-top)); width: min(68vw,520px); padding: 10px 12px 10px 16px;
+  border: 1px solid #c6a16d; border-radius: 5px; background: #0a1618f7; color: var(--cream);
+  box-shadow: 0 7px 28px #06080688; font: 500 clamp(12px,1.7vw,15px)/1.55 var(--ui);
+  display: flex; align-items: center; gap: 12px; touch-action: pan-y;
+}
+#screen-help button { font: 22px var(--ui); min-width: 42px; min-height: 42px; color: var(--gold) }
+.toolbar-swipe { display: none }
+html[data-fit] #screen-help[hidden] ~ #game .toolbar-swipe {
+  position: absolute; top: max(var(--top),env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); display: flex; align-items: center; justify-content: center;
+  width: min(36cqw,280px); min-height: 42px; gap: .6em; touch-action: pan-y;
+  text-align: center; color: #f4d699; text-shadow: 0 1px 4px #000, 0 1px 8px #000;
+  font: 500 clamp(11px,1.6cqw,14px)/1.3 var(--ui); text-wrap: balance;
+}
+.toolbar-swipe::before { content: '↑'; font-size: 1.35em }
 
 /* Title card */
 [data-phase="opening"] :is(.brand,.status,#stage,#district,#play,.vignette,.shade),
@@ -1177,8 +1213,6 @@ dialog.pairing { width: min(92%, 39em) }
   position: absolute; left: var(--margin); max-width: 49%; color: var(--cream); text-shadow: 0 1px 5px black;
   font: 600 max(12px, 1em)/1.65 var(--serif); padding-block: .72em;
 }
-.turned #cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-right)) }
-.turned #cinema { --film-floor: max(var(--top), env(safe-area-inset-left)) }
 #cinema .film-sub {
   position: absolute; left: 50%; width: max-content;
   bottom: max(calc(50cqh - 23cqw), 11cqh, var(--above-controls));
@@ -1369,6 +1403,11 @@ dialog.pairing { width: min(92%, 39em) }
    needed until the first live exposure of the visitor arrives. */
 #venue { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #board:has(#venue:not([hidden])) #district { display: none }
+#board:has(#venue:not([hidden])) #arrival:not([hidden]) { visibility: hidden }
+#game[aria-busy=true] #board #arrival:not([hidden]) { visibility: visible }
+@media (pointer:coarse) {
+  #rain, #venue { transform: translateZ(0) }
+}
 #board #opening::before {
   background: linear-gradient(90deg,#03080be6,#04090cba 36%,#06090c51 54%,transparent 72%),
     linear-gradient(180deg,#02060a69,transparent 21%,transparent 75%,#020607db);
@@ -1384,7 +1423,6 @@ dialog.pairing { width: min(92%, 39em) }
   left: var(--margin); top: max(var(--top), env(safe-area-inset-top)); right: auto;
   width: 44px; padding: .5em; font-weight: bold;
 }
-.turned #cinema [data-action="captions"] { top: max(var(--top), env(safe-area-inset-right)) }
 #cinema [data-action="captions"][aria-pressed="true"] { color: #201408; background: #f5d7a4 }
 @container game (max-aspect-ratio: 11/10) {
   #cinema .film-sub {
@@ -1872,6 +1910,12 @@ dialog.pairing { width: min(92%, 39em) }
   .branch-btn small { margin-top:.12em; line-height:1.33 }
 }
 
+@container game (max-height:340px) and (min-aspect-ratio:11/10) {
+  .fork-card { width: max(51cqw,328px); margin-right:max(2cqw,env(safe-area-inset-right)) }
+  .fork-card blockquote { line-height:1.37; margin:.31em 0 }
+  .fork-card .countdown { margin:.26em 0 }
+}
+
 /* Move the pool of UV light in the same CSS coordinates as the ray hits. */
 #beam {
   position:absolute; top:0; left:0; border-radius:50%; pointer-events:none;
@@ -2082,7 +2126,6 @@ dialog.pairing { width: min(92%, 39em) }
 #cutscene[data-held] .negative { filter: brightness(.67) }
 #cutscene .icon { width: 1.12em; height: 1.12em }
 .speaking mark { background: none; color: #fffdf7; text-shadow: 0 0 .75em #ffb247 }
-.turned #cutscene { --floor: max(0px, (100cqh - var(--scope)) / 4 - 22px, env(safe-area-inset-left)) }
 @container game (max-aspect-ratio: 11/10) {
   #cutscene { --scope: min(60cqh, 103cqw); --floor: max(3cqh, env(safe-area-inset-bottom)) }
   #cutscene .aperture { top: calc(44cqh - 8px) }
@@ -2099,3 +2142,22 @@ dialog.pairing { width: min(92%, 39em) }
   #cutscene .verse b { font-size: 12px; margin-bottom: .19em }
   #cutscene button { text-shadow: 0 0 3px black }
 }
+
+/* Local, opt-in field measurement. Kept outside the board so orientation
+   and safe-area controls have the same priority as in the game. */
+#frame-check {
+  position: absolute; inset: 0; z-index: 96; display: grid; place-items: center;
+  padding: max(6px,env(safe-area-inset-top)) 12px max(6px,env(safe-area-inset-bottom));
+  background: #020708ad; font-size: clamp(12px,3.4cqh,17px); overflow: auto;
+}
+#frame-check div {
+  width: min(86%,32em); padding: 1.35em; background: #0c1515f7; text-align: center;
+  border-block: 1px solid #d5a567; box-shadow: 0 15px 50px #02090977;
+}
+#frame-check h2 { font: 600 1.3em var(--serif); color: var(--gold) }
+#frame-check p { margin: .8em 0; line-height: 1.7; white-space: pre-line; font-variant-numeric: tabular-nums }
+#frame-check button { min-height: 40px; padding-inline: 1.3em }
+#frame-check.running { display: block; padding-top: max(5px,env(safe-area-inset-top)); background: none }
+#frame-check.running div { width: max-content; margin: auto; padding: .4em 1.1em }
+#frame-check.running p { margin: 0; color: var(--gold) }
+#frame-check.running :is(h2,button) { display: none }

@@ -1,6 +1,8 @@
 import { Vault } from './ui/vault.js'
 import { Counter } from './scene/room.js'
-import { prepareModels } from './scene/models.js'
+import { preparedModel, prepareModels } from './scene/models.js'
+import { prepareOrbit } from './scene/orbit.js'
+import { prepareClues } from './scene/clues.js'
 import { Rain } from './scene/rain.js'
 import { HUD } from './ui/hud.js'
 import { Arrival } from './ui/arrival.js'
@@ -19,12 +21,15 @@ import { Bench } from './bench.js'
 import { Sound } from './sound.js'
 import { Dialogue } from './voice/player.js'
 import { tapes } from './ui/tapes.js'
+import { fieldTest } from './ui/frame-check.js'
 
 const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3)
 const now = () => performance.now()
 
 class Game {
-  constructor() {
+  constructor(display) {
+    this.display = display
+    this.measuring = new URLSearchParams(location.search).get('fps') === '1'
     this.hud = new HUD(initialLanguage(navigator.language))
     this.sound = new Sound(preference('muted') === 'true', () => {
       if (this.voice?.cut.active) this.voice.unvoiced()
@@ -37,7 +42,6 @@ class Game {
       this.schedule()
     }
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
-    this.display = new Display(() => this.resize())
     this.incoming = new Arrival(this.hud)
     this.rubbing = new Rubbing(this.hud,this.display,this.sound)
     this.finale = new FinalAct(this.hud, this.sound)
@@ -45,15 +49,15 @@ class Game {
     this.graphics.onRestore = () => {
       this.lastClock = this.lastFrame = now()
       this.counter.resize()
-      this.sound.pause(document.hidden || this.cinema.active || this.voice.holds.has('cut'))
+      this.sound.pause(this.display.blocked || document.hidden || this.cinema.active || this.voice.holds.has('cut'))
     }
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.lastClock = this.lastFrame = now()
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
     this.restart()
-    this.display.sync()
-    this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
+    this.resize()
+    if (this.measuring) fieldTest(this)
   }
 
   layoutCounter(primary) {
@@ -73,13 +77,42 @@ class Game {
     this.ledgerObserver.observe(ledger)
     this.rain = new Rain($('rain'))
     this.inspection = new Inspection($('play'), this.counter,
-      () => this.session.phase === 'inspect' && !this.voice.cut.active && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
+      () => !this.display.blocked && this.session.phase === 'inspect' && !this.voice.cut.active && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
     this.bench = new Bench(this.counter, this.inspection, this.hud, this.sound)
   }
 
+  viewport(changed) {
+    if (changed) {
+      this.inspection?.pointers.clear()
+      this.rubbing.selected = null
+      if (this.vault) this.vault.pointer = null
+      this.visibility('portrait',this.display.blocked)
+    }
+    if (this.display.blocked) return
+    this.hud.fullscreen(this.display.mode)
+    // Dynamic Safari toolbars emit a chain of one-pixel resizes. The DOM
+    // follows dvh continuously, but allocate GL targets just once at rest.
+    clearTimeout(this.pendingSize)
+    if (this.display.mobile && !changed && this.hud.game.clientWidth === this.counter.canvasWidth &&
+        Math.abs(this.hud.game.clientHeight - this.counter.canvasHeight) < 40) {
+      this.pendingSize = setTimeout(() => {
+        if (!this.display.blocked) this.resize()
+      },100)
+    } else this.resize()
+    if (changed) this.vault?.draw()
+  }
+
+  visibility(reason, paused) {
+    this.voice.hold(reason,paused)
+    if (this.cinema.active) this.cinema.visibility?.()
+    else this.sound.pause(document.hidden || this.display.blocked || this.voice.holds.has('cut'))
+    this.lastClock = this.lastFrame = now()
+    this.schedule()
+  }
+
   resize() {
-    this.hud.fullscreen(this.display.active, this.display.rotationButton)
-    const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + this.display.turned
+    this.hud.fullscreen(this.display.mode)
+    const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + devicePixelRatio
     if (size === this.size) return
     this.size = size
     this.inspection?.pointers.clear()
@@ -96,11 +129,13 @@ class Game {
     // activation at release, and a keyboard or switch may send just a click.
     for (const type of ['pointerdown', 'touchend', 'pointerup', 'keydown', 'click']) {
       document.addEventListener(type, event => {
+        if (this.display.blocked) return
         if (type === 'pointerdown' && event.pointerType !== 'mouse') return
         this.sound.unlock()
       }, { capture: true, passive: true })
     }
     document.addEventListener('click', event => {
+      if (this.display.blocked) return
       if (this.cinema.active || this.voice.cut.active || event.composedPath().includes($('cutscene'))) return
       const button = event.target.closest('[data-action]')
       if (!button || button.disabled) return
@@ -113,12 +148,7 @@ class Game {
       if (e.target === $('scrim') && this.hud.active!=='pairing') this.dismiss()
     })
     window.addEventListener('pagehide', () => this.voice.stop())
-    document.addEventListener('visibilitychange', () => {
-      this.voice.hold('hidden', document.hidden)
-      if (this.cinema.active) this.cinema.visibility?.()
-      else this.sound.pause(document.hidden || this.voice.holds.has('cut'))
-      this.lastClock = this.lastFrame = now()
-    })
+    document.addEventListener('visibilitychange', () => this.visibility('hidden',document.hidden))
   }
 
   dismiss() {
@@ -137,7 +167,8 @@ class Game {
     this.counter?.clear()
     this.incoming.clear()
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
-    const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
+    const preset = this.measuring ? ['watch','jewel_box','chalice'] :
+      (new URLSearchParams(location.search).get('lots') || '').split(',')
     this.session = new Session(drawCases(previous, preset))
     const primary = this.prepareVisit(0)
     this.layoutCounter(primary)
@@ -151,7 +182,21 @@ class Game {
 
   prepareVisit(index) {
     const c = this.session.lineup[index]
-    if (c) return prepareModels([c.character, c.model])
+    if (!c) return
+    const slots = [c.character, c.model]
+    const ready = prepareModels(slots)
+    ready.then(async () => {
+      slots.forEach(prepareOrbit)
+      const item = preparedModel(c.model)
+      if (!item) return // already installed, restarted or skipped
+      const pair = await Promise.all(slots.map(preparedModel))
+      prepareClues(pair[1],c.clues,() => preparedModel(c.model) === item &&
+        !this.display.blocked && !this.voice.cut.active && !this.cinema.active && !this.graphics.paused)
+      if (index !== 0 || this.session.phase !== 'opening') return
+      if (this.session.phase === 'opening' && !this.display.blocked && !this.hud.active && !this.graphics.paused)
+        this.counter.warm(...pair)
+    })
+    return ready
   }
 
   expose() {
@@ -173,9 +218,10 @@ class Game {
       // A quick question can start the price cut during that paint.
       do {
         if (this.voice.cut.active) await this.voice.cut.closed
+        if (this.display.blocked) await this.display.visible()
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         if (counter.version !== version) return
-      } while (this.voice.cut.active)
+      } while (this.voice.cut.active || this.display.blocked)
       if (!this.graphics.paused && !this.cinema.active && this.session.phase !== 'ending') {
         counter.render(0,null,false)
       }
@@ -234,6 +280,7 @@ class Game {
     if (this.uv !== uv) {
       this.sound.play(uv ? 'uv' : 'light')
       this.inspection.centerLamp()
+      this.inspection.settle = .27
     }
     this.uv = uv
     this.hud.setLight(uv)
@@ -380,7 +427,7 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastClock) / 1000
     this.lastClock = clock
-    if (this.graphics.paused || this.hud.busy || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
+    if (this.display.blocked || this.graphics.paused || this.hud.busy || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
     const { session:s, hud, sound } = this
     // With motion off, the longest four admissions still take 16.06 s.
     // Keep choices clickable while reading, but start their countdown
@@ -427,6 +474,8 @@ class Game {
   }
 
   action(action, data = {}) {
+    if (this.display.blocked) return
+    if (action !== 'fullscreen') this.display.hideHelp()
     const { session: s, hud, sound, inspection } = this
     const t = hud.translate, l = hud.pick
     const modal = hud.active
@@ -482,12 +531,13 @@ class Game {
         if (s.phase !== 'opening') return
         if (this.display.mobile) this.display.enter({ automatic: true })
         s.start()
-        preference('last-lots', s.lineup.map(c => c.model).join(','))
+        if (!this.measuring) preference('last-lots', s.lineup.map(c => c.model).join(','))
         sound.play('bell')
         this.begin('start')
         return
       case 'fullscreen':
-        if (this.display.active) this.display.exit()
+        if (this.display.native) this.display.exit()
+        else if (!this.display.help.hidden) this.display.hideHelp()
         else this.display.enter()
         return
       case 'approach':
@@ -747,6 +797,8 @@ class Game {
   }
 
   key(e) {
+    if (this.measuring) return
+    if (this.display.blocked) return
     if (e.ctrlKey || e.altKey || e.metaKey) return
     if (this.cinema.active) return this.cinema.key(e)
     if (this.voice.cut.active) return this.voice.cut.key(e)
@@ -755,7 +807,7 @@ class Game {
       e.preventDefault()
       if (this.hud.active) this.dismiss()
       else if (this.bench?.tool) this.action('put-away')
-      else if (this.display.active) this.display.exit()
+      else if (this.display.native) this.display.exit()
       else this.action('menu')
       return
     }
@@ -811,7 +863,8 @@ class Game {
   // Only the counter and timed choices need the game clock. The gallery
   // owns its own loop. A film, title or results card schedules no draws.
   schedule() {
-    if (this.frameId != null || this.cinema.active || this.voice.cut.active ||
+    if (this.checkComplete) return
+    if (this.frameId != null || this.display.blocked || document.hidden || this.cinema.active || this.voice.cut.active ||
         this.session.phase === 'opening' || this.session.phase === 'ending') return
     this.frameId = requestAnimationFrame(() => this.frame())
   }
@@ -836,8 +889,8 @@ class Game {
     if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
       // Inspecting a recorded test must never repeat it or consume patience.
       this.lastClock = clock
-      const reduced = counter.economy || this.motion.matches
-      const changed = this.lastExhibit !== hud.inquiry.preview || counter.lastFrame === null && counter.economy
+      const reduced = counter.economy || counter.touch || this.motion.matches
+      const changed = this.lastExhibit !== hud.inquiry.preview || counter.lastFrame === null && reduced
       if (!changed && (reduced || dt < 1 / 30)) return
       this.lastFrame = clock
       if (changed) {
@@ -854,7 +907,7 @@ class Game {
       this.lastClock = this.lastFrame = clock
       return
     }
-    if (dt < 1 / 62) return
+    if (dt < 1 / 68) return
     this.lastFrame = clock
     this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
     if (this.slowFrames >= 6) counter.economy = true
@@ -878,7 +931,9 @@ class Game {
       if (this.arrival >= 0.45 || reduced) this.finishArrival()
     }
     counter.mood *= 1 - Math.min(1, dt * 1.03)
-    counter.uv += (Number(this.uv && !this.bench.tool) - counter.uv) * speed
+    const uv = Number(this.uv && !this.bench.tool)
+    counter.uv += (uv - counter.uv) * speed
+    if (Math.abs(uv - counter.uv)<.002) counter.uv = uv
     this.inspection.update(dt, reduced)
     counter.reducedMotion = this.motion.matches
     this.inspection.illuminate(s.phase==='inspect' && this.uv && !this.bench.tool)
@@ -887,7 +942,9 @@ class Game {
     // to the entrance, never to the player's sixty seconds.
     if (presenting && s.phase === 'inspect') this.lastClock = now()
     if (this.exposure !== counter.renderer.domElement.dataset.backdrop) this.expose()
-    this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
+    if (!counter.inMotion || !(counter.touch || counter.economy)) {
+      this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
+    }
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
       else hud.positionMarkers(s,points,counter.zoom,this.uv)
@@ -900,10 +957,19 @@ class Game {
 const manifest = $('app-manifest')
 if (manifest && /^https?:$/.test(location.protocol)) manifest.href = manifest.dataset.href
 
-if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
-  alpha: true, antialias: true, powerPreference: 'high-performance'
-})) {
-  new Game()
-} else {
-  $('unsupported').hidden = false
+// The orientation guide is available even before WebGL or audio exists.
+// A device held upright at launch should not decode a shop full of models.
+const display = new Display()
+let game
+display.change = changed => {
+  if (game) return game.viewport(changed)
+  if (display.blocked) return
+  // On touch WebKit the last frame of an unmultisampled canvas can be
+  // deferred until the next draw. A stationary lot must appear immediately.
+  const webkit = navigator.vendor?.startsWith('Apple') || /iPhone|iPad|iPod/.test(navigator.userAgent)
+  if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
+    alpha:true, antialias:webkit || !display.mobile || devicePixelRatio < 1.5, powerPreference:'high-performance'
+  })) game = new Game(display)
+  else $('unsupported').hidden = false
 }
+display.sync()

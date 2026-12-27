@@ -1,0 +1,59 @@
+// Check the opt-in gauge against distinct WebGL submissions, then leave
+// diagnostic mode and ensure the title is unchanged.
+import { mkdir, writeFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { harness, diagnostics } from './setup.mjs'
+const {base, browser, close, engine}=await harness()
+const out=process.env.CAPTURE || 'test-results/field-'+engine
+await mkdir(out,{recursive:true})
+const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:844,height:390},deviceScaleFactor:2,locale:process.env.LOCALE || 'ko-KR'})
+const {errors}=diagnostics(page)
+const requests=[]
+page.on('request',r=>{if(!['GET','HEAD'].includes(r.method())) requests.push(r.url())})
+try {
+  await page.addInitScript(()=>{
+    let saw = false
+    window.framesDrawn = {}
+    const p=WebGL2RenderingContext.prototype
+    const paint=p.drawElements
+    p.drawElements=function(...args){
+      if(this.canvas.id==='scene') saw=true
+      return paint.apply(this,args)
+    }
+    function sample(){
+      const label=document.querySelector('#frame-check.running p')?.textContent
+      if(label && saw)(framesDrawn[label]??=[]).push(performance.now())
+      saw=false
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  if (process.env.LATE) await page.route('**/models/watch.glb*',async route=>{
+    await new Promise(resolve=>setTimeout(resolve,8800))
+    await route.continue()
+  })
+  await page.goto(base+'?fps=1')
+  const start = page.locator('#frame-check .primary')
+  await start.tap()
+  if (process.env.LATE) await page.waitForSelector('#frame-check p[data-wait]',{timeout:15000})
+  await page.waitForSelector('#frame-check[data-complete]',{timeout:65000})
+  const result=await page.locator('#frame-check p').innerText()
+  const frames=await page.evaluate(()=>framesDrawn)
+  console.log(engine,result,Object.entries(frames).map(([k,x])=>[k,x.length]),errors)
+  await page.screenshot({path:out+'/field.jpg',quality:94,scale:'css'})
+  const lines=result.split('\n')
+  for(const line of lines.slice(0,2)){
+    const match=line.match(/^(.*?)\s+([\d.]+) FPS/)
+    assert.ok(match, line)
+    const count=frames[match[1]].length
+    assert.ok(count>=Number(match[2])*5.2-2 && count<=Number(match[2])*5.2+30)
+  }
+  assert.equal(lines.length,4)
+  await writeFile(out+'/results.json',JSON.stringify({result,frames,errors,requests},null,2))
+  await page.locator('#frame-check button').last().tap()
+  await page.waitForURL(url=>!url.searchParams.has('fps'))
+  await page.waitForSelector('[data-action=start]')
+  assert.equal(await page.locator('#frame-check').count(),0)
+  assert.deepEqual(requests,[])
+  assert.deepEqual(errors,[])
+} finally {await close()}

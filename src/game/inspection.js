@@ -57,7 +57,7 @@ export class Inspection {
       if (!this.spot.hidden) this.centerLamp()
       return
     }
-    const w=this.surface.clientWidth, h=this.surface.clientHeight
+    const w=this.counter.canvasWidth, h=this.counter.canvasHeight
     const {focus,camera}=this.counter
     const center = this.aim ? null : focus.position.clone().project(camera)
     const x = Math.round(this.aim?.x ?? (1+center.x)*w/2)
@@ -166,12 +166,18 @@ export class Inspection {
 
   update(dt, reduced) {
     const k = reduced ? 1 : 1 - Math.exp(-dt * 14)
+    let turning = false
     for (let i = 0; i < 3; i++) {
       this.angles[i] += (this.target[i] - this.angles[i]) * k
       if (Math.abs(this.target[i] - this.angles[i]) < 0.0005) this.angles[i] = this.target[i]
+      else turning = true
     }
     this.counter.pivot.rotation.set(...this.angles)
     this.zoomBy(1)
     this.counter.zoom += (this.magnification - this.counter.zoom) * k
+    if (Math.abs(this.magnification-this.counter.zoom)<.0005) this.counter.zoom = this.magnification
+    if (turning || this.pointers.size || this.magnification !== this.counter.zoom) this.settle = .12
+    else this.settle = Math.max(0,(this.settle || 0)-dt)
+    this.counter.inMotion = this.settle > 0
   }
 }

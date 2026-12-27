@@ -5,7 +5,7 @@ const {browser,base,close}=await harness()
 const out=process.env.CAPTURE||'test-results/night'
 await mkdir(out,{recursive:true})
 const mobile=!!process.env.IPHONE
-const [width,height]=(process.env.VIEWPORT||(mobile?'390x844':'1280x720')).split('x').map(Number)
+const [width,height]=(process.env.VIEWPORT||(mobile?'844x390':'1280x720')).split('x').map(Number)
 const page=await browser.newPage({viewport:{width,height},locale:process.env.LOCALE||'ko-KR',
   deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile,reducedMotion:process.env.MOTION?'no-preference':'reduce'})
 const {errors,warnings}=diagnostics(page)
@@ -26,7 +26,6 @@ try {
   await press('start')
   await btn('approach').waitFor()
   await wait('#game[aria-busy=false]')
-  if(mobile && await page.locator('#game').getAttribute('data-screen')!=='window') await press('fullscreen')
   await shot('1-intro')
   await press('approach')
   await press('present')

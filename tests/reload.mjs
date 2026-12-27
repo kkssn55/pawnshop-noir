@@ -6,7 +6,7 @@ import { devices } from 'playwright'
 import { diagnostics, harness, skipCut } from './setup.mjs'
 
 const { browser, base, close } = await harness('webkit')
-const page = await browser.newPage({ ...devices['iPhone 15'], viewport: { width: 390, height: 844 } })
+const page = await browser.newPage({ ...devices['iPhone 15'], viewport: { width: 844, height: 390 } })
 const { errors } = diagnostics(page)
 try {
   await page.addInitScript(() => {

@@ -21,6 +21,8 @@ test('a black normal, colour or packed metal map invalidates a calibrated scan e
 test('touch profile preserves inspection resolution and bounds the resident shop texture data', async () => {
   assert.equal(mobileSide('watch'),1536)
   assert.equal(mobileSide('luca'),1024)
+  assert.equal(mobileSide('watch',false),1024)
+  assert.equal(mobileSide('luca',false),768)
   assert.equal(mobileSide('scale'),1024)
   assert.equal(mobileSide('scrap_iron'),512)
   const { readFile } = await import('node:fs/promises')

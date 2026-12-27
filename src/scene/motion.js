@@ -1,4 +1,4 @@
-import * as T from 'three'
+import { subset } from './compact.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import embedded from '../motion.bin'
 
@@ -28,25 +28,7 @@ export function compact(mesh) {
   const indices = new Uint32Array(count)
   MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer),count,4,bytes)
   if (indices.some(v=>v>=vertices)) return
-  const used = new Uint32Array(vertices)
-  let next = 0
-  for (let i=0;i<count;i++) {
-    const v = indices[i]
-    if (!used[v]) used[v] = ++next
-    indices[i] = used[v]-1
-  }
-  const copy = new T.BufferGeometry()
-  for (const [name,attr] of Object.entries(src.attributes)) {
-    const n = attr.itemSize
-    const array = new attr.array.constructor(n*next)
-    for (let i=0;i<vertices;i++) if (used[i]) {
-      const dest = (used[i]-1)*n
-      for (let j=0;j<n;j++) array[dest+j] = attr.array[i*n+j]
-    }
-    copy.setAttribute(name,new T.BufferAttribute(array,n,attr.normalized))
-  }
-  copy.setIndex(new T.BufferAttribute(next<65535 ? new Uint16Array(indices) : indices,1))
-  copy.userData.source = src.userData.source || src.uuid
+  const copy = subset(src,indices)
   loaded.set(src,copy)
   src.addEventListener('dispose',()=>{
     copy.dispose()

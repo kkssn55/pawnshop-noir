@@ -11,7 +11,7 @@ const { browser,engine,base,close } = await harness(mobile ? 'webkit' : undefine
 const capture = process.env.CAPTURE || 'test-results/vault-' + engine
 await mkdir(capture,{recursive:true})
 const report = []
-const viewport = mobile ? {width:390,height:844} : {width:1280,height:720}
+const viewport = mobile ? {width:844,height:390} : {width:1280,height:720}
 const page = await browser.newPage({
   ...(mobile ? devices['iPhone 15'] : {}), viewport,locale:mobile ? 'ko-KR' : 'en-US'
 })
@@ -87,10 +87,13 @@ try {
           && (width>600)===(c.width>c.height)
       },size,{timeout:5000})
     }
-    await turn({width:844,height:390})
+    await page.setViewportSize({width:390,height:844})
+    await page.waitForSelector('#orientation:visible')
+    await shot('portrait-gate')
+    await turn({width:812,height:375})
     await shot('landscape')
     await turn(viewport)
-    await shot('upright')
+    await shot('restored')
   }
   await action('close')
   await action('start')

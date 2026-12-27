@@ -6,7 +6,7 @@ import { harness, diagnostics } from './setup.mjs'
 import { listen } from './listen.mjs'
 const { engine, browser, base, close } = await harness()
 const mobile = !!process.env.IPHONE
-const view = mobile ? {width:390,height:844} : {width:1280,height:720}
+const view = mobile ? {width:844,height:390} : {width:1280,height:720}
 const page = await browser.newPage({locale:'fr-FR',viewport:view,isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'})
 const {errors} = diagnostics(page)
 const url = base+'?lots=watch,jewel_box,chalice'

@@ -75,7 +75,7 @@ const url = 'http://127.0.0.1:' + server.address().port + prefix
 
 async function openShop() {
   const page = await browser.newPage({
-    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:394,height:652}
+    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:652,height:394}
   })
   const { errors, warnings } = diagnostics(page)
   await page.addInitScript(() => {
@@ -135,7 +135,7 @@ async function openShop() {
 // No dragging, sound changes or skipping once each MP4 has been requested.
 async function playFilms() {
   const page = await browser.newPage({
-    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:390,height:844}
+    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:844,height:390}
   })
   const { errors, warnings } = diagnostics(page)
   await page.addInitScript(watchMedia)

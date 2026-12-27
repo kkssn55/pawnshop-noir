@@ -6,6 +6,7 @@ import { loadModel, preparedModel } from '../scene/models.js'
 import { disposeObject } from '../scene/craft.js'
 import { count } from './markup.js'
 import { icon } from './icons.js'
+import { drawOrbit, prepareOrbit } from '../scene/orbit.js'
 
 // Heights in the four delivered scans, centred on their calibrated gaze
 // pivots. The zoom and drag now orbit the muzzle instead of the belt.
@@ -89,7 +90,7 @@ export class Vault {
       Object.assign(this.pointer,p)
       this.draw()
     })
-    on('lostpointercapture',() => { this.pointer = null })
+    on('lostpointercapture',() => { this.pointer = null; this.draw() })
     on('wheel',e => { e.preventDefault(); this.zoom(Math.sign(-e.deltaY)*.125) })
     this.select(this.index || 0)
   }
@@ -158,10 +159,13 @@ export class Vault {
     }
     this.canvas.setAttribute('aria-label',l(...name))
     const scenery = slot.startsWith('hd_')
-    if (scenery) await this.counter.venue.set.prepareSalon()
+    const set = this.counter.venue.set
+    if (scenery && !set.fixedView) await set.prepareSalon()
     if (this.version !== version) return
-    const reserved = scenery ? this.counter.venue.set.library[slot.slice(3)] : preparedModel(slot)
-    const borrowed = scenery || !!reserved
+    const reserved = scenery ? set.library[slot.slice(3)] : preparedModel(slot)
+    // Mobile scenery is viewed one prop at a time. Release the previous
+    // scan with the turntable rather than retaining the entire shop.
+    const borrowed = !!reserved
     const source = await (borrowed ? reserved : loadModel(slot))
     if (this.version !== version) {
       if (!borrowed && source) disposeObject(source)
@@ -174,6 +178,7 @@ export class Vault {
     status.textContent = source ? '' : l('진열품을 불러오지 못했습니다.','Exhibit unavailable.')
     if (!source) return
     this.current = borrowed ? clone(source) : source
+    prepareOrbit(slot)
     this.pivot.rotation.set(0,0,0)
     this.pivot.scale.setScalar(1)
     this.pivot.add(this.current)
@@ -223,7 +228,7 @@ export class Vault {
   // so portrait pixels are never stretched across a landscape turntable.
   paint() {
     this.queued = false
-    if (!this.home || !this.current) return
+    if (!this.home || !this.current || this.hud.game.inert) return
     const { clientWidth:w, clientHeight:h } = this.table
     if (!w || !h) return
     const r = this.renderer
@@ -239,7 +244,7 @@ export class Vault {
     this.pivot.scale.setScalar(this.magnification * 1.91 / fit)
     this.pivot.rotation.set(this.pitch,this.yaw,0,'XYZ')
     r.clear()
-    r.render(this.scene,this.camera)
+    drawOrbit(this.current, this.pointer && !this.closeUp, () => r.render(this.scene,this.camera))
     this.canvas.dataset.exhibit = this.slot
   }
 }

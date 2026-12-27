@@ -5,7 +5,7 @@ import { harness, diagnostics } from './setup.mjs'
 import { listen, evidence } from './listen.mjs'
 const {engine,browser,base,close} = await harness()
 const mobile = !!process.env.IPHONE
-const viewport = mobile ? {width:390,height:844} : {width:1280,height:720}
+const viewport = mobile ? {width:844,height:390} : {width:1280,height:720}
 const locale = process.env.LOCALE || (mobile ? 'ko-KR':'en-US')
 const primary = locale.startsWith('ko') ? 'ko':'en'
 const other = primary==='ko' ? 'en':'ko'
@@ -51,7 +51,6 @@ try {
   await click('start')
   await live('pn0001')
   await page.waitForSelector('#game[aria-busy=false]')
-  if(mobile && await page.locator('#game').getAttribute('data-screen')!=='window')await click('fullscreen')
   await shot('02-entrance')
   // A cold WebGL upload or a slow screenshot can outlast the whole line.
   // Exercise the real replay control before testing a mid-sentence pause.

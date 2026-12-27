@@ -1,4 +1,4 @@
-"""Verify the distributions and the web updates from v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0 and v4.1.x against the checked-in files."""
+"""Verify the distributions and the web updates from v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x and v4.2.0 against the checked-in files."""
 
 import base64
 import hashlib
@@ -26,7 +26,11 @@ app = {"manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-5
        "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
 plates = {f"assets/night-{name}.webp" for name in ("luca", "mara", "phone", "duel")}
 app.update(plates)
+app.update(f"assets/plates/{index}{light}.webp" for index in range(3) for light in ("", "-uv"))
+app.update(f"assets/detail/{name}.js" for name in ("luca", "mara", "watch", "lighter", "camera",
+           "jewel_box", "dagger", "perfume", "chalice", "ring", "mask"))
 app.add("assets/voice.js")
+app.add("assets/fflate-LICENSE.txt")
 footage = json.loads((root / 'src/direction/footage.json').read_text(encoding="utf-8"))
 inserts = {f'assets/cuts/{k}.{ext}' for k in footage for ext in ['mp4', 'webp']}
 app.update(inserts)
@@ -79,7 +83,12 @@ for offline, suffix in [(True, ""), (False, "-web")]:
         assert "assets/motion.js" not in files
         assert {n for n in files if n.startswith("assets/night-")} == plates
         assert not any(".." in Path(n).parts for n in files)
-        assert len([n for n in files if n.endswith(("LICENSE.txt", "OFL.txt"))]) == 6
+        assert {n for n in files if n.endswith(("LICENSE.txt", "OFL.txt"))} == {
+            "assets/Three-LICENSE.txt", "assets/Draco-LICENSE.txt",
+            "assets/Meshoptimizer-LICENSE.txt", "assets/fflate-LICENSE.txt",
+            "assets/fonts/Cinzel-OFL.txt", "assets/fonts/NotoSansKR-OFL.txt",
+            "assets/fonts/NotoSerifKR-OFL.txt",
+        }
         embedded = json.loads(archive.read("assets/offline-models.js").split(b"=", 1)[1])
         assert embedded == (list(slots) if offline else [])
         assert {n for n in files if n.startswith("assets/offline/")} == {
@@ -110,7 +119,7 @@ with ZipFile(update) as patch:
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2", "4.1.4"):
+    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2", "4.1.4", "4.2.0"):
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue

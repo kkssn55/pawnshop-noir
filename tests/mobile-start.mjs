@@ -99,6 +99,10 @@ async function visit(mode) {
   const ready = () => page.waitForSelector('#game[data-phase=intro][aria-busy=false]',{timeout:18000})
   try {
     await page.goto(base+'?lots=watch,jewel_box,chalice'+(mode==='context'?'&lite=1':''),{waitUntil:'commit'})
+    await page.waitForSelector('#orientation:visible')
+    assert.deepEqual(models,[])
+    await page.setViewportSize({width:viewport.height,height:viewport.width})
+    await page.waitForSelector('#orientation',{state:'hidden'})
     if(mode==='launch') {
       await page.waitForFunction(()=>{
         const a=document.querySelector('#launch a')
