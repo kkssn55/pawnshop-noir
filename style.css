@@ -2027,3 +2027,75 @@ dialog.pairing { width: min(92%, 39em) }
   .tapes .tape-actions button { font-size: max(.89em, 12px) }
   .tapes .reel-strip { gap: 2px }
 }
+
+/* In-engine cutaways. The mask opens within the same coordinate space as
+   the rotated touch screen. No WebGL pass runs behind the moving picture. */
+#cutscene {
+  --scope: min(90cqh, 47.2cqw);
+  --floor: max(0px, (100cqh - var(--scope)) / 4 - 22px, env(safe-area-inset-bottom));
+  position: absolute; inset: 0; z-index: 38; isolation: isolate; overflow: hidden;
+  background: #030405; animation: lights-out .21s ease-out both;
+}
+#cutscene .aperture {
+  position: absolute; width: min(100cqw, 204cqh); height: var(--scope);
+  top: 50%; left: 50%; transform: translate(-50%,-50%); overflow: hidden;
+  animation: open-scope .58s cubic-bezier(.25,.72,.26,1) both;
+}
+@keyframes open-scope { from { clip-path: inset(9% 0) } to { clip-path: inset(0) } }
+#cutscene .negative, #cutscene video, #cutscene .aperture::after {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+#cutscene .negative { background-size: cover; background-position: 50% 50% }
+#cutscene video { object-fit: cover; opacity: 0 }
+#cutscene video.exposed { opacity: 1 }
+#cutscene .aperture::after {
+  content: ""; background: linear-gradient(transparent 52%, #0305061c 65%, #020405bd),
+    radial-gradient(ellipse at 50% 44%, transparent 46%, #0204053b 100%);
+}
+#cutscene .verse {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: max(calc((100cqh - var(--scope)) / 2 + 4cqh), 62px);
+  width: min(81cqw, 36em); text-align: center; text-wrap: balance;
+  font: 600 clamp(18px, min(2.2cqw,3.54cqh),44px)/1.46 var(--serif);
+  color: #fffaef; text-shadow: 0 1px 3px #000, 0 2px 10px #000, 0 0 18px #000d;
+  overflow-wrap: anywhere; pointer-events: none;
+}
+#cutscene .verse b {
+  display: flex; justify-content: center; align-items: center; gap: .89em;
+  font: 600 max(13px,.59em)/1.4 'Cinzel', var(--serif);
+  letter-spacing: .15em; color: #efc384; margin-bottom: .47em;
+}
+#cutscene .verse b:empty { display: none }
+#cutscene .verse b::before, #cutscene .verse b::after {
+  content: ""; height: 1px; width: 2.52em; background: linear-gradient(90deg, transparent, #e7ad6fb5);
+}
+#cutscene .verse b::after { transform: scaleX(-1) }
+#cutscene button {
+  position: absolute; bottom: var(--floor); min-height: 44px; min-width: 44px;
+  color: #d9ccbb; text-shadow: 0 1px 4px #000; opacity: .8;
+  font-size: clamp(13px, 1.89cqh, 22px); padding: 0 .62em; letter-spacing: .035em;
+}
+#cutscene [data-action="skip-cut"] { right: var(--margin) }
+#cutscene [data-action="pause-cut"] { left: var(--margin) }
+#cutscene .advance-cut { left: calc(var(--margin) + 48px) }
+#cutscene button:is(:hover,:focus-visible), #cutscene[data-held] button { opacity: 1; color: var(--gold) }
+#cutscene[data-held] .negative { filter: brightness(.67) }
+#cutscene .icon { width: 1.12em; height: 1.12em }
+.speaking mark { background: none; color: #fffdf7; text-shadow: 0 0 .75em #ffb247 }
+.turned #cutscene { --floor: max(0px, (100cqh - var(--scope)) / 4 - 22px, env(safe-area-inset-left)) }
+@container game (max-aspect-ratio: 11/10) {
+  #cutscene { --scope: min(60cqh, 103cqw); --floor: max(3cqh, env(safe-area-inset-bottom)) }
+  #cutscene .aperture { top: calc(44cqh - 8px) }
+  #cutscene .aperture::after { background: linear-gradient(transparent 80%, #03040569) }
+  #cutscene .verse {
+    top: calc(44cqh + var(--scope) / 2 + 1.6cqh); bottom: auto;
+    font-size: clamp(15px, min(4.72cqw, 2.75cqh), 29px); width: 91cqw;
+  }
+  #cutscene[data-shot="street"] .negative { background-position: 67% 50% }
+  #cutscene[data-shot="street"] video { object-position: 67% 50% }
+}
+@container game (max-height: 510px) and (min-aspect-ratio: 11/10) {
+  #cutscene .verse { font-size: clamp(14px, 4.32cqh, 20px); bottom: max(calc(var(--floor) + 52px), 11cqh); width: 80cqw }
+  #cutscene .verse b { font-size: 12px; margin-bottom: .19em }
+  #cutscene button { text-shadow: 0 0 3px black }
+}

@@ -6,7 +6,8 @@ import { audit } from '../tools/voice-audit.mjs'
 import plan from '../src/voice/key-scenes.json' with { type: 'json' }
 import { serve } from '../tools/serve.mjs'
 import { cueSheet, exchange, filmCue, phoneLine } from '../src/voice/lines.js'
-import { alignTake } from '../src/voice/player.js'
+import { filmPrint } from '../src/direction/timeline.js'
+import { Dialogue, alignTake } from '../src/voice/player.js'
 import { confrontation } from '../src/game/witness.js'
 import { Session } from '../src/game/session.js'
 import { pools } from '../src/game/catalog.js'
@@ -43,7 +44,7 @@ test('the 36 pickups fill precisely the English v2 omissions with their assigned
   const {pickups} = audit({keys:pack.keys.slice(0,690)})
   assert.equal(pickups.length,36)
   assert.equal(pickups.at(-1).voice,'Ronald')
-  assert.equal(plan.cast.vito,'Archie')
+  assert.equal(plan.cast.vito,'Ronald')
   const {found}=audit()
   for (const row of pickups) {
     const cue = take(row.speaker,row)
@@ -236,9 +237,9 @@ test('the local 94 match both subtitle columns, casting, film windows and MP3 pa
     assert.deepEqual([...cue.contexts].sort(),row.context.split('; ').sort(),row.id)
     assert.ok((await readFile('assets/voice/en/'+row.id+'_en.mp3')).length>512)
   }
-  for (const [film,lines] of Object.entries(subtitles)) for (const line of lines) {
+  for (const [film,lines] of Object.entries(subtitles)) for (const line of filmPrint(film,lines,true).cues) {
     const cue=filmCue(take,film,line)
-    if (cue) assert.ok(line.out-line.in>=seconds.get(cue.id)+.4,'Leave decoding headroom for '+cue.id)
+    if (cue) assert.ok((line.out-line.in)/line.rate>=seconds.get(cue.id)+.4,'Leave decoding headroom for '+cue.id)
   }
   await assert.rejects(readFile('assets/voice/en/pn0691_en.mp3'),{code:'ENOENT'})
 })
@@ -262,4 +263,27 @@ test('MP3 serving understands iPhone media byte probes and does not require any 
   assert.equal((await fetch(url,{headers:{Range:'bytes=9999999-'}})).status,416)
   assert.equal((await fetch(url.replace('pn0001_en','pn0691_en'))).status,404)
   assert.equal((await fetch(url.replace('/en/pn0001_en','/ko/pn0001_ko'))).status,404)
+})
+
+test('a cold GPU cannot expire a loading take in a single delayed timer turn', t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  let dropped = 0
+  const player = { attempt:1, paused:false, unvoiced:()=>dropped++ }
+  Dialogue.prototype.watch.call(player)
+  // A 10 s synchronous first render can precede the loadstart event.
+  t.mock.timers.tick(10043)
+  assert.equal(dropped,0)
+  clearTimeout(player.timeout) // playing
+  t.mock.timers.tick(9000)
+  assert.equal(dropped,0)
+
+  Dialogue.prototype.watch.call(player)
+  for (let i=0;i<5;i++) t.mock.timers.tick(1000)
+  assert.equal(dropped,0)
+  t.mock.timers.tick(1000)
+  assert.equal(dropped,1,'an actual stall still falls back to text')
+  Dialogue.prototype.watch.call(player)
+  player.attempt++
+  for (let i=0;i<7;i++) t.mock.timers.tick(1000)
+  assert.equal(dropped,1,'skip invalidates an older request')
 })

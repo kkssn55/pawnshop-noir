@@ -18,8 +18,9 @@ TRACKS = [f"assets/voice/en/{key}_en.mp3" for key in IDS]
 # Keep the 726 actor/line signatures for subtitle and pickup audits. The
 # approved 94 share their original IDs, but use a new cast and recording set.
 INDEX = "712ec5677801935b7681577477374e24af6a25fd763949b187caa8576701c2e9"
-SCRIPT = "ec2bce9346a07eb6cf4b86919347b37be96efd77a5e8c22b9c0900027b510993"
-FIELDS = ("id", "scene", "speaker", "voice", "context", "ko", "en", "final_seconds")
+SCRIPT = "98253a0d7d73bee301f5f3e62153bb3143220d3454218bbe6ae6788629ca5019"
+FIELDS = ("id", "scene", "speaker", "voice", "context", "ko", "en", "final_seconds", "subtitle_timing")
+SCORE = json.loads((ROOT / "src/direction/score.json").read_text(encoding="utf-8"))
 
 
 def digest(data):
@@ -49,11 +50,16 @@ def sheet(data, keys):
     if len(set(IDS)) != 94 or len(IDS) != 94 or [r["id"] for r in rows] != IDS:
         raise ValueError("Expected the 94 selected IDs once each")
     if digest(json.dumps(rows, sort_keys=True, ensure_ascii=False).encode()) != SCRIPT:
-        raise ValueError("Changed dialogue, voice, timing or context in key-scenes.json")
+        raise ValueError("Changed dialogue, voice, timing or context in key-scenes-cinematic.json")
     for row in rows:
         key = row["id"]
         if key not in PLAN["scenes"][row["scene"]] or row["voice"] != PLAN["cast"][row["speaker"]]:
             raise ValueError("Unexpected scene or voice for " + key)
+        entry = SCORE[key]
+        if entry["duration"] != row["final_seconds"] or [b[:2] for b in entry["beats"]] != [
+            [b["start"], b["end"]] for b in row["subtitle_timing"]
+        ]:
+            raise ValueError("The cut sheet and supplied beat boundaries disagree for " + key)
         if keys[int(key[2:]) - 1] != signature(row["speaker"], row["en"]):
             raise ValueError("Recording does not match the game's subtitle index for " + key)
     return rows
@@ -87,12 +93,18 @@ def read_pack(path, folder, keys):
     # Read known members only. Metadata paths and generator inputs never
     # become filenames or executable instructions.
     with ZipFile(path) as z:
-        names = {"en/" + Path(t).name for t in TRACKS} | {"key-scenes.json"}
-        if len(z.infolist()) != len(names) or set(z.namelist()) != names:
-            raise ValueError("Expected pawnshop-key-scenes94.zip with exactly 94 MP3s and key-scenes.json")
-        if any(i.file_size > 2_000_000 for i in z.infolist()) or sum(i.file_size for i in z.infolist()) > 20_000_000:
+        names = {"en/" + Path(t).name for t in TRACKS} | {"key-scenes-cinematic.json"}
+        # Comparison WAVs and six other actors' auditions are not game takes.
+        # Never extract them, or anything outside the explicit take list.
+        members = [i for i in z.infolist() if not i.is_dir()
+                   and not i.filename.startswith(("voice-audition/", "samples/"))]
+        if len(members) != len(names) or {i.filename for i in members} != names:
+            raise ValueError("Expected en/ with the 94 cinematic MP3s and key-scenes-cinematic.json")
+        if any(i.file_size > 2_000_000 for i in members) or sum(i.file_size for i in members) > 20_000_000:
             raise ValueError("Unexpected key-scene pack size")
-        manifest = json.loads(z.read("key-scenes.json").decode("utf-8-sig"))
+        manifest = json.loads(z.read("key-scenes-cinematic.json").decode("utf-8-sig"))
+        if manifest.get("version") != "cinematic" or manifest.get("cast") != PLAN["cast"]:
+            raise ValueError("Wrong session or cast")
         rows = sheet(manifest["lines_detail"], keys)
         for name in TRACKS:
             dest = folder / "en" / Path(name).name
@@ -133,7 +145,7 @@ def install(path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pack", nargs="?", type=Path, help="pawnshop-key-scenes94.zip, or omit to verify the installation")
+    parser.add_argument("pack", nargs="?", type=Path, help="pawnshop-key-scenes94-cinematic.zip, or omit to verify the installation")
     args = parser.parse_args()
     try:
         if args.pack:

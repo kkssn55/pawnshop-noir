@@ -2,7 +2,7 @@
 // multi-touch input. All inspection actions go through the published UI.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { harness, diagnostics } from './setup.mjs'
+import { harness, diagnostics, skipCut } from './setup.mjs'
 
 const { browser, base, close } = await harness('chromium')
 const capture = process.env.CAPTURE || 'test-results/controls'
@@ -95,6 +95,7 @@ async function exercise(mobile) {
     await action('fullscreen')
     await show('#game[data-screen=window]')
     await action('start')
+    await skipCut(page, mobile)
     await latch('intro')
     if (mobile) {
       await show('#game[data-screen=window]:not(.turned)')
@@ -104,6 +105,7 @@ async function exercise(mobile) {
       assert.equal(await target('#fullscreen').getAttribute('aria-label'), '세로 보기로 돌아가기')
     }
     await action('approach')
+    await skipCut(page, mobile)
     await action('present')
     await latch('inspect')
     await visible('seconds')
@@ -192,10 +194,12 @@ async function exercise(mobile) {
       await action('restart')
       await latch('opening')
       await action('start')
+      await skipCut(page, mobile)
       await latch('intro')
       if (!await target('#game.turned').count())await action('fullscreen')
       await show('#game.turned')
       await action('approach')
+      await skipCut(page, mobile)
       await action('present')
       await latch('inspect')
       // Turned screens swap the X and Y axes. Sweep a real touch under

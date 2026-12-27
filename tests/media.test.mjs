@@ -71,3 +71,23 @@ test('every cut has timed bilingual captions and an independent poster', async (
     assert.equal(poster.readUInt16BE(poster.length-2),0xffd9)
   }
 })
+
+test('the counter serves every insert and still locally without spooling them at the title', async t => {
+  const names = Object.keys(JSON.parse(await readFile('src/direction/footage.json','utf8')))
+  assert.equal(names.length,26)
+  const server = serve().listen(0,'127.0.0.1')
+  t.after(()=>server.close())
+  await once(server,'listening')
+  const base = `http://127.0.0.1:${server.address().port}/assets/cuts/`
+  assert.doesNotMatch(await readFile('index.html','utf8'),/assets\/cuts\//)
+  for (const key of names) {
+    const probe = await fetch(base+key+'.mp4', {headers:{Range:'bytes=0-1'}})
+    assert.equal(probe.status,206,key)
+    assert.equal(probe.headers.get('content-type'),'video/mp4')
+    assert.equal((await probe.arrayBuffer()).byteLength,2)
+    const poster = await fetch(base+key+'.webp')
+    assert.equal(poster.status,200,key)
+    assert.equal(poster.headers.get('content-type'),'image/webp')
+    assert.equal(Buffer.from(await poster.arrayBuffer()).toString('ascii',8,12),'WEBP')
+  }
+})

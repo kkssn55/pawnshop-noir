@@ -17,7 +17,9 @@ DRESSING.update(json.loads((ROOT / "src/salon.json").read_text(encoding="utf-8")
 SLOTS.update({slot: [] for slot in DRESSING})
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
+CUTS = json.loads((ROOT / "src/direction/footage.json").read_text(encoding="utf-8"))
 ADDITIONS = [
+    *[f"assets/cuts/{name}.{ext}" for name in CUTS for ext in ("mp4", "webp")],
     *[f"assets/night-{shot}.webp" for shot in ("luca", "mara", "phone", "duel")],
     "assets/voice.js", *MEDIA, "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
     "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"

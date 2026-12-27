@@ -27,6 +27,9 @@ app = {"manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-5
 plates = {f"assets/night-{name}.webp" for name in ("luca", "mara", "phone", "duel")}
 app.update(plates)
 app.add("assets/voice.js")
+footage = json.loads((root / 'src/direction/footage.json').read_text(encoding="utf-8"))
+inserts = {f'assets/cuts/{k}.{ext}' for k in footage for ext in ['mp4', 'webp']}
+app.update(inserts)
 version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
 voice = json.loads((root / "assets/voice.js").read_text(encoding="utf-8").split("=", 1)[1])
 plan = json.loads((root / "src/voice/key-scenes.json").read_text(encoding="utf-8"))
@@ -60,6 +63,18 @@ for offline, suffix in [(True, ""), (False, "-web")]:
             assert b"Scales of the Swindler" not in archive.read(name)
         assert {n for n in files if n.endswith(".glb")} == {"assets/models/" + n for n in manifest}
         assert all(n.startswith("assets/") or n in {"index.html", "style.css", "manifest.webmanifest"} for n in files)
+        assert {n for n in files if n.startswith("assets/cuts/")} == inserts
+        for name, seconds in footage.items():
+            still = archive.read(f"assets/cuts/{name}.webp")
+            assert still[:4] == b"RIFF" and still[8:12] == b"WEBP"
+            clip = archive.read(f"assets/cuts/{name}.mp4")
+            # Our fast-start H.264 exports have one silent picture track.
+            # Reject an audition mix or a low-frame-rate storyboard.
+            header = clip[:clip.index(b"mdat")]
+            assert clip[4:8] == b"ftyp" and b"moov" in header
+            assert b"vide" in header and b"avc1" in header and b"soun" not in header
+            count = header.index(b"stsz") + 12
+            assert int.from_bytes(header[count:count+4], "big") == 24 * seconds, name
         assert app <= files
         assert "assets/motion.js" not in files
         assert {n for n in files if n.startswith("assets/night-")} == plates
@@ -95,7 +110,7 @@ with ZipFile(update) as patch:
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2"):
+    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2", "4.1.4"):
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue

@@ -7,7 +7,7 @@ export function listen() {
       if (a.id !== 'voice' || (!a.dataset.take && type !== 'error')) return
       const game = document.getElementById('game')
       const film = document.querySelector('#cinema:not([hidden]) video')
-      const text = document.querySelector('#voice-sub:not([hidden]) span, .speaking') ||
+      const text = document.querySelector('#cutscene:not([hidden]) .verse span, #voice-sub:not([hidden]) span, .speaking') ||
         (film && document.querySelector('.film-sub'))
       window.voiceEvents.push({ at: +performance.now().toFixed(1), type, take:a.dataset.take,
         actor:a.dataset.actor, phase:game.dataset.phase, lang:document.documentElement.lang,

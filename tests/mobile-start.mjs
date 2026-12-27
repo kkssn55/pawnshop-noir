@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
-import { diagnostics, harness } from './setup.mjs'
+import { diagnostics, harness, skipCut } from './setup.mjs'
 
 // The launch case intentionally keeps a deferred script outstanding.
 // Waiting for document.fonts.ready would also wait for that script in WebKit.
@@ -113,6 +113,7 @@ async function visit(mode) {
       assert.equal(launches,2)
     }
     await tap('start')
+    await skipCut(page, true)
     if (delayed) {
       await plate()
       await page.waitForSelector('#quick:visible')
@@ -123,6 +124,7 @@ async function visit(mode) {
       if (mode!=='timeout') await tap('quick')
     }
     await tap('approach')
+    await skipCut(page, true)
     await ready()
     assert.equal(await page.locator('[data-action=present]').isEnabled(),true)
     const quality=await page.locator('#game').getAttribute('data-quality')

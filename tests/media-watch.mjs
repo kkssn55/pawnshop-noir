@@ -7,7 +7,8 @@ export function watchMedia() {
     const fn = proto[name]
     proto[name] = function(...args) {
       const cinema = document.getElementById('cinema'), wire = document.getElementById('wire')
-      if (cinema?.hidden === false || wire?.hidden === false) info.draws++
+      if (cinema?.hidden === false || wire?.hidden === false ||
+          document.getElementById('cutscene')?.hidden === false) info.draws++
       return fn.apply(this, args)
     }
   }

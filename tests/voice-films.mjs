@@ -36,6 +36,13 @@ try {
     import { Sound } from './src/sound.js'
     const game = document.querySelector('#game')
     const lang = document.documentElement.lang
+    window.captions = []
+    const screen = document.querySelector('#cinema')
+    new MutationObserver(()=>{
+      const v = screen.querySelector('video'), text = screen.querySelector('.film-sub')?.textContent
+      if (v && text && text !== window.captions.at(-1)?.text)
+        window.captions.push({film:screen.dataset.film, time:v.currentTime, rate:v.playbackRate, text})
+    }).observe(screen,{subtree:true,childList:true})
     const sound = new Sound(false)
     const hud = {game, translate:line=>line[lang], pick:(ko,en)=>lang==='ko'?ko:en}
     const voice = hud.voice = new Dialogue(hud,sound)
@@ -53,10 +60,10 @@ try {
     <style>body{color:white;background:black}video{width:100%}button{padding:9px}</style>
     <main id="game"><div id="board"><button id="title">Prologue</button>
     ${Object.keys(films).map(id=>'<button data-reel="'+id+'">'+id+'</button>').join('')}</div>
-    <div hidden id="cinema"></div><div id="voice-sub" hidden><b></b><span></span></div>
+    <div hidden id="cutscene"></div><div hidden id="cinema"></div><div id="voice-sub" hidden><b></b><span></span></div>
     <audio id="voice" preload="none" playsinline></audio></main><script src="./assets/voice.js"></script>`}))
   await page.goto(base+'reels')
-  assert.ok(await page.evaluate(()=>window.PawnshopVoice?.revision),'Install English v2 first')
+  assert.ok(await page.evaluate(()=>window.PawnshopVoice?.revision),'Install the cinematic 94-line recording first')
   await page.addScriptTag({content:source.outputFiles[0].text})
   assert.equal(requests.size,0)
   await page.locator('#title').click()
@@ -68,12 +75,20 @@ try {
     const takes = numbers.map(n=>'pn0'+n)
     const {events} = await evidence(page)
     const samples = events.filter(e=>e.film===id)
+    if (id === 'silenced') {
+      const effect = await page.evaluate(()=>window.captions.find(e=>/총성|single shot/.test(e.text)))
+      assert.ok(effect && effect.time>=6.5 && effect.time<7.9, 'The Gunshot CC must follow the picture clock')
+    }
     const ends = samples.filter(e=>e.type==='ended')
     const jumps = samples.filter(e=>e.type==='seeking')
     console.log(id,ends.map(e=>e.take),jumps.length,'seeks')
     assert.deepEqual(ends.map(e=>e.take),takes)
     assert.ok(samples.every(e=>e.rate===1),'Do not speed up the recorded pauses')
     assert.deepEqual(jumps,[],'A continuous viewing should not skip the first syllable')
+    for (const take of takes) {
+      assert.ok(samples.some(e=>e.take===take && e.playing && e.subtitle &&
+        /[가-힣]/u.test(e.subtitle)===ko), 'Missing timed text for '+take)
+    }
     expected.push(...takes)
     assert.deepEqual([...requests],expected,'Fetch only the chosen film in dialogue order')
     assert.ok(await page.locator('#voice').evaluate(a=>a.paused && !a.hasAttribute('src') && a.preload==='none'))
@@ -82,7 +97,7 @@ try {
 } finally {
   if (process.env.CAPTURE) {
     await mkdir(process.env.CAPTURE,{recursive:true})
-    await writeFile(process.env.CAPTURE+'/reels.json',JSON.stringify({engine,speed,errors,...await evidence(page)},null,2))
+    await writeFile(process.env.CAPTURE+'/reels.json',JSON.stringify({engine,speed,errors,captions:await page.evaluate(()=>window.captions),...await evidence(page)},null,2))
   }
   await close()
 }

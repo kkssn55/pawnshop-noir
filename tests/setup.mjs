@@ -34,3 +34,10 @@ export function diagnostics(page) {
   })
   return { errors, warnings }
 }
+
+// Counter benchmarks measure a player who skips the introduction.
+// Use the real control so requests and cancellations remain observable.
+export async function skipCut(page, mobile=false) {
+  const skip = page.locator('#cutscene [data-action=skip-cut]')
+  if (await skip.isVisible()) await (mobile ? skip.tap() : skip.click())
+}

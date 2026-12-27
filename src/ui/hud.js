@@ -52,6 +52,13 @@ export class HUD {
       button.innerHTML = icon('dub') + l('핵심 장면 영어 더빙', 'English voices · Key scenes') +
         '<b>' + (on ? l('켜짐', 'On') : l('꺼짐', 'Off')) + '</b>'
     }
+    const direction = this.modal.querySelector('[data-action=cut-toggle]')
+    if (direction) {
+      const show = this.voice.cut.enabled
+      direction.setAttribute('aria-pressed', String(show))
+      direction.innerHTML = icon('play') + l('시네마틱 장면', 'Cinematic scenes') +
+        '<b>' + (show ? l('켜짐', 'On') : l('꺼짐', 'Off')) + '</b>'
+    }
     this.game.toggleAttribute('data-dub', !!this.voice?.audible)
   }
 
@@ -449,6 +456,7 @@ export class HUD {
         <button aria-pressed="${this.lang === 'en'}" data-action="en">English</button>
       </div>
       ${this.voice?.available ? '<button class="dub-switch" data-action="dub-toggle"></button>' : ''}
+      ${this.voice && !this.voice.cut.motion.matches ? '<button class="dub-switch" data-action="cut-toggle"></button>' : ''}
       <div class="instructions">${sections.map(([name, text]) =>
         `<div>${icon(name)}<span>${text}</span></div>`).join('')}</div>
       ${primary('close', opening ? l('돌아가기', 'Back') : l('계속하기', 'Resume'))}

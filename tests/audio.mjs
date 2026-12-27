@@ -96,6 +96,10 @@ try {
     const connect = GainNode.prototype.connect
     GainNode.prototype.connect = function (target, ...args) {
       if (target === this.context.destination) window.master = this
+      if (target === window.master) {
+        if (!window.rainBus) window.rainBus = this
+        else if (!window.musicBus) window.musicBus = this
+      }
       return connect.call(this, target, ...args)
     }
   })
@@ -113,10 +117,12 @@ try {
     await page.click('#opening .listen')
     await page.waitForFunction(() => {
       const a = document.querySelector('#voice')
-      return !a.paused && a.currentTime > .25 && window.master.gain.value < .25
+      return !a.paused && a.currentTime > .25 && window.master.gain.value > .51 &&
+        window.musicBus.gain.value < .21 && window.rainBus.gain.value < .037 && window.rainBus.gain.value > .03
     })
-    await page.click('#opening .listen')
-    await page.waitForFunction(() => document.querySelector('#voice').paused && window.master.gain.value > .51)
+    await page.click('[data-action=skip-cut]')
+    await page.waitForFunction(() => document.querySelector('#voice').paused &&
+      window.master.gain.value > .51 && window.musicBus.gain.value > .98 && window.rainBus.gain.value > .046)
     console.log(engine, 'background ducks under speech and returns after skip')
   }
   await page.goto(base + '?fail')

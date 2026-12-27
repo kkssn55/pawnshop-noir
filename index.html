@@ -15,9 +15,9 @@
   <link rel="preload" href="./assets/lobby.webp?v=4.1.0" as="image" media="(aspect-ratio > 11/10)">
   <link rel="preload" href="./assets/lobby-tall.webp?v=4.1.0" as="image" media="(aspect-ratio <= 11/10)">
   <script>if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'</script>
-  <link rel="stylesheet" href="./style.css?v=4.1.4">
-  <script defer src="./assets/voice.js?v=4.1.4"></script>
-  <script defer src="./assets/game.min.js?v=4.1.4"></script>
+  <link rel="stylesheet" href="./style.css?v=4.2.0">
+  <script defer src="./assets/voice.js?v=4.2.0"></script>
+  <script defer src="./assets/game.min.js?v=4.2.0"></script>
 </head>
 <body>
   <main id="game" data-phase="opening">
@@ -79,6 +79,7 @@
       <audio id="voice" preload="none" playsinline hidden></audio>
       <div id="voice-sub" role="status" hidden><b></b><span></span></div>
       <div id="effects" aria-live="polite"></div>
+      <section id="cutscene" role="dialog" aria-modal="true" hidden></section>
       <section id="cinema" role="dialog" aria-modal="true" hidden></section>
       <div id="orientation" hidden>
         <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">

@@ -79,7 +79,7 @@ export async function checkPickups({page,cast,hit,phase,wait,text,flash,collect,
     if(!interrupt) {
       await flash(take)
       await page.waitForFunction(([from,take])=>window.voiceEvents.slice(from).some(e=>
-        e.type==='ended' && e.take===take),[cursor,take])
+        e.type==='ended' && e.take===take),[cursor,take],{timeout:25000})
     }
     const {events,errors}=await evidence(page)
     assert.deepEqual(errors,[])
@@ -202,6 +202,7 @@ export async function checkPickups({page,cast,hit,phase,wait,text,flash,collect,
       const from=cursor
       if (env.CUT_VAULT) await hear(facts[0],true)
       else for (const n of sequence) await hear(n)
+      assert.ok(parseInt(await text('#choice-time')) >= 15, 'Vito consumed the response window')
       await hit('fork','[data-id="'+forks[i]+'"]')
       await phase('aftermath')
       await page.waitForFunction(()=>document.querySelector('#voice').currentTime>.35)

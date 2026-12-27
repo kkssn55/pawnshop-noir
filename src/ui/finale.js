@@ -28,7 +28,7 @@ export class FinalAct {
     root.dataset.scene = id
     root.hidden = false
     if (id === 'phone') this.bell = setInterval(() => {
-      if (this.hud.game.dataset.phase === 'midnight' && !document.hidden) this.sound.play('phone')
+      if (this.hud.game.dataset.phase === 'midnight' && !document.hidden && !this.hud.voice?.cut.active) this.sound.play('phone')
     }, 4650)
   }
 

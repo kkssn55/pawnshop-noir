@@ -2,7 +2,7 @@
 
 > 자정까지 갚아야 할 돈은 $1,500. 금고에 든 돈은 $1,200. 손님은 셋. 경찰은 물건의 번호를 원하고, 조직은 빈 장부를 원한다.
 
-**Tripothon S1.5 Game Jam · v4.1.4 · 한국어 / English · HTML + Three.js**
+**Tripothon S1.5 Game Jam · v4.2.0 · 한국어 / English · HTML + Three.js**
 
 [잼 개발 일지 · Devlog](docs/DEVLOG.md) · [영어 더빙과 재생 검수 · English voices](docs/Dubbing.md)
 
@@ -12,32 +12,32 @@
 
 ## 열기
 
-- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.1.4.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.1.4-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
+- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.2.0.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.2.0-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
 - **저장소에서 실행**할 때는 번들과 모델이 포함되어 있으므로 Node.js로 `node tools/serve.mjs`를 실행하고 [localhost:3000](http://localhost:3000/)을 여세요. 서버가 없는 PC에서는 바로 열기용 ZIP을 사용하세요.
 
 ### 목소리와 자막
 
 음성 포함 빌드에서는 도입과 첫 가격 제시, 대면과 협박, 17번 금고, 자정 전화, 돌발 사건, 다섯 결말에만 영어 음성이 나옵니다. **설정 → 핵심 장면 영어 더빙**에서 목소리만 끌 수 있습니다. 한국어와 영어는 자막 및 메뉴 언어입니다. 상단 스피커는 영화와 효과음을 포함한 전체 소리를 제어합니다.
 
-표지의 파형을 누르면 프롤로그를 듣습니다. 손님이 들어오면 소품에 맞는 첫인사가 나옵니다. 질문을 고른 뒤에는 첫 제시가 문장만 읽습니다. 파형이 표시되는 대사는 다시 듣거나 건너뛸 수 있습니다. 일반 감정, 탐색, 가격 협상과 엔딩 후 **나의 분기표 → 취조 기록**은 자막으로 읽습니다.
+처음 영업을 시작하면 프롤로그에서 루카의 첫인사로 이어집니다. 표지의 파형으로 프롤로그를 먼저 들었다면 첫인사부터 시작합니다. **다음 구절** 또는 →로 다음 발화 시점으로 이동할 수 있습니다. 마지막 구절에서 **다음 대사**를 누르면 다음 녹음이 시작됩니다. **건너뛰기** 또는 Esc는 남은 대사와 영상을 모두 멈추고 거래 화면으로 돌아갑니다. P로 일시정지하거나 다시 재생할 수 있습니다. **설정 → 시네마틱 장면**을 끄거나 기기에서 동작 줄이기를 켜면 원래 대화창에서 읽을 수 있습니다.
 
-감정 중에는 성배의 금고 단서, 돌발 사건과 시간 초과에만 음성이 나옵니다. 17번 금고 대면에서는 비토가 증언을 하나씩 짚을 때 해당 문장에 밑줄이 표시됩니다. 선택지를 누르면 남은 대사도 함께 건너뜁니다.
+감정 중에는 성배의 금고 단서, 돌발 사건과 시간 초과에만 음성이 나옵니다. 17번 금고 대면에서는 비토가 증언을 짚을 때마다 실제로 거래한 소품이 나타납니다. 컷신이 뜨면 감정 시간은 멈추고, 화면을 닫으면 남은 시간부터 이어집니다. 대면과 전화의 선택 시간은 음성이 끝나거나 장면을 건너뛴 뒤에 시작됩니다. 동작 줄이기를 켜면 대사를 듣는 중에도 답을 고를 수 있습니다.
 
 MP3는 별도 관리합니다. 소스만 설치하면 자막과 게임 효과음으로 플레이할 수 있습니다. 새 녹음 ZIP이 있다면 깨끗한 작업 폴더의 저장소 루트에서 다음 명령으로 적용합니다. 음성이 포함된 플레이 ZIP에는 이미 적용돼 있습니다.
 
 ```sh
-python3 tools/voices.py /path/to/pawnshop-key-scenes94.zip
+python3 tools/voices.py /path/to/pawnshop-key-scenes94-cinematic.zip
 python3 tools/voices.py
 ```
 
-설치 시 [핵심 장면 목록](src/voice/key-scenes.json)과 녹음본 94개(5,766,694바이트)를 검증합니다. 이전 빌드에 업데이트를 덮어쓰면 이전 MP3가 남을 수 있습니다. 용량을 줄이려면 새 웹 ZIP을 빈 폴더에 푸세요.
+설치 시 [핵심 장면 목록](src/voice/key-scenes.json)과 녹음본 94개(10,677,103바이트)를 검증합니다. 이전 빌드에 업데이트를 덮어쓰면 이전 MP3가 남을 수 있습니다. 용량을 줄이려면 새 웹 ZIP을 빈 폴더에 푸세요.
 
 ### English quick start
 
 Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and open [localhost:3000](http://localhost:3000/). Use the web ZIP for static hosting. Non-Korean browsers start in English. Switch languages in the top-right settings.
 
-English voices play in both text languages for the prologue and first offers, confrontations, Vault 17, the midnight call, incidents and endings. Tap the title waveform to hear the prologue. Use **Settings → English voices · Key scenes** to mute dialogue independently. Routine conversations, examination, bargaining and **My choices → Interview transcripts** use text only. See the [94 selected IDs](src/voice/key-scenes.json) and [local voice installation](docs/Dubbing.md). A checkout without the recordings remains playable with subtitles.
+English voices play in both text languages for the prologue and first offers, confrontations, Vault 17, the midnight call, incidents and endings. The first shift opens with the prologue. Use Next phrase or Right Arrow to jump to the next recorded beat. Next line advances to the following take. Skip or Esc returns to the counter. P pauses and resumes. Turn off Cinematic scenes in Settings to keep the transcript on screen. Use **Settings → English voices · Key scenes** to mute dialogue independently. Routine conversations, examination, bargaining and **My choices → Interview transcripts** use text only. See the [94 selected IDs](src/voice/key-scenes.json) and [local voice installation](docs/Dubbing.md). A checkout without the recordings remains playable with subtitles.
 
 The counter and collection use real-time Tripo models. Your final choice loads one native MP4. Use CC for subtitles, P to pause and scrub, Esc to skip. Caught Red-Handed and Silenced use temporary pre-rendered Tripo clips pending the two [Flow exports](docs/Flow-Shots.md).
 
@@ -94,13 +94,14 @@ The counter and collection use real-time Tripo models. Your final choice loads o
 - 첫 손님과 물건을 우선 준비합니다. 카운터 장식이나 다음 장면을 기다릴 필요가 없습니다. **기다리지 않고 진행**을 누르거나 기본 대기 시간 6초가 지나면 준비된 자원으로 진행합니다. 첫 렌더 시간은 기기에 따라 달라집니다. 대화 중에는 늦게 도착한 모델을 적용합니다. 60초 감정이 시작되면 이번 손님의 배경과 증거 위치를 고정해 늦은 다운로드가 조작을 방해하지 않도록 합니다.
 - 소프트웨어 렌더링을 사용하는 데스크톱의 첫 가로 화면에서는 같은 카메라로 미리 촬영한 전당포 배경을 재사용합니다. 인물, 전당품, 깊이 가림, 빗방울과 단서 판정은 3D 장면과 같은 좌표를 씁니다. 세로 화면과 초광폭 화면, 하드웨어 가속 환경은 원래의 세트 촬영 경로를 유지합니다.
 - WebKit은 RGBA 텍스처 경로를 유지합니다. WebGL 컨텍스트 손실 시 게임 시계를 멈춥니다. 복구가 지연되면 [가벼운 모드](http://localhost:3000/?lite=1)로 다시 시작할 수 있습니다. 진행 중인 거래는 초기화됩니다.
-- 표지와 루카·마라·비토·전화 선택 장면은 Tripo 세트에서 미리 촬영한 스틸입니다. 선택 중에도 타이머와 전화벨은 계속 동작합니다. 카운터 감정과 진열장에서는 모델을 직접 돌려 볼 수 있습니다.
-- 마지막 전화를 끊으면 확정된 결말의 [영상과 포스터 한 쌍](src/movies.json)만 요청합니다. 16:9 영상을 레터박스 안에서 재생하며, 3D 렌더링과 카운터 배경음은 멈춥니다. 영어 더빙이 켜져 있으면 영상 재생 시간에 맞춰 목소리를 재생합니다. 자동재생이 거부되면 해당 영상만 음소거로 다시 시도합니다.
+- [촬영 목록](src/direction/footage.json)의 26개 컷은 게임의 Tripo 모델로 촬영했습니다. 발화 중에는 영어 음성의 재생 위치에 맞춰 [204개 구간](src/direction/score.json)으로 자막을 나눕니다. 현재 컷의 무음 MP4와 필요한 스틸만 불러옵니다. 재생할 수 없는 장면에는 해당 스틸이 남습니다. 촬영·검증은 [더빙 문서](docs/Dubbing.md)를 참고하세요.
+- 선택 중에는 기존 Tripo 배경 스틸을 사용합니다. 카운터 감정과 진열장에서는 모델을 직접 돌려 볼 수 있습니다.
+- 마지막 전화를 끊으면 확정된 결말의 [영상과 포스터 한 쌍](src/movies.json)만 요청합니다. 16:9 영상을 레터박스 안에서 재생하며, 3D 렌더링과 카운터 배경음은 멈춥니다. 영어 더빙이 켜져 있으면 목소리와 쉼은 원래 속도로 두고 영상 재생 속도를 조절합니다. 자동재생이 거부되면 해당 영상만 음소거로 다시 시도합니다.
 - 끝까지 버퍼링된 영상이 재생 중 멎으면 브라우저 캐시를 우선 사용해 로컬 Blob으로 한 번만 다시 엽니다. 캐시에 사본이 없으면 같은 영상을 한 번 더 요청할 수 있습니다. 재생이 시작되지 않거나 도중에 4.5초 동안 진행되지 않으면 포스터를 최대 2초 표시하고 기존 결과로 이어집니다. 포스터도 열리지 않으면 바로 정산 화면으로 갑니다. 탭을 숨기거나 직접 일시정지한 시간은 기다린 시간에 포함되지 않습니다.
 
 ### 결말 영상 교체
 
-| 결말 | `assets/video/`의 MP4 | v4.1.4에 넣은 소스 |
+| 결말 | `assets/video/`의 MP4 | v4.2.0에 넣은 소스 |
 | --- | --- | --- |
 | 빚 청산 성공 | `ending-clean-exit.mp4` | 기존 제공 영상 |
 | 보스의 거래 | `ending-on-the-hook.mp4` | 제공 영상, 원본 내장 대사를 같은 장면의 빗소리로 교체 |
@@ -198,9 +199,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.1.4.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.1.4-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v4.1.4-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.0.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.0-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v4.2.0-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 ### 브라우저 검수
 

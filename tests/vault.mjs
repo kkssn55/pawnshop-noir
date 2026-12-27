@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
 import { exhibits } from '../src/game/exhibits.js'
-import { harness, diagnostics } from './setup.mjs'
+import { harness, diagnostics, skipCut } from './setup.mjs'
 
 const mobile = !!process.env.IPHONE
 const { browser,engine,base,close } = await harness(mobile ? 'webkit' : undefined)
@@ -94,8 +94,10 @@ try {
   }
   await action('close')
   await action('start')
+  await skipCut(page, mobile)
   await page.waitForSelector('#game[data-phase=intro][aria-busy=false] #play #scene[data-models~="luca"][data-models~="watch"]')
   await action('approach')
+  await skipCut(page, mobile)
   await action('present')
   await page.waitForSelector('#game[data-phase=inspect]')
   await shot('back')

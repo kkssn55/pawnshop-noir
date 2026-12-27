@@ -27,10 +27,15 @@ class Game {
   constructor() {
     this.hud = new HUD(initialLanguage(navigator.language))
     this.sound = new Sound(preference('muted') === 'true', () => {
-      this.voice?.stop()
+      if (this.voice?.cut.active) this.voice.unvoiced()
+      else this.voice?.stop()
       this.hud.sound(true, true)
     })
     this.voice = this.hud.voice = new Dialogue(this.hud, this.sound)
+    this.voice.cut.onClose = () => {
+      this.lastClock = this.lastFrame = now()
+      this.schedule()
+    }
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
     this.display = new Display(() => this.resize())
     this.incoming = new Arrival(this.hud)
@@ -40,7 +45,7 @@ class Game {
     this.graphics.onRestore = () => {
       this.lastClock = this.lastFrame = now()
       this.counter.resize()
-      this.sound.pause(document.hidden || this.cinema.active)
+      this.sound.pause(document.hidden || this.cinema.active || this.voice.holds.has('cut'))
     }
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.lastClock = this.lastFrame = now()
@@ -68,7 +73,7 @@ class Game {
     this.ledgerObserver.observe(ledger)
     this.rain = new Rain($('rain'))
     this.inspection = new Inspection($('play'), this.counter,
-      () => this.session.phase === 'inspect' && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
+      () => this.session.phase === 'inspect' && !this.voice.cut.active && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
     this.bench = new Bench(this.counter, this.inspection, this.hud, this.sound)
   }
 
@@ -96,7 +101,7 @@ class Game {
       }, { capture: true, passive: true })
     }
     document.addEventListener('click', event => {
-      if (this.cinema.active) return
+      if (this.cinema.active || this.voice.cut.active || event.composedPath().includes($('cutscene'))) return
       const button = event.target.closest('[data-action]')
       if (!button || button.disabled) return
       if (this.hud.active && !this.hud.modal.contains(button)) return
@@ -111,7 +116,7 @@ class Game {
     document.addEventListener('visibilitychange', () => {
       this.voice.hold('hidden', document.hidden)
       if (this.cinema.active) this.cinema.visibility?.()
-      else this.sound.pause(document.hidden)
+      else this.sound.pause(document.hidden || this.voice.holds.has('cut'))
       this.lastClock = this.lastFrame = now()
     })
   }
@@ -160,10 +165,17 @@ class Game {
     this.incoming.begin(this.session.index)
     try {
       await pending
-      // A finished download is not a presented scene. Keep the current
-      // guest in view through GPU upload and the first shader compilation.
-      await new Promise(requestAnimationFrame)
       if (counter.version !== version) return
+      this.incoming.staged()
+      // A first shader compile or framebuffer readback can take seconds
+      // on software WebGL. Give the browser a paint of the Tripo still
+      // and questions after the fade, before doing any synchronous work.
+      // A quick question can start the price cut during that paint.
+      do {
+        if (this.voice.cut.active) await this.voice.cut.closed
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        if (counter.version !== version) return
+      } while (this.voice.cut.active)
       if (!this.graphics.paused && !this.cinema.active && this.session.phase !== 'ending') {
         counter.render(0,null,false)
       }
@@ -177,7 +189,7 @@ class Game {
     }
   }
 
-  begin() {
+  begin(event) {
     const { session, hud } = this
     hud.close()
     hud.tip.hidden = true
@@ -185,7 +197,7 @@ class Game {
     this.uv = false
     hud.setLight(false)
     this.draw()
-    this.voice.scene(session)
+    this.voice.scene(session, event)
     this.loadScene(this.counter.showCase(session.index, session.current))
     this.finale.prepare(session.index<2 ? [session.current.character] : ['phone',...(session.admissions?['duel']:[])])
     this.inspection.reset(session.current.pose)
@@ -330,6 +342,7 @@ class Game {
     this.voice.scene(s)
     const id=s.history.at(-1).branch.id
     this.finale.react(id)
+    if (id === 'trap' && this.voice.cut.active) return // telephone switch on Vito's double take
     this.sound.play(({shut:'knock',shelter:'wood',wire:'phone',boat:'horn',tape:'uv',betray:'coins',walk:'bell',
       trap:'phone',bribe:'coins',quiet:'clank'})[id])
   }
@@ -339,7 +352,7 @@ class Game {
     this.draw()
     nightCall(this.hud,this.session)
     this.voice.scene(this.session)
-    this.sound.play('phone')
+    if (!this.voice.cut.active) this.sound.play('phone')
     this.finale.ring()
   }
 
@@ -367,8 +380,12 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastClock) / 1000
     this.lastClock = clock
-    if (this.graphics.paused || this.hud.busy || document.hidden || this.bench?.applying || this.cinema.active) return
+    if (this.graphics.paused || this.hud.busy || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
     const { session:s, hud, sound } = this
+    // With motion off, the longest four admissions still take 16.06 s.
+    // Keep choices clickable while reading, but start their countdown
+    // after the same performance that a viewer of the cut would hear.
+    if ((s.phase==='crossroads' || s.phase==='phone') && this.voice.current) return
     if (s.phase==='crossroads') {
       if (s.hesitate(dt)) return this.afterChoice()
       forkClock(hud,s)
@@ -414,11 +431,16 @@ class Game {
     const t = hud.translate, l = hud.pick
     const modal = hud.active
     this.tick()
-    if (this.graphics.paused || this.cinema.active || hud.active!==modal) return
+    if (this.graphics.paused || this.cinema.active || this.voice.cut.active || hud.active!==modal) return
     if (this.bench?.applying && action !== 'sound') return
     if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
     const v = this.voice
     switch (action) {
+      case 'cut-toggle':
+        if (modal !== 'menu') return
+        v.cut.toggle()
+        hud.voiceControl()
+        return
       case 'dub-toggle':
         if (modal !== 'menu' || !v.available) return
         v.toggle()
@@ -462,7 +484,7 @@ class Game {
         s.start()
         preference('last-lots', s.lineup.map(c => c.model).join(','))
         sound.play('bell')
-        this.begin()
+        this.begin('start')
         return
       case 'fullscreen':
         if (this.display.active) this.display.exit()
@@ -727,6 +749,7 @@ class Game {
   key(e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return
     if (this.cinema.active) return this.cinema.key(e)
+    if (this.voice.cut.active) return this.voice.cut.key(e)
     const key = e.key.toLowerCase()
     if (key === 'escape') {
       e.preventDefault()
@@ -788,7 +811,7 @@ class Game {
   // Only the counter and timed choices need the game clock. The gallery
   // owns its own loop. A film, title or results card schedules no draws.
   schedule() {
-    if (this.frameId != null || this.cinema.active ||
+    if (this.frameId != null || this.cinema.active || this.voice.cut.active ||
         this.session.phase === 'opening' || this.session.phase === 'ending') return
     this.frameId = requestAnimationFrame(() => this.frame())
   }

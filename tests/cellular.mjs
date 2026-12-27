@@ -7,7 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { gzipSync } from 'node:zlib'
 import { devices } from 'playwright'
-import { diagnostics, harness } from './setup.mjs'
+import { diagnostics, harness, skipCut } from './setup.mjs'
 import { watchMedia } from './media-watch.mjs'
 import { bundle } from '../tools/build.mjs'
 import films from '../src/movies.json' with { type:'json' }
@@ -99,7 +99,9 @@ async function openShop() {
   const shot = name => page.screenshot({path:folder+'/'+name+'.jpg', scale:'css', quality:92})
   await page.goto(url+'?lots=watch,jewel_box,chalice', {waitUntil:'commit'})
   await tap('start')
+  await skipCut(page, true)
   await tap('approach')
+  await skipCut(page, true)
   await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
   assert.deepEqual(models.slice(0,2).sort(), ['luca.glb','watch.glb'])
   const scene = page.locator('#scene')

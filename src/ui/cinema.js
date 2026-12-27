@@ -1,3 +1,5 @@
+import { activeAt, filmPrint, timeline } from '../direction/timeline.js'
+import { filmCue } from '../voice/lines.js'
 import { preference } from './display.js'
 import movies from '../movies.json'
 import subtitles from '../subtitles.json'
@@ -26,7 +28,12 @@ export class Cinema {
     const l = hud.pick
     const base = './assets/video/' + movies[id]
     const poster = base + '-poster.jpg'
-    const cues = subtitles[id] || []
+    const { rate, cues } = filmPrint(id, subtitles[id] || [], voice?.available && voice.enabled)
+    for (const cue of cues) {
+      if (!cue.rate) continue
+      const take = filmCue(voice.take, id, cue)
+      if (take) cue.print = timeline(take)
+    }
     const label = l('결말','Epilogue')
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     root.setAttribute('aria-label', label)
@@ -62,7 +69,11 @@ export class Cinema {
       if (!held && !video.paused && !video.muted && !video.seeking) {
         voice?.prime(id, cues.find(c => c.in > t && c.in - t < 1.5))
       }
-      const cue = captions && line || null
+      // During a performance the actor, including every written silence,
+      // sets the subtitle clock. Under mute or scrub use the same cut sheet.
+      const live = line && voice?.film === line && voice.current && voice.matches() && !video.seeking
+      const seconds = live ? voice.player.currentTime : (t - line?.in) / rate
+      const cue = captions && (line?.print ? activeAt(line.print.captions, seconds) : line) || null
       if (cue === shown) return
       shown = cue
       sub.textContent = cue ? l(cue.ko, cue.en) : ''
@@ -161,6 +172,7 @@ export class Cinema {
       return true
     }
     const start = async () => {
+      video.defaultPlaybackRate = video.playbackRate = rate
       const request = ++attempt
       try {
         await video.play()

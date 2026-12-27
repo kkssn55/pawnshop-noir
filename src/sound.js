@@ -35,7 +35,10 @@ export class Sound {
         rain.gain.value = 0.047
         source.connect(filter).connect(rain).connect(this.main)
         source.start()
-        const schedule = jazz(ctx, this.main, noise)
+        this.rain = rain
+        this.music = ctx.createGain()
+        this.music.connect(this.main)
+        const schedule = jazz(ctx, this.music, noise)
         const fill = () => {
           if (!this.muted && !this.paused && this.ctx?.state === 'running') {
             try { schedule() } catch { this.silent() }
@@ -68,12 +71,23 @@ export class Sound {
     if (speaking === this.speaking) return
     this.speaking = speaking
     if (!this.ctx || this.muted || this.paused) return
-    this.main.gain.setTargetAtTime(speaking ? 0.23 : 0.52, this.ctx.currentTime, speaking ? .035 : .15)
+    // Let the jazz recede under the voice without burying the weather,
+    // the telephone or the sound of a witness at the door.
+    this.mix(speaking)
+  }
+
+  mix(speaking) {
+    const t = this.ctx.currentTime
+    this.music.gain.setTargetAtTime(speaking ? .19 : 1, t, speaking ? .055 : .39)
+    this.rain.gain.setTargetAtTime(speaking ? .031 : .047, t, .18)
   }
 
   setMuted(muted) {
     this.muted = muted
-    if (!muted) this.unlock()
+    if (!muted) {
+      this.unlock()
+      if (this.ctx) this.mix(this.speaking)
+    }
     if (this.ctx) this.main.gain.setTargetAtTime(muted ? 0 : 0.52, this.ctx.currentTime, 0.018)
   }
 
@@ -81,7 +95,8 @@ export class Sound {
     this.paused = hidden
     if (!this.ctx) return
     if (!hidden && !this.muted) {
-      this.main.gain.setTargetAtTime(this.speaking ? 0.23 : 0.52, this.ctx.currentTime, .035)
+      this.mix(this.speaking)
+      this.main.gain.setTargetAtTime(.52, this.ctx.currentTime, .035)
       return this.unlock()
     }
     try { this.ctx.suspend()?.catch(() => {}) } catch { /* Already interrupted. */ }

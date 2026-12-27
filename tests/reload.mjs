@@ -3,7 +3,7 @@
 // decode on a document that stays open. Do not filter console messages.
 import assert from 'node:assert/strict'
 import { devices } from 'playwright'
-import { diagnostics, harness } from './setup.mjs'
+import { diagnostics, harness, skipCut } from './setup.mjs'
 
 const { browser, base, close } = await harness('webkit')
 const page = await browser.newPage({ ...devices['iPhone 15'], viewport: { width: 390, height: 844 } })
@@ -27,6 +27,7 @@ try {
   await page.goto(url + '&interrupt')
   await page.waitForSelector('[data-action=start]')
   await page.locator('[data-action=start]').tap()
+  await skipCut(page, true)
   await page.waitForSelector('#scene[data-models~="luca"][data-models~="watch"]')
   await page.waitForSelector('#scene[data-set=tripo]')
   // Entering immediately cancels the mobile title guest. Only Luca and

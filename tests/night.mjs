@@ -46,7 +46,7 @@ if(env.TRACE_FILM)page.on('console',m=>{if(m.text().startsWith('[film]'))console
 page.on('pageerror',e=>console.log('script error',e.message))
 page.on('response',r=>{if (r.status()>=400)console.log('HTTP',r.status(),r.url())})
 // Optional listening pass. Wait for the decoder rather than a fixed delay,
-// including the 16.81-second prologue and the long result narrations.
+// including the 20.49-second prologue and the long result narrations.
 async function finishVoice(take) {
   await page.waitForFunction(id=>window.voiceEvents.some(e=>e.type==='ended' && e.take===id),
     take,{timeout:25000})
@@ -60,7 +60,15 @@ const flash=async name=>{
 }
 const btn=(id,q='')=>el(`[data-action="${id}"]${q}`)
 const touch=async (x,y)=>mobile?page.touchscreen.tap(x,y):page.mouse.click(x,y)
+const finishCut=async()=>{
+  const cut=el('#cutscene:not([hidden])')
+  if (!await cut.isVisible()) return
+  if (paced || env.LINGER==='1') return cut.waitFor({state:'hidden',timeout:45000})
+  const skip=btn('skip-cut')
+  await (mobile?skip.tap():skip.click())
+}
 const select=async node=>{
+  await finishCut()
   await node.waitFor({state:'visible'})
   assert.ok(await node.isEnabled(),'Locked '+(await node.innerText()).slice(0,45))
   await (mobile?node.tap():node.click())
@@ -76,6 +84,7 @@ let reading=0,discovered=0,began=started
 const log=(...args)=>console.log(((Date.now()-began)/1000).toFixed(1),...args)
 async function read(...selectors) {
   if (!paced) return
+  await finishCut()
   const words=(await Promise.all(selectors.map(text))).join(' ').trim()
   const units=ko ? words.replace(/\s/g,'').length : words.split(/\s+/).length
   // Read each selected line once. For timed beats, leave a short margin
@@ -94,6 +103,7 @@ async function checkView(step) {
 }
 const axisBox=new Box3(new Vector3(),new Vector3(1,1,1))
 async function face(c) {
+  await finishCut()
   const n=calibratedProbe({userData:{calibrated:true}},c.anchor||c.id,axisBox)?.n || c.n
   const [x,y,z]=n
   await key('r')
@@ -143,6 +153,7 @@ async function recordPrint(label) {
   return code
 }
 async function catchIncident() {
+  await finishCut()
   if(!await el('#incident').isVisible()) return
   const box=await el('#incident').boundingBox()
   if (!box) return
@@ -233,7 +244,10 @@ async function endScene(stage,act) {
   await flash(stage+'-crossroads')
   if (act!=='wait') {
     await hit('fork','[data-id="'+act+'"]')
-  } else await page.waitForSelector('#game[data-phase=aftermath]',{timeout:21000})
+  } else {
+    await finishCut()
+    await page.waitForSelector('#game[data-phase=aftermath]',{timeout:env.DUB?40000:21000})
+  }
   await phase('aftermath')
   await read('.fork-card blockquote')
   await checkView('crossroads')
@@ -246,6 +260,7 @@ const wanted=[],codes=[]
 async function visit(lot,i) {
   const stage=i+1, model=lot.model
   await phase('intro')
+  await finishCut()
   await wait('#game[aria-busy=false]')
   if(mobile&&i===0&&width<height&&await el('#game').getAttribute('data-screen')!=='window') await hit('fullscreen')
   const models=await el('#scene').getAttribute('data-models')
@@ -264,7 +279,7 @@ async function visit(lot,i) {
   await hit('approach',index(i%2))
   if (env.DUB) await page.waitForFunction(()=>{
     const a=document.querySelector('#voice')
-    return a.currentTime>.15 && !a.paused && document.querySelector('.first-offer.speaking')
+    return a.currentTime>.15 && !a.paused && document.querySelector('.first-offer.speaking,#cutscene:not([hidden])')
   })
   await read('#dialogue')
   await hit('present')
@@ -407,10 +422,10 @@ async function film(id) {
       const scrub=el('#cinema input[type=range]')
       const {x,y,width,height}=await scrub.boundingBox()
       const max=Number(await scrub.getAttribute('max'))
-      await touch(x+width*5.65/max,y+height/2)
+      await touch(x+width*6.2/max,y+height/2)
       await page.waitForFunction(()=>{
         const v=document.querySelector('#cinema video')
-        return v.paused && v.currentTime>=5.1 && v.currentTime<7 && !v.seeking
+        return v.paused && v.currentTime>=5.61 && v.currentTime<7 && !v.seeking
       })
       await quiet()
       const sub=el('.film-sub')
@@ -420,7 +435,7 @@ async function film(id) {
       assert.equal(await sub.textContent(),'')
       await press('hold-frame')
       await active('pn0617')
-      const delta=await video.evaluate(v=>Math.abs(v.currentTime-5.1-document.getElementById('voice').currentTime))
+      const delta=await video.evaluate(v=>Math.abs(v.currentTime/v.playbackRate-5.46-document.getElementById('voice').currentTime))
       assert.ok(delta<.38,'Audio must resume at the seek offset, drift '+delta)
       await press('film-sound')
       await quiet()
@@ -457,7 +472,7 @@ async function film(id) {
     const {events} = await evidence(page)
     const heard=events.filter(e=>e.film===id && e.playing && e.played>.12)
     for (const code of voiced[id]) {
-      const sample=heard.find(e=>e.take==='pn0'+code)
+      const sample=heard.find(e=>e.take==='pn0'+code && e.subtitle)
       assert.ok(sample, 'No live audio for film cue '+code)
       assert.ok(events.some(e=>e.type==='ended' && e.film===id && e.take===sample.take),
         'Film voice stopped before its own ended event '+code)
@@ -525,9 +540,13 @@ async function play() {
     else if(route==='tape'||route==='boat'||route==='trap')await hit('rescue')
     else await hit('silence')
   } else if(route!=='idle')await hit('silence')
-  else await page.waitForSelector('#cinema:not([hidden])',{timeout:21000})
+  else {
+    await finishCut()
+    await page.waitForSelector('#cinema:not([hidden])',{timeout:env.DUB?34000:21000})
+  }
   const end=({idle:'marked',expiry:'marked',false:'arrested',boat:'clean',tape:'clean',trap:'clean'})[route]||route
   await film(end)
+  await finishCut()
   const duration=(Date.now()-began)/1000
   await checkView('ending')
   await hit('chart')

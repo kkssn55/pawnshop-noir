@@ -71,10 +71,17 @@ export class Arrival {
     }
   }
 
-  clear() {
+  staged() {
+    // Downloads are complete. Keep the guest plate until the first
+    // WebGL frame, without offering a shortcut for a finished transfer.
     clearTimeout(this.slow)
+    this.skip.hidden = this.badge.hidden = true
+  }
+
+  clear() {
+    this.staged()
     this.mode = null
-    this.skip.hidden = this.image.hidden = this.badge.hidden = true
+    this.image.hidden = true
     this.hud.loading(false)
   }
 }

@@ -1,3 +1,5 @@
+import { Cutscene } from '../direction/cutscene.js'
+import { activeAt, timeline } from '../direction/timeline.js'
 import { $ } from '../ui/markup.js'
 import plan from './key-scenes.json' with { type: 'json' }
 import { preference } from '../ui/display.js'
@@ -11,9 +13,7 @@ export function alignTake(audio, offset, windowSeconds) {
   // A late frame need not chop off the first syllable when the cue has
   // spare room. Cap that allowance so a real scrub still aligns promptly.
   const tolerance = Math.max(.24, Math.min(.32, windowSeconds - audio.duration - .08))
-  const rate = Math.max(1, Math.min(1.25, audio.duration / windowSeconds))
-  if (audio.playbackRate !== rate) audio.playbackRate = rate
-  const at = Math.max(0, offset * rate)
+  const at = Math.max(0, offset)
   if (at >= audio.duration) return audio.currentTime > 0 && audio.duration - audio.currentTime <= tolerance
   if (!audio.seeking && Math.abs(audio.currentTime - at) > tolerance) audio.currentTime = at
   return true
@@ -26,6 +26,7 @@ export class Dialogue {
     this.hud = hud
     this.sound = sound
     this.take = cueSheet(pack)
+    this.cut = new Cutscene(this)
     // A stale full-dub index must never mix old voices into the new cast.
     this.revision = pack?.revision === plan.revision ? plan.revision : null
     this.enabled = preference('voice') !== 'false'
@@ -39,13 +40,16 @@ export class Dialogue {
     this.player.onloadedmetadata = () => this.identify()
     this.player.onplaying = () => this.playing()
     this.player.onwaiting = () => {
-      if (this.matches() && !this.paused && !this.player.paused) this.watch()
+      if (this.matches() && !this.paused && !this.player.paused) {
+        this.buffering = true
+        this.watch()
+      }
     }
     this.player.onended = () => {
       if (this.matches() && this.player.ended) this.next()
     }
     this.player.onerror = () => {
-      if (this.current && this.player.error) this.next()
+      if (this.current && this.player.error && !this.virtual) this.unvoiced()
     }
   }
 
@@ -60,13 +64,16 @@ export class Dialogue {
   }
 
   canReplay(session) {
-    return this.available && exchange(this.take, session).length > 0
+    return (this.available || this.cut.available) && exchange(this.take, session).length > 0
   }
 
   scene(session, event, clue) {
     this.stop()
-    if (!this.audible) return
+    if (!this.audible && !this.cut.available) return
     this.queue = exchange(this.take, session, event, clue)
+    if (this.cut.available && event === 'start' && !this.prologueSeen) {
+      this.queue.unshift(...exchange(this.take, {phase:'opening'}))
+    }
     this.next()
   }
 
@@ -86,11 +93,21 @@ export class Dialogue {
   }
 
   next() {
-    if (this.current) this.release()
     const cue = this.queue.shift()
-    if (!cue || !this.audible) return
+    if (this.current) this.release(!!cue)
+    if (!cue || (!this.audible && (!this.cut.available || this.film))) {
+      this.cut.close()
+      return
+    }
     const audio = this.player
     this.current = cue
+    this.print = timeline(cue)
+    this.seconds = 0
+    this.buffering = true
+    this.virtual = !this.audible
+    if (cue.id === 'pn0626') this.prologueSeen = true
+    if (!this.film && this.cut.available) this.cut.begin(cue, this.print)
+    if (this.virtual) return this.resume()
     const src = this.path(cue)
     if (audio.getAttribute('src') !== src || audio.error) audio.src = src
     else this.identify()
@@ -98,7 +115,7 @@ export class Dialogue {
   }
 
   matches() {
-    return this.current && this.player.currentSrc === this.player.src
+    return this.current && !this.virtual && this.player.currentSrc === this.player.src
   }
 
   identify() {
@@ -110,21 +127,44 @@ export class Dialogue {
   watch() {
     const request = this.attempt
     clearTimeout(this.timeout)
-    this.timeout = setTimeout(() => {
-      if (request === this.attempt && !this.paused) this.next()
-    }, 6000)
+    // A cold WebGL upload can block the main thread for longer than
+    // the entire grace period, before even the MP3 loadstart event runs.
+    // Count separate turns of the event loop. A late callback gets one
+    // tick, so queued media events get a chance to cancel the fallback.
+    let ticks = 6
+    const check = () => {
+      if (request !== this.attempt || this.paused) return
+      if (--ticks === 0) this.unvoiced()
+      else this.timeout = setTimeout(check, 1000)
+    }
+    this.timeout = setTimeout(check, 1000)
+  }
+
+  // An unavailable or intentionally silent voice gets the identical beat
+  // sheet. The next choice never depends on decoding a picture or a sound.
+  unvoiced() {
+    if (!this.cut.active) return this.next()
+    const cue = this.current
+    const seconds = this.seconds
+    this.release()
+    this.current = cue
+    this.seconds = seconds
+    this.virtual = true
+    this.resume()
   }
 
   resume() {
-    if (!this.current || this.paused || !this.audible) return
+    if (!this.current || this.paused) return
+    if (this.virtual) return this.startClock()
+    if (!this.audible) return
     const request = ++this.attempt
     this.watch()
     try {
       this.player.play()?.catch(() => {
-        if (request === this.attempt) this.next()
+        if (request === this.attempt) this.unvoiced()
       })
     } catch {
-      if (request === this.attempt) this.next()
+      if (request === this.attempt) this.unvoiced()
     }
   }
 
@@ -132,25 +172,80 @@ export class Dialogue {
     if (!this.matches() || this.paused || this.player.paused || this.player.readyState < 2) return
     this.identify()
     clearTimeout(this.timeout)
+    this.buffering = false
     this.sound.duck(true)
     this.highlight()
+    if (!this.film) this.startClock()
+  }
+
+  // Jump to the supplied onset, never a fixed number of seconds. Keep
+  // the same decoder and seek the picture with the very same clock.
+  seekBeat(seconds) {
+    if (!this.cut.active || this.paused) return
+    this.seconds = seconds
+    if (!this.virtual) {
+      try { this.player.currentTime = seconds }
+      catch { return this.unvoiced() }
+    }
+    this.cut.at(seconds, false)
+  }
+
+  startClock() {
+    cancelAnimationFrame(this.clock)
+    let previous = performance.now()
+    const advance = () => {
+      if (!this.current || this.paused) return
+      const now = performance.now()
+      if (this.virtual) {
+        this.seconds += (now - previous) / 1000
+        if (this.seconds >= this.print.duration) return this.next()
+      } else {
+        this.seconds = this.player.currentTime
+      }
+      previous = now
+      if (this.cut.active) this.cut.at(this.seconds, this.virtual || (!this.buffering && !this.player.paused))
+      else this.readAlong(activeAt(this.print.captions, this.seconds))
+      this.clock = requestAnimationFrame(advance)
+    }
+    advance()
+  }
+
+  // Reduced motion and the opt-out retain the full, interactive transcript.
+  // Light up only the matching words without changing line breaks or markup.
+  readAlong(part) {
+    if (this.part === part) return
+    this.part = part
+    const phrase = part && this.hud.translate(part)
+    if (this.inline) {
+      const at = phrase ? this.inline.indexOf(phrase) : -1
+      if (at < 0) this.node.textContent = this.inline
+      else {
+        const mark = document.createElement('mark')
+        mark.textContent = phrase
+        this.node.replaceChildren(this.inline.slice(0, at), mark, this.inline.slice(at + phrase.length))
+      }
+    } else if (!this.node?.getClientRects().length) {
+      this.caption.querySelector('span').textContent = phrase || ''
+      this.caption.hidden = !phrase
+    }
   }
 
   highlight() {
     this.clearCaption()
     if (!this.current || this.paused || this.player.paused || this.film) return
-    const { speaker, text, target } = this.current
+    const { speaker, target } = this.current
+    this.hud.game.dataset.speaking = speaker
+    if (this.cut.active) return
     this.node = target ? document.querySelector(target) : null
     if (this.node?.getClientRects().length) {
       this.node.classList.add('speaking')
+      if (!this.node.children.length) this.inline = this.node.textContent
     } else {
       // A compact layout can hide the normal dialogue panel.
       const t = this.hud.translate
       this.caption.querySelector('b').textContent = t(actors[speaker])
-      this.caption.querySelector('span').textContent = t(text)
-      this.caption.hidden = false
+      this.caption.querySelector('span').textContent = ''
     }
-    this.hud.game.dataset.speaking = speaker
     this.listenState(true)
   }
 
@@ -164,6 +259,8 @@ export class Dialogue {
   }
 
   clearCaption() {
+    if (this.inline && this.node?.querySelector('mark')) this.node.textContent = this.inline
+    this.part = this.inline = null
     this.node?.classList.remove('speaking')
     this.node = null
     this.caption.hidden = true
@@ -171,11 +268,13 @@ export class Dialogue {
     this.listenState(false)
   }
 
-  pause() {
+  pause(join = false) {
+    cancelAnimationFrame(this.clock)
+    this.cut.freeze()
     ++this.attempt
     clearTimeout(this.timeout)
     this.player.pause()
-    this.sound.duck(false)
+    if (!join) this.sound.duck(false)
     this.clearCaption()
   }
 
@@ -188,11 +287,12 @@ export class Dialogue {
     if (was && !this.paused) this.resume()
   }
 
-  release() {
+  release(join = false) {
     const audio = this.player
     if (!this.current && !audio.hasAttribute('src')) return
-    this.pause()
+    this.pause(join)
     this.current = null
+    this.virtual = false
     audio.preload = 'none'
     audio.playbackRate = 1
     delete audio.dataset.take
@@ -207,6 +307,7 @@ export class Dialogue {
     this.queue.length = 0
     this.film = null
     this.release()
+    this.cut.close()
   }
 
   // Use the film's media clock, not elapsed wall time. The CC button only
@@ -226,7 +327,7 @@ export class Dialogue {
       if (this.current && !this.player.paused) this.pause()
       return
     }
-    const offset = video.currentTime - cue.in
+    const offset = (video.currentTime - cue.in) / (cue.rate || 1)
     if (cue !== this.film) {
       if (this.current) this.stop()
       this.film = cue
@@ -237,7 +338,7 @@ export class Dialogue {
     }
     const audio = this.player
     if (!this.current) return
-    if (this.matches() && audio.readyState >= 1 && !alignTake(audio, offset, cue.out - cue.in)) {
+    if (this.matches() && audio.readyState >= 1 && !alignTake(audio, offset, (cue.out - cue.in) / (cue.rate || 1))) {
       return this.release()
     }
     if (audio.paused && !audio.ended && !this.paused) this.resume()

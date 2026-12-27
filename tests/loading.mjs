@@ -2,7 +2,7 @@
 // immediate entrance or one after reading the opening for four seconds.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { harness, diagnostics } from './setup.mjs'
+import { harness, diagnostics, skipCut } from './setup.mjs'
 
 const { engine, browser, base, close } = await harness()
 const capture = process.env.CAPTURE || 'test-results/loading'
@@ -30,10 +30,12 @@ try {
     const titleMs = Math.round(await presented())
     if (warmupMs) await page.waitForTimeout(warmupMs)
     await button.click()
+    await skipCut(page)
     await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
     await page.waitForSelector('#scene[data-models~="watch"][data-models~="luca"]')
     const counterMs = Math.round((await presented()) - await page.evaluate(() => window.began))
     await page.locator('[data-action=approach]').first().click()
+    await skipCut(page)
     await page.locator('[data-action=present]').click()
     await page.waitForSelector('#game[data-phase=inspect] #patience')
     // The first inspection may precede a peripheral prop. Count the full
