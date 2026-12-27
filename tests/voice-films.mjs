@@ -34,7 +34,6 @@ try {
     import { Dialogue } from './src/voice/player.js'
     import { Cinema } from './src/ui/cinema.js'
     import { Sound } from './src/sound.js'
-    import { opening } from './src/voice/lines.js'
     const game = document.querySelector('#game')
     const lang = document.documentElement.lang
     const sound = new Sound(false)
@@ -43,7 +42,7 @@ try {
     const cinema = new Cinema(hud,sound,muted=>sound.setMuted(muted))
     document.querySelector('#title').onclick=()=>{
       sound.unlock()
-      voice.say(voice.take('narration',opening))
+      voice.scene({phase:'opening'})
     }
     for (const b of document.querySelectorAll('[data-reel]')) b.onclick=()=>{
       game.dataset.complete=''
@@ -73,6 +72,7 @@ try {
     const jumps = samples.filter(e=>e.type==='seeking')
     console.log(id,ends.map(e=>e.take),jumps.length,'seeks')
     assert.deepEqual(ends.map(e=>e.take),takes)
+    assert.ok(samples.every(e=>e.rate===1),'Do not speed up the recorded pauses')
     assert.deepEqual(jumps,[],'A continuous viewing should not skip the first syllable')
     expected.push(...takes)
     assert.deepEqual([...requests],expected,'Fetch only the chosen film in dialogue order')

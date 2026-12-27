@@ -12,14 +12,13 @@ import { FinalAct } from './ui/finale.js'
 import { Display, preference } from './ui/display.js'
 import { $, money } from './ui/markup.js'
 import { Session, initialLanguage, angleFor, ZOOM } from './game/session.js'
-import { drawCases, incidents, deadlines } from './game/catalog.js'
+import { drawCases, incidents } from './game/catalog.js'
 import { Inspection } from './game/inspection.js'
 import { INK, HINT_COST } from './game/ledger.js'
 import { Bench } from './bench.js'
 import { Sound } from './sound.js'
 import { Dialogue } from './voice/player.js'
 import { tapes } from './ui/tapes.js'
-import { endings } from './game/cases.js'
 
 const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3)
 const now = () => performance.now()
@@ -276,7 +275,7 @@ class Game {
     marker.hidden = true
     hud.speak(s)
     hud.log(s)
-    this.voice.say(this.voice.take(s.current.character, clue.reply))
+    this.voice.scene(s, 'discover', clue)
     const title = hud.translate(clue.title)
     if (clue.id===s.file.original.id && s.authentic)
       hud.notify(l('진품 확인','Original part')+' +'+money(s.terms.premium),
@@ -321,7 +320,7 @@ class Game {
     hud.game.dataset.phase = 'expired'
     hud.markers.hidden = true
     hud.expired(s)
-    this.voice.say(this.voice.take('narration', deadlines[s.index].text, '#overlay p'))
+    this.voice.scene(s)
   }
 
   afterChoice() {
@@ -359,7 +358,7 @@ class Game {
 
   results() {
     this.draw()
-    this.voice.say(this.voice.take('narration', endings[this.session.ending].text, '#ending .ending-content p'))
+    this.voice.scene(this.session)
   }
 
   // Time-critical decisions share a real clock with input. A late
@@ -398,7 +397,6 @@ class Game {
         this.waitShown = true
         this.counter.react('wait', this.motion.matches)
         hud.notify(hud.translate(s.voice.wait), '', 'time')
-        if (!this.voice.current) this.voice.say(this.voice.take(s.current.character, s.voice.wait, '#tip strong'))
       }
       if (s.patience <= 15) this.beat(1 - s.patience / 15)
     }
@@ -489,7 +487,7 @@ class Game {
         v.scene(s)
         return
       case 'dismiss-tip':
-        if (v.current?.target?.startsWith('#tip')) v.stop()
+        if (v.current?.target === '#tip p') v.stop()
         hud.tip.hidden = true
         return
       case 'sound':
@@ -670,12 +668,11 @@ class Game {
         if (action === 'probe') {
           const i = s.current.clues.indexOf(topic)
           hud.note(s, i, this.counter.marks[i])
+          v.scene(s, 'probe', topic)
         } else {
           hud.open('story', hud.title(t(s.current.name), t(topic.question)) +
             `<p>${t(topic.story)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
         }
-        v.say(v.take('owner', topic.question, action === 'ask' ? '#modal-title' : null),
-          v.take(s.current.character, topic.story, action === 'ask' ? '#overlay p' : '#overlay blockquote'))
         this.counter.mood = 1
         sound.play('click')
         break
@@ -685,14 +682,14 @@ class Game {
         sound.play('combo')
         hud.log(s)
         hud.notify(t(incidents[s.current.model].title) + '  +$20', t(incidents[s.current.model].result))
-        v.say(v.take('narration', incidents[s.current.model].result, '#tip p'))
+        v.scene(s, 'intercept')
         break
       case 'witness': {
         if (!s.witness) return
         const record = incidents[s.current.model]
         hud.open('story', hud.title(l('사건 기록', 'Incident note'), t(record.title)) +
           `<p>${t(record.result)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
-        v.say(v.take('narration', record.result, '#overlay p'))
+        v.scene(s, 'witness')
         break
       }
       case 'flip': inspection.flip(); sound.play('click'); break
@@ -704,11 +701,7 @@ class Game {
       case 'note': {
         const i = Number(data.index)
         hud.note(s, i, this.counter.marks[i])
-        const clue = s.current.clues[i]
-        if (clue && s.found.has(clue.id)) {
-          v.say(v.take('narration', clue.description, '.exhibit p'),
-            v.take(s.current.character, s.asked.has(clue) ? clue.story : clue.reply, '#overlay blockquote'))
-        }
+        v.scene(s, 'note', s.current.clues[i])
         break
       }
       case 'hint': {

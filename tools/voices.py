@@ -1,9 +1,7 @@
-"""Install an English-only recording session and check the complete release inventory."""
+"""Validate and install the single English key-scene session without publishing it."""
 
 import argparse
-import csv
 import hashlib
-import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,17 +12,14 @@ ASSETS = ROOT / "assets"
 AUDIO = ASSETS / "voice"
 PACK = ASSETS / "voice.js"
 PREFIX = "globalThis.PawnshopVoice = "
-# SHA-256 of the canonical five columns in the f0bc6fe session, not of the audio.
-SCRIPT = "8eced244afb1a86df044029ce974d34db8bf36e2159d5f0e493e027c70bdd5be"
-# Approved English v2, ordered by id. Reject v1 even though the filenames are identical.
-BASE = 690
-TOTAL = 726
-MASTERS = {BASE: "d5a78da21604e37f", TOTAL: "ed197b012741a9e7"}
-# The pickup CSV also assigns a specific voice to each actor.
-PICKUP_SCRIPT = "bb85a493ab8aacc153931b4dcc09cfeb5a4fb3e2314e843496bbff8bec1da52a"
-PICKUP_CSV = "pawnshop_noir_pickup_candidates.csv"
-IDS = [f"pn{n:04}" for n in range(1, TOTAL + 1)]
+PLAN = json.loads((ROOT / "src/voice/key-scenes.json").read_text(encoding="utf-8"))
+IDS = sorted(key for group in PLAN["scenes"].values() for key in group)
 TRACKS = [f"assets/voice/en/{key}_en.mp3" for key in IDS]
+# Keep the 726 actor/line signatures for subtitle and pickup audits. The
+# approved 94 share their original IDs, but use a new cast and recording set.
+INDEX = "712ec5677801935b7681577477374e24af6a25fd763949b187caa8576701c2e9"
+SCRIPT = "ec2bce9346a07eb6cf4b86919347b37be96efd77a5e8c22b9c0900027b510993"
+FIELDS = ("id", "scene", "speaker", "voice", "context", "ko", "en", "final_seconds")
 
 
 def digest(data):
@@ -39,112 +34,95 @@ def signature(speaker, text):
     return value
 
 
-def sheet(data, pickups=False):
-    columns = ("id", "speaker", "context", "ko", "en") + (("voice",) if pickups else ())
-    rows = sorted(({k: r[k] for k in columns} for r in data), key=lambda r: r["id"])
-    ids = IDS[BASE:] if pickups else IDS[:BASE]
-    if [r["id"] for r in rows] != ids:
-        raise ValueError(f"Expected {ids[0]}–{ids[-1]} exactly once")
-    expected = PICKUP_SCRIPT if pickups else SCRIPT
-    if digest(json.dumps(rows, sort_keys=True, ensure_ascii=False).encode()) != expected:
-        raise ValueError("Speaker, voice, context or subtitle changed. Review the cue sheet before installing.")
+def index():
+    js = PACK.read_text(encoding="utf-8")
+    if not js.startswith(PREFIX):
+        raise ValueError("Missing game dialogue index")
+    data = json.loads(js[len(PREFIX):])
+    if digest(json.dumps(data["keys"]).encode()) != INDEX:
+        raise ValueError("Unexpected actor/line index. Use the Chapter Zero source index.")
+    return data
+
+
+def sheet(data, keys):
+    rows = sorted(({k: r[k] for k in FIELDS} for r in data), key=lambda r: r["id"])
+    if len(set(IDS)) != 94 or len(IDS) != 94 or [r["id"] for r in rows] != IDS:
+        raise ValueError("Expected the 94 selected IDs once each")
+    if digest(json.dumps(rows, sort_keys=True, ensure_ascii=False).encode()) != SCRIPT:
+        raise ValueError("Changed dialogue, voice, timing or context in key-scenes.json")
+    for row in rows:
+        key = row["id"]
+        if key not in PLAN["scenes"][row["scene"]] or row["voice"] != PLAN["cast"][row["speaker"]]:
+            raise ValueError("Unexpected scene or voice for " + key)
+        if keys[int(key[2:]) - 1] != signature(row["speaker"], row["en"]):
+            raise ValueError("Recording does not match the game's subtitle index for " + key)
     return rows
 
 
-def render(rows, revision):
-    if len(rows) not in MASTERS or revision != MASTERS[len(rows)]:
-        raise ValueError("The audio differs from the approved English v2. Do not mix sessions.")
-    # Index by take number to avoid shipping a second copy of the entire story.
-    keys = [signature(r["speaker"], r["en"]) for r in rows]
-    if len(keys) != len(set(keys)):
-        raise ValueError("Two different takes share a cue key")
-    return PREFIX + json.dumps({"revision": revision, "keys": keys}, separators=(",", ":")) + "\n"
-
-
-def revision(files):
-    return digest(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in files))[:16]
+def check_audio(folder):
+    paths = [folder / "en" / Path(n).name for n in TRACKS]
+    if folder.is_symlink() or (folder / "en").is_symlink() or any(p.is_symlink() for p in paths):
+        raise ValueError("Recording paths must be ordinary files")
+    if set(paths) != set(folder.rglob("*.mp3")):
+        raise ValueError("Expected only 94 English key-scene MP3s")
+    revision = digest(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in paths))[:16]
+    if revision != PLAN["revision"]:
+        raise ValueError("The MP3s differ from the approved key-scene session")
 
 
 def installed():
-    """Require a complete, verified session before packaging its English files."""
-    js = PACK.read_text(encoding="utf-8")
-    if not AUDIO.exists() and json.loads(js.removeprefix(PREFIX))["revision"] is None:
+    """Return the entire release inventory, or none for a source-only build."""
+    data = index()
+    if not AUDIO.exists() and data["revision"] is None:
         return []
-    data = json.loads((AUDIO / "dialogue.json").read_text(encoding="utf-8"))
-    rows = sheet(data[:BASE])
-    if len(data) > BASE:
-        rows.extend(sheet(data[BASE:], pickups=True))
-    tracks = TRACKS[:len(rows)]
-    files = [ROOT / name for name in tracks]
-    if set(files) != set(AUDIO.rglob("*.mp3")) or any(p.is_symlink() for p in files):
-        raise ValueError(f"Expected exactly {len(tracks)} English clips in assets/voice")
-    if render(rows, revision(files)) != js:
-        raise ValueError("Installed audio and cue index differ. Reinstall from the English ZIP.")
-    return tracks
+    if data["revision"] != PLAN["revision"]:
+        raise ValueError("Use the 94-line session on a clean checkout")
+    rows = json.loads((AUDIO / "dialogue.json").read_text(encoding="utf-8"))
+    sheet(rows, data["keys"])
+    check_audio(AUDIO)
+    return TRACKS
 
 
-def read_pack(path, folder, pickups=False):
-    # Never extract paths supplied by the ZIP or execute its documents.
-    tracks = TRACKS[BASE:] if pickups else TRACKS[:BASE]
+def read_pack(path, folder, keys):
+    # Read known members only. Metadata paths and generator inputs never
+    # become filenames or executable instructions.
     with ZipFile(path) as z:
-        entries = z.infolist()
-        if len(entries) > 2000 or sum(p.file_size for p in entries) > 200_000_000:
-            raise ValueError("Unexpected pack size")
-        selected = {}
-        for info in entries:
-            name = Path(info.filename).name
-            if name in ("dialogue.json", "dialogue.csv", PICKUP_CSV) or name.lower().endswith(".mp3"):
-                if name in selected or info.file_size > 2_000_000:
-                    raise ValueError("Duplicate or oversized entry " + name)
-                selected[name] = info
-        if {s for s in selected if s.lower().endswith(".mp3")} != {Path(p).name for p in tracks}:
-            raise ValueError("Missing or unexpected English take")
-
-        def csv_rows(name):
-            return csv.DictReader(io.StringIO(z.read(selected[name]).decode("utf-8-sig")))
-
-        if pickups:
-            data = list(csv_rows(PICKUP_CSV))
-            for row in data:
-                row["id"] = row.pop("proposed_id")
-            rows = sheet(data, pickups=True)
-        else:
-            rows = sheet(json.loads(z.read(selected["dialogue.json"])))
-            if "dialogue.csv" in selected and rows != sheet(csv_rows("dialogue.csv")):
-                raise ValueError("CSV and JSON disagree")
-        for track in tracks:
-            name = Path(track).name
-            data = z.read(selected[name])
-            if len(data) < 512 or not (data.startswith(b"ID3") or data[0] == 255 and data[1] & 224 == 224):
-                raise ValueError("Invalid MP3 " + name)
-            (folder / "en" / name).write_bytes(data)
+        names = {"en/" + Path(t).name for t in TRACKS} | {"key-scenes.json"}
+        if len(z.infolist()) != len(names) or set(z.namelist()) != names:
+            raise ValueError("Expected pawnshop-key-scenes94.zip with exactly 94 MP3s and key-scenes.json")
+        if any(i.file_size > 2_000_000 for i in z.infolist()) or sum(i.file_size for i in z.infolist()) > 20_000_000:
+            raise ValueError("Unexpected key-scene pack size")
+        manifest = json.loads(z.read("key-scenes.json").decode("utf-8-sig"))
+        rows = sheet(manifest["lines_detail"], keys)
+        for name in TRACKS:
+            dest = folder / "en" / Path(name).name
+            dest.write_bytes(z.read("en/" + dest.name))
+        check_audio(folder)
         return rows
 
 
-def install(path, pickups=None):
-    # Verify both sessions before replacing any local recording or the index.
+def install(path):
+    data = index()
+    # Reject a mixed installation before moving any local files. Existing
+    # master sessions may contain other recordings the user wants to keep.
+    if AUDIO.exists():
+        allowed = {ROOT / n for n in TRACKS} | {AUDIO / "dialogue.json", AUDIO / "en"}
+        if AUDIO.is_symlink() or any(p not in allowed or p.is_symlink() for p in AUDIO.rglob("*")):
+            raise ValueError("Keep the previous recordings outside this checkout before installing")
     with TemporaryDirectory(dir=ASSETS) as temp:
         temp = Path(temp)
         folder = temp / "voice"
         (folder / "en").mkdir(parents=True)
-        rows = read_pack(path, folder)
-        if pickups:
-            rows.extend(read_pack(pickups, folder, pickups=True))
-        tracks = TRACKS[:len(rows)]
-        files = [folder / "en" / Path(track).name for track in tracks]
+        rows = read_pack(path, folder, data["keys"])
         (folder / "dialogue.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        index = temp / "voice.js"
-        index.write_text(render(rows, revision(files)), encoding="utf-8")
+        data["revision"] = PLAN["revision"]
+        active = temp / "voice.js"
+        active.write_text(PREFIX + json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
         if AUDIO.exists():
-            if not pickups and any((ROOT / n).exists() for n in TRACKS[BASE:]):
-                raise ValueError("Pickups are installed. Supply both English ZIPs to avoid losing them.")
-            allowed = {ROOT / n for n in tracks} | {AUDIO / "dialogue.json", AUDIO / "en"}
-            if AUDIO.is_symlink() or any(p not in allowed or p.is_symlink() for p in AUDIO.rglob("*")):
-                raise ValueError("Unexpected local files in assets/voice. Leave them untouched.")
             AUDIO.rename(temp / "previous")
         try:
             folder.rename(AUDIO)
-            index.replace(PACK)
+            active.replace(PACK)
         except OSError:
             if AUDIO.exists():
                 AUDIO.rename(folder)
@@ -155,13 +133,12 @@ def install(path, pickups=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pack", nargs="?", type=Path, help="English Cartesia ZIP, or omit to verify the installation")
-    parser.add_argument("pickups", nargs="?", type=Path, help="Additional English pn0691–pn0726 ZIP")
+    parser.add_argument("pack", nargs="?", type=Path, help="pawnshop-key-scenes94.zip, or omit to verify the installation")
     args = parser.parse_args()
     try:
         if args.pack:
-            install(args.pack, args.pickups)
+            install(args.pack)
         inventory = installed()
-    except (BadZipFile, OSError, ValueError, KeyError) as error:
+    except (BadZipFile, OSError, ValueError, KeyError, TypeError) as error:
         parser.error(f"Cannot use this voice pack. {error}")
     print(f"{len(inventory)} English takes, {sum((ROOT / n).stat().st_size for n in inventory):,} bytes")

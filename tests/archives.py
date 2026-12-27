@@ -29,9 +29,12 @@ app.update(plates)
 app.add("assets/voice.js")
 version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
 voice = json.loads((root / "assets/voice.js").read_text(encoding="utf-8").split("=", 1)[1])
-count = len(voice["keys"])
-assert count == (690 if voice["revision"] == "d5a78da21604e37f" else 726)
-tracks = {f"assets/voice/en/pn{n:04}_en.mp3" for n in range(1, count+1)} if voice["revision"] else set()
+plan = json.loads((root / "src/voice/key-scenes.json").read_text(encoding="utf-8"))
+assert len(voice["keys"]) == 726
+assert voice["revision"] in (None, plan["revision"])
+ids = [take for group in plan["scenes"].values() for take in group]
+assert len(set(ids)) == len(ids) == 94
+tracks = {f"assets/voice/en/{take}_en.mp3" for take in ids} if voice["revision"] else set()
 app.update(tracks)
 media = {f"assets/video/{slug}{ext}" for slug in (
     "ending-clean-exit", "ending-on-the-hook", "ending-marked", "ending-arrested", "ending-silenced"
@@ -92,7 +95,7 @@ with ZipFile(update) as patch:
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1"):
+    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2"):
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue

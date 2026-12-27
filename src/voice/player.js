@@ -1,4 +1,5 @@
 import { $ } from '../ui/markup.js'
+import plan from './key-scenes.json' with { type: 'json' }
 import { preference } from '../ui/display.js'
 import { actors, cueSheet, exchange, filmCue } from './lines.js'
 
@@ -25,7 +26,8 @@ export class Dialogue {
     this.hud = hud
     this.sound = sound
     this.take = cueSheet(pack)
-    this.revision = pack?.revision
+    // A stale full-dub index must never mix old voices into the new cast.
+    this.revision = pack?.revision === plan.revision ? plan.revision : null
     this.enabled = preference('voice') !== 'false'
     this.player = $('voice')
     this.caption = $('voice-sub')
@@ -57,14 +59,14 @@ export class Dialogue {
     if (!this.enabled) this.stop()
   }
 
-  scene(session) {
-    this.say(...exchange(this.take, session))
+  canReplay(session) {
+    return this.available && exchange(this.take, session).length > 0
   }
 
-  say(...lines) {
+  scene(session, event, clue) {
     this.stop()
     if (!this.audible) return
-    this.queue = lines.filter(Boolean)
+    this.queue = exchange(this.take, session, event, clue)
     this.next()
   }
 
@@ -142,8 +144,7 @@ export class Dialogue {
     if (this.node?.getClientRects().length) {
       this.node.classList.add('speaking')
     } else {
-      // An owner's question can have disappeared with the button just tapped.
-      // Show its original subtitle until the guest actually starts speaking.
+      // A compact layout can hide the normal dialogue panel.
       const t = this.hud.translate
       this.caption.querySelector('b').textContent = t(actors[speaker])
       this.caption.querySelector('span').textContent = t(text)

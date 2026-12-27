@@ -10,14 +10,17 @@ import { testimony, reactions } from '../src/game/testimony.js'
 import { crossroads, confrontation } from '../src/game/witness.js'
 import { reply } from '../src/game/deals.js'
 import { cueSheet, opening, phoneLine, filmCue } from '../src/voice/lines.js'
+import plan from '../src/voice/key-scenes.json' with { type: 'json' }
 import '../assets/voice.js'
 
-const cast = { owner:'Clive', narration:'Quentin', luca:'Henry', mara:'Jolene', vito:'Ronald', han:'Daniel' }
+// Keep the original assignments only when reconstructing the 690-line pickup list.
+const initialCast = { owner:'Clive', narration:'Quentin', luca:'Henry', mara:'Jolene', vito:'Ronald', han:'Daniel' }
 const clean = s => s.replace(/\s+/gu, ' ').trim()
 const subtitles = JSON.parse(await readFile(new URL('../src/subtitles.json',import.meta.url)))
 
 export function audit(pack = globalThis.PawnshopVoice) {
   const take = cueSheet(pack)
+  const cast = pack.keys.length === 690 ? initialCast : plan.cast
   const found = new Map(), missing = new Map()
   function record(speaker, text, context, tape = false) {
     if (!text?.en) throw Error('Expected a bilingual line in ' + context)
@@ -143,9 +146,31 @@ export function audit(pack = globalThis.PawnshopVoice) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const {found,pickups,unused}=audit()
   const archive=[...found.values()].filter(r=>r.tape).length
-  console.log({live:found.size-archive,archive,unused,pickups:pickups.length})
-  if (process.argv[2]) {
-    const rows=[['proposed_id','speaker','voice','context','ko','en'],...pickups.map(row=>Object.values(row))]
-    await writeFile(process.argv[2],'\ufeff'+rows.map(r=>r.map(s=>'"'+s.replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n')
+  const selected=new Map()
+  for(const [scene,ids] of Object.entries(plan.scenes)) {
+    for(const id of ids) {
+      if (Number(id.slice(2))>globalThis.PawnshopVoice.keys.length) continue
+      if (!found.has(id) || found.get(id).tape || selected.has(id)) throw Error('Invalid scene ID '+id)
+      selected.set(id,scene)
+    }
+  }
+  console.log({mapped:found.size,archive,selected:selected.size,subtitlesOnly:found.size-selected.size,
+    voicePack:globalThis.PawnshopVoice.revision===plan.revision,unused,pickups:pickups.length})
+  const [command,output]=process.argv.slice(2)
+  if (command) {
+    let path=command
+    let rows
+    if (command==='--scenes' || command==='--pickup-scope') {
+      if (!output) throw Error('Provide a local CSV output path')
+      path=output
+      const ids=command==='--scenes' ? [...selected.keys()] : [...found.keys()].filter(id=>id>'pn0690').sort()
+      rows=[['id','scene','speaker','voice','context','ko','en'],...ids.map(id=>{
+        const {speaker,contexts,text}=found.get(id)
+        return [id,selected.get(id)||'subtitles-only',speaker,selected.has(id)?plan.cast[speaker]:'',[...contexts].join('; '),clean(text.ko),clean(text.en)]
+      })]
+    } else {
+      rows=[['proposed_id','speaker','voice','context','ko','en'],...pickups.map(row=>Object.values(row))]
+    }
+    await writeFile(path,'\ufeff'+rows.map(r=>r.map(s=>'"'+s.replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n')
   }
 }

@@ -1123,9 +1123,11 @@ dialog.pairing { width: min(92%, 39em) }
 .risk b { color: #aedfc2; font-weight: 600 }
 #tip button { display: none }
 @container game (max-aspect-ratio: 11/10) {
-  /* A reply temporarily covers a statement. A tap dismisses it without
-     also opening the claim underneath. */
   #tip { padding-right: 2em }
+  /* Show the appraisal bonus beside Vito's spoken reply. Leave the
+     time-limited witness action tappable when the two coincide. */
+  #dialogue:has(.statements .speaking) ~ #tip { right: auto; left: 3.3%; width: 43% }
+  #dialogue:has(.statements .speaking) ~ #incident:not([hidden]) + #tip { top: calc(10% + 7.4em) }
   #tip button { position: absolute; inset: 0; display: flex; justify-content: end; align-items: start; padding: .32em .37em; pointer-events: auto }
   #tip button .icon { width: 1.13em; height: 1.13em; margin-top: 0 }
 }
@@ -1994,7 +1996,7 @@ dialog.pairing { width: min(92%, 39em) }
   #voice-sub { font-size: 13px; padding: .36em .7em; max-width: 64cqw }
 }
 
-/* The sealed ledger has a set of playable, alternate interview takes. */
+/* The closed ledger includes optional interview transcripts. */
 .languages button[aria-pressed="true"]:hover { background-color: var(--gold) }
 #overlay.tapes { width: min(94%, 39em); padding: 1.9em 2.05em }
 .tapes .reel-strip, .tapes .tape-actions {
@@ -2010,7 +2012,6 @@ dialog.pairing { width: min(92%, 39em) }
   padding: .64em .78em; border-left: 2px solid transparent; margin-bottom: .43em;
   font: 500 1.04em/1.63 var(--serif);
 }
-.tapes .transcript p.speaking { background: #ecb05a0f; border-color: #e9bf75 }
 .tapes .transcript p b { color: var(--gold); display: block; font: 600 .86em/1.5 var(--ui) }
 .tapes .transcript .secondary {
   width: 100%; text-align: left; justify-content: flex-start; gap: .9em;

@@ -48,8 +48,10 @@ export class Inquiry {
 
   statements(s) {
     const { pick:l, translate:t } = this.hud
+    // Retain the reaction to a discovered clue even with all voices off.
+    const statement = s.current.clues.some(c => c.reply === s.line) ? s.line : s.current.opening
     return `<div class="speaker"><h2>${t(s.current.name)}</h2><i></i><span>${t(s.current.role)}</span></div>
-      <div class="statements"><p>“${t(s.current.opening)}”</p>
+      <div class="statements"><p>“${t(statement)}”</p>
         <button class="bulletin" data-action="bulletin">
           <span>${icon('eye')}${l('경찰 수배','WANTED')}<b>№ ${s.current.warrant.wanted}</b></span>
           <small>${s.numbered ? l('내 탁본 ','My print ')+'№ '+s.current.warrant.ink : 'UV · '+t(s.current.warrant.place)+' · '+l('확대','Zoom')} ${icon('chevron')}</small>
@@ -126,7 +128,6 @@ export class Inquiry {
     const {pick:l,modal} = this.hud
     if (s.phase!=='bargain' || index!==-1 && !s.canPress(index)) return
     const proof = this.evidence.find(row=>row.id===id)
-    const changed = index !== this.index
     if (id && !proof) return
     this.index = index
     this.id = id
@@ -135,12 +136,6 @@ export class Inquiry {
     this.preview = {
       clue, pose:s.current.pose,
       test:tool && {tool,index:s.file.sites.findIndex(site=>site.kind===tool),result:{hit:true},progress:.41}
-    }
-    const v = this.hud.voice
-    if (changed && index >= 0) {
-      v.say(v.take(s.current.character, s.claims[index].words, '[data-action=choose-claim][aria-pressed=true]'))
-    } else if (id) {
-      v.say(v.take('narration', clue?.description, '#comparison'))
     }
     this.stage.dataset.light = clue?.uv ? 'uv':'lamp'
     this.stage.firstElementChild.hidden = true
@@ -266,9 +261,7 @@ export class Inquiry {
       const report = testProof(s, tool, t, l)
       this.hud.notify(report.title, l('감정 수첩에 기록했습니다.', 'Recorded in your notebook.'), tool)
     } else if (damaged) {
-      const v = this.hud.voice
       this.hud.notify(t(s.voice.damage), l('잔존 가치 ', 'Value left ') + money(s.value - s.damage), 'warning')
-      v.say(v.take(s.current.character, s.voice.damage, '#tip strong'))
     } else {
       this.hud.notify(l('반응 없음', 'No reaction'), l('다른 도구를 써 보세요.', 'Try the other tool.'), tool)
     }
@@ -296,8 +289,5 @@ export class Inquiry {
         'Reputation, witnesses and exposed lies help. Bad matches and a hostile boss hurt your odds.')}</p>
       <button class="primary" data-action="settle" data-choice="bluff">${l('후려치기', 'Risk it')} · ${money(s.terms.low)} ${icon('stamp')}</button>
       <button class="text-btn" data-action="back-offer">${l('거래 조건으로', 'Back to offers')}</button>`)
-    const v = this.hud.voice
-    v.say(v.take('narration', s.file.original.proof, '#overlay p'),
-      v.take('owner', s.file.original.bluff, '#overlay blockquote'))
   }
 }

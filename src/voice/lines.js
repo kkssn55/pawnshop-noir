@@ -1,3 +1,6 @@
+import { endings } from '../game/cases.js'
+import plan from './key-scenes.json' with { type: 'json' }
+import { deadlines, incidents } from '../game/catalog.js'
 import { LIMIT } from '../game/ledger.js'
 import { line } from '../game/story.js'
 
@@ -41,32 +44,62 @@ export function phoneLine(s) {
   return line('여긴 항만 경찰서. 전당표 한 장이면 자네를 빼낼 수 있어.', 'Harbor police. I can get you out for the price of one ticket.')
 }
 
-const filmActors = { clean: 'owner', hook: 'vito', marked: 'owner', arrested: 'han', silenced: 'vito' }
-export function filmCue(take, film, cue) {
-  return take(filmActors[film], cue, '.film-sub')
+// Matching the recording sheet is not permission to play it. Only a named
+// scene may use its own IDs, including replay and film preloading.
+function selected(take, scene, speaker, text, target) {
+  const cue = take(speaker, text, target)
+  return cue && plan.scenes[scene].includes(cue.id) ? cue : null
 }
 
-// A sequence belongs to one screen. A tap to advance replaces the entire
-// sequence, including the reply waiting behind a question.
-export function exchange(take, s) {
-  const guest = (text, target) => take(s.current.character, text, target)
+const filmActors = { clean: 'owner', hook: 'vito', marked: 'owner', arrested: 'han', silenced: 'vito' }
+export function filmCue(take, film, cue) {
+  return selected(take, 'ending', filmActors[film], cue, '.film-sub')
+}
+
+// Only the chalice's Vault 17 seal and the timed incident are voiced at the
+// counter. A subsequent silent discovery must clear the previous utterance.
+function inspection(take, s, event, clue) {
+  const role = s.current.character
+  if (s.witness && (event === 'intercept' || event === 'witness')) {
+    return [selected(take, 'incident', 'narration', incidents[s.current.model].result,
+      event === 'intercept' ? '#tip p' : '#overlay p')]
+  }
+  if (s.current.model !== 'chalice' || clue?.id !== 'vault' || !s.found.has(clue.id)) return []
+  switch (event) {
+    case 'discover': return [selected(take, 'vault', role, clue.reply, '#dialogue .statements p')]
+    case 'note': return [selected(take, 'vault', 'narration', clue.description, '.exhibit p')]
+    case 'probe': return [
+      selected(take, 'vault', 'owner', clue.question, '.vault-question'),
+      selected(take, 'vault', role, clue.story, '#overlay blockquote')
+    ]
+    default: return []
+  }
+}
+
+// Advancing replaces the entire sequence, even when the next screen is silent.
+export function exchange(take, s, event, clue) {
+  const guest = (scene, text, target) => selected(take, scene, s.current.character, text, target)
+  const one = cue => cue ? [cue] : []
   switch (s.phase) {
-    case 'opening': return [take('narration', opening, '#opening .title-block p')]
+    case 'opening': return one(selected(take, 'intro', 'narration', opening, '#opening .title-block p'))
     case 'intro':
-      if (s.question === null) return [guest(s.echo, '#dialogue .echo'), guest(s.line, '#dialogue .spoken')]
-      return [take('owner', s.current.questions[s.question][0]),
-        guest(s.line, '#dialogue .spoken')]
-    case 'arrival':
-    case 'inspect': return [guest(s.current.opening, '#dialogue .statements p')]
-    case 'reply': return [guest(s.line, '#dialogue .spoken')]
-    case 'receipt': return [s.departing && take('owner', s.current.parting), guest(s.line, '#dialogue .spoken')]
+      // Only the initial entrance and first price are in the new recordings.
+      // The previous deal, the question and the routine reply are text only.
+      return one(s.question === null ? guest('intro', s.line, '#dialogue .spoken') :
+        guest('intro', s.current.opening, '#dialogue .first-offer'))
+    case 'inspect': return inspection(take, s, event, clue).filter(Boolean)
+    case 'expired': return one(selected(take, 'incident', 'narration', deadlines[s.index].text, '#overlay p'))
+    case 'receipt': return one(guest('confront', s.line, '#dialogue .spoken'))
     case 'crossroads':
-      return s.fork.introLines
-        ? s.fork.introLines.map((fact, i) => guest(fact, `.fork-card [data-vault-line="${i}"]`))
-        : [guest(s.fork.intro, '.fork-card blockquote')]
-    case 'aftermath': return [guest(s.line, '.fork-card blockquote')]
+      if (s.fork.introLines) {
+        return s.fork.introLines.map((fact, i) =>
+          guest('vault', fact, `.fork-card [data-vault-line="${i}"]`)).filter(Boolean)
+      }
+      return one(guest('confront', s.fork.intro, '.fork-card blockquote'))
+    case 'aftermath': return one(guest('confront', s.line, '.fork-card blockquote'))
     case 'midnight':
-    case 'phone': return [take(s.phase === 'phone' ? 'han' : 'narration', phoneLine(s), '.call-line')]
+    case 'phone': return one(selected(take, 'phone', s.phase === 'phone' ? 'han' : 'narration', phoneLine(s), '.call-line'))
+    case 'ending': return one(selected(take, 'ending', 'narration', endings[s.ending].text, '#ending .ending-content p'))
     default: return []
   }
 }

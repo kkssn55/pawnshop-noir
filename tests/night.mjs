@@ -5,12 +5,14 @@ import { mkdir,writeFile } from 'node:fs/promises'
 import { harness,diagnostics } from './setup.mjs'
 import { watchMedia } from './media-watch.mjs'
 import { listen, evidence } from './listen.mjs'
+import plan from '../src/voice/key-scenes.json' with { type: 'json' }
 import { pools } from '../src/game/catalog.js'
 import { printFor } from '../src/game/ledger.js'
 import { testimony } from '../src/game/testimony.js'
 import { calibratedProbe } from '../src/scene/tripo.js'
 import { Box3,Vector3 } from 'three'
 
+const {scenes}=plan
 const env=process.env
 const mobile=!!env.IPHONE
 const [width,height]=(env.VIEWPORT||(mobile?'390x844':'1280x720')).split('x').map(Number)
@@ -30,11 +32,26 @@ await page.addInitScript(watchMedia)
 if (env.DUB) await page.addInitScript(listen)
 page.setDefaultTimeout(16000)
 const {errors,warnings}=diagnostics(page)
-const requests=new Set()
-page.on('request',r=>requests.add(new URL(r.url()).pathname))
+const requests=new Set(), voices=[], silent=[]
+page.on('request',r=>{
+  const path=new URL(r.url()).pathname
+  requests.add(path)
+  if (path.endsWith('.mp3')) voices.push(path.split('/').pop())
+})
+const quiet = async () => {
+  assert.ok(await page.locator('#voice').evaluate(a=>a.paused && !a.hasAttribute('src')))
+  assert.equal(await page.locator('.listen:visible, .speaking, #voice-sub:not([hidden])').count(),0)
+}
 if(env.TRACE_FILM)page.on('console',m=>{if(m.text().startsWith('[film]'))console.log(m.text())})
 page.on('pageerror',e=>console.log('script error',e.message))
 page.on('response',r=>{if (r.status()>=400)console.log('HTTP',r.status(),r.url())})
+// Optional listening pass. Wait for the decoder rather than a fixed delay,
+// including the 16.81-second prologue and the long result narrations.
+async function finishVoice(take) {
+  await page.waitForFunction(id=>window.voiceEvents.some(e=>e.type==='ended' && e.take===id),
+    take,{timeout:25000})
+  log('finished',take)
+}
 const el=q=>page.locator(q).first()
 const wait=q=>page.waitForSelector(q,{state:'attached'})
 const flash=async name=>{
@@ -150,7 +167,14 @@ async function collect(lot,clue,idx,stage) {
   assert.equal(await text('#ask-price'),'$'+lot.ask.toLocaleString('en-US'))
   discovered++
   log(clue.id,code,await text('#patience'))
-  await catchIncident()
+  // Pickup runs opt into incidents so another recording cannot interrupt
+  // the seal exchange. The alert appears on the first tick after discovery.
+  if (route!=='pickups' || env.EVENTS) {
+    if (route==='pickups' && idx===lot.clues.length-3 && !await btn('witness').isVisible()) {
+      await el('#incident').waitFor({state:'visible',timeout:3000})
+    }
+    await catchIncident()
+  }
   if(paced && clue.id!=='registry'||env.PROBE && !idx) {
     await select(note)
     await read('#modal-title','.exhibit p','blockquote','[data-action=probe]')
@@ -228,13 +252,34 @@ async function visit(lot,i) {
   if(!env.FALLBACK) assert.ok(models.split(' ').includes(model),'Expected '+model+', received '+models)
   log(model,models)
   await checkView(model)
+  if (route==='expiry' && i===1 && env.DUB) {
+    const {audit}=await import('../tools/voice-audit.mjs')
+    const echo=audit().found.get('pn0703')
+    assert.ok((await text('#dialogue .echo')).includes(echo.text[ko?'ko':'en']))
+    assert.ok(!voices.includes('pn0703_en.mp3'))
+    silent.push('pn0703')
+    await flash('2-after-timeout')
+  }
   await read('#dialogue')
   await hit('approach',index(i%2))
+  if (env.DUB) await page.waitForFunction(()=>{
+    const a=document.querySelector('#voice')
+    return a.currentTime>.15 && !a.paused && document.querySelector('.first-offer.speaking')
+  })
   await read('#dialogue')
   await hit('present')
   await phase('inspect')
+  await quiet()
+  const beforeInspection=voices.length
   if(route==='expiry') {
     await page.waitForSelector('#game[data-phase=expired]',{timeout:74000})
+    if (env.DUB) {
+      const take='pn0'+(605+i)
+      await page.waitForFunction(k=>document.getElementById('voice').dataset.take===k &&
+        document.querySelector('#overlay p.speaking'),take)
+      await flash(take)
+      await page.waitForFunction(k=>voiceEvents.some(e=>e.type==='ended' && e.take===k),take)
+    }
     await hit('ultimatum')
     if(!i)return
     await hit('settle','[data-choice=refuse]')
@@ -259,6 +304,9 @@ async function visit(lot,i) {
     else if (paced) await testTools(lot,[i===1?'acid':'magnet'])
   }
   await checkView('inspection')
+  const special=scenes.incident.concat(model==='chalice'?scenes.vault:[]).map(id=>id+'_en.mp3')
+  for(const name of voices.slice(beforeInspection)) assert.ok(special.includes(name),name)
+  const beforeTable=voices.length
   await hit('offer')
   const proof=page.locator('.proofs [data-proof]:enabled')
   const count=full?lot.clues.length+2:noPrint?0:await page.locator('#ledger ol li button,#ledger .test-report').count()
@@ -296,7 +344,9 @@ async function visit(lot,i) {
   const act=paced && route==='trap' ? [codes[i]===wanted[i]?'report':'buy','wash','contract'][i]:
     route==='silenced'?'report':route==='arrested'||route==='boat'?'wash':
     (route==='hook'||route==='tape')&&i===2?'contract':'refuse'
-  log('trade',act)
+  await quiet()
+  assert.equal(voices.length,beforeTable,'A routine counteroffer requested speech')
+  log('trade',act,'· no routine voices during inspection or negotiation')
   await hit('settle','[data-choice='+act+']')
   const fork=route==='boat'||paced && route==='trap'?['shelter','boat']:route==='tape'?['wire','tape']:
     route==='clean'?['shut','betray']:route==='idle'?['wait','wait']:['shut','walk']
@@ -415,6 +465,9 @@ async function film(id) {
     }
   }
   await flash('5-result-'+id)
+  if (env.DUB && env.LINGER==='1') {
+    await finishVoice('pn0'+({arrested:608,silenced:609,clean:610,hook:611,marked:612})[id])
+  }
 }
 async function play() {
   if(env.FAIL_VIDEO)await page.route('**/*.mp4*',r=>r.fulfill({status:200,contentType:'video/mp4',body:'missing'}))
@@ -423,11 +476,23 @@ async function play() {
   await page.goto(url)
   await btn('start').waitFor()
   if (env.DUB) {
-    assert.ok(await page.evaluate(()=>window.PawnshopVoice?.revision && [690,726].includes(window.PawnshopVoice.keys.length)))
+    assert.equal(await page.evaluate(()=>window.PawnshopVoice?.revision),plan.revision)
     assert.ok(![...requests].some(url=>url.endsWith('.mp3')))
+  }
+  if (env.VOICE_OFF) {
+    assert.ok(!env.DUB, 'VOICE_OFF checks an installed pack with spoken playback disabled')
+    await hit('menu')
+    await hit('dub-toggle')
+    assert.equal(await btn('dub-toggle').getAttribute('aria-pressed'),'false')
+    await hit('close')
+    assert.equal(await el('#sound').getAttribute('aria-pressed'),'true')
   }
   began=Date.now()
   await read('#opening')
+  if (env.DUB && env.PROLOGUE) {
+    await hit('listen')
+    await finishVoice('pn0626')
+  }
   await hit('start')
   if(route==='pickups') {
     assert.ok(env.DUB, 'Run the pickup route with DUB=1')
@@ -436,6 +501,11 @@ async function play() {
   }
   for(const [i,lot] of cast.entries())await visit(lot,i)
   await phase('midnight')
+  if (env.DUB) await page.waitForFunction(()=>{
+    const a=document.querySelector('#voice')
+    return a.dataset.take==='pn0690' && a.currentTime>.2 && !a.paused
+  })
+  if (env.DUB && env.LINGER==='1') await finishVoice('pn0690')
   await read('.last-call')
   await checkView('midnight')
   await hit('answer-phone')
@@ -444,6 +514,7 @@ async function play() {
     const a=document.querySelector('#voice')
     return a.dataset.actor==='han' && a.currentTime>.45 && !a.paused
   })
+  if (env.DUB && env.LINGER==='1') await finishVoice(await el('#voice').getAttribute('data-take'))
   await read('.call-line',...(route==='trap'?['.rescue']:['.slips']))
   await flash('4-phone')
   if(!noPrint) {
@@ -466,14 +537,18 @@ async function play() {
   await checkView('chart')
   assert.equal(await page.locator('#overlay [data-action=rewind]').count(),4)
   if (env.TAPES) {
+    const beforeReading=voices.length
     await hit('tape')
     await wait('.transcript')
     assert.equal(await page.locator('.reel-strip button').count(),8)
-    await page.waitForFunction(()=>document.querySelector('#voice').currentTime>.3)
-    await flash('7-tapes')
+    await quiet()
+    assert.equal(await page.locator('.transcript p').count(),2)
+    await flash('7-transcript')
     await hit('tape','[data-choice="1"]')
-    await page.waitForFunction(()=>document.querySelector('#voice').currentTime>.3)
+    await quiet()
+    assert.equal(await page.locator('.transcript p').count(),3)
     await flash('8-answer')
+    assert.equal(voices.length,beforeReading)
     await select(el('#overlay [data-action=chart]'))
     await wait('.chapter-node')
     assert.ok(await page.locator('#voice').evaluate(a=>a.paused && !a.hasAttribute('src')))
@@ -517,6 +592,7 @@ async function play() {
   assert.equal([...requests].filter(u=>/teaser-scales|swindler/.test(u)).length,0)
   assert.ok(![...requests].some(url=>/\/(?:boss\.glb|scale\.glb|hd_balance_scale\.glb|motion\.js)$/.test(url)))
   const media=await page.evaluate(()=>window.films)
+  if(env.VOICE_OFF || !await page.evaluate(()=>window.PawnshopVoice?.revision)) assert.deepEqual(voices,[])
   assert.equal(media.draws,0)
   assert.equal(media.overlays,0)
   assert.deepEqual(errors,[])
@@ -529,13 +605,16 @@ async function play() {
     console.log('Audible events',log.heard.length,log.actors)
   }
   const result={media,engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,
-    full,paced,assets:requests.size,errors,warnings:warnings.size,warningMessages:[...warnings]}
+    full,paced,voiceOff:!!env.VOICE_OFF,assets:requests.size,voices:[...new Set(voices)],silent,errors,warnings:warnings.size,warningMessages:[...warnings]}
   console.log(JSON.stringify(result))
   await writeFile(out+'/result.json',JSON.stringify(result,null,2))
 }
 
 try {
   await play()
+  const allowed=new Set(Object.values(scenes).flat().map(id=>id+'_en.mp3'))
+  for (const file of voices) assert.ok(allowed.has(file),'Unlisted MP3 requested: '+file)
+  assert.deepEqual(errors,[])
 } catch(error) {
   await flash('failure').catch(()=>{})
   console.error('failure',await el('#game').getAttribute('data-phase'),(await text('#surface')).slice(-640),errors.slice(0,2))

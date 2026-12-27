@@ -49,7 +49,7 @@ export class HUD {
     const on = this.voice?.enabled
     if (button) {
       button.setAttribute('aria-pressed', String(on))
-      button.innerHTML = icon('dub') + l('영어 더빙', 'English voices') +
+      button.innerHTML = icon('dub') + l('핵심 장면 영어 더빙', 'English voices · Key scenes') +
         '<b>' + (on ? l('켜짐', 'On') : l('꺼짐', 'Off')) + '</b>'
     }
     this.game.toggleAttribute('data-dub', !!this.voice?.audible)
@@ -157,7 +157,7 @@ export class HUD {
     }
     const opening = s.phase === 'intro' && s.question !== null ? `<p class="first-offer">${t(c.opening)}</p>` : ''
     this.dialogue.innerHTML = `<div class="speaker"><h2>${t(c.name)}</h2><i></i><span>${t(c.role)}</span>
-      ${this.listen(l('대사 다시 듣기 · 영어','Replay dialogue'))}</div>
+      ${this.voice?.canReplay(s) ? this.listen(l('대사 다시 듣기 · 영어','Replay dialogue')) : ''}</div>
       ${s.phase==='intro' && s.question===null && s.echo ? '<p class="echo">“'+t(s.echo)+'”</p>':''}
       <p class="spoken">${t(s.line)}</p>${opening}${actions}`
     if (this.busy) this.loading(true)
@@ -338,12 +338,14 @@ export class HUD {
 
   notify(text, detail = '', symbol = 'eye') {
     clearTimeout(this.hideTimer)
-    if (this.voice?.current?.target?.startsWith('#tip')) this.voice.stop()
+    if (this.voice?.current?.target === '#tip p') this.voice.stop()
     this.tip.innerHTML = icon(symbol) + `<div><strong>${text}</strong>${detail ? `<p>${detail}</p>` : ''}</div>
       <button data-action="dismiss-tip" aria-label="${this.pick('닫기', 'Close')}">${icon('close')}</button>`
     this.tip.hidden = false
+    // Some incident narrations outlast the normal tip. Keep the matching
+    // subtitle through the actual MP3 end, including any decoder startup.
     const hide = () => {
-      if (this.voice?.current?.target?.startsWith('#tip')) this.hideTimer = setTimeout(hide, 180)
+      if (this.voice?.current?.target === '#tip p') this.hideTimer = setTimeout(hide, 150)
       else this.tip.hidden = true
     }
     this.hideTimer = setTimeout(hide, detail ? 4200 : 2900)
@@ -407,6 +409,7 @@ export class HUD {
     this.lastNote = clue
     this.open('note', `${this.title((clue.uv ? 'UV · ' : '') + l('물증', 'Evidence'), t(clue.title))}
       <div class="exhibit"><canvas width="150" height="150" aria-hidden="true"></canvas><p>${t(clue.description)}</p></div>
+      ${clue.id === 'vault' && s.asked.has(clue) ? `<p class="vault-question">${t(clue.question)}</p>` : ''}
       <blockquote><b>${t(s.current.name)}</b>${t(s.asked.has(clue) ? clue.story : clue.reply)}</blockquote>
       ${clue.id === s.file.original.id && s.canBluff ? `<div class="verified">${icon('tick')}<span>${t(s.file.original.proof)} ${l('협상에서 허세를 부릴 수 있습니다.', 'You can now bluff at the table.')}</span></div>` : ''}
       ${s.asked.has(clue) ? '' : primary('probe', t(clue.question), 'bubble')}

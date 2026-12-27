@@ -41,7 +41,6 @@ try {
   await press('close')
   await press('start')
   await page.waitForSelector('#game[aria-busy=false]')
-  await press('approach')
   await silent()
   assert.equal(await music(),'true')
   assert.deepEqual(requests,[])
@@ -51,15 +50,15 @@ try {
   await press('dub-toggle')
   await press('close')
   await press('listen')
-  await plays('pn0005')
+  await plays('pn0001')
   await press('listen')
   await silent()
   await page.waitForTimeout(1950)
-  assert.ok(!requests.includes('pn0006_en.mp3'))
-  console.log(engine,'skip clears both sides of the exchange')
+  assert.deepEqual([...new Set(requests)],['pn0001_en.mp3'])
+  console.log(engine,'skip clears the entrance')
 
   await press('listen')
-  await plays('pn0005')
+  await plays('pn0001')
   await press('menu')
   await press('confirm-restart')
   await press('restart')
@@ -68,7 +67,7 @@ try {
   const count=requests.length
   await page.waitForTimeout(1900)
   assert.equal(requests.length,count)
-  console.log(engine,'restart clears the held cue and queued reply')
+  console.log(engine,'restart clears the held cue')
 
   let allow
   const delay = new Promise(resolve=>{allow=resolve})
@@ -77,27 +76,52 @@ try {
     await delay
     await r.continue().catch(()=>{})
   })
-  await press('start')
-  await page.waitForRequest(r=>r.url().includes('pn0001_en.mp3'),{timeout:1500}).catch(()=>{})
-  assert.ok(requests.includes('pn0001_en.mp3'))
+  const from=await page.evaluate(()=>voiceEvents.length)
+  await Promise.all([page.waitForRequest(r=>r.url().includes('pn0001_en.mp3')),press('start')])
   await press('approach')
-  await plays('pn0005')
+  await plays('pn0002')
   allow()
-  await plays('pn0006')
-  const played = await page.evaluate(()=>voiceEvents.filter(e=>e.playing&&e.played>.1).map(e=>e.take))
+  await page.waitForSelector('#game[aria-busy=false]')
+  await page.waitForTimeout(500)
+  assert.equal(await page.locator('.spoken.speaking').count(),0)
+  const played = await page.evaluate(i=>voiceEvents.slice(i).filter(e=>e.playing&&e.played>.1).map(e=>e.take),from)
   assert.ok(!played.includes('pn0001'))
   await page.unroute(block)
   console.log(engine,'late HTTP response never speaks over the next turn')
 
-  await page.route('**/pn0002_en.mp3*', r=>r.fulfill({status:200,contentType:'audio/mpeg',body:'damaged'}))
+  await page.route('**/pn0631_en.mp3*', r=>r.fulfill({status:200,contentType:'audio/mpeg',body:'damaged'}))
   await press('present')
   await page.waitForSelector('#game[data-phase=inspect]')
   await silent()
   await press('offer')
   await press('proceed')
   await el('[data-choice=buy]').click()
-  await plays('pn0042')
+  await press('farewell')
+  await press('next')
+  await page.waitForFunction(()=>voiceEvents.some(e=>e.type==='error'&&e.file.includes('pn0631')))
+  await silent()
+  await press('fork')
+  await plays('pn0632')
   console.log(engine,'invalid MP3 leaves controls playable and next line audible')
+  // A cached active index from the previous full session still has valid
+  // IDs and paths. It must not enable playback with the old voices.
+  const stale='**/assets/voice.js*'
+  await page.route(stale,async route=>{
+    const response=await route.fetch()
+    const body=(await response.text()).replace(/"revision":"[a-f0-9]+"/,'"revision":"ed197b012741a9e7"')
+    await route.fulfill({response,body})
+  })
+  const oldCount=requests.length
+  await page.goto(url)
+  await press('start')
+  await page.waitForSelector('#game[data-phase=intro]')
+  assert.equal(await el('#game').getAttribute('data-dub'),null)
+  assert.equal(await page.locator('.listen:visible').count(),0)
+  await silent()
+  assert.equal(requests.length,oldCount)
+  await page.unroute(stale)
+  console.log(engine,'cached full-dub revision rejected')
+
   await page.addInitScript(()=>{
     const play=HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play=function(...args){

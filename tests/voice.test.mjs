@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { audit } from '../tools/voice-audit.mjs'
+import plan from '../src/voice/key-scenes.json' with { type: 'json' }
 import { serve } from '../tools/serve.mjs'
 import { cueSheet, exchange, filmCue, phoneLine } from '../src/voice/lines.js'
 import { alignTake } from '../src/voice/player.js'
@@ -13,28 +14,27 @@ import { printFor, callback } from '../src/game/ledger.js'
 
 const pack = globalThis.PawnshopVoice
 const take = cueSheet(pack)
-const originalOnly = pack.revision === 'd5a78da21604e37f'
+const {scenes}=plan
 const clean = value => value.trim().replace(/\s+/gu, ' ')
 
-test('English v2 cue sheet covers active story and post-credit interviews, with eight miscasts held out', () => {
+test('the script still maps 718 dialogue IDs, with eight miscasts held out', () => {
   const {found,unused,pickups} = audit()
-  assert.equal(new Set(pack.keys).size,originalOnly ? 690 : 726)
-  assert.equal(found.size,originalOnly ? 682 : 718)
-  assert.equal([...found.values()].filter(c=>!c.tape).length,originalOnly ? 486 : 522)
+  assert.equal(new Set(pack.keys).size,726)
+  assert.equal(found.size,718)
+  assert.equal([...found.values()].filter(c=>!c.tape).length,522)
   assert.equal([...found.values()].filter(c=>c.tape).length,196)
   assert.deepEqual(unused,['pn0656','pn0657','pn0658','pn0675','pn0676','pn0677','pn0678','pn0679'])
-  assert.equal(pickups.length,originalOnly ? 36 : 0)
-  assert.ok(pickups.every(row=>row.en && row.ko && row.voice && !take(row.speaker,row)))
+  assert.equal(pickups.length,0)
 })
 
 test('take selection uses the actor as well as the line and never substitutes an unrecorded speaker', () => {
   const serial = printFor(pools[0][0],'123','123').clues.at(-1)
   assert.deepEqual(['luca','mara','vito'].map(role=>take(role,serial.reply).id),['pn0653','pn0654','pn0655'])
-  assert.equal(take('owner',serial.question)?.id, originalOnly ? undefined : 'pn0691')
+  assert.equal(take('owner',serial.question)?.id, 'pn0691')
   assert.equal(take('narration',serial.description),null)
-  assert.equal(take('vito',callback({branch:{id:'betray'}},2))?.id,originalOnly ? undefined : 'pn0713')
+  assert.equal(take('vito',callback({branch:{id:'betray'}},2))?.id,'pn0713')
   assert.deepEqual(['luca','mara','vito'].map(role=>take(role, printFor(pools[0][0],'123','123').warrant.claim.words)?.id),
-    originalOnly ? [undefined,undefined,undefined] : ['pn0692','pn0697','pn0708'])
+    ['pn0692','pn0697','pn0708'])
   assert.equal(cueSheet(null)('luca',pools[0][0].entrance),null)
   assert.equal(take('luca',{en:'Never recorded.'}),null)
 })
@@ -42,15 +42,14 @@ test('take selection uses the actor as well as the line and never substitutes an
 test('the 36 pickups fill precisely the English v2 omissions with their assigned speakers', () => {
   const {pickups} = audit({keys:pack.keys.slice(0,690)})
   assert.equal(pickups.length,36)
+  assert.equal(pickups.at(-1).voice,'Ronald')
+  assert.equal(plan.cast.vito,'Archie')
   const {found}=audit()
   for (const row of pickups) {
     const cue = take(row.speaker,row)
-    if (originalOnly) assert.equal(cue,null)
-    else {
-      assert.equal(cue.id,row.proposed_id)
-      assert.ok(found.get(cue.id).contexts.has(row.context))
-      assert.deepEqual(found.get(cue.id).text,{ko:row.ko,en:row.en})
-    }
+    assert.equal(cue.id,row.proposed_id)
+    assert.ok(found.get(cue.id).contexts.has(row.context))
+    assert.deepEqual(found.get(cue.id).text,{ko:row.ko,en:row.en})
   }
 })
 
@@ -65,11 +64,6 @@ test('Vault 17 speaks only the recorded admissions in receipt order across 54 po
       const seq=exchange(take,{phase:'crossroads',current:c,fork})
       const expected=[...ids,ids.length===3 ? 726 : 725]
       scripts.add(fork.intro.en)
-      assert.equal(seq.length,expected.length)
-      if(originalOnly) {
-        assert.ok(seq.every(cue=>cue===null))
-        continue
-      }
       assert.deepEqual(seq.map(cue=>cue.id),expected.map(n=>'pn0'+n))
       assert.ok(seq.every((cue,i)=>cue.speaker==='vito' && cue.target==='.fork-card [data-vault-line="'+i+'"]'))
       for(const lang of ['ko','en']) assert.equal(seq.map(cue=>cue.text[lang]).join(' '),fork.intro[lang])
@@ -78,7 +72,7 @@ test('Vault 17 speaks only the recorded admissions in receipt order across 54 po
   assert.equal(scripts.size,54)
 })
 
-test('both subtitle languages use the same English sequence on all nine lots', () => {
+test('entrances and first offers play once. Follow-up questions and bargaining stay silent', () => {
   const s = new Session()
   assert.equal(exchange(take,s)[0].id,'pn0626')
   for (const [stage,pool] of pools.entries()) for(const c of pool) {
@@ -89,13 +83,22 @@ test('both subtitle languages use the same English sequence on all nine lots', (
       s.question=null
       s.echo=null
       s.line=c.entrance
-      assert.equal(exchange(take,s).at(-1).speaker,c.character)
+      const arrival=exchange(take,s)
+      assert.equal(arrival.length,1)
+      assert.equal(arrival[0].speaker,c.character)
+      assert.equal(arrival[0].text,c.entrance)
       s.approach(index)
-      const q=exchange(take,s)
-      assert.deepEqual(q.map(cue=>cue.speaker),['owner',c.character])
-      assert.deepEqual(q.map(cue=>cue.text),c.questions[index])
+      const [price]=exchange(take,s)
+      assert.equal(price.text,c.opening)
+      assert.equal(price.target,'#dialogue .first-offer')
       s.present()
-      assert.equal(exchange(take,s)[0].text,c.opening)
+      assert.deepEqual(exchange(take,s),[])
+      s.arrive()
+      assert.deepEqual(exchange(take,s),[])
+      for(const phase of ['inspect','bargain','reply','offer','tapes']) {
+        // Even a known cast and a whitelisted sentence do not enable other screens.
+        assert.deepEqual(exchange(take,{phase,current:c,line:c.entrance}),[])
+      }
     }
   }
   assert.equal(take('han',phoneLine({lifeline:'confession'})).id,'pn0685')
@@ -103,6 +106,82 @@ test('both subtitle languages use the same English sequence on all nine lots', (
   assert.equal(take('han',phoneLine({heat:4})).id,'pn0687')
   assert.equal(take('han',phoneLine({dirty:1})).id,'pn0688')
   assert.equal(take('han',phoneLine({})).id,'pn0689')
+})
+
+test('every selected ID matches its in-game beat and every other mapped line stays out', async () => {
+  const {found}=audit()
+  const ids=Object.values(scenes).flat()
+  assert.deepEqual(Object.values(scenes).map(g=>g.length),[19,24,15,6,12,18])
+  assert.equal(new Set(ids).size,94)
+  assert.deepEqual(ids.filter(id=>id>'pn0690'),Array.from({length:11},(_,i)=>'pn0'+(716+i)))
+  for(const id of ids) {
+    const entry=found.get(id)
+    assert.ok(entry && !entry.tape,id)
+  }
+  const allowed=new Set(ids)
+  const heard=new Set()
+  const collect=rows=>rows.forEach(r=>heard.add(r.id))
+  const films=JSON.parse(await readFile('src/subtitles.json'))
+  for(const [ending,lines] of Object.entries(films)) {
+    collect(exchange(take,{phase:'ending',ending}))
+    for (const line of lines) {
+      const cue=filmCue(take,ending,line)
+      if (cue) heard.add(cue.id)
+    }
+  }
+  for(const row of [ {phase:'opening'}, {phase:'midnight'}, {}, {heat:4}, {suspicion:4}, {dirty:1}, {lifeline:'confession'} ]) {
+    collect(exchange(take,{phase:'phone',...row}))
+  }
+  for(const [index,pool] of pools.entries()) {
+    collect(exchange(take,{phase:'expired',index}))
+    for(const current of pool) {
+      const state={phase:'inspect',current,found:new Set(current.clues.map(c=>c.id))}
+      collect(exchange(take,{phase:'intro',current,question:0}))
+      for (const event of ['witness','intercept']) {
+        assert.deepEqual(exchange(take,state,event),[])
+        const seq=exchange(take,{...state,witness:true},event)
+        assert.equal(seq.length,1)
+        collect(seq)
+      }
+      for(const clue of current.clues) {
+        for(const event of ['note','probe','discover']) {
+          const seq=exchange(take,state,event,clue)
+          if(current.model==='chalice' && clue.id==='vault') {
+            assert.deepEqual(seq.map(c=>c.id),{note:['pn0366'],probe:['pn0367','pn0368'],discover:['pn0369']}[event])
+            assert.deepEqual(exchange(take,{...state,found:new Set()},event,clue),[])
+            collect(seq)
+          } else assert.deepEqual(seq,[])
+        }
+      }
+    }
+  }
+  for (const {id,speaker,text,contexts} of found.values()) {
+    const current={character:speaker}
+    const session={current,line:text}
+    const kind=[...contexts][0]
+    if (kind.endsWith(' entrance')) collect(exchange(take,{...session,phase:'intro',question:null}))
+    if (kind==='ledger:callback' || kind==='ledger:door-echo') {
+      const lot=pools.flat().find(l=>l.character===speaker)
+      const seq=exchange(take,{current:lot,phase:'intro',question:null,line:lot.entrance,echo:text})
+      assert.equal(seq.length,1)
+      assert.equal(seq[0].text,lot.entrance)
+      collect(seq)
+    }
+    if (/^(reaction:|deal:|farewell:)| (option:|farewell:)/.test(kind)) {
+      collect(exchange(take,{...session,phase:'receipt'}))
+    }
+    if (kind.startsWith('witness:')) {
+      const fork=speaker==='vito'?{introLines:[]}:{intro:text}
+      const phase=['pn0630','pn0631','pn0635','pn0636','pn0637'].includes(id)?'crossroads':'aftermath'
+      collect(exchange(take,{...session,phase,fork}))
+    }
+    if (kind.startsWith('vault:')) collect(exchange(take,{...session,phase:'crossroads',fork:{introLines:[text]}}))
+    if(!allowed.has(id)) {
+      assert.deepEqual(exchange(take,{...session,phase:'receipt'}),[],id)
+      assert.deepEqual(exchange(take,{...session,phase:'intro',question:null}),[],id)
+    }
+  }
+  assert.deepEqual(heard,allowed)
 })
 
 test('thirteen film voices follow five bilingual reels, leaving the gunshot to the effects track', async () => {
@@ -133,26 +212,35 @@ test('a film lets the last syllable finish but never replays an expired line on 
   assert.equal(audio.currentTime,.6)
 })
 
-test('the optional local session agrees with both subtitle columns, all context labels and all MP3 paths', async () => {
+test('the local 94 match both subtitle columns, casting, film windows and MP3 paths', async () => {
   if (!pack.revision) {
     assert.equal(pack.revision,null)
     await assert.rejects(readFile('assets/voice/en/pn0001_en.mp3'),{code:'ENOENT'})
     return
   }
-  assert.equal(pack.revision,originalOnly ? 'd5a78da21604e37f' : 'ed197b012741a9e7')
+  assert.equal(pack.revision,plan.revision)
   const rows = JSON.parse(await readFile('assets/voice/dialogue.json'))
   const {found} = audit()
-  assert.equal(rows.length,pack.keys.length)
+  assert.deepEqual(rows.map(row=>row.id),Object.values(scenes).flat().sort())
+  const subtitles=JSON.parse(await readFile('src/subtitles.json'))
+  const seconds=new Map()
   for (const row of rows) {
     assert.equal(take(row.speaker,row).id,row.id)
     const cue=found.get(row.id)
-    if (cue) {
-      assert.equal(cue.speaker,row.speaker)
-      for (const lang of ['ko','en']) assert.equal(clean(cue.text[lang]),clean(row[lang]),row.id)
-      assert.deepEqual([...cue.contexts].sort(),row.context.split('; ').sort(),row.id)
-    }
+    assert.ok(cue)
+    assert.equal(plan.cast[cue.speaker],row.voice)
+    assert.ok(scenes[row.scene].includes(cue.id))
+    seconds.set(row.id,row.final_seconds)
+    assert.equal(cue.speaker,row.speaker)
+    for (const lang of ['ko','en']) assert.equal(clean(cue.text[lang]),clean(row[lang]),row.id)
+    assert.deepEqual([...cue.contexts].sort(),row.context.split('; ').sort(),row.id)
     assert.ok((await readFile('assets/voice/en/'+row.id+'_en.mp3')).length>512)
   }
+  for (const [film,lines] of Object.entries(subtitles)) for (const line of lines) {
+    const cue=filmCue(take,film,line)
+    if (cue) assert.ok(line.out-line.in>=seconds.get(cue.id)+.4,'Leave decoding headroom for '+cue.id)
+  }
+  await assert.rejects(readFile('assets/voice/en/pn0691_en.mp3'),{code:'ENOENT'})
 })
 
 test('MP3 serving understands iPhone media byte probes and does not require any remote recording service', async t => {
@@ -172,5 +260,6 @@ test('MP3 serving understands iPhone media byte probes and does not require any 
   assert.match(probe.headers.get('content-range'),/^bytes 0-1\/\d+$/)
   assert.equal((await probe.arrayBuffer()).byteLength,2)
   assert.equal((await fetch(url,{headers:{Range:'bytes=9999999-'}})).status,416)
+  assert.equal((await fetch(url.replace('pn0001_en','pn0691_en'))).status,404)
   assert.equal((await fetch(url.replace('/en/pn0001_en','/ko/pn0001_ko'))).status,404)
 })

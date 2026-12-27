@@ -247,7 +247,7 @@ export function chart(h,s) {
       <div class="time-travel">
         <small>${l('손님을 다시 만나거나 전화를 다시 받으세요. 그 시점의 돈과 증거로 돌아갑니다.',
           'Revisit the same night. Your cash and evidence return to that moment.')}</small>
-        ${h.voice?.available ? `<button class="return-node" data-action="tape">${icon('dub')}${l('취조 녹음','Interview tapes')}</button>` : ''}
+        <button class="return-node" data-action="tape">${icon('book')}${l('취조 기록','Interview transcripts')}</button>
         ${replay(s.history.length,'23:59',l('마지막 전화 다시 받기','Replay last call'))}
       </div></header>
     <div class="branches">${visits}</div>

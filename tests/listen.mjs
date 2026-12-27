@@ -11,7 +11,7 @@ export function listen() {
         (film && document.querySelector('.film-sub'))
       window.voiceEvents.push({ at: +performance.now().toFixed(1), type, take:a.dataset.take,
         actor:a.dataset.actor, phase:game.dataset.phase, lang:document.documentElement.lang,
-        file:a.currentSrc.split('/').pop(), played:+a.currentTime.toFixed(3),
+        file:a.currentSrc.split('/').pop(), played:+a.currentTime.toFixed(3), rate:a.playbackRate,
         playing: !a.paused && !a.muted && a.volume > 0 && a.readyState >= 2,
         error:a.error?.message, film:film?.parentElement.dataset.film,
         clock:film && +film.currentTime.toFixed(3), subtitle:text?.textContent.trim().replace(/\s+/g,' ') })
