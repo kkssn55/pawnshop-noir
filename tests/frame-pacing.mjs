@@ -83,15 +83,18 @@ await page.addInitScript(watchIntro => {
   }
   let last = '', buffer = ''
   function sample() {
+    // addInitScript runs before parsing. A streamed response can expose
+    // the canvas a frame before the cutscene element further down the HTML.
     const scene = document.getElementById('scene')
-    if (scene) {
+    const game = document.getElementById('game')
+    const cut = document.getElementById('cutscene')
+    if (scene && game && cut) {
       const time = stamp()
       timings.frames.push([time,calls,Math.round(triangles)])
       const size = scene.width+'x'+scene.height
       if (size !== buffer) timings.resizes.push([time,buffer=size])
-      const game=document.getElementById('game')
       const state = [game.dataset.phase,game.getAttribute('aria-busy'),scene.dataset.backdrop,
-        document.getElementById('cutscene').hidden?'':'cut',game.dataset.screen].join('/')
+        cut.hidden?'':'cut',game.dataset.screen].join('/')
       if (state !== last) timings.events.push([time,last=state])
     }
     calls = triangles = 0

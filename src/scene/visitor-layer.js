@@ -1,12 +1,13 @@
 import * as T from 'three'
 
-// Cache the two settled light states as *display pixels*. The caller is
+// Cache settled guest poses as *display pixels*. The caller is
 // already drawn into the antialiased canvas, in the final colour space.
 // Copy within WebGL, without a 2D canvas readback, a second depth buffer
 // or another sRGB decode/encode on every single drag frame.
 export class VisitorLayer {
   constructor() {
-    this.plates = [null, null]
+    // Lamp, UV and (software desktop only) the negotiation camera.
+    this.plates = [null, null, null]
     this.camera = new T.Camera()
     this.quad = new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
       uniforms: { actor: { value: null }, extent: { value: new T.Vector2() } },
@@ -48,14 +49,16 @@ export class VisitorLayer {
       return false
     }
     draw()
-    // A recoil, camera move or review has no reusable pose.
+    // Recoils and moving camera angles have no reusable pose.
     if (index >= 0) {
       plate?.texture.dispose()
       // Only the top left of a fitted landscape shot contains a guest.
       // Keep a margin around hat and shoulders. Copy exact device pixels
       // from the framebuffer's bottom-left origin. No CSS screen reads.
       const w = crop ? Math.ceil(width * .56) : width
-      const h = crop ? Math.ceil(height * .68) : height
+      // Very wide cameras can expose small slivers of a lower sleeve
+      // behind the desk depth mask. Retain the full height in that case.
+      const h = crop && width < height * 2.5 ? Math.ceil(height * .68) : height
       const texture = new T.FramebufferTexture(w, h)
       texture.minFilter = texture.magFilter = T.LinearFilter
       renderer.copyFramebufferToTexture(texture, new T.Vector2(0, height-h))

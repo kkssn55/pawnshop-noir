@@ -87,6 +87,7 @@ export class Counter {
   }
 
   invalidate() {
+    this.exhibit = null
     this.layer.invalidate()
     this.lastFrame = null
   }
@@ -361,13 +362,14 @@ export class Counter {
     } else if (test) this.pivot.rotation.set(0, 0, 0)
     else this.pivot.rotation.set(...pose)
     if (this.kit) this.kit.root.visible = !!test
-    const points = this.render(t, null, false, { ...view, ...region, mark })
+    const points = this.render(t, null, false, { ...view, ...region, mark, exhibit:view })
     this.pivot.rotation.copy(original)
     if (this.kit) this.kit.root.visible = false
     return points?.[this.marks.indexOf(mark)]
   }
 
   render(t, balance, dragging, review = null) {
+    this.exhibit = null
     if (balance && this.bout) return this.bout.present(balance,t,this.reducedMotion,dragging)
     const act = review ? null : this.reaction
     const age = act ? act.time / act.duration : 0
@@ -506,27 +508,32 @@ export class Counter {
       this.sitePoints = this.kit.points(this.sites, this.camera)
     }
     if (this.renderer.getPixelRatio() !== resolution) this.setResolution(resolution)
-    let previewUV = false
+    let previewLot = false
     if (this.economy || (this.startup && (orbit || this.touch))) {
-      const settled = !motion && !balance && !this.cat && this.enter === 1 &&
+      const softwareDesktop = this.softwareAA && !this.touch && !!this.startup
+      // The negotiation camera moves the guest further left. It must
+      // never overwrite either of the two inspection poses.
+      const table = review && softwareDesktop && guestLight === 0 && this.performer?.userData.calibrated
+      const settled = (!motion || table) && !balance && !this.cat && this.enter === 1 &&
         (guestLight === 0 || guestLight === 1)
       // Other camera setups, replacement rigs and narrow windows keep
       // the whole view. Only these three idle poses have measured bounds.
       const crop = this.w >= 14 && (this.tripo || this.quick) && visit < 3 && !!this.performer?.userData.calibrated
-      const captured = this.layer.paint(this.renderer, settled ? guestLight : -1, () => this.drawVisitor(!!this.startup), crop)
-      // On software desktop GL a cold UV shot can otherwise block on both
-      // the visitor copy and ~200k lot triangles at once. Keep the same
-      // buffer size and finish the full lot on the next frame. Mobile and
-      // already-cached lights are quicker in a single pass.
-      previewUV = captured && this.softwareAA && !this.touch && !!this.startup &&
-        guestLight === 1 && !orbit && !test && this.lift === 1 && !!this.subject?.userData.calibrated
-      if (previewUV) this.lastFrame = null
+      const index = !settled ? -1 : table ? 2 : guestLight
+      const captured = this.layer.paint(this.renderer, index, () => this.drawVisitor(!!this.startup), crop)
+      // Let a cold UV or negotiation shot present the new camera before
+      // submitting ~200k lot triangles. Keep full display resolution.
+      // Specific clues, tests, mobile and warm lights use one pass.
+      previewLot = captured && softwareDesktop && (index === 1 || (table && !review.clue)) &&
+        !orbit && !test && this.lift === 1
     } else {
       this.renderer.clear()
       this.drawVisitor(false)
       this.renderer.clearDepth()
     }
-    drawOrbit(this.subject,orbit || previewUV,() => {
+    drawOrbit(this.subject,orbit || previewLot,compact => {
+      if (previewLot && compact) this.lastFrame = null
+      else if (review) this.exhibit = review.exhibit
       if (this.softwareAA && orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated) {
         this.turnLayer ??= new TurnLayer()
         this.turnLayer.draw(this.renderer, this.evidence, this.camera)

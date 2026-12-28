@@ -117,7 +117,6 @@ class Game {
     this.size = size
     this.inspection?.pointers.clear()
     this.inspection?.centerLamp()
-    this.lastExhibit = null
     this.counter?.resize()
     this.incoming?.fit()
     this.fitLedger?.()
@@ -894,19 +893,20 @@ class Game {
       // Inspecting a recorded test must never repeat it or consume patience.
       this.lastClock = clock
       const reduced = counter.economy || counter.touch || this.motion.matches
-      const changed = this.lastExhibit !== hud.inquiry.preview || counter.lastFrame === null && reduced
+      const view = hud.inquiry.preview
+      const changed = counter.exhibit !== view
       if (!changed && (reduced || dt < 1 / 30)) return
       this.lastFrame = clock
-      if (changed) {
-        this.lastExhibit = hud.inquiry.preview
-        hud.inquiry.fit()
-      }
+      if (changed) hud.inquiry.fit()
       if (!reduced) this.elapsed += Math.min(dt, .1)
       this.rain.draw(reduced ? 0 : this.elapsed, counter.venue.weather)
-      hud.inquiry.point(counter.review(reduced ? 0 : this.elapsed, this.lastExhibit, hud.inquiry.region))
+      // The rain has its own canvas. Only the UV glint and the moving
+      // fallback character need another 3D pass while reading a statement.
+      if (changed || view.clue?.uv || counter.cat) {
+        hud.inquiry.point(counter.review(reduced ? 0 : this.elapsed, view, hud.inquiry.region))
+      }
       return
     }
-    this.lastExhibit = null
     if (document.hidden || hud.active || hud.busy) {
       this.lastClock = this.lastFrame = clock
       return

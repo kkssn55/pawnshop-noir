@@ -34,18 +34,23 @@ try {
         view.lift = 0
         return view.performer.name
       }
-      window.check = ([w,h,uv]) => {
+      window.check = ([w,h,index,touch]) => {
         scene.style.width = w + 'px'
         scene.style.height = h + 'px'
+        // Exercise the separate desktop negotiation pose with the same
+        // canvas so that even a small framing error is visible.
+        const table = index === 2
+        view.touch = touch
+        view.softwareAA = !touch
         view.resize()
-        view.uv = uv
-        view.render(0,null,false)
-        const plate = layer.plates[uv]
+        view.uv = index === 1 ? 1 : 0
+        view.render(0,null,false,table ? {x:0,y:0,size:2.1} : null)
+        const plate = layer.plates[index]
         // Remove the evidence pass by drawing only the guest again.
         renderer.clear()
         view.drawVisitor(true)
         const direct = pixels()
-        layer.paint(renderer, uv, () => { throw Error('Missing exposure') }, plate.crop)
+        layer.paint(renderer, index, () => { throw Error('Missing exposure') }, plate.crop)
         const cached = pixels()
         let delta = 0, right = 0, bottom = 0, coverage = 0
         for (let i=0; i<direct.length; i+=4) {
@@ -57,7 +62,7 @@ try {
           for (let j=i; j<i+4; ++j) delta = Math.max(delta,Math.abs(direct[j]-cached[j]))
         }
         const {width,height} = plate.texture.image
-        return { w,h,uv,delta,coverage,original:plate.width*plate.height,stored:width*height,
+        return { w,h,uv:view.uv,table,touch,delta,coverage,original:plate.width*plate.height,stored:width*height,
           margin:[width-right,height-bottom],crop:plate.crop }
       }
     ` }
@@ -66,14 +71,16 @@ try {
   for (const i of [0,1,2]) {
     const name = await page.evaluate(i=>seat(i),i)
     for (const [w,h] of [[530,390],[546,390],[768,432],[844,390],[992,310]]) {
-      for (const uv of [0,1]) {
-        const row = await page.evaluate(data=>check(data),[w,h,uv])
+      const poses = [[0,true],[1,true],[2,false]]
+      if (w===992) poses.push([0,false],[1,false])
+      for (const [index,touch] of poses) {
+        const row = await page.evaluate(data=>check(data),[w,h,index,touch])
         console.log(engine,name,JSON.stringify(row))
         assert.equal(row.crop,w/h>=1.4)
         assert.ok(row.coverage>1000 && row.delta<=2,'Lost or changed visible guest pixels')
         if (row.crop) {
           assert.ok(Math.min(...row.margin)>18)
-          assert.ok(row.stored < row.original*.39)
+          assert.ok(row.stored < row.original * (w/h >= 2.5 ? .57 : .39))
         }
       }
     }

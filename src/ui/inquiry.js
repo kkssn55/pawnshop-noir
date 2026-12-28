@@ -77,6 +77,7 @@ export class Inquiry {
       ? {id:c.id,title:t(c.title),description:t(c.description)} : null),
       ...['magnet','acid'].map(tool=>s.tests.has(tool) ? testProof(s,tool,t,l) : null)]
     this.evidence = slots.filter(entry=>entry && !s.used.has(entry.id) && s.canArgue)
+    this.preview = null
     this.id = ''
     this.index = -1
     const claims = s.claims.map((claim,i)=>{
@@ -130,15 +131,19 @@ export class Inquiry {
     const proof = this.evidence.find(row=>row.id===id)
     if (id && !proof) return
     this.index = index
-    this.id = id
-    const clue = s.current.clues.find(c=>c.id===proof?.id)
-    const tool = s.tests.has(proof?.id) ? id:null
-    this.preview = {
-      clue, pose:s.current.pose,
-      test:tool && {tool,index:s.file.sites.findIndex(site=>site.kind===tool),result:{hit:true},progress:.41}
+    // Changing a statement updates the text and stakes, but the same
+    // exhibit stays in the lens. Keep both its pose and its marker.
+    if (!this.preview || this.id !== id) {
+      this.id = id
+      const clue = s.current.clues.find(c=>c.id===proof?.id)
+      const tool = s.tests.has(proof?.id) ? id : null
+      this.preview = {
+        clue, pose:s.current.pose,
+        test:tool && {tool,index:s.file.sites.findIndex(site=>site.kind===tool),result:{hit:true},progress:.41}
+      }
+      this.stage.dataset.light = clue?.uv ? 'uv':'lamp'
+      this.stage.firstElementChild.hidden = true
     }
-    this.stage.dataset.light = clue?.uv ? 'uv':'lamp'
-    this.stage.firstElementChild.hidden = true
     for (const b of modal.querySelectorAll('[data-action=choose-claim]')) b.setAttribute('aria-pressed',String(+b.dataset.index===index))
     for (const b of modal.querySelectorAll('[data-proof]')) b.setAttribute('aria-pressed',String(b.dataset.proof===id))
     const confirm = modal.querySelector('[data-action=call-out]')

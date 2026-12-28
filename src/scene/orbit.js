@@ -56,9 +56,11 @@ function geometryFor(root, mesh) {
 export function drawOrbit(root, enabled, draw) {
   const mesh = enabled && root?.userData.calibrated && root.children[0]?.children[0]
   const reduced = mesh && geometryFor(root,mesh)
-  if (!reduced) return draw()
+  // Tell the caller whether a full-resolution follow-up is needed.
+  // If a packet is missing the original mesh is already on screen.
+  if (!reduced) return draw(false)
   const full = mesh.geometry
   mesh.geometry = reduced
-  try { return draw() }
+  try { return draw(true) }
   finally { mesh.geometry = full }
 }
