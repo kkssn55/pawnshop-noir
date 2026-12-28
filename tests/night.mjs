@@ -478,10 +478,16 @@ async function film(id) {
       assert.ok(sample.subtitle && /[가-힣]/.test(sample.subtitle)===ko,JSON.stringify(sample))
     }
   }
-  await flash('5-result-'+id)
+  // A voiced epilogue can still cover the result card. Capture the
+  // narration separately, then check the final controls once it closes.
+  if (env.DUB && await el('#cutscene').isVisible()) await flash('5-epilogue-'+id)
   if (env.DUB && env.LINGER==='1') {
     await finishVoice('pn0'+({arrested:608,silenced:609,clean:610,hook:611,marked:612})[id])
   }
+  await finishCut()
+  await el('#cutscene').waitFor({state:'hidden'})
+  await el('#ending [data-action=chart]').waitFor({state:'visible'})
+  await flash('5-result-'+id)
 }
 async function play() {
   if(env.FAIL_VIDEO)await page.route('**/*.mp4*',r=>r.fulfill({status:200,contentType:'video/mp4',body:'missing'}))
@@ -545,7 +551,6 @@ async function play() {
   }
   const end=({idle:'marked',expiry:'marked',false:'arrested',boat:'clean',tape:'clean',trap:'clean'})[route]||route
   await film(end)
-  await finishCut()
   const duration=(Date.now()-began)/1000
   await checkView('ending')
   await hit('chart')

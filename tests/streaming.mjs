@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
-import { diagnostics, harness } from './setup.mjs'
+import { diagnostics, harness, skipCut } from './setup.mjs'
 
 const { browser,base,close }=await harness('chromium')
 const capture=process.env.CAPTURE || 'test-results/streaming'
@@ -34,6 +34,8 @@ try {
     try {
       await page.goto(base+'?lots=watch,jewel_box,chalice')
       await press('start')
+      // The voiced build starts an optional prologue before the first visit.
+      await skipCut(page)
       await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
       // On a cold CPU the 28th request may start after the foreground
       // is interactive. Hold the response even then, without assuming
@@ -57,6 +59,7 @@ try {
         await page.waitForSelector('#venue:not([hidden])')
       }
       await press('approach')
+      await skipCut(page)
       await press('present')
       await page.waitForSelector('#game[data-phase=inspect] #patience')
       if (inspecting) {
