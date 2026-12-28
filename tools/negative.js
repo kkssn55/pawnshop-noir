@@ -1,6 +1,7 @@
 // Staging for tools/direct-camera.mjs. Everything in frame is from the
 // same Tripo set and lots as the game. The shot clock is local to each take.
 import * as T from 'three'
+import { seatCord } from './telephone.js'
 import { unhook } from './key-insert.js'
 import { Pawnshop } from '../src/scene/set.js'
 import { loadModel } from '../src/scene/models.js'
@@ -52,6 +53,7 @@ async function load(shot){
   }
   reel=new Reels(set,['dawn','ticket','key','cash'].includes(shot)?'clean':shot,cast)
   if (shot==='key') unhook(reel.key)
+  if (shot==='telephone' || shot==='receiver') seatCord(set.nodes.telephone)
   previous=shot
 }
 
@@ -133,6 +135,8 @@ function telephone(t,p,micro){
   const tremor=micro?0:Math.sin(t*48)*ring
   n.telephone.position.x=-.18+.004*tremor
   n.telephone.rotation.z=.006*tremor
+  n.telephone.position.y=.003
+  ground(n.telephone)
   s.key.intensity=1.73+.45*ring
   s.pool.intensity=1.15
   s.rim.color.set(0x86ccff)
@@ -239,8 +243,11 @@ function book(t,p){
 const footprints = new Map()
 function ground(obj, receiver='counter') {
   let entry=footprints.get(receiver)
-  if (entry?.printed===obj) return
   const book=receiver==='ledger'
+  if (entry?.printed===obj) {
+    entry.enabled.value = entry.density
+    return
+  }
   if (!entry) {
     const contact=new T.WebGLRenderTarget(512,512,{
       generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
@@ -296,7 +303,8 @@ function ground(obj, receiver='counter') {
   renderer.render(source,view)
   renderer.setRenderTarget(before)
   source.overrideMaterial.dispose()
-  entry.enabled.value = book ? .91 : 1
+  entry.density = book ? .91 : obj === set.nodes.telephone ? .77 : 1
+  entry.enabled.value = entry.density
   entry.printed=obj
 }
 

@@ -20,7 +20,7 @@ const output = process.env.CAPTURE || 'test-results/takes-'+engine
 await mkdir(output,{recursive:true})
 const page = await browser.newPage({
   locale:lang,hasTouch:mobile,isMobile:mobile,reducedMotion:'no-preference',
-  viewport:mobile ? { width:390, height:844 } : { width:1280, height:720 }
+  viewport:mobile ? { width:844, height:390 } : { width:1280, height:720 }
 })
 const {errors}=diagnostics(page)
 await page.addInitScript(listen)

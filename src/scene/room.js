@@ -501,7 +501,10 @@ export class Counter {
     if (this.economy || (this.startup && (orbit || this.touch))) {
       const settled = !motion && !balance && !this.cat && this.enter === 1 &&
         (guestLight === 0 || guestLight === 1)
-      this.layer.paint(this.renderer, settled ? guestLight : -1, () => this.drawVisitor(!!this.startup))
+      // Other camera setups, replacement rigs and narrow windows keep
+      // the whole view. Only these three idle poses have measured bounds.
+      const crop = this.w >= 14 && (this.tripo || this.quick) && visit < 3 && !!this.performer?.userData.calibrated
+      this.layer.paint(this.renderer, settled ? guestLight : -1, () => this.drawVisitor(!!this.startup), crop)
     } else {
       this.renderer.clear()
       this.drawVisitor(false)

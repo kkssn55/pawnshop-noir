@@ -9,7 +9,7 @@ import { listen, evidence } from './listen.mjs'
 const { browser, base, engine, close } = await harness()
 const ko = engine === 'webkit'
 const page = await browser.newPage({
-  locale:ko?'ko-KR':'en-US', viewport:ko?{width:390,height:844}:{width:1280,height:720},
+  locale:ko?'ko-KR':'en-US', viewport:ko?{width:844,height:390}:{width:1280,height:720},
   reducedMotion:'reduce', hasTouch:ko, isMobile:ko
 })
 const {errors} = diagnostics(page)

@@ -98,7 +98,13 @@ export class Inspection {
     if (this.pointers.size === 0) this.hasMoved = false
     const { x, y } = this.point(e)
     if (this.counter.beam) this.aim = {x,y}
-    this.pointers.set(e.pointerId, { x, y, startX: x, startY: y, start:performance.now() })
+    // A resize or orientation change clears the active pointers. Keep
+    // this gesture's origin until then, so high-rate touchmove does not
+    // flush layout after every marker, patience or lamp update.
+    this.pointers.set(e.pointerId, {
+      x, y, startX:x, startY:y, start:performance.now(),
+      left:e.clientX - x, top:e.clientY - y
+    })
     this.surface.setPointerCapture(e.pointerId)
     if (this.pointers.size === 2) {
       this.hasMoved = true
@@ -113,7 +119,7 @@ export class Inspection {
       if (!this.pointers.size && this.counter.beam && e.pointerType==='mouse') this.aim = this.point(e)
       return
     }
-    const { x, y } = this.point(e)
+    const x = e.clientX - point.left, y = e.clientY - point.top
     const dx = x - point.x
     const dy = y - point.y
     point.x = x
@@ -130,7 +136,7 @@ export class Inspection {
       if (!this.hasMoved) return
       if (point.sweep) { this.aim={x,y}; return }
       this.aim=null
-      const step = Math.PI / clamp(this.surface.clientWidth * 0.24, 150, 360)
+      const step = Math.PI / clamp(this.counter.canvasWidth * 0.24, 150, 360)
       this.rotate(dx * step, dy * step)
       this.angles = [...this.target]
     }

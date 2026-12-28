@@ -311,7 +311,7 @@ export class HUD {
     })
   }
 
-  positionMarkers(session, points, zoom, uv) {
+  positionMarkers(session, points, zoom, uv, width, height) {
     const l = this.pick
     let quality = 0, focus = 0, signal = ''
     points.forEach((p, i) => {
@@ -319,7 +319,7 @@ export class HUD {
       if (!b) return
       const c = session.current.clues[i]
       const visible = !!p && session.phase==='inspect' && !session.found.has(c.id) && !!c.uv===uv
-      b.hidden = !visible
+      if (b.hidden === visible) b.hidden = !visible
       if (!visible) return
       const ready = p.facing>=angleFor(c)
       const tiny = c.micro && zoom<ZOOM
@@ -336,8 +336,10 @@ export class HUD {
       b.classList.toggle('inscription',c.id===INK)
       b.classList.toggle('precise', p.facing >= PRECISION)
       b.classList.toggle('tiny', !!session.current.clues[i].micro)
-      b.style.left = p.x * 100 + '%'
-      b.style.top = p.y * 100 + '%'
+      // The next pointer event reads the board rectangle. Move hit
+      // targets without forcing another layout of the counter between
+      // those reads. These are CSS pixels, independent of render scale.
+      b.style.transform = `translate(${p.x * width}px,${p.y * height}px) translate(-50%,-50%)`
     })
     const meter=$('signal')
     if (meter) {
@@ -348,7 +350,10 @@ export class HUD {
         meter.innerHTML=icon(focus===2 ? 'zoom':focus===3 ? 'eye':'rotate')+
           '<span>'+(signal || l('다른 면 또는 조명','Turn or change light'))+'</span><i></i>'
       }
-      meter.style.setProperty('--strength',quality)
+      // Keep the continuously changing fill off the label and icon.
+      const fill = meter.lastElementChild
+      const amount = quality.toFixed(3)
+      if (fill.style.getPropertyValue('--strength') !== amount) fill.style.setProperty('--strength',amount)
     }
   }
 

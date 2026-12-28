@@ -178,7 +178,10 @@ export class Venue {
       if (!this.edge) {
         this.edge = new T.Mesh(new T.BoxGeometry(9,1.25,3),
           new T.MeshBasicMaterial({ colorWrite:false }))
-        this.edge.position.set(0,-.625,.48)
+        // Match the rear lip of hd_counter at z = -.894, measured
+        // against all three 720p exposures. Using the cabinet's centre
+        // for this box cut the jacket 10–11 pixels above the wood.
+        this.edge.position.set(0,-.625,1.5-.894)
         this.edge.renderOrder = -5
         counter.room.add(this.edge)
       }

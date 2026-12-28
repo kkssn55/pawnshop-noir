@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Inspection } from '../src/game/inspection.js'
+
+const finger = (pointerId, clientX, clientY) => ({ pointerId, clientX, clientY, button:0, pointerType:'touch' })
+
+function counter() {
+  const surface = {
+    addEventListener() {}, setPointerCapture() {}, querySelector:() => null,
+    get clientWidth() { assert.fail('drag must not force layout') }
+  }
+  const origin = { left:31, top:23, reads:0 }
+  const view = new Inspection(surface, {canvasWidth:844}, () => true, null, e => {
+    origin.reads++
+    return { x:e.clientX-origin.left, y:e.clientY-origin.top }
+  })
+  return { view, origin }
+}
+
+test('a turn and pinch use local CSS coordinates without remeasuring a moving HUD', () => {
+  const { view, origin } = counter()
+  view.down(finger(1,331,193))
+  view.move(finger(1,351,193))
+  view.move(finger(1,371,193))
+  assert.ok(Math.abs(view.target[1] - 40*Math.PI/(844*.24)) < 1e-10)
+  view.down(finger(2,471,193))
+  view.move(finger(2,491,193))
+  assert.equal(view.magnification,1.2)
+  assert.equal(origin.reads,2)
+})
+
+test('UV sweeps start at the new board origin after a screen change cancels a gesture', () => {
+  const { view, origin } = counter()
+  view.down(finger(1,331,193))
+  view.pointers.clear()
+  origin.top = 7
+  view.counter.beam = {}
+  view.down(finger(1,330,190))
+  view.pointers.get(1).start -= 300
+  view.move(finger(1,344,200))
+  assert.deepEqual(view.aim,{ x:313, y:193 })
+  assert.deepEqual(view.target,[0,0,0])
+  assert.equal(origin.reads,2)
+})

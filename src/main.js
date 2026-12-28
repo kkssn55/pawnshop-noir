@@ -279,8 +279,10 @@ class Game {
     this.bench.close(this.session)
     if (this.uv !== uv) {
       this.sound.play(uv ? 'uv' : 'light')
+      // Lighting interpolation already selects the travelling mesh. In
+      // instant-light mode a stationary lamp switch must not allocate
+      // a turn-sized buffer, then another full one, or pose the guest twice.
       this.inspection.centerLamp()
-      this.inspection.settle = .27
     }
     this.uv = uv
     this.hud.setLight(uv)
@@ -456,8 +458,10 @@ class Game {
         this.rubbing.clock(s)
         return
       }
+      // Let a close inspection finish before the impatient gesture.
+      // At low patience the warning takes priority even during a drag.
       if (!this.waitShown && hud.tip.hidden && !this.bench.tool && !this.counter.reaction && !s.incident &&
-          (s.idle >= 12 || s.patience <= 28)) {
+          ((s.idle >= 12 && !this.inspection.pointers.size) || s.patience <= 28)) {
         this.waitShown = true
         this.counter.react('wait', this.motion.matches)
         hud.notify(hud.translate(s.voice.wait), '', 'time')
@@ -947,7 +951,7 @@ class Game {
     }
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
-      else hud.positionMarkers(s,points,counter.zoom,this.uv)
+      else hud.positionMarkers(s,points,counter.zoom,this.uv,counter.canvasWidth,counter.canvasHeight)
     }
   }
 }

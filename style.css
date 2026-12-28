@@ -1577,7 +1577,8 @@ dialog.pairing { width: min(92%, 39em) }
 
 /* Night ledger · make the engraved surface, not a beacon, the clue.
    Padded hit areas and an explicit keyboard focus ring survive in the dark. */
-#marks .marker { cursor: inherit; background:none; width:max(54px,7.5cqh); height:max(54px,7.5cqh) }
+#marks { contain:layout paint }
+#marks .marker { left:0; top:0; cursor: inherit; background:none; width:max(54px,7.5cqh); height:max(54px,7.5cqh) }
 #marks .marker::before, #marks .marker::after, #marks .marker b { display:none; animation:none }
 #marks .marker:focus-visible { outline:1px dashed currentColor; outline-offset:-6px }
 #marks .marker.focused:hover { cursor:crosshair }
@@ -1600,6 +1601,13 @@ dialog.pairing { width: min(92%, 39em) }
 .reader i { flex:1; height:.42em; max-width:7em; background:#a6bdb52e; margin-left:auto }
 .reader i::before { content:""; display:block; height:100%; background:currentColor; transform-origin:left; transform:scaleX(var(--strength)); transition:transform .11s }
 .bulletin,.reader { text-shadow:0 1px 5px #000 }
+/* Only these two small strips change continuously over the WebGL canvas.
+   Keep the price, bulletin and remaining paper outside their repaint. */
+[data-phase=inspect] :is(#signal,.patience) { contain:layout; will-change:transform }
+[data-phase=inspect] #patience-fill, .reader i::before { will-change:transform }
+@media (pointer:coarse) {
+  .reader i::before { transition:none }
+}
 .police-file { color:#32291c; background:repeating-linear-gradient(106deg,#78502006 0 1px,transparent 1px 4px),radial-gradient(ellipse at 47% 39%,#f0e4bc,#c6ac79); padding:1.39em; margin-top:1em; outline:3px double #5b4333; outline-offset:-9px; box-shadow:0 .32em .91em #02030555 }
 .constabulary { display:flex; align-items:center; justify-content:center; gap:.7em; font:600 .84em/1.5 var(--serif); padding-bottom:.58em; border-bottom:1px solid #59412a; letter-spacing:.098em }
 .wanted .police-file h2 { font:600 2.3em/1.28 var(--display); margin:.36em 0 .2em; color:#692e1f; letter-spacing:.3em; text-indent:.3em }
@@ -1678,7 +1686,7 @@ dialog.pairing { width: min(92%, 39em) }
   content:""; position:absolute; inset:0; background-position:center; background-size:cover; background-repeat:no-repeat
 }
 #wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp') }
-#wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp') }
+#wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp?v=4.2.2') }
 #wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp?v=4.2.2') }
 #wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp?v=4.2.2') }
 #wire[data-decision]::after {
@@ -2078,12 +2086,15 @@ dialog.pairing { width: min(92%, 39em) }
   --scope: min(90cqh, 47.2cqw);
   --floor: max(0px, (100cqh - var(--scope)) / 4 - 22px, env(safe-area-inset-bottom));
   position: absolute; inset: 0; z-index: 38; isolation: isolate; overflow: hidden;
-  background: #030405; animation: lights-out .21s ease-out both;
+  background: #030405; animation: lights-out .21s ease-out;
 }
 #cutscene .aperture {
   position: absolute; width: min(100cqw, 204cqh); height: var(--scope);
-  top: 50%; left: 50%; transform: translate(-50%,-50%); overflow: hidden;
-  animation: open-scope .58s cubic-bezier(.25,.72,.26,1) both;
+  /* Retire the aperture mask after the opening move. A persistent
+     clip-path and transformed parent can make mobile browsers composite
+     a second full-size video layer on every frame. */
+  top: calc((100% - var(--scope)) / 2); left: 0; right: 0; margin-inline: auto; overflow: hidden;
+  animation: open-scope .58s cubic-bezier(.25,.72,.26,1);
 }
 @keyframes open-scope { from { clip-path: inset(9% 0) } to { clip-path: inset(0) } }
 #cutscene .negative, #cutscene video, #cutscene .aperture::after {
@@ -2128,7 +2139,7 @@ dialog.pairing { width: min(92%, 39em) }
 .speaking mark { background: none; color: #fffdf7; text-shadow: 0 0 .75em #ffb247 }
 @container game (max-aspect-ratio: 11/10) {
   #cutscene { --scope: min(60cqh, 103cqw); --floor: max(3cqh, env(safe-area-inset-bottom)) }
-  #cutscene .aperture { top: calc(44cqh - 8px) }
+  #cutscene .aperture { top: calc(44cqh - 8px - var(--scope) / 2) }
   #cutscene .aperture::after { background: linear-gradient(transparent 80%, #03040569) }
   #cutscene .verse {
     top: calc(44cqh + var(--scope) / 2 + 1.6cqh); bottom: auto;

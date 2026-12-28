@@ -22,6 +22,7 @@ try {
     import { loadModel } from './src/scene/models.js'
     import { reflectionMap } from './src/scene/craft.js'
     import { Reels,cast } from './src/scene/shots.js'
+    import { seatCord } from './tools/telephone.js'
     import { dressVito } from './src/scene/wardrobe.js'
     const renderer = new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
     renderer.autoClear=false
@@ -38,6 +39,7 @@ try {
       const models=await cast({venue:{set},performer},id)
       if (!models) throw Error('Missing '+id)
       const reels=new Reels(set,id,models,economy)
+      if (id==='phone') seatCord(set.nodes.telephone)
       reels.draw(time)
       const result=renderer.domElement.toDataURL('image/webp',.89)
       reels.close()
