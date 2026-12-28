@@ -39,6 +39,7 @@ export class Inspection {
     this.magnification = 1
     this.pointers.clear()
     this.hasMoved = false
+    this.settle = 0
     this.lastTap = null
     this.centerLamp()
   }
@@ -170,6 +171,13 @@ export class Inspection {
     }
   }
 
+  // A held finger can light a mark or open its note without changing
+  // the viewing angle. Only a real turn or pinch needs the motion mesh.
+  get manipulating() {
+    if (!this.hasMoved || !this.pointers.size) return false
+    return this.pointers.size > 1 || !this.pointers.values().next().value.sweep
+  }
+
   update(dt, reduced) {
     const k = reduced ? 1 : 1 - Math.exp(-dt * 14)
     let turning = false
@@ -182,7 +190,7 @@ export class Inspection {
     this.zoomBy(1)
     this.counter.zoom += (this.magnification - this.counter.zoom) * k
     if (Math.abs(this.magnification-this.counter.zoom)<.0005) this.counter.zoom = this.magnification
-    if (turning || this.pointers.size || this.magnification !== this.counter.zoom) this.settle = .12
+    if (turning || this.manipulating || this.magnification !== this.counter.zoom) this.settle = .12
     else this.settle = Math.max(0,(this.settle || 0)-dt)
     this.counter.inMotion = this.settle > 0
   }

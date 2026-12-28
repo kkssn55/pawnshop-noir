@@ -941,7 +941,7 @@ class Game {
     this.inspection.update(dt, reduced)
     counter.reducedMotion = this.motion.matches
     this.inspection.illuminate(s.phase==='inspect' && this.uv && !this.bench.tool)
-    const points = counter.render(reduced ? 0 : this.elapsed, null, this.inspection.pointers.size > 0)
+    const points = counter.render(reduced ? 0 : this.elapsed, null, this.inspection.manipulating)
     // Shader compilation on the first visible inspection frame belongs
     // to the entrance, never to the player's sixty seconds.
     if (presenting && s.phase === 'inspect') this.lastClock = now()

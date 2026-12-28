@@ -19,7 +19,7 @@ const wait = !!process.env.WAIT_REAL
 const movies = !!process.env.MOVIES
 const folder = process.env.CAPTURE || 'test-results/cellular-' + speed + (movies ? '-movies' : wait ? '-wait' : '')
 await mkdir(folder, {recursive:true})
-const { browser, base, close } = await harness('webkit')
+const { engine, browser, base, close } = await harness(process.env.BROWSER || 'webkit')
 const prefix = '/pawnshop-noir/'
 const streams = new Set(), models = [], transfers = []
 const server = createServer(async (req, res) => {
@@ -122,7 +122,7 @@ async function openShop() {
   await page.waitForSelector('.ultraviolet')
   await shot('inspect')
   const times = await page.evaluate(() => window.timing)
-  const report = { speed, latency, wait, times, slots:await scene.getAttribute('data-models'),
+  const report = { engine, speed, latency, wait, times, slots:await scene.getAttribute('data-models'),
     requested:models, errors, warnings:[...warnings] }
   await writeFile(folder+'/results.json', JSON.stringify(report,null,2))
   console.log(report)
@@ -161,7 +161,7 @@ async function playFilms() {
     await page.waitForSelector('#cinema',{state:'hidden',timeout:30000})
   }
   const media = await page.evaluate(()=>window.films)
-  const report = { speed,latency,media,transfers,errors,warnings:[...warnings] }
+  const report = { engine, speed,latency,media,transfers,errors,warnings:[...warnings] }
   await writeFile(folder+'/results.json',JSON.stringify(report,null,2))
   console.log(JSON.stringify(report))
   assert.deepEqual(media.ended,ids)

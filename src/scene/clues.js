@@ -214,6 +214,14 @@ export function prepareClues(model, clues, pending) {
   if (clues.length) requestAnimationFrame(step)
 }
 
+// Keep picking, ink opacity and redraw decisions on one falloff curve.
+// Both the centre of the beam and the felt outside it have flat regions.
+function inkExposure(x, y, beam) {
+  if (!beam) return 1
+  const distance = Math.hypot(x*beam.w-beam.x, y*beam.h-beam.y) / beam.radius
+  return 1 - .89*T.MathUtils.smoothstep(distance, .48, 1.22)
+}
+
 export function makeMark(parent, model, clue, external) {
   const queue = prepared.get(model)
   const { point, normal, size, texture, rotation, projected } = queue?.get(clue) || project(model,clue,external)
@@ -229,8 +237,12 @@ export function makeMark(parent, model, clue, external) {
   if (glow) glow.renderOrder = 1
 
   const outward = new T.Vector3(), position = new T.Vector3()
+  let x, y, exposure, litSide
   return {
     id: clue.id, normal: normal.toArray(), image: texture.image, ink: object,
+    relit(beam) {
+      return litSide && exposure !== inkExposure(x,y,beam)
+    },
     update(camera, uv, time, beam) {
       outward.copy(normal).transformDirection(parent.matrixWorld)
       const facing = outward.z
@@ -239,9 +251,11 @@ export function makeMark(parent, model, clue, external) {
       const light = clue.uv ? uv : 1-uv
       const sharpness = T.MathUtils.smoothstep(facing,.48,clue.micro ? .91 : .80)
       object.getWorldPosition(position).project(camera)
-      const x=(position.x+1)/2, y=(1-position.y)/2
-      const distance=beam && clue.uv ? Math.hypot(x*beam.w-beam.x,y*beam.h-beam.y)/beam.radius : 0
-      const exposure=1-.89*T.MathUtils.smoothstep(distance,.48,1.22)
+      x = (position.x+1)/2
+      y = (1-position.y)/2
+      // Test even a faint oblique mark before it becomes selectable.
+      litSide = clue.uv && light > 0 && facing > .1
+      exposure = clue.uv ? inkExposure(x,y,beam) : 1
       mat.opacity = light*exposure*(.12+.88*sharpness)
       object.visible = facing > .1 && mat.opacity > .02
       if (glow) glow.material.opacity = mat.opacity*(.096 + .022*Math.sin(time*3))

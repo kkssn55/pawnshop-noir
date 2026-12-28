@@ -42,3 +42,37 @@ test('UV sweeps start at the new board origin after a screen change cancels a ge
   assert.deepEqual(view.target,[0,0,0])
   assert.equal(origin.reads,2)
 })
+
+test('resting the finger or sweeping UV keeps the original 3D resolution', () => {
+  const { view } = counter()
+  view.counter.pivot = {rotation:{set(){}}}
+  view.counter.zoom = 1
+  view.counter.beam = {}
+  view.down(finger(1,320,199))
+  view.update(.02,false)
+  assert.equal(view.manipulating,false)
+  assert.equal(view.counter.inMotion,false)
+  view.pointers.get(1).start -= 300
+  view.move(finger(1,400,200))
+  view.update(.02,false)
+  assert.equal(view.manipulating,false)
+  assert.equal(view.counter.inMotion,false)
+  view.pointers.clear()
+  view.down(finger(2,340,180))
+  view.move(finger(2,362,183))
+  view.update(.02,false)
+  assert.equal(view.manipulating,true)
+  assert.equal(view.counter.inMotion,true)
+  view.pointers.clear()
+  view.update(.05,false)
+  assert.equal(view.counter.inMotion,true)
+  view.update(.12,false)
+  assert.equal(view.counter.inMotion,false)
+  view.down(finger(3,360,185))
+  view.down(finger(4,500,185))
+  view.move(finger(4,520,185))
+  assert.equal(view.manipulating,true)
+  view.reset([0,0,0])
+  view.update(.01,false)
+  assert.equal(view.counter.inMotion,false)
+})

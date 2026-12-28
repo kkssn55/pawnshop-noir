@@ -394,8 +394,13 @@ export class Counter {
       const r = this.pivot.rotation
       const signature = balance
         ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
-        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, this.enter, resolution, !!orbit, motion, test?.progress, this.beam?.x, this.beam?.y].join('/')
-      if (!review && this.lastFrame === signature) return null
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, this.enter, resolution, !!orbit, motion, test?.progress].join('/')
+      // The lamp circle moves on its own CSS layer. A new beam centre
+      // only needs a GL pass when it changes ink on the visible side.
+      const sameBeam = this.lastBeam === this.beam
+      this.lastBeam = this.beam
+      if (!review && this.lastFrame === signature &&
+          (sameBeam || !this.marks.some(mark => mark.relit(this.beam)))) return null
       this.lastFrame = signature
     } else this.lastFrame = null
     this.visitor.position.copy(this.home)
