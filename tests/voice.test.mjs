@@ -287,3 +287,43 @@ test('a cold GPU cannot expire a loading take in a single delayed timer turn', t
   for (let i=0;i<7;i++) t.mock.timers.tick(1000)
   assert.equal(dropped,1,'skip invalidates an older request')
 })
+
+test('a film seek can resume decoding without another WebKit playing event', t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  let dropped = 0, recovered = 0
+  const voice = Object.create(Dialogue.prototype, {paused:{value:false}})
+  Object.assign(voice, {
+    player:{currentTime:.433, paused:false, seeking:true, readyState:2, src:'take', currentSrc:'take'},
+    attempt:1, current:{id:'pn0613'}, film:{}, unvoiced(){ dropped++ },
+    playing(){ recovered++; this.buffering=false; clearTimeout(this.timeout) }
+  })
+  voice.watch()
+  voice.progress()
+  voice.player.seeking = false
+  voice.progress()
+  assert.equal(recovered,0,'a seek alone is not playback')
+  for (let i=0;i<24;i++) {
+    voice.player.currentTime += .25
+    voice.progress()
+    t.mock.timers.tick(250)
+  }
+  assert.deepEqual([recovered,dropped],[1,0],'finish the last syllable')
+
+  for (const reason of ['stalled','other source','paused','seeking','ended','not ready']) {
+    Object.assign(voice.player,{currentTime:1, currentSrc:'take', paused:false, seeking:false, ended:false, readyState:2})
+    const before = dropped
+    voice.watch()
+    voice.progress()
+    Object.assign(voice.player, {
+      'other source':{currentSrc:'other'}, paused:{paused:true}, seeking:{seeking:true},
+      ended:{ended:true}, 'not ready':{readyState:1}
+    }[reason])
+    for (let i=0;i<6;i++) {
+      if (reason!=='stalled') voice.player.currentTime += .2
+      voice.progress()
+      t.mock.timers.tick(1000)
+    }
+    assert.equal(recovered,1,reason)
+    assert.equal(dropped,before+1,reason)
+  }
+})

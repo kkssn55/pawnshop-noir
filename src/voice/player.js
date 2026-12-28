@@ -40,11 +40,10 @@ export class Dialogue {
     this.player.onloadedmetadata = () => this.identify()
     this.player.onplaying = () => this.playing()
     this.player.onwaiting = () => {
-      if (this.matches() && !this.paused && !this.player.paused) {
-        this.buffering = true
-        this.watch()
-      }
+      if (this.matches() && !this.paused && !this.player.paused) this.watch()
     }
+    this.player.onseeking = () => { this.waitingAt = undefined }
+    this.player.ontimeupdate = () => this.progress()
     this.player.onended = () => {
       if (this.matches() && this.player.ended) this.next()
     }
@@ -103,7 +102,6 @@ export class Dialogue {
     this.current = cue
     this.print = timeline(cue)
     this.seconds = 0
-    this.buffering = true
     this.virtual = !this.audible
     if (cue.id === 'pn0626') this.prologueSeen = true
     if (!this.film && this.cut.available) this.cut.begin(cue, this.print)
@@ -124,7 +122,21 @@ export class Dialogue {
     this.player.dataset.actor = this.current.speaker
   }
 
+  // After a seek WebKit can resume the MP3 without a second "playing"
+  // event. Only two advancing media samples from the same take prove
+  // recovery. A seek jump or repeated updates at a stall do not count.
+  progress() {
+    const audio = this.player
+    if (!this.buffering || !this.matches() || this.paused || audio.paused ||
+        audio.seeking || audio.ended || audio.readyState < 2) return
+    const previous = this.waitingAt
+    this.waitingAt = audio.currentTime
+    if (previous !== undefined && this.waitingAt > previous) this.playing()
+  }
+
   watch() {
+    this.buffering = true
+    this.waitingAt = undefined
     const request = this.attempt
     clearTimeout(this.timeout)
     // A cold WebGL upload can block the main thread for longer than

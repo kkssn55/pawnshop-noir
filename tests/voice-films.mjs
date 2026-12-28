@@ -14,7 +14,8 @@ const page = await browser.newPage({
 })
 const {errors} = diagnostics(page)
 const speed = Number(process.env.SPEED || 0)
-const films = {silenced:[624,625], arrested:[622,623], marked:[619,620,621], hook:[616,617,618], clean:[613,614,615]}
+const checkResume = !!process.env.SOUND_RESUME
+const films = checkResume ? {clean:[613,614,615]} : {silenced:[624,625], arrested:[622,623], marked:[619,620,621], hook:[616,617,618], clean:[613,614,615]}
 const requests = new Set()
 page.on('request', r => {
   const m = r.url().match(/(pn\d{4})_en\.mp3/)
@@ -57,7 +58,7 @@ try {
     }`},write:false,logLevel:'silent'})
   await page.route('**/reels',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:`
     <!doctype html><html lang="${ko?'ko':'en'}"><meta name="viewport" content="width=device-width">
-    <style>body{color:white;background:black}video{width:100%}button{padding:9px}</style>
+    <style>body{color:white;background:black}video{width:100%}button{padding:9px}button[data-action=film-sound]{position:fixed;right:20px;top:12px}</style>
     <main id="game"><div id="board"><button id="title">Prologue</button>
     ${Object.keys(films).map(id=>'<button data-reel="'+id+'">'+id+'</button>').join('')}</div>
     <div hidden id="cutscene"></div><div hidden id="cinema"></div><div id="voice-sub" hidden><b></b><span></span></div>
@@ -71,6 +72,19 @@ try {
   const expected = ['pn0626']
   for (const [id, numbers] of Object.entries(films)) {
     await page.locator('[data-reel='+id+']').click()
+    if (checkResume) {
+      // Interrupt the opening line, then resume far enough in to force
+      // the MP3 decoder to seek back onto the film clock.
+      const volume = page.locator('[data-action="film-sound"]')
+      await page.waitForFunction(()=>document.querySelector('#voice').dataset.take==='pn0613' &&
+        document.querySelector('#voice').currentTime>0)
+      await volume.click()
+      assert.equal(await volume.getAttribute('aria-pressed'),'false')
+      const hit = await volume.boundingBox()
+      await page.waitForFunction(()=>document.querySelector('#cinema video').currentTime>=.397)
+      await page.mouse.click(hit.x+hit.width/2,hit.y+hit.height/2)
+      assert.equal(await volume.getAttribute('aria-pressed'),'true')
+    }
     await page.waitForFunction(id=>document.querySelector('#game').dataset.complete===id,id,{timeout:28000})
     const takes = numbers.map(n=>'pn0'+n)
     const {events} = await evidence(page)
@@ -84,7 +98,8 @@ try {
     console.log(id,ends.map(e=>e.take),jumps.length,'seeks')
     assert.deepEqual(ends.map(e=>e.take),takes)
     assert.ok(samples.every(e=>e.rate===1),'Do not speed up the recorded pauses')
-    assert.deepEqual(jumps,[],'A continuous viewing should not skip the first syllable')
+    if (checkResume) assert.ok(jumps.some(e=>e.take==='pn0613' && e.played>.32))
+    else assert.deepEqual(jumps,[],'A continuous viewing should not skip the first syllable')
     for (const take of takes) {
       assert.ok(samples.some(e=>e.take===take && e.playing && e.subtitle &&
         /[가-힣]/u.test(e.subtitle)===ko), 'Missing timed text for '+take)
@@ -97,7 +112,7 @@ try {
 } finally {
   if (process.env.CAPTURE) {
     await mkdir(process.env.CAPTURE,{recursive:true})
-    await writeFile(process.env.CAPTURE+'/reels.json',JSON.stringify({engine,speed,errors,captions:await page.evaluate(()=>window.captions),...await evidence(page)},null,2))
+    await writeFile(process.env.CAPTURE+'/reels.json',JSON.stringify({engine,speed,checkResume,errors,captions:await page.evaluate(()=>window.captions),...await evidence(page)},null,2))
   }
   await close()
 }
