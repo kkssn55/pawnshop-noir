@@ -35,6 +35,7 @@ export class VisitorLayer {
     this.quad.material.uniforms.actor.value = null
   }
 
+  // Return true only when this pass had to create a new light plate.
   paint(renderer, index, draw, crop = false) {
     const { width, height } = renderer.domElement
     const plate = this.plates[index]
@@ -44,7 +45,7 @@ export class VisitorLayer {
       actor.value = plate.texture
       extent.value.set(plate.texture.image.width / plate.width, plate.texture.image.height / plate.height)
       renderer.render(this.quad, this.camera)
-      return
+      return false
     }
     draw()
     // A recoil, camera move or review has no reusable pose.
@@ -61,5 +62,6 @@ export class VisitorLayer {
       this.plates[index] = { texture, width, height, crop }
     }
     renderer.clearDepth()
+    return index >= 0
   }
 }

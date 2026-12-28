@@ -26,13 +26,13 @@ try {
       const material = new T.MeshBasicMaterial()
       scene.add(new T.Mesh(new T.CircleGeometry(.71, 38), material))
       let draws = 0
-      const samples = [], calls = [], pixels = []
+      const samples = [], captures = [], calls = [], pixels = []
       function paint(index, color) {
-        layer.paint(renderer, index, () => {
+        captures.push(layer.paint(renderer, index, () => {
           draws++
           material.color.setHex(color)
           renderer.render(scene, camera)
-        })
+        }))
         const { width, height } = renderer.domElement
         const data = new Uint8Array(width*height*4)
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data)
@@ -61,7 +61,7 @@ try {
       paint(1, 0x665588)
       paint(1)
       layer.invalidate()
-      window.report = { calls, samples, textureCount: renderer.info.memory.textures,
+      window.report = { calls, captures, samples, textureCount: renderer.info.memory.textures,
         deltas: [delta(0,3), delta(1,4), delta(0,6), delta(8,9)] }
       renderer.dispose()
     ` }
@@ -71,6 +71,7 @@ try {
   console.log(engine, browser.version(), JSON.stringify({ report, errors, warnings: [...warnings] }))
   assert.deepEqual(errors, [])
   assert.deepEqual(report.calls, [1,2,3,3,3,3,3,4,5,5])
+  assert.deepEqual(report.captures, [true,true,false,false,false,false,false,true,true,false])
   assert.ok(report.deltas.every(delta => delta <= 2), 'Cached RGBA changed')
   for (const [i, rgb] of [0xbd8365,0x686bb4,0xe69112,0xbd8365,0x686bb4,0xbd8365,0xbd8365,0x88aafe,0x665588,0x665588].entries()) {
     const expected = [rgb >> 16, rgb >> 8 & 255, rgb & 255, 255, 0]

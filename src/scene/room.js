@@ -506,19 +506,27 @@ export class Counter {
       this.sitePoints = this.kit.points(this.sites, this.camera)
     }
     if (this.renderer.getPixelRatio() !== resolution) this.setResolution(resolution)
+    let previewUV = false
     if (this.economy || (this.startup && (orbit || this.touch))) {
       const settled = !motion && !balance && !this.cat && this.enter === 1 &&
         (guestLight === 0 || guestLight === 1)
       // Other camera setups, replacement rigs and narrow windows keep
       // the whole view. Only these three idle poses have measured bounds.
       const crop = this.w >= 14 && (this.tripo || this.quick) && visit < 3 && !!this.performer?.userData.calibrated
-      this.layer.paint(this.renderer, settled ? guestLight : -1, () => this.drawVisitor(!!this.startup), crop)
+      const captured = this.layer.paint(this.renderer, settled ? guestLight : -1, () => this.drawVisitor(!!this.startup), crop)
+      // On software desktop GL a cold UV shot can otherwise block on both
+      // the visitor copy and ~200k lot triangles at once. Keep the same
+      // buffer size and finish the full lot on the next frame. Mobile and
+      // already-cached lights are quicker in a single pass.
+      previewUV = captured && this.softwareAA && !this.touch && !!this.startup &&
+        guestLight === 1 && !orbit && !test && this.lift === 1 && !!this.subject?.userData.calibrated
+      if (previewUV) this.lastFrame = null
     } else {
       this.renderer.clear()
       this.drawVisitor(false)
       this.renderer.clearDepth()
     }
-    drawOrbit(this.subject,orbit,() => {
+    drawOrbit(this.subject,orbit || previewUV,() => {
       if (this.softwareAA && orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated) {
         this.turnLayer ??= new TurnLayer()
         this.turnLayer.draw(this.renderer, this.evidence, this.camera)

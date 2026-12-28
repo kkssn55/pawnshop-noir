@@ -109,9 +109,12 @@ export class Venue {
       return
     }
     if (this.last === uv) return
-    canvas.height = plate.naturalHeight
-    canvas.width = Math.round(plate.naturalHeight*aspect)
-    canvas.getContext('2d',{alpha:false}).drawImage(plate,Math.round((canvas.width-plate.naturalWidth)/2),0)
+    // Setting either attribute, even to its current value, discards the
+    // backing store. Both light plates cover the entire crop and are opaque.
+    const width = Math.round(plate.naturalHeight * aspect)
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== plate.naturalHeight) canvas.height = plate.naturalHeight
+    canvas.getContext('2d',{alpha:false}).drawImage(plate,Math.round((width-plate.naturalWidth)/2),0)
     this.weather = weatherAt(this.index,aspect)
     this.last = uv
   }
@@ -148,8 +151,8 @@ export class Venue {
       this.camera.copy(set.camera)
       this.cache.set(uv, cached)
     }
-    canvas.width = cached.width
-    canvas.height = cached.height
+    if (canvas.width !== cached.width) canvas.width = cached.width
+    if (canvas.height !== cached.height) canvas.height = cached.height
     const ctx = canvas.getContext('2d', { alpha: false })
     ctx.drawImage(cached,0,0)
     if (reuse) {
