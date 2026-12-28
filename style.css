@@ -219,7 +219,11 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
   display: flex; padding: 4px; border-radius: 4px;
   background: #0c1416ef; border: 1px solid #bb9460; box-shadow: 0 4px 22px #0008;
 }
-.lights button { min-height: 2.95em; min-width: 0; padding: .38em .9em; border: 1px solid transparent; gap: .54em; border-radius: 2px }
+/* The gradient changes in one frame. Switch the text and icon with it. */
+.lights button {
+  min-height: 2.95em; min-width: 0; padding: .38em .9em; border: 1px solid transparent; gap: .54em; border-radius: 2px;
+  transition-property: border-color, box-shadow, filter;
+}
 .lights .icon { width: 1.42em; height: 1.42em }
 .lights [data-action="lamp"] { color: #efd49a }
 .lights [data-action="lamp"][aria-pressed="true"] {
