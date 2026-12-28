@@ -3,6 +3,7 @@ import { fitBuffer, touchDevice } from '../device.js'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
 import { drawOrbit } from './orbit.js'
 import { VisitorLayer } from './visitor-layer.js'
+import { TurnLayer } from './turn-layer.js'
 import { Venue } from './venue.js'
 import { counterLightMap } from './exposure.js'
 import { dressOwner, dressVito } from './wardrobe.js'
@@ -43,6 +44,8 @@ export class Counter {
     const label = gl.getParameter(gl.RENDERER)
     const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
     this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
+    // A slow frame alone is no reason to change the hardware colour path.
+    this.softwareAA = this.economy && !!gl.getContextAttributes()?.antialias
     canvas.addEventListener('webglcontextrestored', () => {
       this.venue?.invalidate()
       this.invalidate()
@@ -515,7 +518,12 @@ export class Counter {
       this.drawVisitor(false)
       this.renderer.clearDepth()
     }
-    drawOrbit(this.subject,orbit,() => this.renderer.render(this.evidence,this.camera))
+    drawOrbit(this.subject,orbit,() => {
+      if (this.softwareAA && orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated) {
+        this.turnLayer ??= new TurnLayer()
+        this.turnLayer.draw(this.renderer, this.evidence, this.camera)
+      } else this.renderer.render(this.evidence, this.camera)
+    })
     return marks
   }
 }
