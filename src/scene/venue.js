@@ -59,6 +59,7 @@ export class Venue {
   invalidate() {
     for (const canvas of this.cache.values()) canvas.width = canvas.height = 0
     this.cache.clear()
+    this.framing = null
     this.last = null
   }
 
@@ -170,6 +171,7 @@ export class Venue {
   block(uv, push) {
     const { counter, camera } = this
     if (this.set.mask) this.set.mask.visible = !counter.quick
+    if (!counter.quick) this.framing = null
     if (counter.quick) {
       // The desktop and portrait room plates are rendered from this same
       // camera. Only a depth occluder is needed to seat a live visitor.
@@ -181,8 +183,12 @@ export class Venue {
         counter.room.add(this.edge)
       }
       this.plateBackground(uv >= .5)
-      this.set.frameCounter(counter.w/10,this.last == null ? 0 : this.index)
-      this.camera.copy(this.set.camera)
+      const index = this.last == null ? 0 : this.index
+      if (this.framing !== index) {
+        this.set.frameCounter(counter.w/10,index)
+        camera.copy(this.set.camera)
+        this.framing = index
+      }
     } else if (this.plates?.[Number(uv>=.5)]?.naturalHeight && !counter.compact && counter.w/10 <= counterAspect) {
       // Software GL also benefits from avoiding a second full shop readback.
       // Keep the actual geometry for the counter's occlusion mask.
@@ -196,10 +202,13 @@ export class Venue {
     const factor = counter.compact ? .413 : .293
     counter.company.scale.setScalar(factor)
     counter.company.position.set(0, counter.compact ? -.414 : .032, -1.46+2.58*factor)
-    if (camera.zoom !== 1+push || counter.quick) {
+    if (camera.zoom !== 1+push) {
       camera.zoom = 1+push
       camera.updateProjectionMatrix()
+    }
+    if (this.push !== push) {
       this.canvas.style.transform = push ? 'scale(' + (1+push) + ')' : ''
+      this.push = push
     }
     return camera
   }

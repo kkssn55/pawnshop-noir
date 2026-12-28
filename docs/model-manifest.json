@@ -1,18 +1,20 @@
 {
   "luca.glb": {
     "original": {
-      "bytes": 22335136,
-      "sha256": "f215c3d64811f6fbd93056ac18b8de564852040d87502294b30c6accee5f66f2"
+      "bytes": 185295116,
+      "sha256": "746d0ff67228959c6e74ace38ed095ecdcc05fa834e3667183958eaaa3855abb",
+      "file": "hd_gangster_cat.glb"
     },
     "web": {
-      "bytes": 2269148,
-      "sha256": "da34660031a3ff051e41d1ced262e74a634f9359b05c939153782c2196cbc681"
+      "bytes": 1616728,
+      "sha256": "5c08fa232e447e4d2c6089ea08222452bfac05bbb45c4fabb727c533b474c905"
     },
-    "triangles": 193656,
+    "sourceTriangles": 4990778,
+    "triangles": 90000,
     "mapWidths": [
       2048,
-      1536,
-      1024
+      1344,
+      832
     ]
   },
   "watch.glb": {
@@ -65,18 +67,20 @@
   },
   "mara.glb": {
     "original": {
-      "bytes": 26525436,
-      "sha256": "288f4d15eacfe36017b50472b0ad299f2fb576140339c3096bd3e1d95e73f6db"
+      "bytes": 183392100,
+      "sha256": "5b8117121b30a93be0eba92ca0d71573f5d40d7d4968977788d471b67f1f52ea",
+      "file": "hd_black_cat_female.glb"
     },
     "web": {
-      "bytes": 2445968,
-      "sha256": "8a18a24f75ec9ce9ed5033287cc3fe651e145730e37569d4d33b21fdc5f30cc9"
+      "bytes": 1376808,
+      "sha256": "567fdd87311a55c50c906a19534eaad0355da3d7a20d8aa00c5951b33bd71909"
     },
-    "triangles": 196544,
+    "sourceTriangles": 4995940,
+    "triangles": 90000,
     "mapWidths": [
       2048,
-      1536,
-      1024
+      1344,
+      832
     ]
   },
   "jewel_box.glb": {

@@ -16,9 +16,11 @@ const key=(x,y,z) => (x*65536+y)*65536+z
 const centroid=({pos,indices:a},f,k) => (pos[3*a[f]+k]+pos[3*a[f+1]+k]+pos[3*a[f+2]+k])/3
 const limit={position:2e-5,uv:2e-5,normal:1.3e-3}
 
-export function verify(source,web) {
+export function verify(source,web,{splitSeams=false}={}) {
   assert.equal(web.name,source.name,'Different Tripo nodes')
-  for(const attr of ['indices','pos','uv','normal']) {
+  // Edgebreaker can split a retained vertex across components. The
+  // per-triangle comparison below still checks every corner and attribute.
+  for(const attr of splitSeams ? ['indices'] : ['indices','pos','uv','normal']) {
     assert.equal(source[attr].length,web[attr].length,'Changed '+attr+' count')
   }
   for(const scan of [source,web]) {
@@ -89,10 +91,14 @@ async function run([originals,output,overrides]) {
       pos:p.getAttribute('POSITION').getArray(),uv:p.getAttribute('TEXCOORD_0').getArray(),
       normal:p.getAttribute('NORMAL').getArray()}
   }
+  const {callers,reduceCaller}=await import('./callers.mjs')
   for(const id of ['vito','boss','luca','mara']){
-    const override={vito:'hd_vito.glb',boss:'hd_owner.glb'}[id]
+    const caller=overrides && callers[id]
+    const override=caller?.file || {vito:'hd_vito.glb',boss:'hd_owner.glb'}[id]
     const input=override&&overrides?join(overrides,override):join(originals,id+'.glb')
-    const report=verify(await read(input),await read(join(output,id+'.glb')))
+    const original=await read(input)
+    const source=caller ? await reduceCaller(id,original) : original
+    const report=verify(source,await read(join(output,id+'.glb')),{splitSeams:!!caller})
     console.log(id,JSON.stringify(report))
   }
 }

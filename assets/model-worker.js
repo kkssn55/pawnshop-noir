@@ -5,7 +5,7 @@ self.onmessage = async ({ data: slots }) => {
     try {
       // These two permanent slots were recast in place. Separate their
       // cache keys from previous builds, including on static CDNs.
-      const version = slot === 'boss' || slot === 'vito' ? self.location.search : ''
+      const version = ['boss', 'vito', 'luca', 'mara'].includes(slot) ? self.location.search : ''
       const response = await fetch('./models/' + slot + '.glb' + version, { cache: 'no-cache' })
       if (response.ok && response.status !== 204) {
         const data = await response.arrayBuffer()

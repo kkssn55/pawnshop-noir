@@ -1,15 +1,16 @@
 import * as T from 'three'
 import { requestSlot, readModel } from '../src/scene/models.js'
+import { drawOrbit, prepareOrbit } from '../src/scene/orbit.js'
 import { motionDetail } from '../src/scene/motion.js'
 import { reflectionMap, disposeObject } from '../src/scene/craft.js'
-import { dressCaller, dressVito, dressOwner } from '../src/scene/wardrobe.js'
+import { dressVito, dressOwner } from '../src/scene/wardrobe.js'
 
 // Inspect a second, unrigged decode of each delivered GLB. Check every
 // vertex above the collar (including whiskers, ears and spectacles) in
 // head space, after skinning and after moving the whole character.
 const actors = {
-  luca: { min: .649, y: .765, size: .643 },
-  mara: { min: .504, y: .702, size: .759 },
+  luca: { min: .785, x: -.014, y: .862, size: .352 },
+  mara: { min: .8, x: -.037, y: .87, size: .324 },
   vito: { min: .764, y: .684, x: -.032, size: .439, gain: 1.044, dress: dressVito },
   boss: { min: .824, y: .681, size: .477, gain: 1.183, dress: dressOwner }
 }
@@ -40,12 +41,11 @@ function closeup(root, target, size) {
 // discarded art back in the repository. Change only the fixed-width node ID
 // in the JSON chunk. The real geometry and textures remain valid.
 async function staleScans(id,bytes) {
-  if (!['vito','boss'].includes(id)) return 0
   const length=new DataView(bytes).getUint32(12,true)
   const info=new TextDecoder().decode(new Uint8Array(bytes,20,length))
-  const current=id==='vito'?'1e907e6f':'f63a0eca'
+  const current={luca:'ae1643f9',mara:'3093bbc3',vito:'1e907e6f',boss:'f63a0eca'}[id]
   if (!info.includes('tripo_node_'+current)) throw Error('Unexpected actor in '+id+'.glb')
-  const retired=['c1034588','9853e587','ab313a3b','e97b1002']
+  const retired=['c1034588','9853e587','ab313a3b','e97b1002','3171517f','f663a18b']
   for(const key of retired) {
     const fake=bytes.slice(0)
     const json=info.replaceAll('tripo_node_'+current,'tripo_node_'+key)
@@ -56,6 +56,7 @@ async function staleScans(id,bytes) {
 }
 
 window.check = async id => {
+  prepareOrbit(id)
   const bytes = await requestSlot(id)
   const rejected = await staleScans(id,bytes)
   const source = await readModel('reference', bytes.slice(0))
@@ -65,8 +66,8 @@ window.check = async id => {
     model.scale.setScalar(1)
     model.children[0].position.set(0,0,0)
   }
-  const { min, gain = 1, dress = dressCaller, x = 0, y, size } = actors[id]
-  dress(fitted,rack)
+  const { min, gain = 1, dress, x = 0, y, size } = actors[id]
+  dress?.(fitted,rack)
   const mesh = fitted.children[0].children[0]
   const head = fitted.getObjectByName('Head')
   const jacket = fitted.getObjectByName('Jacket')
@@ -96,13 +97,30 @@ window.check = async id => {
   const center = new T.Vector3(x,y,.045)
   const raw = center.clone().sub(offset).divideScalar(gain)
   const images = { source: closeup(source,raw,size/gain) }
-  let error = 0, movingTriangles = 0
+  let error = 0, movingTriangles = 0, orbitTriangles = 0
   for (const [label,[yaw,pitch]] of Object.entries(turns)) {
     head.rotation.set(pitch,yaw,-.06*yaw)
     jacket.rotation.set(.038*yaw,-.08*yaw,.02*yaw)
     gaze.position.x=.01*yaw
     fitted.updateMatrixWorld(true)
     images[label] = closeup(fitted,center,size)
+    // Also exercise the actual mobile counter path. The artist's camera
+    // and the in-game turntable use different index streams.
+    if (id==='luca' || id==='mara') {
+      const original = mesh.geometry
+      const until = performance.now() + 5000
+      do {
+        drawOrbit(fitted,true,()=>{
+          if (mesh.geometry === original) return
+          orbitTriangles = mesh.geometry.index.count/3
+          if (label !== 'reset') images['turn-'+label] = closeup(fitted,center,size)
+        })
+        if (mesh.geometry !== original) throw Error('Turntable mesh persisted on '+id)
+        if (orbitTriangles) break
+        await new Promise(resolve=>requestAnimationFrame(resolve))
+      } while (performance.now() < until)
+      if (!orbitTriangles) throw Error('Turntable stream missing on '+id)
+    }
     if (label==='quarter') {
       const still = mesh.geometry
       const undo = motionDetail(fitted)
@@ -132,5 +150,5 @@ window.check = async id => {
   disposeObject(source)
   disposeObject(fitted)
   if (rack) disposeObject(rack)
-  return { id, name, rejected, movingTriangles, vertices:vertices.length, overlays, rgba, error, issues, stable, images }
+  return { id, name, rejected, movingTriangles, orbitTriangles, vertices:vertices.length, overlays, rgba, error, issues, stable, images }
 }

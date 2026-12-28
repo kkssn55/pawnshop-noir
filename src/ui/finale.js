@@ -1,3 +1,4 @@
+import { nightStill } from '../direction/cutscene.js'
 import { $ } from './markup.js'
 
 // Players choose how long to read each interlude. A still from that
@@ -13,7 +14,7 @@ export class FinalAct {
       const image = new Image()
       image.decoding = 'async'
       image.fetchPriority = 'low'
-      image.src = `./assets/night-${id}.webp`
+      image.src = nightStill(id)
       return image
     })
   }

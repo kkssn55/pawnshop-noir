@@ -10,7 +10,7 @@ import { drawOrbit, prepareOrbit } from '../scene/orbit.js'
 
 // Heights in the four delivered scans, centred on their calibrated gaze
 // pivots. The zoom and drag now orbit the muzzle instead of the belt.
-const portraits = { luca:.477, mara:.584, vito:.327, boss:.344 }
+const portraits = { luca:.337, mara:.31, vito:.327, boss:.344 }
 
 // Browse the actual web GLBs in the game's only WebGL context. Ownership
 // matters: scenery and the first customer's reserved lot must survive a visit.

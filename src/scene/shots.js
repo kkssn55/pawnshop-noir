@@ -206,7 +206,7 @@ export class Reels {
     lower(n.desk_lamp,mara?-1.02:1.06,.002,-.41,.867,mara?.86:-.78)
     lower(n.ledger,.28,.008,.32,.94,.161)
     lower(n.telephone,-1.45,.008,-.32,.78,.84)
-    n.neon_sign.position.x=mara ? .09 : -1.45
+    n.neon_sign.position.x=mara ? 1.21 : -1.134
     const pull=ramp(t,0,7.83)
     const watch=ramp(t,1.02,1.79)-ramp(t,2.66,3.39)
     const beat=this.beat || 0
@@ -215,16 +215,16 @@ export class Reels {
     const shift=.017*Math.sin(t*1.34)
     lower(this.caller,-.243,-.031+shift*.29,-1.34+.071*lean,mara?.346:.327,mara?.24:-.159)
     look(this.caller,(mara?-.163:.22)+shift+(mara?-.56:.62)*watch+glance,
-      (mara?.042:.065)+.041*lean+.03*Math.sin(t*3.13),.013+.078*lean)
+      (mara?-.021:-.112)+.041*lean+.03*Math.sin(t*3.13),.013+.078*lean)
     s.key.position.set(mara?-.89:.59,.993,-.183)
-    s.key.intensity=mara ? 2.61 : 1.94
+    s.key.intensity=mara ? 2.61 : 2.21
     s.pool.position.set(mara?.568:-.88,1.053,.037)
     s.pool.color.set(0xbfdfff)
     s.red.position.set(-1.12,.91,-2.54)
     s.red.intensity=3.59
     s.rim.intensity=5.78
     s.rim.color.set(0xa4eeff)
-    s.pool.intensity=mara ? 1.61 : 1.27
+    s.pool.intensity=mara ? 1.76 : 1.53
     s.top.intensity=5.15
     const orbit=mara?.66:-.64
     const eye=[orbit-.16*pull,.811+.125*pull,2.56-.48*pull]

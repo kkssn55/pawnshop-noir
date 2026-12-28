@@ -5,6 +5,12 @@ import { actors } from '../voice/lines.js'
 import { activeAt } from './timeline.js'
 import footage from './footage.json' with { type: 'json' }
 
+// An older cast can still be cached on returning devices. Version the
+// affected plates and takes together, including the next poster prefetch.
+const revision = name => ['luca','mara','alibi','passage','receiver','key','safe','telephone'].includes(name) ? '?v=4.2.2' : ''
+const takeURL = (name, ext) => './assets/cuts/' + name + '.' + ext + revision(name)
+export const nightStill = name => './assets/night-' + name + '.webp' + revision(name)
+
 // A take uses one muted picture decoder. Sound, subtitles and edits share
 // the MP3 clock. Neither a slow frame nor a failed video can hold the game.
 export class Cutscene {
@@ -90,13 +96,12 @@ export class Cutscene {
     this.unload()
     this.cut = cut
     const { frame, root } = this
-    const base = './assets/cuts/' + cut.name
     root.dataset.shot = cut.name
     // A first-frame print for slow connections, then the existing native
     // backdrop if both versions of an insert are missing.
     const actor = root.dataset.actor
     const back = actor === 'vito' ? 'duel' : ['luca','mara'].includes(actor) ? actor : 'phone'
-    frame.style.backgroundImage = `url("${base}.webp"), url("./assets/night-${back}.webp")`
+    frame.style.backgroundImage = `url("${takeURL(cut.name, 'webp')}"), url("${nightStill(back)}")`
     const video = this.video = document.createElement('video')
     for (const attr of ['playsinline', 'webkit-playsinline', 'muted']) video.setAttribute(attr, '')
     video.playsInline = video.defaultMuted = true
@@ -113,14 +118,14 @@ export class Cutscene {
       if (video === this.video) this.unload()
     }
     frame.append(video)
-    video.src = base + '.mp4'
+    video.src = takeURL(cut.name, 'mp4')
     video.muted = true
     // Only the next *still* in this one line. Never spool all prop videos.
     const next = this.print.cuts[this.print.cuts.indexOf(cut) + 1]
     if (next) {
       this.still = new Image()
       this.still.fetchPriority = 'low'
-      this.still.src = './assets/cuts/' + next.name + '.webp'
+      this.still.src = takeURL(next.name, 'webp')
     }
   }
 

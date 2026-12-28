@@ -1,4 +1,4 @@
-"""Verify the distributions and the web updates from v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x and v4.2.0 against the checked-in files."""
+"""Verify the distributions and the web updates from v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x and v4.2.x against the checked-in files."""
 
 import base64
 import hashlib
@@ -111,7 +111,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
 
 update = root / f"dist/Pawnshop-Noir-v{version}-update.zip"
 with ZipFile(update) as patch:
-    additions = app | media | {"assets/models/" + n for n in (*extra, "boss.glb", "vito.glb")}
+    additions = app | media | {"assets/models/" + n for n in (*extra, "boss.glb", "vito.glb", "luca.glb", "mara.glb")}
     assert len(patch.namelist()) == len(additions) + 4
     assert set(patch.namelist()) == additions | {"assets/game.min.js", "assets/model-worker.js", "index.html", "style.css"}
     for name in patch.namelist():
@@ -119,7 +119,7 @@ with ZipFile(update) as patch:
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2", "4.1.4", "4.2.0"):
+    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2", "4.1.4", "4.2.0", "4.2.1"):
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue

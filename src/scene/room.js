@@ -5,7 +5,7 @@ import { drawOrbit } from './orbit.js'
 import { VisitorLayer } from './visitor-layer.js'
 import { Venue } from './venue.js'
 import { counterLightMap } from './exposure.js'
-import { dressCaller, dressOwner, dressVito } from './wardrobe.js'
+import { dressOwner, dressVito } from './wardrobe.js'
 import { makeDesk } from './desk.js'
 import { makeLamp } from './lamp.js'
 import { makeCustomer } from './customer.js'
@@ -106,11 +106,7 @@ export class Counter {
     }
     requestAnimationFrame(prepare)
     if (!r.extensions.has('KHR_parallel_shader_compile')) return
-    const target = r.getRenderTarget()
-    try {
-      if (this.economy || this.touch) r.setRenderTarget(this.layer.target)
-      r.compile(guest,this.camera,this.room)
-    } finally { r.setRenderTarget(target) }
+    r.compile(guest,this.camera,this.room)
     r.compile(lot,this.camera,this.evidence)
     r.compile(this.shadow,this.camera,this.evidence)
   }
@@ -211,11 +207,14 @@ export class Counter {
   }
 
   addCustomer(index, model) {
-    if (index < 2) dressCaller(model)
     if (index === 2 && (this.tripo || this.quick)) dressVito(model, this.venue.set.library.coat_rack)
     if (index === 3 && (this.tripo || this.quick)) dressOwner(model,this.venue.set.library.coat_rack)
     if (!model && this.still) return
     this.performer = model
+    // Tip the existing key towards the new eyes under the brim. This
+    // changes neither the light on the lot nor the other visitors.
+    if (model?.userData.calibrated && index < 2) this.key.position.set(4.2,3.9,5.2)
+    else this.key.position.set(5,4,3)
     if (model?.userData.portrait) this.renderer.domElement.dataset.portrait = model.userData.portrait
     if (model) this.visitor.add(model)
     else {
@@ -311,7 +310,10 @@ export class Counter {
     this.canvasWidth = width
     this.canvasHeight = height
     this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(budget / (width * height)))
-    this.motionRatio = Math.min(this.fullRatio, Math.sqrt((this.economy ? 224000 : 410000) / (width * height)))
+    // A sustained run of slow frames can switch profiles without resizing.
+    // Keep the resting camera sharp and select a turn budget at draw time.
+    this.motionRatio = Math.min(this.fullRatio, Math.sqrt(410000 / (width * height)))
+    this.economyRatio = Math.min(this.fullRatio, Math.sqrt(224000 / (width * height)))
     this.setResolution(this.fullRatio)
     this.camera.left = -w / 2
     this.camera.right = w / 2
@@ -381,8 +383,13 @@ export class Counter {
     // A handoff lasts just 450 ms. Keep the backing store at rest size
     // and reduce only the moving mesh. Reallocating twice during this
     // short animation stalls WebKit when the detailed lot comes to rest.
-    const resolution = moving || (orbit && !placing) ? this.motionRatio : this.fullRatio
-    const reuse = this.economy || (this.startup && this.touch && !balance && !this.cat)
+    const turning = this.economy ? this.economyRatio : this.motionRatio
+    const resolution = moving || (orbit && !placing) ? turning : this.fullRatio
+    // Rain and the meter live on separate layers. Even a desktop GPU
+    // can leave a motionless counter intact between pointer events.
+    // Allow the UV shimmer, experiments and reaction cameras to animate.
+    const still = !this.uv && !orbit && !motion && !test && this.enter === 1
+    const reuse = this.economy || (this.startup && !balance && !this.cat && (this.touch || still))
     if (reuse) {
       const r = this.pivot.rotation
       const signature = balance
@@ -390,7 +397,7 @@ export class Counter {
         : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, this.enter, resolution, !!orbit, motion, test?.progress, this.beam?.x, this.beam?.y].join('/')
       if (!review && this.lastFrame === signature) return null
       this.lastFrame = signature
-    }
+    } else this.lastFrame = null
     this.visitor.position.copy(this.home)
     if (review && !this.compact) this.visitor.position.x = -.312 * this.w
     this.visitor.position.y -= (1 - this.enter) * 0.48
@@ -492,12 +499,9 @@ export class Counter {
     }
     if (this.renderer.getPixelRatio() !== resolution) this.setResolution(resolution)
     if (this.economy || (this.startup && (orbit || this.touch))) {
-      // Keep the original silhouette during a turn. Repose at the full
-      // visitor resolution when the light, expression or camera changes.
-      const key = [guestLight,this.turn,motion,this.enter,this.cat && !this.economy ? t : ''].join('/')
-      const ratio = this.fullRatio
-      this.layer.paint(this.renderer,Math.floor(this.canvasWidth*ratio),Math.floor(this.canvasHeight*ratio),
-        key, () => this.drawVisitor(!!this.startup))
+      const settled = !motion && !balance && !this.cat && this.enter === 1 &&
+        (guestLight === 0 || guestLight === 1)
+      this.layer.paint(this.renderer, settled ? guestLight : -1, () => this.drawVisitor(!!this.startup))
     } else {
       this.renderer.clear()
       this.drawVisitor(false)

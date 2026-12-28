@@ -22,7 +22,7 @@ try {
     import { loadModel } from './src/scene/models.js'
     import { reflectionMap } from './src/scene/craft.js'
     import { Reels,cast } from './src/scene/shots.js'
-    import { dressVito,dressCaller } from './src/scene/wardrobe.js'
+    import { dressVito } from './src/scene/wardrobe.js'
     const renderer = new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
     renderer.autoClear=false
     renderer.setSize(innerWidth,innerHeight)
@@ -35,7 +35,6 @@ try {
       const person=id==='silenced' || id==='duel' ? 'vito' : ['luca','mara'].includes(id) ? id:null
       const performer=person && (actors[person]??=await loadModel(person))
       if (person==='vito') dressVito(performer,set.library.coat_rack)
-      else if (performer) dressCaller(performer)
       const models=await cast({venue:{set},performer},id)
       if (!models) throw Error('Missing '+id)
       const reels=new Reels(set,id,models,economy)

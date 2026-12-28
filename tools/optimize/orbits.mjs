@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { NodeIO } from '@gltf-transform/core'
 import { KHRDracoMeshCompression } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
+import { callers, portraitMetric } from './callers.mjs'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 const assets = new URL('../../assets/', import.meta.url)
@@ -14,6 +15,22 @@ const targets = {
   chalice:10500, ring:9200, mask:14200,
   luca:27500, mara:31000
 }
+// Pin the eyes and muzzle on the two authored callers. The same pupils and eyelids
+// then catch light in a close-up, in motion and on a low-power display.
+function landmarks(slot, pos) {
+  const luca = slot === 'luca'
+  const center = luca ? -.014 : -.0268
+  const low = luca ? .849 : .86
+  const high = luca ? .881 : .899
+  const locks = new Uint8Array(pos.length / 3)
+  for (let i = 0; i < locks.length; i++) {
+    const x = Math.abs(pos[i*3]-center), y = pos[i*3+1], z = pos[i*3+2]
+    if (x < .027 && z > .126 && y >= low-.061 && y < low) locks[i] = 1
+    if (x < .06 && z > .115 && y >= low && y <= high) locks[i] = 1
+  }
+  return locks
+}
+
 const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
   'draco3d.decoder':await draco.createDecoderModule()
 })
@@ -27,7 +44,12 @@ for (const [slot,target] of Object.entries(targets)) {
   const pos = p.getAttribute('POSITION').getArray()
   const uv = p.getAttribute('TEXCOORD_0').getArray()
   const base = new Uint32Array(p.getIndices().getArray())
-  const [lod,error] = MeshoptSimplifier.simplifyWithAttributes(base,pos,3,uv,2,[.075,.075],null,target*3,.021)
+  const scan = callers[slot]
+  const portrait = scan && node.getName().startsWith('tripo_node_'+scan.node)
+  const metric = portrait ? portraitMetric(pos, slot==='luca' ? 2 : 1.4) : pos
+  const locks = portrait ? landmarks(slot,pos) : null
+  const weights = portrait ? [.8,.8] : [.075,.075]
+  const [lod,error] = MeshoptSimplifier.simplifyWithAttributes(base,metric,3,uv,2,weights,locks,target*3,.021)
   const data = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(lod.buffer),lod.length,4)
   const name = node.getName()
   if(!name.startsWith('tripo_node_') || !lod.length || lod.length%3 || lod.length>=base.length) throw Error(slot)

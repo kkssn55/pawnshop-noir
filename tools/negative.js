@@ -1,11 +1,12 @@
 // Staging for tools/direct-camera.mjs. Everything in frame is from the
 // same Tripo set and lots as the game. The shot clock is local to each take.
 import * as T from 'three'
+import { unhook } from './key-insert.js'
 import { Pawnshop } from '../src/scene/set.js'
 import { loadModel } from '../src/scene/models.js'
 import { reflectionMap } from '../src/scene/craft.js'
 import { Reels } from '../src/scene/shots.js'
-import { dressVito,dressCaller } from '../src/scene/wardrobe.js'
+import { dressVito } from '../src/scene/wardrobe.js'
 import { pools } from '../src/game/catalog.js'
 
 const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
@@ -31,6 +32,7 @@ const flash=(t,start,peak,end)=>ramp(t,start,peak)-ramp(t,peak,end)
 let reel,previous
 
 async function load(shot){
+  for (const entry of footprints.values()) entry.enabled.value = 0
   reel?.close()
   const role=roles[shot]
   const cast={}
@@ -39,7 +41,6 @@ async function load(shot){
       const model=await loadModel(role)
       if(!model)throw Error('Missing character '+role)
       if(role==='vito')dressVito(model,set.library.coat_rack)
-      else dressCaller(model)
       actors.set(role,model)
     }
     cast[role==='vito'?'vito':'caller']=actors.get(role)
@@ -50,6 +51,7 @@ async function load(shot){
     cast.lot=prop
   }
   reel=new Reels(set,['dawn','ticket','key','cash'].includes(shot)?'clean':shot,cast)
+  if (shot==='key') unhook(reel.key)
   previous=shot
 }
 
@@ -67,25 +69,27 @@ function face(shot,t,p){
   const side=mara?-1:1
   const push=.44*p+.56*ramp(p,.03,.96)
   const beat=Math.sin(t*3.64)*.014+Math.sin(t*7.45)*.009
-  const lean=closer?.08*shift:.036*push
+  const lean=closer?(vito?.08:.052)*shift:(vito?.036:.023)*push
   performer.position.set(-.22,(vito?.11:-.028)+.005*Math.sin(t*2.5),-1.32+.084*push)
-  performer.rotation.y=vito?.04:mara?-.12:.04
+  performer.rotation.y=vito?.04:mara?-.055:.065
   if(body)body.rotation.x=lean
   if(head){
     head.rotation.y=side*((mara?.06:-.045)+(vito?.22:.46)*glance+.065*Math.sin(2.3*t)
       +(closer?.12:-.07)*shift)+.48*panic
-    head.rotation.x=(vito?.061:.039)+.066*glance+beat+.047*shift+.105*panic
+    head.rotation.x=(vito?.061:mara?-.008:-.097)+.066*glance+beat+.047*shift+.105*panic
+    // Lift his eyes out of the brim when the camera settles.
+    if(who==='luca')head.rotation.x-=.057*ramp(p,.61,.92)
     head.rotation.z=side*(.034*Math.cos(1.82*t)-.051*shift+.08*panic)
   }
-  const level=vito?.641:mara?.687:.765
+  const level=vito?.641:mara?.825:.775
   // A side key follows the shade. A pair of passing headlights moves
   // behind the actor and leaves his eyes in a thin strip of amber light.
   const pass=flash(p,.13,.31,.61)
-  s.key.position.set(side*(vito?-1.026:.626),1.126-.18*push,-.416)
-  s.key.intensity=(vito?1.67:mara?2.67:1.46)*(.84+.25*shift-.27*panic)
-  s.pool.position.set(-side*.75,.73,-.088)
+  s.key.position.set(side*(vito?-1.026:.61),(vito?1.126:1.03)-.18*push,-.416)
+  s.key.intensity=(vito?1.67:mara?2.4:2.18)*(.84+.25*shift-.27*panic)
+  s.pool.position.set(-side*(vito?.75:.82),vito?.73:.863,vito?-.088:-.294)
   s.pool.color.set(vito?0x8fb7fb:0x99d0f6)
-  s.pool.intensity=(vito?1.17:mara?1.4:.68)+pass*.28
+  s.pool.intensity=(vito?1.17:mara?1.76:1.58)+pass*.28
   s.rim.position.set(-1.12+1.84*p,1.25,-2.39)
   s.rim.color.set(0x70cedc)
   s.rim.intensity=4.68+4.17*pass
@@ -93,14 +97,19 @@ function face(shot,t,p){
   s.red.position.set(mara?-1.45:.76,.83,-2.18)
   s.red.intensity=2.4+2.25*push+panic*2.55
   s.top.intensity=2.31+pass*1.7
-  s.scene.environmentIntensity=.18
-  n.neon_sign.position.x=mara?1.02:-1.64
+  s.scene.environmentIntensity=vito?.18:.26
+  n.neon_sign.position.x=vito?-1.64:mara?(closer?1.255:1.097):(closer?-2.07:-1.756)
   if(closer && !confess)hide('desk_lamp','telephone')
   const start=closer ? [side*.51,level+.081,1.29] : [-side*.875,level-.164,2.54]
   const finish=closer ? [-side*.226,level+.045,.98] : [side*.239,level+.119,1.61]
   const eye=between(start,finish,push)
   const target=[-.15+(mara?-.1:.02)-.094*push, level-.08+(closer?.048:0)+(closer?.006:.069)*push,-1.09+.092*push]
-  const fov=vito ? (closer?21.6-3.61*push:29.9-4.49*push) : (closer?26.1-1.53*push:30.6-2.72*push)
+  if(!vito){
+    target[0]+=side*(closer?.1:.045)
+    target[1]+=closer?.036:.018
+    target[2]+=.12
+  }
+  const fov=vito ? (closer?21.6-3.61*push:29.9-4.49*push) : (closer?28.8-1.12*push:31.4-2.05*push)
   if(confess){
     const swing=ramp(p,.58,.93)
     const move=between([-.54,.796,1.412],[.171,.562,1.231],swing)
@@ -111,7 +120,7 @@ function face(shot,t,p){
     return {focus:mix(a,b,ramp(p,.635,.81)),iris:.021,dust:.5,lift:1.15,warmth:-.065}
   }
   const focus=aim(eye,target,fov,side*(closer?.027:-.026))
-  return {focus:focus-.029,iris:.022,dust:.48,lift:1.15,warmth:mara?-.21:-.093}
+  return {focus:focus-(vito?.029:.016),iris:vito?.022:.028,dust:.48,lift:1.15,warmth:mara?-.21:-.093}
 }
 const moveDistance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
 
@@ -157,6 +166,12 @@ function collateral(t,p,money){
   const s=set
   reel.clean(5.22+t*.45)
   hide('hand_closeup','duplicate')
+  if (!money && reel.key) {
+    // Rest the key on the sloping leather cover at three contact points.
+    reel.key.position.y=.1449
+    reel.key.rotation.set(-.41521,1.318106,.507226)
+    ground(reel.key,'ledger')
+  }
   const target=money?[-.825,.065,.96]:[-.349,.15,.791]
   const eye=money?between([-.36,.285,1.612],[-.93,.672,1.462],p):
     between([-.83,.695,1.339],[-.139,.515,1.221],p)
@@ -221,32 +236,37 @@ function book(t,p){
 // channels give tight contact, soft bounce and a wide moving penumbra.
 // Sample that footprint on the walnut itself, even through openings in
 // the mask. This second camera exists only in the offline photography tool.
-let contact,printed
-function ground(obj) {
-  if (printed===obj) return
-  if (!contact) {
-    contact=new T.WebGLRenderTarget(512,512,{
+const footprints = new Map()
+function ground(obj, receiver='counter') {
+  let entry=footprints.get(receiver)
+  if (entry?.printed===obj) return
+  const book=receiver==='ledger'
+  if (!entry) {
+    const contact=new T.WebGLRenderTarget(512,512,{
       generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
     })
-    set.nodes.counter.traverse(mesh=>{
+    entry={contact,enabled:{value:0}}
+    footprints.set(receiver,entry)
+    set.nodes[receiver].traverse(mesh=>{
       if(!mesh.isMesh) return
       const m=mesh.material
       const finish=m.onBeforeCompile
-      m.customProgramCacheKey=()=>'counter-film'
+      m.customProgramCacheKey=()=>receiver+'-film'
       m.onBeforeCompile=(shader,renderer)=>{
         finish.call(m,shader,renderer)
         shader.uniforms.print={value:contact.texture}
+        shader.uniforms.density=entry.enabled
         shader.uniforms.lamp={value:set.key.position}
         shader.vertexShader='varying vec3 tablePoint;\n'+shader.vertexShader.replace(
           '#include <project_vertex>', '#include <project_vertex>\ntablePoint=(modelMatrix*vec4(transformed,1.)).xyz;')
-        shader.fragmentShader='uniform sampler2D print; uniform vec3 lamp; varying vec3 tablePoint;\n'+
+        shader.fragmentShader='uniform sampler2D print; uniform float density; uniform vec3 lamp; varying vec3 tablePoint;\n'+
           shader.fragmentShader.replace('#include <opaque_fragment>',`
             vec2 uvTable = vec2(.5)+(tablePoint.xz-vec2(0.,.575))/1.2;
-            vec2 travel = lamp.xz-tablePoint.xz;
+            vec2 travel = (lamp.xz-tablePoint.xz)*${book ? '.27' : '1.'};
             float occlusion = .59*textureLod(print,uvTable,1.51).r
               + .41*textureLod(print,uvTable+.027*travel,3.63).g
               + .62*textureLod(print,uvTable+.128*travel,5.09).b;
-            outgoingLight *= max(.11,1.-occlusion);
+            outgoingLight *= max(.11,1.-occlusion*density);
             #include <opaque_fragment>`)
       }
       m.needsUpdate=true
@@ -262,7 +282,8 @@ function ground(obj) {
     side:T.DoubleSide,
     vertexShader:`varying float h;
       void main() {
-        h=max(0.,(modelMatrix*vec4(position,1.)).y);
+        vec3 point=(modelMatrix*vec4(position,1.)).xyz;
+        h=max(0.,point.y-${book?'(.143+.108*(point.x+.359))':'0.'});
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`varying float h;
@@ -270,12 +291,13 @@ function ground(obj) {
   })
   source.add(obj.clone())
   const before=renderer.getRenderTarget()
-  renderer.setRenderTarget(contact)
+  renderer.setRenderTarget(entry.contact)
   renderer.clear()
   renderer.render(source,view)
   renderer.setRenderTarget(before)
   source.overrideMaterial.dispose()
-  printed=obj
+  entry.enabled.value = book ? .91 : 1
+  entry.printed=obj
 }
 
 function exhibit(name,t,p) {

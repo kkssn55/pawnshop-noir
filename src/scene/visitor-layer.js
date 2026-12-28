@@ -1,15 +1,16 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
-// Cache the visitor and the depth mask in their own GPU pass. Reading the
-// drawing buffer back through a 2D canvas here forced a synchronous finish
-// on every light switch, counter-offer and head movement.
+// Cache the two settled light states as *display pixels*. The caller is
+// already drawn into the antialiased canvas, in the final colour space.
+// Copy within WebGL, without a 2D canvas readback, a second depth buffer
+// or another sRGB decode/encode on every single drag frame.
 export class VisitorLayer {
   constructor() {
-    this.target = new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace})
+    this.plates = [null, null]
     this.quad = new FullScreenQuad(new T.ShaderMaterial({
-      uniforms:{actor:{value:this.target.texture}},
-      blending:T.NoBlending, depthTest:false, depthWrite:false,
+      uniforms: { actor: { value: null } },
+      blending: T.NoBlending, depthTest: false, depthWrite: false,
       vertexShader:`
         varying vec2 tex;
         void main(){ tex=uv; gl_Position=vec4(position.xy,0.,1.); }
@@ -17,30 +18,35 @@ export class VisitorLayer {
       fragmentShader:`
         uniform sampler2D actor;
         varying vec2 tex;
-        void main(){
-          gl_FragColor=texture2D(actor,tex);
-          if(gl_FragColor.a==0.) discard;
-          #include <colorspace_fragment>
-        }
+        void main(){ gl_FragColor=texture2D(actor,tex); }
       `
     }))
   }
 
-  invalidate() { this.key = null }
+  invalidate() {
+    for (const plate of this.plates) plate?.dispose()
+    this.plates.fill(null)
+    this.quad.material.uniforms.actor.value = null
+  }
 
-  paint(renderer, width, height, key, draw) {
-    const target = this.target
-    if (this.key !== key || target.width !== width || target.height !== height) {
-      target.setSize(width,height)
-      const previous = renderer.getRenderTarget()
-      renderer.setRenderTarget(target)
-      try {
-        renderer.clear()
-        draw()
-        this.key = key
-      } finally { renderer.setRenderTarget(previous) }
-    }
+  paint(renderer, index, draw) {
+    const { width, height } = renderer.domElement
+    const plate = this.plates[index]
     renderer.clear()
-    this.quad.render(renderer)
+    if (plate && plate.image.width >= width && plate.image.height >= height) {
+      this.quad.material.uniforms.actor.value = plate
+      this.quad.render(renderer)
+      return
+    }
+    draw()
+    // A recoil, camera move or review has no reusable pose.
+    if (index >= 0) {
+      plate?.dispose()
+      const copy = new T.FramebufferTexture(width, height)
+      copy.minFilter = copy.magFilter = T.LinearFilter
+      renderer.copyFramebufferToTexture(copy)
+      this.plates[index] = copy
+    }
+    renderer.clearDepth()
   }
 }

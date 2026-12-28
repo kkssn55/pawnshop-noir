@@ -4,13 +4,13 @@ import { clamp, group, lathe, oval, surface, unlit } from './craft.js'
 // rotation about X lowers the muzzle. Each visitor has their own tempo.
 const performances = [
   { // Luca looks to the door and recoils.
-    tempo: 18, eye: 2.31, temple: 1.02,
+    tempo: 18, eye: 2.27, temple: 1.06,
     lie: [-0.54, -0.14, 0.17, -0.15, -1, 3],
     wait: [-0.72, 0.06, -0.12, -0.13, -1, 2],
     caught: [0.28, 0.16, -0.19, 0.27, 1, 1]
   },
   { // Mara tilts her chin, looking past the appraiser.
-    tempo: 12, eye: 2.16, temple: 1.11,
+    tempo: 12, eye: 2.34, temple: .98,
     lie: [0.41, 0.18, -0.24, -0.10, -1, 2],
     wait: [0.64, -0.16, 0.14, 0.08, 1, 1],
     caught: [-0.28, -0.19, 0.25, 0.17, 1, 2]
@@ -46,6 +46,11 @@ export function actor(index, parent, scan, fallback) {
   const head = root.getObjectByName('Head')
   const jacket = scan?.getObjectByName('Jacket')
   const eyes = scan?.getObjectByName('Gaze')
+  // The counter looks down from above the guest's left shoulder. Bring
+  // the scanned eyeline up to the player, keeping the brim off the pupils.
+  if (head && scan?.userData.calibrated && index < 2) {
+    head.rotation.set(index === 0 ? -.354 : -.217, index === 0 ? .233 : .197, index === 0 ? -.018 : .031)
+  }
   const headRest = head?.rotation.clone()
   const jacketRest = jacket?.rotation.clone()
   const restX = eyes?.position.x

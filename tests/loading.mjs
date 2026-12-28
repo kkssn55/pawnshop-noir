@@ -52,7 +52,7 @@ try {
       .map(path => path.split('/').pop().split('.')[0])
     if (!offline) {
       const worker = requests.find(url => new URL(url).pathname.endsWith('/model-worker.js'))
-      assert.equal(new URL(worker).searchParams.get('v'),'4.0.0')
+      assert.equal(new URL(worker).searchParams.get('v'),'4.2.2')
     }
     assert.ok(!requests.some(url=>url.includes('/motion.js')))
     const ids = [...new Set(models)]

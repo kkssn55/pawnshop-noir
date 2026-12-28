@@ -70,8 +70,10 @@ window.inspectScan = async slot => {
   const loaded = ms()
   const slots = scene.dataset.models.split(' ')
   const models = slots.map(name => describe(counter.room.getObjectByName(name) || counter.evidence.getObjectByName(name)))
-  if (venue && (!counter.tripo || counter.alternate?.visible ||
-      !counter.performer.children[0].children[0].userData.tailored)) {
+  const body = counter.performer.children[0].children[0]
+  const nativeCoat = ['luca','mara'].includes(counter.performer.name)
+  if (venue && (!counter.tripo || counter.alternate?.visible || !body.isSkinnedMesh ||
+      !counter.performer.userData.portrait || !!body.userData.tailored === nativeCoat)) {
     throw Error('Missing fitted Tripo actor or room in '+slot)
   }
   const probes = {}
@@ -84,9 +86,9 @@ window.inspectScan = async slot => {
       const [x, y, z] = mark.normal
       pivot.rotation.set(Math.asin(y), Math.atan2(-x, z), 0)
       pivot.updateMatrixWorld(true)
-      const dark = mark.update(counter.camera, 0, 0)
-      const lit = mark.update(counter.camera, 1, 0)
-      if (!!dark === !!c.uv || !lit || lit.facing < 0.999 || lit.x < 0.29 || lit.x > 0.74 ||
+      const dark = mark.update(counter.camera, c.uv ? 0 : 1, 0)
+      const lit = mark.update(counter.camera, c.uv ? 1 : 0, 0)
+      if (dark || !lit || lit.facing < 0.999 || lit.x < 0.29 || lit.x > 0.74 ||
           lit.y < 0.18 || lit.y > 0.84 || mark.ink.geometry.type === 'PlaneGeometry') {
         throw Error('Invalid clue projection ' + c.id + ' ' + JSON.stringify({ dark, lit, uv: c.uv, geometry: mark.ink.geometry.type, point: mark.ink.position.toArray() }))
       }
@@ -94,7 +96,7 @@ window.inspectScan = async slot => {
       pivot.rotation.y += 2 * Math.PI
       const gap = original.distanceTo(mark.ink.getWorldPosition(new T.Vector3()))
       if (gap > 1e-5) throw Error('Pivot drift ' + c.id)
-      clues.push({ id: c.id, uv: !!c.uv, contactTriangles: mark.ink.geometry.attributes.position.count / 3,
+      clues.push({ id: c.id, uv: !!c.uv, contactTriangles: (mark.ink.geometry.index?.count ?? mark.ink.geometry.attributes.position.count) / 3,
         center: [lit.x, lit.y].map(n => +n.toFixed(4)) })
     }
     counter.uv = 1
@@ -124,6 +126,7 @@ window.inspectScan = async slot => {
     const jacket = visitor.getObjectByName('Jacket')
     const eyes = visitor.getObjectByName('Gaze')
     if (!head || !jacket || !eyes) throw Error('Missing expression rig')
+    const rest = head.rotation.clone(), look = eyes.position.x, pitch = jacket.rotation.x
     for (const kind of ['lie', 'wait', 'caught']) {
       counter.react(kind)
       counter.advanceFX(.47)
@@ -133,16 +136,16 @@ window.inspectScan = async slot => {
       if (!drop.parent.visible || Math.abs(bead.x) > 1 || Math.abs(bead.y) > 1) {
         throw Error('Sweat left the viewport for ' + slot + '/' + kind)
       }
-      if (!head.rotation.y || !jacket.rotation.x || !eyes.position.x ||
+      if (head.rotation.y === rest.y || jacket.rotation.x === pitch || eyes.position.x === look ||
           ((kind === 'lie') !== (counter.camera.zoom > 1))) throw Error('Missing reaction ' + kind)
       const scale=head.getWorldScale(new T.Vector3())
-      if (!head.rotation.z || Math.max(scale.x,scale.y,scale.z)-Math.min(scale.x,scale.y,scale.z)>1e-5) {
+      if (head.rotation.z === rest.z || Math.max(scale.x,scale.y,scale.z)-Math.min(scale.x,scale.y,scale.z)>1e-5) {
         throw Error('Invalid head pose ' + slot + '/' + kind)
       }
     }
     counter.advanceFX(3)
     counter.render(0, null, false)
-    if (head.rotation.y || jacket.rotation.x || eyes.position.x || head.rotation.z || counter.camera.zoom !== 1) {
+    if (!head.rotation.equals(rest) || jacket.rotation.x !== pitch || eyes.position.x !== look || counter.camera.zoom !== 1) {
       throw Error('Rig did not return to rest')
     }
   } else {

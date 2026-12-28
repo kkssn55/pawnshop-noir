@@ -9,7 +9,7 @@ const target = JSON.parse(await readFile(join(source,'portraits.json'),'utf8'))
 const name = { luca:'Luca', mara:'Mara', vito:'Vito', boss:'Owner' }
 const views = ['source','front','quarter','side']
 const caption = ['GLB 원형','게임 정면','왼쪽 회전','오른쪽 회전']
-const cast = ['vito','boss','luca','mara']
+const cast = ['luca','mara','vito','boss']
 const columns = []
 for (const id of cast) {
   const row = target.rows.find(r=>r.id===id)
@@ -39,9 +39,9 @@ try {
    em{font:15px monospace;color:#a99282}
    footer{margin-top:23px;border-top:1px solid #59402d;padding:20px 0 0;font-size:17px;color:#cebaa5}
   </style>
-  <header><h1>Pawnshop Noir &nbsp; / &nbsp; Chapter Zero</h1><small>TRIPO &nbsp; · &nbsp; CAST &nbsp; / &nbsp; 03.03</small></header>
+  <header><h1>Pawnshop Noir &nbsp; / &nbsp; Chapter Zero</h1><small>TRIPO &nbsp; · &nbsp; CAST &nbsp; / &nbsp; 4.2.2</small></header>
   <section><span></span>${caption.map(t=>'<div>'+t+'</div>').join('')}${columns.join('')}</section>
-  <footer><span>동일한 조명에서 촬영한 모델 원형과 게임 자세</span><span>${target.rows.every(r=>r.rgba)?'WebKit &nbsp; / &nbsp; iPhone RGBA':'Chromium'} &nbsp; · &nbsp; Three.js</span></footer>`)
+  <footer><span>동일한 조명에서 촬영한 모델 원형과 게임 자세</span><span>${target.rows.every(r=>r.rgba)?'WebKit &nbsp; / &nbsp; 터치 RGBA':'Chromium'} &nbsp; · &nbsp; Three.js</span></footer>`)
   await page.evaluate(async ()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()))})
   if (errors.length) throw Error(errors.join('\n'))
   await page.locator('body').screenshot({path:out, type:'jpeg',quality:96})

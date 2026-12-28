@@ -9,7 +9,7 @@ import { makeScale } from '../src/scene/scale.js'
 import { pieces } from '../src/scene/collection.js'
 import { makeGood } from '../src/scene/goods.js'
 import { alignScan, calibrate, repairTangents } from '../src/scene/tripo.js'
-import { dressCaller, dressOwner, dressVito } from '../src/scene/wardrobe.js'
+import { dressOwner, dressVito } from '../src/scene/wardrobe.js'
 
 const studio = new T.Scene()
 const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader()).setMeshoptDecoder(MeshoptDecoder)
@@ -51,7 +51,6 @@ window.install = async (id, glb, fitted = false) => {
         repairTangents(rack)
         if (!dressVito(root, rack)) throw Error('Missing felt hat')
       } else if (id === 'boss') dressOwner(root)
-      else dressCaller(root)
       object = root
     } else alignScan(object, id)
   } else if (figures.includes(id)) {
@@ -92,7 +91,7 @@ window.still = (x, y, pixels, transparent = false, closeup = false) => {
   if (closeup) {
     // Keep eye level, crop and scale stable through the full turn.
     const actor = pivot.children[0]
-    const width = { luca: .59, mara: .69, vito: .79, boss: .83 }[actor.name]
+    const width = { luca: .344, mara: .315, vito: .79, boss: .83 }[actor.name]
     pivot.position.y = width * .424 - bounds.max.y
     camera.zoom = 2 / width
   } else camera.zoom = (transparent ? 1.88 : 1.71) / Math.max(size.x, size.y)

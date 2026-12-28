@@ -1,3 +1,4 @@
+import { firstSurface } from './surface.js'
 import * as T from 'three'
 import { touchDevice } from '../device.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -86,7 +87,7 @@ async function transfer(slot,limit) {
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=4.0.0')
+    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=4.2.2')
     const deadline = setTimeout(() => finish(null), limit)
     function finish(data, reuse = false) {
       clearTimeout(deadline)
@@ -108,14 +109,21 @@ async function transfer(slot,limit) {
 function fit(scene, slot) {
   // Keep the original transforms and node names intact for meshes with rigs.
   const scan = calibrate(scene, slot)
-  const bounds = new T.Box3().setFromObject(scene, true)
+  const bounds = new T.Box3()
+  if (scan?.eyes) {
+    // This calibrated scan is still at its bind pose. Read the six extents
+    // once without applying four bone matrices to each of ~60k vertices.
+    const mesh = scene.children[0]
+    mesh.updateWorldMatrix(true, false)
+    mesh.geometry.computeBoundingBox()
+    bounds.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld)
+  } else bounds.setFromObject(scene, true)
   const size = bounds.getSize(new T.Vector3())
   const center = bounds.getCenter(new T.Vector3())
   let scale
   if (scan?.height) {
     scale = scan.height
-    if (scan.portrait) center.set(0, scan.crop, 0)
-    else center.y = scan.crop
+    center.set(scan.x ?? 0, scan.crop, scan.z ?? 0)
   } else if (['luca', 'mara', 'vito', 'boss'].includes(slot)) {
     const portrait = visitorFit(size)
     scale = portrait.scale
@@ -151,7 +159,7 @@ function fit(scene, slot) {
 // Transferring ownership on take prevents disposed meshes leaking into replays.
 // Ignore stale exports if a proxy or an old partial update serves them
 // under the same filename. Other replacements keep their artist's rig.
-const retired = ['ab313a3b','e97b1002','c1034588','9853e587']
+const retired = ['ab313a3b','e97b1002','c1034588','9853e587','3171517f','f663a18b']
 const upcoming = new Map()
 export function prepareModels(slots) {
   for (const [id, promise] of upcoming) {
@@ -227,7 +235,7 @@ async function unpack(slot, data) {
         view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||
         view.getUint32(16, true) !== 0x4e4f534a) return null
     const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))))
-    if ((slot==='boss' || slot==='vito') &&
+    if (['boss','vito','luca','mara'].includes(slot) &&
         retired.some(id=>meta.nodes?.some(n=>n.name?.startsWith('tripo_node_'+id)))) return null
     // Avoid broken sidecar URLs and keep user-provided models self-contained.
     const resources = [...(meta.buffers || []), ...(meta.images || [])]
@@ -296,7 +304,7 @@ export function locateClue(model, clue) {
   for (const coefficient of [1, 0.65, 0.25, 0]) {
     const origin = center.clone().addScaledVector(sample, coefficient).addScaledVector(normal, 3)
     ray.set(origin, normal.clone().negate())
-    const hit = ray.intersectObject(model, true)[0]
+    const hit = firstSurface(model, ray)
     if (hit) return {
       point: hit.point.addScaledVector(normal, 0.019), normal, size: probe?.size,
       surface: probe && hit.object.geometry.index ? hit.object : null

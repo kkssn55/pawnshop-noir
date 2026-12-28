@@ -1,3 +1,4 @@
+import { firstSurface } from './surface.js'
 import * as T from 'three'
 import { probe } from './props.js'
 import { box, clamp, cylinder, group, halo, lathe, metal, oval, ring, surface, thread, unlit, vec } from './craft.js'
@@ -29,7 +30,7 @@ export function contacts(model, sites) {
       socket.getWorldPosition(start)
       start.z = box.max.z + 1
       ray.set(start, forward)
-      const hit = ray.intersectObject(model, true)[0]
+      const hit = firstSurface(model, ray)
       if (hit) return { position: hit.point.add(vec(0, 0, .025)), surface: true, socket: socket.name }
     }
     const offset = model.userData.calibrated && scanSites[model.name]?.[kind]
@@ -39,7 +40,7 @@ export function contacts(model, sites) {
       start.y = box.min.y + (.5 + (y - .5) * k) * (box.max.y - box.min.y)
       start.z = box.max.z + 1
       ray.set(start, forward)
-      const hit = ray.intersectObject(model, true)[0]
+      const hit = firstSurface(model, ray)
       if (hit) return { position: hit.point.add(vec(0, 0, 0.025)), surface: true }
     }
     return { position: vec(0, 0, box.max.z), surface: false }

@@ -1679,8 +1679,8 @@ dialog.pairing { width: min(92%, 39em) }
 }
 #wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp') }
 #wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp') }
-#wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp') }
-#wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp') }
+#wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp?v=4.2.2') }
+#wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp?v=4.2.2') }
 #wire[data-decision]::after {
   content:""; position:absolute; inset:0; box-shadow:inset 0 0 18cqw #ffbd555c;
   animation:decision-glow .85s ease-out both

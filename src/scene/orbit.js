@@ -11,7 +11,7 @@ export function prepareOrbit(slot) {
   if (!subjects.has(slot) || !MeshoptDecoder.supported || packets.has(slot)) return
   packets.set(slot, null)
   const script = document.createElement('script')
-  script.src = './assets/detail/'+slot+'.js?v=4.2.1'
+  script.src = './assets/detail/'+slot+'.js?v=4.2.2'
   script.fetchPriority = 'low'
   script.onload = script.onerror = () => {
     script.remove()

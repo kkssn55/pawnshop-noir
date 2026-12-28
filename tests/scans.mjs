@@ -7,10 +7,10 @@ import { harness, diagnostics } from './setup.mjs'
 import { bundle } from '../tools/build.mjs'
 import { pools } from '../src/game/catalog.js'
 
-// The v2.1 calibrated web scans and projection sizes are fixed. A lost
+// The v4.2.1 calibrated web scans and projection sizes are fixed. A lost
 // triangle patch can still appear as a glint on a flat fallback plane.
 const surfaces = {
-  watch: [1584, 3269, 4263, 1394],
+  watch: [2048, 3269, 4263, 1394],
   lighter: [6874, 1704, 1217, 3095],
   camera: [5691, 1598, 547, 5017],
   jewel_box: [380, 1395, 3290, 3465, 1208],
@@ -46,15 +46,15 @@ try {
     for (const model of report.models) {
       const file = model.name + '.glb'
       const expected = manifest[file]
-      assert.equal(model.triangles, expected.triangles)
+      assert.equal(model.triangles, original && expected.sourceTriangles || expected.triangles)
       if(expected.original.file) assert.equal(model.portrait+'.glb',expected.original.file)
       assert.equal(model.panTriangles, original ? undefined : expected.panTriangles)
-      const widths = original ? Array(3).fill(model.portrait ? 2048 : 4096) : expected.mapWidths
+      const widths = original ? Array(3).fill(['boss','vito'].includes(model.name) ? 2048 : 4096) : expected.mapWidths
       if (iphone) {
         const maxSide = ['fake_gem', 'broken_watch', 'scrap_iron'].includes(model.name) ? 512
           : ['luca', 'mara', 'vito', 'boss', 'scale'].includes(model.name) ? 1024 : 1536
         assert.ok(model.pixels, 'Missing raw RGBA maps on ' + file)
-        assert.deepEqual(model.mapWidths, widths.map(x => Math.min(x, maxSide)))
+        assert.deepEqual(model.mapWidths, widths.map((x,i) => Math.min(x, i && maxSide > 512 ? (maxSide === 1024 ? 768 : 1024) : maxSide)))
       } else assert.deepEqual(model.mapWidths, widths)
       const packed = await readFile(join(original || 'assets/models', file))
       assert.equal(createHash('sha256').update(packed).digest('hex'), expected[original ? 'original' : 'web'].sha256)

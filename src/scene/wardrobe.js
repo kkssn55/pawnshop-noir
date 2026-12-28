@@ -2,26 +2,6 @@ import * as T from 'three'
 import { sleeveAxis } from './silhouette.js'
 import { stylePortrait } from './portrait.js'
 
-// Luca and Mara keep their scanned facial contours, UVs and normal maps.
-// Only tailor the clothes, tapering to zero below the neck seam.
-export function dressCaller(root) {
-  const body=root?.children[0]?.children[0]
-  if(!root?.userData.calibrated || !body || body.userData.tailored) return
-  body.userData.tailored=true
-  const mara=root.name==='mara'
-  const p=body.geometry.attributes.position
-  const limit=mara?.422:.571
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i)
-    if(y>=limit) continue
-    const shoulder=T.MathUtils.smoothstep(y,limit-.41,limit-.173)*(1-T.MathUtils.smoothstep(y,limit-.12,limit))
-    p.setX(i,x*(1+shoulder*(mara?.42:.257)))
-  }
-  p.needsUpdate=true
-  body.geometry.computeBoundingBox()
-  body.geometry.computeBoundingSphere()
-}
-
 // Reuse the rounded end of Vito's scanned paw as the distal pad of
 // each digit. The smaller copies curl down into short horn tips. UVs
 // travel with their original triangles, including across atlas seams.

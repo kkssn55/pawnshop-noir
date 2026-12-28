@@ -15,8 +15,11 @@ export function repairTangents(scene) {
 // Apply these poses only to the 17 delivered Tripo nodes. A replacement
 // in the same slot keeps its artist's transform and uses generic fitting.
 const scans = {
-  luca: { id: '3171517f', height: 7.82, crop: 0.473 },
-  mara: { id: 'f663a18b', height: 6.17, crop: 0.331 },
+  // Full-body scans have off-centre tails. Anchor at the collar axis.
+  luca: { id: 'ae1643f9', portrait: 'hd_gangster_cat', height: 13.4, crop: .694, x: -.014, z: .058,
+    neck: .764, chin: .785, shoulder: .548, eyes: [.863, .13] },
+  mara: { id: '3093bbc3', portrait: 'hd_black_cat_female', height: 14.45, crop: .717, x: -.037, z: .074,
+    neck: .788, chin: .800, shoulder: .564, eyes: [.879, .146] },
   ...fittings,
   watch: { id: 'd7acdb17', rotation: [0.205, 0.436, 0.094, 'ZXY'], pivot: [-0.091, 0.411, 0.082], size: 2.2 },
   lighter: { id: '2b7a4dc1', pivot: [0.076, 0.36, 0], size: 2.3 },
@@ -97,20 +100,15 @@ function rigScale(mesh) {
 
 // Measured collar and shoulder pivots. The gaze socket tracks the acting
 // cue, but owns no skin. Eyes, lids and pupils are one painted surface.
-const visitors = {
-  luca: [0.614, 0.46, 0.754],
-  mara: [0.469, 0.32, 0.671],
-}
-
-function rigVisitor(mesh, [neck, shoulder, eyeY]) {
+function rigVisitor(mesh, {x, z, neck, chin, shoulder, eyes: [eyeY, eyeZ]}) {
   const base = bone(null, 'Hips')
-  const body = bone(base, 'Jacket', 0, shoulder)
+  const body = bone(base, 'Jacket', x, shoulder, z)
   const head = bone(body, 'Head', 0, neck - shoulder)
-  const eyes = bone(head, 'Gaze', 0, eyeY - neck)
-  skin(mesh, [base, body, head, eyes], (x, y, z) => {
-    if (y < neck - 0.035) return [1, T.MathUtils.smoothstep(y, shoulder - 0.07, shoulder + 0.064)]
-    if (y < neck + 0.035) return [2, T.MathUtils.smoothstep(y, neck - 0.035, neck + 0.035), 1]
-    return [2]
+  const eyes = bone(head, 'Gaze', 0, eyeY - neck, eyeZ - z)
+  skin(mesh, [base, body, head, eyes], (_, y) => {
+    if (y >= chin) return [2]
+    if (y > neck - .029) return [2, T.MathUtils.smoothstep(y, neck - .029, chin), 1]
+    return [1, T.MathUtils.smoothstep(y, shoulder - .07, shoulder + .064)]
   })
 }
 
@@ -118,12 +116,9 @@ export function calibrate(scene, slot) {
   const scan = alignScan(scene, slot)
   if (!scan) return null
   const mesh = scene.children[0]
-  if (scan.portrait) {
-    bindPortrait(mesh,scan,bone,skin)
-    return scan
-  }
-  if (slot === 'scale') rigScale(mesh)
-  if (visitors[slot]) rigVisitor(mesh, visitors[slot])
+  if (scan.eyes) rigVisitor(mesh, scan)
+  else if (scan.portrait) bindPortrait(mesh,scan,bone,skin)
+  else if (slot === 'scale') rigScale(mesh)
   return scan
 }
 
