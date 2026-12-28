@@ -12,9 +12,17 @@
   <link rel="manifest" id="app-manifest" data-href="./manifest.webmanifest">
   <link rel="icon" href="./assets/emblem.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
-  <link rel="preload" href="./assets/lobby.webp?v=4.2.2" as="image" media="(aspect-ratio > 11/10)">
-  <link rel="preload" href="./assets/lobby-tall.webp?v=4.2.2" as="image" media="(aspect-ratio <= 11/10)">
   <script>
+    // A phone can report a portrait screen in a landscape viewport.
+    // Preload once using the same viewport breakpoint as the title.
+    {
+      const cover = document.createElement('link')
+      cover.rel = 'preload'
+      cover.as = 'image'
+      cover.href = innerWidth * 10 > innerHeight * 11
+        ? './assets/lobby.webp?v=4.2.2' : './assets/lobby-tall.webp?v=4.2.2'
+      document.head.append(cover)
+    }
     if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'
     // Let a phone turn to the retry link even if the deferred game script
     // has not arrived. The game takes over once the browser reports a mode.
