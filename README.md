@@ -2,18 +2,18 @@
 
 > 자정까지 갚아야 할 돈은 $1,500. 금고에 든 돈은 $1,200. 손님은 셋. 경찰은 물건의 번호를 원하고, 조직은 빈 장부를 원한다.
 
-**Tripothon S1.5 Game Jam · v4.2.1 · 한국어 / English · HTML + Three.js**
+**Tripothon S1.5 Game Jam · v4.2.2 · 한국어 / English · HTML + Three.js**
 
 [잼 개발 일지 · Devlog](docs/DEVLOG.md) · [영어 더빙과 재생 검수 · English voices](docs/Dubbing.md)
 
 비 오는 밤, 마피아가 찾는 목격자가 금붙이를 맡기러 왔다. 그가 거짓말을 했다는 걸 입증하면 값을 깎을 수 있다. 그런데 그 이야기를 끝까지 듣고도 아침에 문을 열 수 있을까?
 
-![루카가 뒷문 열쇠를 청한다. 감정 때 찾은 증거가 증인 보호의 길을 열었다.](docs/night-luca.jpg)
+![첫 거래 직후, 루카는 자신을 쫓아온 검은 차에 관해 털어놓는다.](docs/night-luca.jpg)
 
 ## 열기
 
-- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.2.1.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.2.1-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
+- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.2.2.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다. 조직 정책으로 로컬 HTML 열기가 차단된 환경에서는 웹 버전을 사용하세요.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.2.2-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
 - **저장소에서 실행**할 때는 번들과 모델이 포함되어 있으므로 Node.js로 `node tools/serve.mjs`를 실행하고 [localhost:3000](http://localhost:3000/)을 여세요. 서버가 없는 PC에서는 바로 열기용 ZIP을 사용하세요.
 
 ### 목소리와 자막
@@ -56,7 +56,7 @@ The counter and collection use real-time Tripo models. Your final choice loads o
 
 | 협상 테이블 | 수배 번호 복원 | 거래 뒤의 선택 |
 | --- | --- | --- |
-| ![진술과 증거를 맞춰 반박하기](docs/night-evidence.jpg) | ![탁본 읽기](docs/night-rubbing.jpg) | ![비토의 재등장](docs/night-vito.jpg) |
+| ![진술과 증거를 맞춰 반박하기](docs/422-evidence.jpg) | ![탁본 읽기](docs/night-rubbing.jpg) | ![비토의 재등장](docs/422-vito.jpg) |
 
 정면에서 16초 안에 연속 정밀 감정하면 ×1.5, ×2 배율로 수당이 늘어납니다. 연속 감정 중 30초 이상을 남기고 반박에 성공하면 손님당 한 번 $100~200을 받습니다.
 
@@ -133,10 +133,12 @@ node tools/ending-video.mjs /path/to/flow-exports
 
 | 받은 파일 | 배포 슬롯 | 구분 방법 | 원본 → 웹 |
 | --- | --- | --- | --- |
+| `hd_gangster_cat.glb` | `assets/models/luca.glb` | 회색 줄무늬, 파란 눈, 붉은 모자 띠와 넥타이 | 185,295,116 → 1,616,728 B |
+| `hd_black_cat_female.glb` | `assets/models/mara.glb` | 검은 단모, 금빛 눈, 남색 코트와 가죽 가방 | 183,392,100 → 1,376,808 B |
 | `hd_vito.glb` | `assets/models/vito.glb` | 호박색 눈, 붉은 넥타이, 황동 열쇠 | 4,410,272 → 1,037,872 B |
 | `hd_owner.glb` | `assets/models/boss.glb` | 금테 안경, 초록 눈, 장부와 시계 | 4,690,436 → 1,117,176 B |
 
-[제공 파일 명세](docs/model-manifest.json)에 두 모델의 SHA-256이 있습니다. [인물 맞춤 코드](src/scene/silhouette.js)는 두 모델의 T자 자세에서 어깨와 팔을 내리고, 원본 두상은 균일하게 크기와 위치만 맞춥니다. 얼굴 위에 눈을 덧그리지 않습니다. 기존 결말 3편의 영상과 포스터는 그대로 유지합니다.
+[제공 파일 명세](docs/model-manifest.json)에 네 모델의 SHA-256이 있습니다. [루카와 마라의 변환 도구](tools/optimize/callers.mjs)는 얼굴과 옷깃의 곡면을 우선 보존하고 두 눈에 비치는 조명의 선명도를 조절합니다. [인물 맞춤 코드](src/scene/silhouette.js)는 비토와 주인의 T자 자세에서 어깨와 팔을 내리고, 원본 두상은 균일하게 크기와 위치만 맞춥니다. 얼굴 위에 눈을 덧그리지 않습니다. 이번 버전에서 결말 영상 5편과 포스터는 그대로 유지합니다.
 
 [환경과 촬영용 28종](src/dressing.json)과 [거래실 소품 6종](src/salon.json)은 `assets/models/hd_*.glb`로 들어 있습니다. [컷별 에셋 가이드](docs/Cinematic-Assets.md)에 파일명과 촬영 시각을 정리했습니다.
 
@@ -205,9 +207,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.1.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.1-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v4.2.1-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x·v4.2.0 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.2.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.2-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v4.2.2-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x·v4.2.0·v4.2.1 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 ### 브라우저 검수
 
@@ -218,6 +220,26 @@ npm run test:browser
 RUNS=trap,second,touch2,touch3,expiry,idle npm run test:browser
 BROWSER=webkit IPHONE=1 LOCALE=ko-KR PACED=1 ROUTE=trap SHOWDOWN=trap node tests/night.mjs
 node tests/controls.mjs
+node tests/covers.mjs
+BROWSER=webkit node tests/covers.mjs
+node tests/visitor-layer.mjs
+node tests/visitor-bounds.mjs
+node tests/negotiation.mjs
+IPHONE=1 BROWSER=webkit node tests/negotiation.mjs
+node tests/turn-layer.mjs
+node tests/light-plates.mjs
+node tests/lighting-controls.mjs
+node tests/surfaces.mjs
+node tests/uv-sweep.mjs
+TOUCH=1 node tests/uv-sweep.mjs
+node tests/inspection-pause.mjs
+BROWSER=webkit URGENT=1 EXPIRY=1 node tests/inspection-pause.mjs
+ALL=1 node tests/ink-layer.mjs
+ALL=1 IPHONE=1 node tests/ink-layer.mjs
+ALL=1 IPHONE=1 BROWSER=webkit node tests/ink-layer.mjs
+PROFILE=1 node tests/ink-layer.mjs
+BROWSER=webkit IPHONE=1 node tests/portraits.mjs
+node tests/landscape.mjs
 node tests/layout.mjs
 node tests/mobile-start.mjs
 npm run test:webkit
@@ -231,7 +253,14 @@ MOVIES=1 SPEED=2.5 RTT=160 node tests/cellular.mjs
 IPHONE=1 BROWSER=webkit node tests/movies.mjs
 ```
 
-[v4.2.1 프레임 비교와 모바일 검수 기록](docs/MobileQA.md)
+영어 시네마틱 음성이 설치된 빌드에서는 [결말 더빙 검사](tests/voice-films.mjs)를 실행할 수 있습니다. `SOUND_RESUME=1`은 ‘빚 청산’ 첫 대사 도중 음소거를 켰다 끈 뒤 세 대사를 모두 끝까지 듣습니다.
+
+```sh
+GAME_ROOT=/path/to/web BROWSER=webkit SOUND_RESUME=1 node tests/voice-films.mjs
+GAME_ROOT=/path/to/web BROWSER=webkit node tests/voice-films.mjs
+```
+
+[v4.2.2 촬영과 성능 검수](docs/Release422.md) · [v4.2.1 모바일 검수 기록](docs/MobileQA.md)
 
 **휴대폰에서 직접 측정하기** — 게임 URL 끝에 `?fps=1`을 붙여 열고 가로로 돌린 뒤 측정을 시작하세요. 회중시계를 일반 조명과 UV에서 각 5.2초씩 돌립니다. 결과에는 초당 실제로 그리기를 요청한 3D 프레임 수, 프레임 간격의 95백분위(P95), 진입 중 가장 긴 간격, 화면 크기와 전체화면 상태가 표시됩니다. 화면 패널의 갱신 주기나 GPU 표시 완료 횟수와는 차이가 있습니다. 값은 기기 화면에만 남습니다. 비교할 때 기종과 OS, 브라우저, 절전 모드 여부를 함께 기록하세요.
 
@@ -254,6 +283,22 @@ npx playwright install chromium
 node tools/optimize/orbits.mjs
 node tools/optimize/counter.mjs
 npm run build
+```
+
+### v4.2.2 클로즈업 촬영
+
+WebKit과 FFmpeg를 준비합니다. 첫 네 컷은 배포용 인물로, 뒤의 네 컷은 원본 전화기·열쇠판·금고·장부로 촬영합니다. 아래의 임시 촬영 폴더는 배포본과 분리됩니다. 원본은 [환경 명세](docs/dressing-manifest.json)에 기록된 파일입니다. 촬영 후 `test-results/retakes/`의 MP4와 WebP만 확인해 `assets/cuts/`에 복사합니다. 촬영 파일을 변경했다면 [컷신 코드](src/direction/cutscene.js)의 캐시 버전도 올린 뒤 번들을 다시 빌드하세요.
+
+```sh
+mkdir -p test-results/photography/assets
+cp -R assets/models assets/model-worker.js test-results/photography/assets/
+for id in telephone key_board safe ledger; do
+  cp "/path/to/hd-originals/hd_$id.glb" test-results/photography/assets/models/
+done
+BROWSER=webkit CAPTURE=test-results/retakes node tools/covers.mjs
+BROWSER=webkit CAPTURE=test-results/retakes ONLY=luca,mara,alibi,passage node tools/direct-camera.mjs
+BROWSER=webkit GAME_ROOT=test-results/photography CAPTURE=test-results/retakes ONLY=receiver,key,safe,telephone node tools/direct-camera.mjs
+BROWSER=webkit GAME_ROOT=test-results/photography CAPTURE=test-results/retakes ONLY=phone node tools/night-camera.mjs
 ```
 
 ### 컷신 검수 도구
@@ -307,19 +352,22 @@ BROWSER=webkit node tests/fitting.mjs
 
 ### 고화질 원본으로부터 웹 모델 다시 만들기
 
-아래 명령은 원본을 수정하지 않고 인물과 거래용 원본 17종, 가게와 거리의 원본 28종, 거래실 소품 6종을 각각 변환합니다. `/path/to/new-cats`에는 새 `hd_owner.glb`와 `hd_vito.glb`를 넣습니다. 이 인자를 생략하면 원본 폴더에 있는 `boss.glb`와 `vito.glb`를 사용합니다. 녹색 장부는 거래실 입력 폴더에서 `hd_debt_ledger.glb`로 구분합니다. 같은 이름의 기존 갈색 장부는 가게 장면에 남습니다.
+아래 명령은 원본을 수정하지 않고 인물과 거래용 원본 17종, 가게와 거리의 원본 28종, 거래실 소품 6종을 각각 변환합니다. `/path/to/new-cats`에는 위 표의 원본 고양이 네 파일을 모두 넣습니다. 이 인자를 생략하면 예전 인물 원본을 사용하므로 현재 배포본을 재현할 때는 반드시 지정하세요. 녹색 장부는 거래실 입력 폴더에서 `hd_debt_ledger.glb`로 구분합니다. 같은 이름의 기존 갈색 장부는 가게 장면에 남습니다.
 
 ```sh
 npm ci --prefix tools/optimize
+# 루카와 마라만 새 폴더에 변환
+node tools/optimize/pack.mjs --callers /path/to/new-cats dist/callers
+# 17종을 재현하고 네 고양이의 형상 확인
 node tools/optimize/pack.mjs /path/to/originals/assets/models dist/converted /path/to/new-cats
 node tools/optimize/verify-cast.mjs /path/to/originals/assets/models dist/converted /path/to/new-cats
 node tools/optimize/dressing.mjs /path/to/hd-originals dist/set
 node tools/optimize/dressing.mjs /path/to/salon-originals dist/salon salon
 ```
 
-네 고양이의 형상은 두 단계로 확인합니다. `verify-cast.mjs`는 압축 전후의 모델 ID를 확인하고, 순서가 달라진 삼각형까지 방향과 각 꼭짓점의 위치·UV·법선으로 짝지어 검사합니다. `node tests/portraits.mjs`는 게임에서 고개를 돌리고 카메라를 움직여도 얼굴이 원형을 유지하는지 확인합니다. [검사 결과와 재현 방법](docs/QA.md)을 참고하세요.
+네 고양이의 형상은 두 단계로 확인합니다. `verify-cast.mjs`는 루카와 마라의 원본에서 각각 90,000개의 삼각형을 다시 선별합니다. 네 고양이의 압축 전후 모델 ID를 확인하고, 순서가 달라진 삼각형까지 방향과 각 꼭짓점의 위치·UV·법선으로 짝지어 검사합니다. `node tests/portraits.mjs`는 게임에서 고개를 돌리고 카메라를 움직여도 얼굴이 원형을 유지하는지 확인합니다. [검사 결과와 재현 방법](docs/QA.md)을 참고하세요.
 
-원본과 변환본의 SHA-256, 용량, 삼각형 수, 텍스처 폭을 `manifest.json`에 기록합니다. 잘못된 접선 속성만 제거하고 UV, 노멀, 금속성, 거칠기 맵을 유지합니다. 웹용은 Draco와 4:4:4 JPEG를 사용하며 인물과 거래용 모델 17개에는 원본 삼각형 2,963,108개가 남습니다. 천칭과 접시 위 소품은 움직일 때, 저성능 환경에서, 또는 여러 개가 쌓일 때 같은 정점과 재질을 쓰는 별도의 간소화된 삼각형 목록을 사용합니다.
+원본과 변환본의 SHA-256, 용량, 삼각형 수, 텍스처 폭을 `manifest.json`에 기록합니다. 잘못된 접선 속성만 제거하고 UV, 노멀, 금속성, 거칠기 맵을 유지합니다. 웹용은 Draco와 4:4:4 JPEG를 사용하며 인물과 거래용 모델 17개의 배포본에는 삼각형 2,752,908개가 남습니다. 천칭과 접시 위 소품은 움직일 때, 저성능 환경에서, 또는 여러 개가 쌓일 때 같은 정점과 재질을 쓰는 별도의 간소화된 삼각형 목록을 사용합니다.
 
 환경 28종은 원본 394,949,332바이트에서 10,207,848바이트로 줄였습니다. 촬영 거리와 재질에 맞춰 381,118개 삼각형을 남겼습니다. 변환 결과를 검토한 뒤 `.glb`는 `assets/models/`, 명세는 순서대로 `docs/model-manifest.json`, `docs/dressing-manifest.json`, `docs/salon-manifest.json`에 넣습니다. 환경 세트는 원본 좌표와 1m 기준 축척을 사용합니다. 특정 키트의 일부를 분리하는 규칙은 이 버전의 원본에 맞춰져 있습니다.
 

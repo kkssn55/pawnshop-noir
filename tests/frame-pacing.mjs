@@ -26,7 +26,7 @@ const btn = id => page.locator('[data-action="'+id+'"]').first()
 const hit = id => mobile ? btn(id).tap() : btn(id).click()
 await page.addInitScript(watchIntro => {
   const stamp = () => performance.now()
-  const timings = window.timing = { frames:[], copies:[], actions:[], resizes:[], slow:[], events:[] }
+  const timings = window.timing = { frames:[], copies:[], actions:[], resizes:[], slow:[], events:[], holds:[] }
   if (watchIntro) {
     timings.clips=[]
     const seen=new WeakSet()
@@ -73,8 +73,26 @@ await page.addInitScript(watchIntro => {
     timings.copies.push([t,stamp()-t,image.width,image.height])
     return result
   }
+  // A real drag is not guaranteed by mouse.down(). If the browser is
+  // busy drawing a newly hovered mark, the next move may arrive *after*
+  // the 230 ms long-press threshold. Log the gesture and the lamp's actual
+  // path instead of silently scoring a stationary UV sweep as a rotation.
+  let hold
   for (const event of ['click','pointerdown','pointerup']) document.addEventListener(event,e=>{
     timings.actions.push([stamp(),event,e.target.closest('[data-action]')?.dataset.action || e.target.id])
+    if (event==='pointerdown' && e.target.closest('#play') && !e.target.closest('[data-action]')) {
+      hold={start:stamp(),event:e.timeStamp,x:e.clientX,y:e.clientY,span:0,beam:[]}
+      timings.holds.push(hold)
+    }
+    if (event==='pointerup') hold=null
+  },true)
+  document.addEventListener('pointermove',e=>{
+    if (!hold) return
+    hold.span=Math.max(hold.span,Math.hypot(e.clientX-hold.x,e.clientY-hold.y))
+    if (hold.span>5 && hold.delay===undefined) {
+      hold.delay=stamp()-hold.start
+      hold.inputDelay=e.timeStamp-hold.event
+    }
   },true)
   if (window.PerformanceObserver?.supportedEntryTypes.includes('longtask')) {
     new PerformanceObserver(list=>{
@@ -91,6 +109,11 @@ await page.addInitScript(watchIntro => {
     if (scene && game && cut) {
       const time = stamp()
       timings.frames.push([time,calls,Math.round(triangles)])
+      if (hold?.span>5 && calls) {
+        const beam=document.getElementById('beam')
+        if (beam && !beam.hidden && beam.style.transform!==hold.beam.at(-1))
+          hold.beam.push(beam.style.transform)
+      }
       const size = scene.width+'x'+scene.height
       if (size !== buffer) timings.resizes.push([time,buffer=size])
       const state = [game.dataset.phase,game.getAttribute('aria-busy'),scene.dataset.backdrop,
@@ -109,17 +132,24 @@ const measure = async (id,run) => {
   await run()
   segments[id]=[start,await mark()]
 }
+const x = Math.floor(width*.42), y = Math.floor(height*.51)
 const drag = async () => {
   const start = performance.now()
-  const x = Math.floor(width*.42), y = Math.floor(height*.51)
-  await page.mouse.move(x,y)
   await page.mouse.down()
+  await page.mouse.move(x,y)
   while (performance.now()-start < duration) {
     const sec = (performance.now()-start)/1000
     await page.mouse.move(x+Math.round(width*.127*(1-Math.cos(sec*3.9))),y+Math.round(height*.107*Math.sin(sec*5)))
     await page.waitForTimeout(12)
   }
   await page.mouse.up()
+}
+const rotate = async id => {
+  // Let the hover light settle before pressing and start with an 8px
+  // motion past the 5px dead zone. Both builds then see the same turn.
+  await page.mouse.move(x,y-8)
+  await page.waitForTimeout(800)
+  await measure(id,drag)
 }
 const sleep = ms => () => page.waitForTimeout(ms)
 const still = async id => {
@@ -150,10 +180,10 @@ try {
   assert.match(await page.locator('#scene').getAttribute('data-models'),new RegExp(lot))
   await measure('idle',sleep(1800))
   await still('inspect')
-  await measure('drag',drag)
+  await rotate('drag')
   await measure('release',sleep(900))
   await measure('switch',async()=>{await hit('uv');await page.waitForTimeout(1200)})
-  await measure('uvDrag',drag)
+  await rotate('uvDrag')
   await measure('settle',sleep(760))
   await still('uv')
   await measure('offer',async()=>{await hit('offer');await page.waitForTimeout(1100)})
@@ -196,7 +226,16 @@ try {
     assert.ok(data.clips.every(c=>c.samples>1 || !c.frames))
   }
   assert.deepEqual(errors,[])
-  for (const id of ['drag','uvDrag']) assert.ok(stats[id].renderFrames>0,id+' must exercise the 3D object')
+  for (const id of ['drag','uvDrag']) {
+    assert.ok(stats[id].renderFrames>0,id+' must exercise the 3D object')
+    const [start,end]=segments[id]
+    const gesture=data.holds.find(h=>h.start>=start && h.start<end)
+    assert.ok(gesture?.span>width*.2, id+' did not travel across the lot')
+    if (id==='uvDrag') {
+      // At most one move from the initial press to the centred beam.
+      assert.ok(gesture.beam.length>=1 && gesture.beam.length<=2, 'UV followed the pointer instead of turning the lot')
+    }
+  }
 } catch (err) {
   await page.screenshot({path:dir+'/failure.jpg'})
   console.error(errors)

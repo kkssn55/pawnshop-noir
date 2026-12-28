@@ -4,8 +4,12 @@
 
 | 역할 | 받은 파일 | 게임 슬롯 | Tripo 노드 앞자리 | 원본에 든 소품 |
 | --- | --- | --- | --- | --- |
+| 말단 조직원 루카 | `hd_gangster_cat.glb` | `luca.glb` | `ae1643f9` | 붉은 띠 중절모와 넥타이 |
+| 밀수꾼 마라 | `hd_black_cat_female.glb` | `mara.glb` | `3093bbc3` | 가죽 가방 |
 | 전당포 주인 | `hd_owner.glb` | `boss.glb` | `f63a0eca` | 금테 안경, 갈색 장부, 회중시계 |
 | 조직 간부 비토 | `hd_vito.glb` | `vito.glb` | `1e907e6f` | 황동 열쇠 |
+
+루카와 마라의 제작 문구는 [전신 프롬프트 10·11번](Tripo-Guide.md#10--루카--lucaglb)에 있습니다. [두상 비교](cast.jpg)에서 눈동자와 귀, 옷깃을 확인하세요.
 
 ## 현재 모델로 확인하기
 
