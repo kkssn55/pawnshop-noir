@@ -522,7 +522,7 @@ html[data-portrait] #game { visibility: hidden; pointer-events: none }
   text-align: center; overflow: auto; touch-action: none; user-select: none;
   color: #ffdfa3; font-family: var(--serif); outline: none;
   background: linear-gradient(#040b10c9,#040b10a8 36%,#040b10ec 80%),
-    url("./assets/lobby-tall.webp?v=4.1.0") center / cover no-repeat, #071011;
+    url("./assets/lobby-tall.webp?v=4.2.2") center / cover no-repeat, #071011;
 }
 #orientation .rotate-brand {
   font: 600 clamp(15px,4.8vw,24px) var(--display); letter-spacing: .105em;
@@ -574,7 +574,7 @@ html[data-fit] #screen-help[hidden] ~ #game .toolbar-swipe {
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/lobby.webp?v=4.1.0") 75% center / cover no-repeat;
+  background: #070f10 url("./assets/lobby.webp?v=4.2.2") 75% center / cover no-repeat;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
@@ -635,8 +635,18 @@ body:has(#launch) { --ui: system-ui, sans-serif; --serif: system-ui, sans-serif 
 .title-block .primary:hover .icon { translate: .34em }
 html[lang="en"] .title-block .primary { font-size: .95em; text-transform: uppercase; letter-spacing: .103em }
 @keyframes titleEnter { from { opacity: 0; translate: 0 8px } to { opacity: 1; translate: 0 } }
+/* Narrow landscape windows crop the sides of the title photograph. */
+@container game (11/10 < aspect-ratio < 8/5) {
+  #opening { background-position: 62% center }
+  #opening::before {
+    background: linear-gradient(90deg, #020709b5, #03080a94 39%, transparent 61%),
+      linear-gradient(180deg, #03070a6e, transparent 23%, transparent 80%, #0408088c);
+  }
+  .title-block { margin-left:max(3cqw,env(safe-area-inset-left)) }
+  .title-block h1 { font-size:3.88em }
+}
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.1.0") center 32% / cover no-repeat }
+  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.2.2") center 32% / cover no-repeat }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
