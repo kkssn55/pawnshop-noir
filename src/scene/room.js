@@ -3,6 +3,7 @@ import { fitBuffer, touchDevice } from '../device.js'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
 import { drawOrbit } from './orbit.js'
 import { VisitorLayer } from './visitor-layer.js'
+import { InkLayer } from './ink-layer.js'
 import { TurnLayer } from './turn-layer.js'
 import { Venue } from './venue.js'
 import { counterLightMap } from './exposure.js'
@@ -45,6 +46,7 @@ export class Counter {
     const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
     this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
     // A slow frame alone is no reason to change the hardware colour path.
+    this.samples = gl.getParameter(gl.SAMPLES)
     this.softwareAA = this.economy && !!gl.getContextAttributes()?.antialias
     canvas.addEventListener('webglcontextrestored', () => {
       this.venue?.invalidate()
@@ -88,6 +90,7 @@ export class Counter {
 
   invalidate() {
     this.exhibit = null
+    this.inkLayer?.release()
     this.layer.invalidate()
     this.lastFrame = null
   }
@@ -395,6 +398,7 @@ export class Counter {
     // Allow the UV shimmer, experiments and reaction cameras to animate.
     const still = !this.uv && !orbit && !motion && !test && this.enter === 1
     const reuse = this.economy || (this.startup && !balance && !this.cat && (this.touch || still))
+    let relight = false
     if (reuse) {
       const r = this.pivot.rotation
       const signature = balance
@@ -404,10 +408,17 @@ export class Counter {
       // only needs a GL pass when it changes ink on the visible side.
       const sameBeam = this.lastBeam === this.beam
       this.lastBeam = this.beam
-      if (!review && this.lastFrame === signature &&
-          (sameBeam || !this.marks.some(mark => mark.relit(this.beam)))) return null
+      if (!review && this.lastFrame === signature) {
+        if (sameBeam || !this.marks.some(mark => mark.relit(this.beam))) return null
+        // Only a change in ink on an already stationary, fully lit scan.
+        // Initial frames, memory recovery and replacement models stay direct.
+        relight = this.economy && !this.startup?.light && !motion && !balance && !test && !orbit &&
+          this.uv === 1 && this.lift === 1 && this.enter === 1 &&
+          this.subject?.userData.calibrated && !!this.subject.userData.bounds
+      }
       this.lastFrame = signature
     } else this.lastFrame = null
+    if (this.inkLayer && !relight) this.inkLayer.valid = false
     this.visitor.position.copy(this.home)
     if (review && !this.compact) this.visitor.position.x = -.312 * this.w
     this.visitor.position.y -= (1 - this.enter) * 0.48
@@ -534,7 +545,10 @@ export class Counter {
     drawOrbit(this.subject,orbit || previewLot,compact => {
       if (previewLot && compact) this.lastFrame = null
       else if (review) this.exhibit = review.exhibit
-      if (this.softwareAA && orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated) {
+      if (relight) {
+        this.inkLayer ??= new InkLayer(this.samples)
+        this.inkLayer.draw(this.renderer,this.evidence,this.camera,this.subject,this.marks,this.shadow)
+      } else if (this.softwareAA && orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated) {
         this.turnLayer ??= new TurnLayer()
         this.turnLayer.draw(this.renderer, this.evidence, this.camera)
       } else this.renderer.render(this.evidence, this.camera)

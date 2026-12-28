@@ -460,7 +460,7 @@ class Game {
       // Let a close inspection finish before the impatient gesture.
       // At low patience the warning takes priority even during a drag.
       if (!this.waitShown && hud.tip.hidden && !this.bench.tool && !this.counter.reaction && !s.incident &&
-          ((s.idle >= 12 && !this.inspection.pointers.size) || s.patience <= 28)) {
+          ((s.idle >= 12 && this.inspection.canInterrupt) || s.patience <= 28)) {
         this.waitShown = true
         this.counter.react('wait', this.motion.matches)
         hud.notify(hud.translate(s.voice.wait), '', 'time')

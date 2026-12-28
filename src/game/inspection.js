@@ -1,6 +1,9 @@
 import { clamp } from '../scene/craft.js'
 
 const HALF_PI = Math.PI / 2
+// Input can queue behind a shader upload. Measure a hold from the events
+// themselves so that a delayed handler cannot turn a drag into a UV sweep.
+const inputTime = e => Number.isFinite(e.timeStamp) ? e.timeStamp : performance.now()
 const distance = points => {
   const [a, b] = points.values()
   return Math.hypot(a.x - b.x, a.y - b.y)
@@ -45,6 +48,7 @@ export class Inspection {
   }
 
   centerLamp() {
+    this.stillFor = null
     this.aim = null
     this.counter.beam = null
     if (this.spot) this.spot.hidden = true
@@ -66,6 +70,7 @@ export class Inspection {
     const radius = clamp(Math.min(w,h)*.162,68,134)
     const last = this.counter.beam
     if (last && Math.abs(x-last.x)<3 && Math.abs(y-last.y)<3 && w===last.w && h===last.h) return
+    this.stillFor = null
     this.counter.beam={x,y,w,h,radius}
     this.spot.hidden=false
     this.spot.style.cssText=`width:${2*radius}px;height:${2*radius}px;transform:translate3d(${x-radius}px,${y-radius}px,0)`
@@ -96,6 +101,7 @@ export class Inspection {
 
   down(e) {
     if (!this.active() || e.button !== 0) return
+    this.stillFor = null
     if (this.pointers.size === 0) this.hasMoved = false
     const { x, y } = this.point(e)
     if (this.counter.beam) this.aim = {x,y}
@@ -103,7 +109,7 @@ export class Inspection {
     // this gesture's origin until then, so high-rate touchmove does not
     // flush layout after every marker, patience or lamp update.
     this.pointers.set(e.pointerId, {
-      x, y, startX:x, startY:y, start:performance.now(),
+      x, y, startX:x, startY:y, start:inputTime(e),
       left:e.clientX - x, top:e.clientY - y
     })
     this.surface.setPointerCapture(e.pointerId)
@@ -132,7 +138,7 @@ export class Inspection {
     } else if (this.pointers.size === 1) {
       if (!this.hasMoved && Math.hypot(point.x - point.startX, point.y - point.startY) > 5) {
         this.hasMoved = true
-        point.sweep = this.counter.beam && performance.now()-point.start>230
+        point.sweep = this.counter.beam && inputTime(e) - point.start > 230
       }
       if (!this.hasMoved) return
       if (point.sweep) { this.aim={x,y}; return }
@@ -178,10 +184,18 @@ export class Inspection {
     return this.pointers.size > 1 || !this.pointers.values().next().value.sweep
   }
 
+  // The gesture and its last sharp frame belong to the player. Give
+  // them a moment to read a mark before an idle pose moves the guest.
+  get canInterrupt() {
+    return !this.pointers.size && this.stillFor !== null && this.stillFor >= 1.5
+  }
+
   update(dt, reduced) {
     const k = reduced ? 1 : 1 - Math.exp(-dt * 14)
     let turning = false
+    let adjusting = this.counter.zoom !== this.magnification
     for (let i = 0; i < 3; i++) {
+      if (this.angles[i] !== this.target[i]) adjusting = true
       this.angles[i] += (this.target[i] - this.angles[i]) * k
       if (Math.abs(this.target[i] - this.angles[i]) < 0.0005) this.angles[i] = this.target[i]
       else turning = true
@@ -192,6 +206,11 @@ export class Inspection {
     if (Math.abs(this.magnification-this.counter.zoom)<.0005) this.counter.zoom = this.magnification
     if (turning || this.manipulating || this.magnification !== this.counter.zoom) this.settle = .12
     else this.settle = Math.max(0,(this.settle || 0)-dt)
+    const wasMoving = this.counter.inMotion
     this.counter.inMotion = this.settle > 0
+    // null means we have not seen the callback after the sharp draw
+    // yet. Its render time must not consume the player's reading time.
+    if (this.pointers.size || adjusting || wasMoving || this.counter.inMotion) this.stillFor = null
+    else this.stillFor = this.stillFor === null ? 0 : this.stillFor + dt
   }
 }
