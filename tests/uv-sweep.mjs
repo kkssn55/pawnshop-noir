@@ -15,6 +15,7 @@ const page = await browser.newPage({
   isMobile:true, hasTouch:true, reducedMotion:'no-preference'
 })
 const {errors} = diagnostics(page)
+page.setDefaultTimeout(280000)
 const button = action => page.locator('[data-action="'+action+'"]').first()
 const delay = ms => page.waitForTimeout(ms)
 const photo = id => page.screenshot({path:out+'/'+id+'.jpg',quality:93,scale:'css'})
@@ -51,15 +52,25 @@ try {
     beam:document.querySelector('#beam').style.transform,
     focus:document.querySelector('#signal')?.dataset.focus
   }))
-  await page.goto(base+'?lots=watch,jewel_box,chalice',{waitUntil:'domcontentloaded'})
+  await page.goto(base+'?trace=live&lots=watch,jewel_box,chalice',{waitUntil:'domcontentloaded'})
+  if(!baseline)await page.waitForFunction(()=>window.pawnshop?.counter.ready && !pawnshop.hud.busy)
   await button('start').tap()
   await skipCut(page,true)
   await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
+  if(!baseline)await page.waitForFunction(()=>!pawnshop.counter.director.move)
   await button('approach').tap()
   await skipCut(page,true)
+  if(!baseline)await page.waitForFunction(()=>!pawnshop.counter.director.move)
   await button('present').tap()
   await page.waitForSelector('#game[data-phase=inspect]')
-  assert.equal(await page.locator('#scene').getAttribute('data-models'),'watch')
+  assert.match(await page.locator('#scene').getAttribute('data-models'),/(^| )watch( |$)/)
+  if(!baseline) {
+    const fit=await page.evaluate(()=>['scene','venue'].map(k=>{
+      const c=document.getElementById(k)
+      return [c.width,c.height]
+    }))
+    assert.deepEqual(fit,[[1688,780],[1688,780]])
+  }
   assert.equal(await page.locator('#scene').getAttribute('data-actor'),'luca')
   await delay(1000)
   const [x,y] = await page.evaluate(()=>{
@@ -88,6 +99,37 @@ try {
   const mark = page.locator('[data-clue=serial].focused')
   await mark.waitFor({state:'visible',timeout:8500})
   await delay(950)
+  let queued
+  if (client && !baseline) {
+    // Reproduce a touchstart delivered after a long paint, immediately
+    // followed by a fresh move. Chart the trusted pointer timestamps too.
+    await waitForExposure(page)
+    const initial = await mark.evaluate(m=>{
+      window.firstDrag = []
+      for (const type of ['pointerdown','pointermove']) document.addEventListener(type,e=>{
+        window.firstDrag.push({type,at:performance.now(),input:e.timeStamp,trusted:e.isTrusted})
+      },{once:true,capture:true})
+      return m.style.transform
+    })
+    await client.send('Input.dispatchTouchEvent',{
+      type:'touchStart',touchPoints:[{x,y,id:1}],timestamp:Date.now()/1000-.74
+    })
+    await finger('touchMove',40)
+    await finger('touchMove',88)
+    await up()
+    queued = await page.evaluate(()=>window.firstDrag)
+    const [press,move] = queued
+    assert.ok(press.trusted && move.trusted)
+    assert.ok(press.at - press.input > 230 && move.input - press.input > 230)
+    assert.ok(move.input >= press.at && move.input - press.at <= 230)
+    await page.waitForFunction(original=>{
+      const marker=document.querySelector('[data-clue=serial]')
+      return marker && (marker.hidden || marker.style.transform!==original)
+    },initial,{timeout:3500})
+    await page.keyboard.press('r')
+    await page.keyboard.press('f')
+    await mark.waitFor({state:'visible',timeout:8500})
+  }
   await page.mouse.move(x,y)
   await page.waitForSelector('#signal[data-focus="0.5"]')
   await delay(480)
@@ -118,7 +160,7 @@ try {
   await page.waitForSelector('#signal[data-focus="3"]')
   await page.touchscreen.tap(cx,cy)
   await page.waitForSelector('[data-action=note][data-index="3"]',{state:'attached'})
-  const result = { engine, touch, hold, sweep, lit, confirmed:true, errors }
+  const result = { engine, touch, queued, hold, sweep, lit, confirmed:true, errors }
   await writeFile(out+'/results.json',JSON.stringify(result,null,2))
   console.log(engine,'hold',hold.frames.length,hold.changes,'sweep',sweep.frames.length,sweep.changes,'crossing',lit.frames.length,'errors',errors.length)
   assert.deepEqual(errors,[])

@@ -38,17 +38,16 @@ test('the local server streams the five ending films and supports iOS byte-range
   }
 })
 
-test('distribution launches only the crime story, with four decision stills and no demo assets', async () => {
+test('the playable release uses a live shop for the story, decisions and endings', async () => {
   const game=(await Promise.all(['index.html','style.css','assets/game.min.js'].map(name=>readFile(name,'utf8')))).join('\n')
   assert.doesNotMatch(game,/teaser-scales|swindler\.png|demo=scales|start-balance|Coming to Steam|Scales of the Swindler|사기꾼의 저울/i)
   assert.doesNotMatch(game,/data-projected|film-mode|motion\.js|film-lens|film-drag|#(?:cinema|wire) #scene/)
-  const images=new Set([...game.matchAll(/night-([a-z]+)\.webp/g)].map(match=>match[1]))
-  assert.deepEqual([...images].sort(),['duel','luca','mara','phone'])
-  for (const key of images) {
-    const buffer=await readFile('assets/night-'+key+'.webp')
-    assert.equal(buffer.toString('ascii',8,12),'WEBP')
-    assert.ok(buffer.byteLength<180*1024)
-  }
+  assert.doesNotMatch(game,/assets\/(?:video|plates(-hd)?|actors|cuts|present|detail)\/|night-[a-z]+\.webp|\.(?:mp4|webm)\b|<video\b/)
+  assert.match(game,/id="scope"/)
+  assert.match(game,/id="venue"/)
+  assert.match(game,/id="scene"/)
+  const pack=await readFile('tools/package.py','utf8')
+  assert.doesNotMatch(pack,/assets\/(?:video|plates|actors|cuts|present|detail)\//)
 })
 
 test('every cut has timed bilingual captions and an independent poster', async () => {

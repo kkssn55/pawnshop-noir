@@ -1,0 +1,277 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { fixedPackets, partition } from '../src/live/packets.js'
+import { portal } from '../src/live/visibility.js'
+import { studioLight } from '../src/live/lighting.js'
+import { Director } from '../src/live/director.js'
+import { seat, opening, lens, endings } from '../src/live/rail.js'
+import { passObjects } from '../src/live/preload.js'
+import { DISTANT, RoomPass } from '../src/live/composite.js'
+import { breaths,cueTime,trackTime } from '../src/direction/cadence.js'
+import { timeline } from '../src/direction/timeline.js'
+import score from '../src/direction/score.json' with {type:'json'}
+
+const make=()=>new Director({ready:true,current:{model:'camera'},paint(){}})
+const cue=id=>({id,text:{ko:'',en:''}})
+const point=(v,i=0)=>new T.Vector3().fromArray(v,i)
+const forward=v=>point(v,3).sub(point(v))
+const gap=(a,b)=>Math.max(...a.map((x,i)=>Math.abs(x-b[i])))
+const same=(a,b)=>{
+  assert.ok(gap(a.view,b.view)<1e-6)
+  assert.ok(gap(a.guest,b.guest)<1e-6)
+  for(const k of ['outside','door','lift','turn','dusk','collect','sign'])
+    assert.ok(Math.abs((a[k]||0)-(b[k]||0))<1e-6,k)
+}
+const start=(d,id,phase='intro')=>{
+  const c=cue(id),print=timeline(c)
+  d.begin(c,print,phase)
+  d.at(0,'first',false)
+  return print.duration
+}
+
+test('the opening carries a single visitor through the physical door before following him in',()=>{
+  const time=score.pn0626.duration
+  const title=opening(0)
+  assert.deepEqual(title.view,lens.title)
+  let last=title, guest, eye
+  for(let i=1;i<=Math.ceil(time*120);i++) {
+    const p=opening(i/120)
+    const v=p.view
+    assert.ok(point(v).distanceTo(point(last.view))<.026)
+    assert.ok(forward(v).angleTo(forward(last.view))<.028)
+    assert.ok(Math.abs(v[6]-last.view[6])<.051)
+    assert.ok(point(p.guest).distanceTo(point(last.guest))<.015)
+    assert.ok(p.outside<=last.outside)
+    for(const [name,x] of [['lens',v],['visitor',p.guest]]) {
+      if(Math.abs(x[2]+3.37)<.18) {
+        assert.ok(x[0]>.57&&x[0]<1.57&&p.door>.985,name)
+        if(name==='lens')eye=i
+        else guest=i
+      }
+    }
+    last=p
+  }
+  assert.ok(guest<eye)
+  same(last,{view:lens.guest,guest:seat,lift:-1})
+})
+
+test('a seek or an impatient second skip cannot jump from the street into a wall',()=>{
+  const d=make()
+  d.title()
+  start(d,'pn0626')
+  d.at(2.9,'street',true)
+  const here=d.state
+  d.seek(17.1)
+  d.at(17.1,'cash',false)
+  same(here,d.state)
+  assert.equal(d.entered,false)
+  start(d,'pn0096')
+  same(here,d.state)
+  let through=false,previous=here
+  for(let i=1;i<=260;i++){
+    d.at(i/120,'guest',true)
+    const p=d.state
+    if(Math.abs(p.view[2]+3.37)<.28) through=p.door>.97
+    assert.ok(point(p.view).distanceTo(point(previous.view))<.48)
+    previous=p
+  }
+  assert.ok(d.entered&&through)
+})
+
+test('all English takes preserve their first pose and keep finite focal lengths across every phrase',()=>{
+  const ids=Object.keys(score)
+  assert.equal(ids.length,94)
+  for(const id of ids) {
+    const d=make()
+    if(id==='pn0626')d.title()
+    else {
+      d.entered=true
+      d.state=d.rest('intro')
+    }
+    const entry=d.state
+    const end=start(d,id)
+    same(d.state,entry)
+    for(let i=1;i<=Math.ceil(end*30);i++) {
+      const last=d.state
+      d.at(Math.min(i/30,end),id,true)
+      const {view,guest}=d.state
+      assert.ok([...view,...guest].every(Number.isFinite),id)
+      assert.ok(view[6]>=25 && view[6]<42 && forward(view).length()>.1,id)
+      assert.ok(gap(view,last.view)<.95,id)
+    }
+  }
+})
+
+test('ticket, handoff, zoom and all five ending tracks start from the exact previous camera',()=>{
+  const d=make()
+  d.entered=true
+  d.state=d.rest('intro')
+  d.handoff(false)
+  same(d.hand(0),d.state)
+  same(d.hand(1),d.rest('inspect'))
+  assert.equal(d.hand(.6).hero,1)
+  for(const [id,stops] of Object.entries(endings)) {
+    d.state=d.rest('phone')
+    d.film(id)
+    same(d.sequence(0),d.state)
+    let previous=d.state
+    for(let i=1;i<=Math.ceil(stops.at(-1)[0]*60);i++){
+      const next=d.sequence(i/60)
+      assert.ok(gap(next.view,previous.view)<.22,id)
+      assert.ok(forward(next.view).length()>.12,id)
+      previous=next
+    }
+  }
+})
+
+test('a pending visitor cannot replace the visible actor before the desk covers the swap',async()=>{
+  let go
+  const d=make(), waiting=new Promise(r=>go=r)
+  d.state=d.rest('crossroads')
+  let ready=false
+  d.waitFor(waiting,()=>{ready=true})
+  const hold=d.move
+  for(let i=1;i<=120;i++)d.go(hold.last+1/30)
+  assert.equal(d.move,hold)
+  assert.equal(ready,false)
+  const desk=d.state
+  go()
+  await waiting
+  same(d.move.path(0),desk)
+  while(d.move)d.go(d.move.last+.05)
+  assert.equal(ready,true)
+  same(d.state,{view:lens.cash,guest:seat,lift:-1})
+  d.arrive(()=>{})
+  const arrival=d.move
+  const first=arrival.path(0)
+  assert.ok(gap(d.state.view,first.view)<1e-8)
+  assert.equal(first.door,0)
+  same(arrival.path(3.45),d.rest('crossroads'))
+})
+
+test('only the room uses half resolution, and priming does not reparent a mesh',()=>{
+  const canvas={width:2533,height:1171,dataset:{}}
+  const pass=new RoomPass({domElement:canvas,extensions:{has(){return true}}})
+  pass.resize()
+  assert.deepEqual(canvas.dataset,{background:'1267x586',foreground:'2533x1171'})
+  const room=new T.Scene(),front=new T.Mesh(),far=new T.Mesh(),hidden=new T.Mesh()
+  far.layers.set(DISTANT)
+  hidden.visible=false
+  room.add(front,far,hidden)
+  const camera=new T.PerspectiveCamera()
+  assert.deepEqual(passObjects(room,camera).children,[front])
+  camera.layers.set(DISTANT)
+  assert.deepEqual(passObjects(room,camera).children,[far])
+  assert.equal(front.parent,room)
+  assert.equal(far.parent,room)
+})
+
+test('all 94 guarded takes split only at recorded silences, even through a late paint',()=>{
+  for(const id of Object.keys(score)) {
+    const print=timeline(cue(id))
+    const spans=breaths(print)
+    if(id==='pn0626')assert.equal(spans.length,7)
+    let t=0
+    for (const p of spans){
+      assert.equal(p.from,t)
+      const beats=print.captions.filter(c=>c.start>=p.from&&c.end<=p.to)
+      assert.ok(beats.length)
+      assert.ok(p.end===beats.at(-1).end)
+      if(!p.tail)assert.ok(p.to-p.end>=.18)
+      assert.ok(cueTime(t,p.to,p)<p.end)
+      assert.equal(cueTime(p.to,p.to,p),p.to)
+      while(t<p.to) {
+        const next=trackTime(t,t+7,id==='pn0626')
+        assert.ok(next>t&&next-t<=.381)
+        assert.equal(trackTime(next,t,true),next)
+        t=Math.min(next,p.to)
+      }
+    }
+    assert.equal(t,print.duration)
+  }
+})
+
+test('the direction sort retains each ordered source triangle, including duplicates',()=>{
+  const mesh=new T.TorusGeometry(1,.2,53,75)
+  const index=mesh.index.array, points=mesh.attributes.position.array
+  const groups=ids=>{
+    const all=[]
+    for(let i=0;i<ids.length;i+=3)all.push(ids[i]+'/'+ids[i+1]+'/'+ids[i+2])
+    return all.sort()
+  }
+  const {sequence,boxes}=partition(points,index)
+  assert.equal(boxes.at(-1),index.length)
+  assert.deepEqual(groups(sequence),groups(index))
+  mesh.dispose()
+})
+
+test('a wall keeps its exact index stream, and every block inside the moving lens',()=>{
+  const geometry=new T.PlaneGeometry(12,5,384,128)
+  const original=geometry.index.array.slice()
+  const wall=new T.Mesh(geometry,new T.MeshStandardMaterial())
+  const camera=new T.PerspectiveCamera(33,1.8,.05,18)
+  fixedPackets(wall,{extensions:{has:()=>false}})
+  assert.ok(!wall.isBatchedMesh)
+  fixedPackets(wall,{extensions:{has:()=>true}})
+  assert.ok(wall.isBatchedMesh)
+  const p=new T.Vector3()
+  const attr=geometry.getAttribute('position')
+  for (const x of [-6,-1.5,.2,4.3,13]) {
+    camera.position.set(x,.46,1.4)
+    camera.updateMatrixWorld()
+    wall.onBeforeRender(null,null,camera)
+    const drawn=new Uint8Array(original.length)
+    for(let k=0;k<wall._multiDrawCount;k++) {
+      const first=wall._multiDrawStarts[k]/original.BYTES_PER_ELEMENT
+      const count=wall._multiDrawCounts[k]
+      drawn.fill(1,first,first+count)
+    }
+    assert.ok(drawn.includes(0))
+    for(let i=0;i<original.length;i++){
+      if(drawn[i])continue
+      p.fromBufferAttribute(attr,original[i]).project(camera)
+      assert.ok(Math.abs(p.x)>1 || Math.abs(p.y)>1 || Math.abs(p.z)>1)
+    }
+  }
+  assert.deepEqual(original,geometry.index.array)
+})
+
+test('only identical metalness and roughness textures share a lookup',()=>{
+  for(const same of [true,false]) {
+    const mat=new T.MeshStandardMaterial()
+    mat.roughnessMap=new T.Texture()
+    mat.metalnessMap=same?mat.roughnessMap:new T.Texture()
+    studioLight(mat)
+    const shader={fragmentShader:T.ShaderLib.standard.fragmentShader}
+    mat.onBeforeCompile(shader)
+    assert.equal(shader.fragmentShader.includes('#include <metalnessmap_fragment>'),!same)
+    assert.equal(shader.fragmentShader.includes('vec4 texelMetalness = texelRoughness'),same)
+    assert.ok(shader.fragmentShader.includes('dot(geometryNormal, directLight.direction)'))
+  }
+})
+
+test('a door frame can hide furniture but never a ray through any corner of the casing',()=>{
+  const extent=new T.Vector3(.003,.003,.003)
+  const bounds=new T.Box3()
+  const pt=new T.Vector3()
+  let skipped=0
+  for(let t=3.81;t<=7.41;t+=.01) {
+    const eye=new T.Vector3(...opening(t).view.slice(0,3))
+    const hit=portal(eye)
+    if(eye.z>=-4.26) {
+      assert.equal(hit,null)
+      continue
+    }
+    assert.ok(hit(new T.Box3(new T.Vector3(-6,-2,-5),new T.Vector3(-5,-1,-3.75))))
+    for(const x of [.465,1.08,2.013])for(const y of [-1.25,.74,1.81])for(const z of [-3.76,-3.4,-3.2]) {
+      for(const depth of [-2.4,-.1,.8,3.2]) {
+        const ray=pt.set(x,y,z).sub(eye)
+        pt.multiplyScalar((depth-eye.z)/ray.z).add(eye)
+        assert.ok(hit(bounds.setFromCenterAndSize(pt,extent)),[t,x,y,z,depth])
+      }
+    }
+    if(!hit(bounds.setFromCenterAndSize(pt.set(-3,.4,-1.5),extent)))skipped++
+  }
+  assert.ok(skipped>100)
+})

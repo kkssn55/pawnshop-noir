@@ -1,0 +1,272 @@
+"""Check screenshots from tests/continuity.mjs or tests/record.mjs.
+
+Usage: python3 tools/check-frames.py test-results/rail (Pillow, numpy).
+Arrival frames are exact poses in a stepped run. For a real capture the
+cameras are the last JS samples before the compositor timestamp. This can
+differ from the visible frame when the GPU is behind. Always look at the
+images around spikes; a bright lamp passing the eye is not a lighting cut.
+"""
+
+import bisect
+import csv
+import itertools
+import json
+import math
+import statistics as stats
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+base = Path(sys.argv[1])
+raw = base / "raw"
+wall = (raw / "timing.json").exists()
+if wall:
+    log = json.loads((base / "trace.json").read_text())
+    stamps = json.loads((raw / "timing.json").read_text())
+    assert not stamps["errors"]
+    order = sorted(range(len(stamps["stamps"])), key=stamps["stamps"].__getitem__)
+    times = [(stamps["stamps"][n] - stamps["origin"]) * 1000 for n in order]
+    offset = times[0]
+    frames = log["frames"]
+    errors, warnings = log["errors"], log["warnings"]
+    files = [raw / (str(n) + ".jpg") for n in order]
+    clock = [r["ms"] for r in frames]
+    assert clock == sorted(clock)
+    poses = [frames[max(0, bisect.bisect_right(clock, t) - 1)] for t in times]
+else:
+    log = json.loads((base / "launch.json").read_text())
+    frames = [json.loads(s) for s in (base / "frames.jsonl").read_text().splitlines()]
+    poses = frames
+    files = [base / r["filename"] for r in frames]
+    errors, warnings = [], []
+    if (base / "diag.json").exists():
+        results = json.loads((base / "diag.json").read_text())
+        errors, warnings = results["errors"], results["warnings"]
+    times = [r["ms"] for r in frames]
+    offset = times[0]
+
+
+def stage(p):
+    phase = p["phase"]
+    take = p.get("take", p.get("voice"))
+    t = p.get("time", p.get("play"))
+    if phase == "opening":
+        return "title"
+    if take == "pn0626":
+        return [
+            "title-to-alley",
+            "open-door",
+            "follow-through",
+            "telephone",
+            "ledger",
+            "meet",
+        ][bisect.bisect([3.75, 5.3, 9.91, 12.8, 16.2], t)]
+    if phase == "arrival":
+        return "handoff"
+    if phase == "inspect":
+        return "play"
+    if take:
+        return take + "-" + p.get("shot", "")
+    return "dialogue"
+
+
+def asset(frame):
+    return frame.get("assets") or [
+        frame.get(k) for k in ("textures", "nearMaps", "programs", "near")
+    ]
+
+
+def angle(x, y):
+    def axis(p):
+        d = np.array(p[3:6]) - np.array(p[:3])
+        return d / np.linalg.norm(d)
+
+    return math.degrees(math.acos(float(np.clip((axis(x) * axis(y)).sum(), -1.0, 1.0))))
+
+
+assert len(files) > 1 and len(files) == len(times) == len(poses)
+rows = []
+prev = last = im = None
+for i, (f, t, p) in enumerate(zip(files, times, poses)):
+    with Image.open(f) as src:
+        w, h = src.size
+        im = np.asarray(src.convert("L"), dtype=np.int16)
+        # Exclude matte, dialogue and control gutters; count blackouts on the entire frame as well.
+        center = im[int(0.14 * h) : int(0.70 * h), int(0.10 * w) : int(0.90 * w)]
+        val = float(im.mean())
+        l = float(center.mean())
+        sharp = float(
+            (
+                np.abs(np.diff(center, axis=1)).mean()
+                + np.abs(np.diff(center, axis=0)).mean()
+            )
+            * 0.5
+        )
+        black = bool(im.max() < 25 or (im < 5).mean() > 0.997)
+        diff = np.abs(im - prev) if prev is not None else im * 0
+        delta = float(diff.mean())
+        change = float((diff > 28).mean())
+        jump = 0 if i == 0 else abs(l - rows[-1]["center"])
+    r = {
+        "i": i,
+        "image": f.name,
+        "sec": round((t - offset) / 1000, 4),
+        "interval": 0 if last is None else round(t - last, 2),
+        "section": stage(p),
+        "phase": p["phase"],
+        "submission": p.get("n", p.get("drawn")),
+        "cue": p.get("shot"),
+        "beat": p.get("beat"),
+        "brightness": round(val, 3),
+        "center": round(l, 3),
+        "delta_luma": round(jump, 4),
+        "edge": round(sharp, 4),
+        "mean_delta": round(delta, 4),
+        "changed_ratio": round(change, 4),
+        "black": int(black),
+        "door": round(p.get("door", 0), 3),
+        "fov": round(p["view"][6], 5),
+        "exposure": round(p["exposure"], 5),
+        "eye_deg": round(angle((poses[i - 1] if i else p)["view"], p["view"]), 4),
+        "visible": p.get("visible", p.get("held")),
+        "hero": round(p.get("hero", 0), 4),
+        "residency": "/".join(map(str, asset(p))),
+        "triangles": p.get("tri"),
+        "line": p.get("subtitle", p.get("line", "")),
+    }
+    rows.append(r)
+    prev = im
+    last = t
+with (base / "check-frames.csv").open("w", encoding="utf-8-sig", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+    writer.writeheader()
+    writer.writerows(rows)
+
+secs = {}
+for name in dict.fromkeys(r["section"] for r in rows):
+    seg = [r for r in rows if r["section"] == name]
+    # Reused labels such as dialogue can occur in disjoint intervals.
+    ranges = []
+    for r in seg:
+        if not ranges or ranges[-1][1] + 1 != r["i"]:
+            ranges.append([r["i"], r["i"]])
+        else:
+            ranges[-1][1] = r["i"]
+    secs[name] = {
+        "n": len(seg),
+        "intervals": " / ".join(f"{a}–{b}" for a, b in ranges),
+        "start": seg[0]["i"],
+        "end": seg[-1]["i"],
+        "mean_luma": round(stats.mean(r["center"] for r in seg), 2),
+        "black": sum(r["black"] for r in seg),
+        "biggest_delta": max(r["mean_delta"] for r in seg),
+        "max_degrees": max(r["eye_deg"] for r in seg),
+        "max_fov_step": max(
+            abs(a["fov"] - b["fov"])
+            for a, b in itertools.pairwise(rows)
+            if b["section"] == name
+        )
+        if seg[-1]["i"]
+        else 0,
+        "max_gap": max(r["interval"] for r in seg),
+        "max_luma_jump": max(r["delta_luma"] for r in seg),
+    }
+with (base / "check-sections.csv").open("w", encoding="utf-8-sig", newline="") as f:
+    wri = csv.DictWriter(f, fieldnames=["section"] + list(next(iter(secs.values()))))
+    wri.writeheader()
+    wri.writerows([dict(section=k, **v) for k, v in secs.items()])
+moving = [p for p in frames if p["phase"] != "inspect"]
+diffs = [
+    a["ms"] - b["ms"]
+    for b, a in itertools.pairwise(moving)
+    if a.get("venue", a.get("drawn")) != b.get("venue", b.get("drawn"))
+]
+changes = []
+for i, p in enumerate(moving):
+    if i == 0 or asset(p) != asset(moving[i - 1]):
+        changes.append((i, round(p["ms"] - offset), asset(p)))
+summary = {
+    "mode": "real-time" if wall else "fixed-step",
+    "size": [w, h],
+    "images": len(rows),
+    "duration": round((times[-1] - times[0]) * 0.001, 3),
+    "samples": len(frames),
+    "before_interactive": len(moving),
+    "residency": changes,
+    "black": sum(r["black"] for r in rows),
+    "camera_and_lens_mode": "matched-to-clock" if wall else "per-presented-step",
+    "peak_angle": round(
+        max(angle(a["view"], b["view"]) for a, b in itertools.pairwise(moving)), 3
+    ),
+    "peak_fov_delta": round(
+        max(abs(a["view"][6] - b["view"][6]) for a, b in itertools.pairwise(moving)), 5
+    ),
+    "peak_exposure_delta": round(
+        max(abs(a["exposure"] - b["exposure"]) for a, b in itertools.pairwise(moving)),
+        5,
+    ),
+    "peak_view_step": round(
+        max(
+            math.dist(a["view"][:3], b["view"][:3])
+            for a, b in itertools.pairwise(moving)
+        ),
+        6,
+    ),
+    "peak_guest_step": round(
+        max(
+            math.dist(a["guest"][:3], b["guest"][:3])
+            for a, b in itertools.pairwise(moving)
+        ),
+        6,
+    ),
+    "peak_luminance_jump": max(r["delta_luma"] for r in rows),
+    "peak_mean_pixel_delta": max(r["mean_delta"] for r in rows),
+    "peak_compositor_interval": max(r["interval"] for r in rows),
+    "transition_peaks": {
+        key: max((r[key], r["i"]) for r in rows if r["phase"] != "inspect")
+        for key in ("mean_delta", "delta_luma", "eye_deg", "interval", "changed_ratio")
+    },
+    "check": sorted([(r["mean_delta"], r["i"]) for r in rows], reverse=True)[:12],
+    "max_gap": round(max(diffs), 2) if diffs else None,
+    "errors": errors,
+    "warnings": warnings,
+}
+if not wall and all("uploads" in p for p in moving):
+    summary.update(
+        pre_handoff_uploads=sum(len(p["uploads"]) for p in moving),
+        distinct_guests=len({p["actor"] for p in moving}),
+        distinct_lots=len({p["lot"] for p in moving}),
+        peak_light_steps=[
+            round(
+                max(
+                    abs(a["lights"][n] - b["lights"][n])
+                    for a, b in itertools.pairwise(moving)
+                ),
+                6,
+            )
+            for n in range(len(moving[0]["lights"]))
+        ],
+    )
+if wall:
+    stamps = [
+        p["ms"]
+        for i, p in enumerate(moving)
+        if p["phase"] != "opening" and (not i or p["venue"] != moving[i - 1]["venue"])
+    ]
+    summary.update(
+        max_gap=round(max(y - x for x, y in itertools.pairwise(stamps)), 2),
+        transition_ms=round(stamps[-1] - stamps[0], 1),
+        transition_draws=len(stamps),
+        average_draw_hz=round((len(stamps) - 1) * 1000 / (stamps[-1] - stamps[0]), 3),
+        minimum_draw_hz=round(
+            1000 / max(y - x for x, y in itertools.pairwise(stamps)), 3
+        ),
+        slow_frames=sum(y - x > 100 for x, y in itertools.pairwise(stamps)),
+        clock="CDP compositor timestamps, nearest prior render submission. Voice events are logged in trace.json.",
+    )
+print(json.dumps(summary, ensure_ascii=False))
+(base / "check.json").write_text(
+    json.dumps(dict(summary, sections=secs), ensure_ascii=False, indent=2)
+)

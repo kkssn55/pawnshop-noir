@@ -23,3 +23,21 @@ test('light mode, rotations, drag and collection cover every backing pixel after
     }
   }
 })
+
+import { tally } from '../src/scene/traffic.js'
+
+test('frame gauge counts worker transfers and does not invent wire sizes for local files',()=>{
+  const meter=tally()
+  meter.add('counter','models',new ArrayBuffer(33),{transferSize:41,encodedBodySize:33})
+  meter.add('shelf','distance',new ArrayBuffer(42),{transferSize:0,encodedBodySize:42})
+  meter.add('missing','models',null)
+  const entry=meter.summary()
+  assert.equal(entry.bodyBytes,75)
+  assert.equal(entry.responseBytes,75)
+  assert.equal(entry.wireBytes,41)
+  meter.add('luca','models',new ArrayBuffer(128))
+  assert.equal(entry.models.length,2)
+  assert.equal(meter.summary().bodyBytes,203)
+  assert.equal(meter.summary().wireBytes,null)
+  assert.equal(meter.summary().responseBytes,null)
+})

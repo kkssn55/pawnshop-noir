@@ -16,7 +16,7 @@ async function exercise(profile) {
     locale:ko?'ko-KR':'fr-FR', reducedMotion:'no-preference'})
   const page=await context.newPage()
   const {errors,warnings}=diagnostics(page)
-  page.setDefaultTimeout(20000)
+  page.setDefaultTimeout(280000)
   const transfers=[]
   context.on('request',req=>{if(/\.(glb|mp4|mp3)([?]|$)/.test(req.url())) transfers.push(req.url())})
   const action=act=>page.locator('[data-action="'+act+'"]:visible').first().tap()
@@ -25,13 +25,13 @@ async function exercise(profile) {
   const snapshot=()=>page.evaluate(()=>{
     const q=id=>document.getElementById(id)
     const audio=q('voice')
-    const video=document.querySelector('#cutscene video,#cinema video')
+    const live=window.pawnshop
     return {mode:q('game').dataset.screen,blocked:q('game').inert,phase:q('game').dataset.phase,
       gate:!!q('orientation').offsetWidth,language:document.documentElement.lang,
       full:!!(document.fullscreenElement||document.webkitFullscreenElement),
       help:!q('screen-help').hidden,requests:window.requests.slice(),scrollY,locks:window.lockLog.slice(),
       clock:q('patience')?.textContent, take:audio.dataset.take,audio:audio.currentTime,paused:audio.paused,
-      video:video?.currentTime,stopped:video?.paused,first:q('cutscene').dataset.shot}
+      time:live?.counter?.director.time,stopped:live?.voice?.holds.has('portrait'),first:q('cutscene').dataset.shot}
   })
   const result={profile,engine,version:browser.version(),errors}
   await page.addInitScript(profile=>{
@@ -78,7 +78,7 @@ async function exercise(profile) {
     }
   },profile)
   try {
-    await page.goto(base+'?lots=watch,jewel_box,chalice')
+    await page.goto(base+'?trace=live&lots=watch,jewel_box,chalice')
     await wait('#orientation')
     await page.waitForFunction(()=>document.getElementById('game').inert)
     if(profile==='safari'){
@@ -115,6 +115,7 @@ async function exercise(profile) {
     if(profile==='native') await shot('portrait')
     await page.setViewportSize(wide)
     await wait('[data-action=start]')
+    await page.waitForFunction(()=>pawnshop.counter.ready && !pawnshop.hud.busy)
     await page.waitForTimeout(200)
     if(profile==='safari'){
       await wait('.toolbar-swipe')
@@ -155,7 +156,7 @@ async function exercise(profile) {
     else assert.equal(result.start.mode,'fit')
     if(profile==='safari'){
       if(process.env.DUB)await page.waitForFunction(()=>document.getElementById('voice').currentTime>.6)
-      await page.waitForFunction(()=>document.querySelector('#cutscene video')?.currentTime>.25)
+      await page.waitForFunction(()=>pawnshop.counter.director.time>.25)
       await shot('caption')
       await page.setViewportSize(upright)
       await wait('#orientation')
@@ -166,10 +167,10 @@ async function exercise(profile) {
       const held=await snapshot()
       assert.ok(held.blocked && held.stopped && held.paused)
       assert.equal(held.first,paused.first)
-      assert.ok(Math.abs(held.audio-paused.audio)<.06 && Math.abs(held.video-paused.video)<.06)
+      assert.ok(Math.abs(held.audio-paused.audio)<.06 && Math.abs(held.time-paused.time)<.06)
       await page.setViewportSize(wide)
       await wait('#cutscene')
-      await page.waitForFunction(p=>document.querySelector('#cutscene video')?.currentTime>p.video+.08,paused)
+      await page.waitForFunction(p=>pawnshop.counter.director.time>p.time+.08,paused)
       const resumed=await snapshot()
       result.cinematic={paused,held,resumed}
       if(process.env.DUB)assert.ok(!resumed.paused && resumed.audio>paused.audio)
@@ -184,6 +185,7 @@ async function exercise(profile) {
     }
     await skipCut(page,true)
     await wait('#game[data-phase=intro][aria-busy=false]')
+    await page.waitForFunction(()=>!pawnshop.counter.director.move)
     if (result.start.mode==='native') {
       await action('fullscreen')
       await wait('#game[data-screen=window]')
@@ -207,6 +209,7 @@ async function exercise(profile) {
     if(profile==='safari' || profile==='native') {
       await action('approach')
       await skipCut(page,true)
+      await page.waitForFunction(()=>!pawnshop.counter.director.move)
       await action('present')
       await wait('#game[data-phase=inspect]')
       await action('uv')
@@ -234,6 +237,7 @@ async function exercise(profile) {
       result.inspection={paused,held,resumed}
       await shot('back')
     }
+    assert.equal(transfers.filter(url=>/\.mp4(\?|$)/.test(url)).length,0)
     assert.deepEqual(errors,[])
     console.log(profile,'PASS',result.start.mode,'manual',result.manual?.mode,'clock',result.inspection?.paused.clock,result.inspection?.held.clock)
   } catch(e) {

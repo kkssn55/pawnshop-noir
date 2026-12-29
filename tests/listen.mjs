@@ -6,15 +6,15 @@ export function listen() {
     document.addEventListener(type, ({ target: a }) => {
       if (a.id !== 'voice' || (!a.dataset.take && type !== 'error')) return
       const game = document.getElementById('game')
-      const film = document.querySelector('#cinema:not([hidden]) video')
+      const film = document.querySelector('#cinema:not([hidden])')
       const text = document.querySelector('#cutscene:not([hidden]) .verse span, #voice-sub:not([hidden]) span, .speaking') ||
         (film && document.querySelector('.film-sub'))
       window.voiceEvents.push({ at: +performance.now().toFixed(1), type, take:a.dataset.take,
         actor:a.dataset.actor, phase:game.dataset.phase, lang:document.documentElement.lang,
         file:a.currentSrc.split('/').pop(), played:+a.currentTime.toFixed(3), rate:a.playbackRate,
         playing: !a.paused && !a.muted && a.volume > 0 && a.readyState >= 2,
-        error:a.error?.message, film:film?.parentElement.dataset.film,
-        clock:film && +film.currentTime.toFixed(3), subtitle:text?.textContent.trim().replace(/\s+/g,' ') })
+        error:a.error?.message, film:film?.dataset.film,
+        clock:film && globalThis.pawnshop?.cinema.clock?.currentTime, subtitle:text?.textContent.trim().replace(/\s+/g,' ') })
     }, true)
   }
 }

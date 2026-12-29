@@ -155,3 +155,18 @@ test('queued UV gestures respect the pointer timestamps instead of the delivery 
   assert.equal(view.target[1],angle)
   assert.deepEqual(view.aim,{x:324,y:167})
 })
+
+test('a delayed touchstart cannot consume the hold before a fresh UV drag', () => {
+  for (const [elapsed, sweep] of [[4,false],[65,false],[300,true]]) {
+    const { view } = counter()
+    view.counter.beam = {}
+    view.down({...finger(1,354,190), timeStamp:performance.now()-740})
+    const {queuedUntil} = view.pointers.get(1)
+    assert.ok(Number.isFinite(queuedUntil))
+    view.move({...finger(1,354,198), timeStamp:queuedUntil+elapsed})
+    view.move({...finger(1,431,206), timeStamp:queuedUntil+350})
+    assert.equal(view.manipulating,!sweep)
+    assert.equal(view.target[1]>0,!sweep)
+    assert.deepEqual(view.aim,sweep ? {x:400,y:183} : null)
+  }
+})

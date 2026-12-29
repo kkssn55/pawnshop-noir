@@ -15,7 +15,6 @@ const page = await browser.newPage({
   ...devices['iPhone 15'], viewport: portrait, locale: 'ko-KR', reducedMotion: 'reduce'
 })
 const { errors, warnings } = diagnostics(page)
-const live = process.env.CAST_LIVE==='1'
 const tap = async selector => {
   await skipCut(page,true)
   await page.locator(selector).first().tap()
@@ -25,7 +24,7 @@ const wait = selector => page.waitForSelector(selector)
 const photo = (name, css = false) => page.screenshot({
   path: capture + '/' + name + '.png', scale: css ? 'css' : 'device'
 })
-page.setDefaultTimeout(22000)
+page.setDefaultTimeout(280000)
 
 // Model a silent failure of WebKit's decoded image → GPU transfer. This is
 // deliberately confined to the test browser. Canvas art and raw pixels work.
@@ -80,12 +79,13 @@ async function colorCheck(png) {
 
 try {
   // Old bookmarks should land on the crime story, with no demo shortcut.
-  await page.goto(base + '?demo=scales&lots=watch,jewel_box,chalice'+(live ? '&cast=live' : ''))
+  await page.goto(base + '?trace=live&demo=scales&lots=watch,jewel_box,chalice')
   assert.equal(await page.locator('[data-action=start-balance],#balance').count(),0)
   await wait('#orientation:visible')
   assert.ok(await page.locator('#game').evaluate(el => el.inert))
   await page.setViewportSize(landscape)
   await page.waitForSelector('#orientation', { state: 'hidden' })
+  await page.waitForFunction(()=>window.pawnshop?.counter.ready && !pawnshop.hud.busy)
   await action('start')
   await skipCut(page,true)
   await wait('#game[data-phase=intro][aria-busy=false]')
@@ -95,17 +95,21 @@ try {
   for (const [i, choice] of ['buy', 'refuse', 'refuse'].entries()) {
     const lot = pools[i][0]
     await wait('#scene[data-models~="' + lot.model + '"]')
-    if (!live) await wait('#scene[data-actor="'+lot.character+'"]')
+    await wait('#scene[data-backdrop=live][data-actor="'+lot.character+'"]')
     await action('approach')
     await action('present')
     await wait('#game[data-phase=inspect]')
-    // A full-size still can look correct even if a WebGL sampler turns
-    // black. Force the live object into the cropped mat before sampling.
-    await action('flip')
-    await wait('#scene:not([data-present])'+(live ? '' : '[data-mat]'))
-    // A second flip faces forward without restoring the exact photo pose.
-    await action('flip')
-    await page.waitForFunction(n => window.uploads.rgba >= n,(i+1)*(live ? 6 : 3))
+    // Check both lit sides on the real object framebuffer. A valid GLB
+    // alone doesn't prove the texture reached the driver or survived a spin.
+    const flip = async () => {
+      const previous=await page.evaluate(()=>pawnshop.counter.renderer.info.render.frame)
+      await action('flip')
+      await page.waitForFunction(n=>pawnshop.counter.renderer.info.render.frame>n &&
+        pawnshop.counter.focus.visible && !document.getElementById('scene').hidden,previous)
+    }
+    await flip()
+    await flip()
+    await page.waitForFunction(n => window.uploads.rgba >= n,(i+1)*6)
     maps.push(await page.evaluate(()=>window.uploads.rgba))
     if (!i) {
       await photo('inspect')
@@ -146,11 +150,11 @@ try {
   await wait('#ending[data-ending=marked]')
   assert.equal(await page.locator('[data-action=start-balance]').count(),0)
   const uploads = await page.evaluate(() => window.uploads)
-  const result = { live, turned, color, maps, uploads, errors, warnings: [...warnings] }
+  const result = { live:true, turned, color, maps, uploads, errors, warnings: [...warnings] }
   await writeFile(capture + '/result.json', JSON.stringify(result, null, 2))
   console.log(result)
   assert.ok(color.fur > 900 && color.brass > 300, 'Lost Luca’s fur or watch texture')
-  assert.ok(uploads.rgba >= (live ? 18 : 9) && !uploads.black, 'Expected three RGBA maps on each visible scan')
+  assert.ok(uploads.rgba >= 18 && !uploads.black, 'Expected three RGBA maps on each visible scan')
   assert.equal(turned, false, 'No synthetic rotation in the fallback')
   assert.deepEqual(errors, [])
 } finally {

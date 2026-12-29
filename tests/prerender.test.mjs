@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {Vector3,OrthographicCamera} from 'three'
 import {plateDefines} from '../tools/build.mjs'
@@ -10,45 +9,16 @@ import {prepareMat} from '../src/scene/preflight.js'
 import {ActorPlate} from '../src/scene/actor-plate.js'
 import {SettledLot} from '../src/scene/settled-lot.js'
 
-test('photographs match the three guests and all nine authored lots', async()=>{
+test('old portraits and lot photos cannot mask the cast or the inspection route', async()=>{
   const definitions=await plateDefines()
-  const lots=pools.flat()
-  const actors=JSON.parse(definitions.PAWNSHOP_ACTORS)
-  const models=JSON.parse(definitions.PAWNSHOP_PRINTS)
-  const table=JSON.parse(await readFile('src/scene/present.json'))
-  const guests=JSON.parse(await readFile('src/scene/actors.json'))
-  assert.equal(models.length,9)
-  // The five-slot HD installer replaces Vito and uses the new live rig
-  // until that casting has its own set of portraits.
-  const retakes=existsSync('docs/retakes-manifest.json')
-  assert.deepEqual(actors,retakes?['luca','mara']:['luca','mara','vito'])
-  const check=async (file,expected)=>{
-    const b=await readFile('assets/'+file+'.webp')
-    assert.equal(b.toString('ascii',8,12),'WEBP',file)
-    assert.equal(b.readUInt32LE(4)+8,b.length,file)
-    if (expected) {
-      const tag=b.toString('ascii',12,16)
-      const size=tag==='VP8X' ? [b.readUIntLE(24,3)+1,b.readUIntLE(27,3)+1] :
-        tag==='VP8L' ? [(b.readUInt32LE(21)&16383)+1,((b.readUInt32LE(21)>>>14)&16383)+1] : []
-      assert.deepEqual(size,expected,'Every pose must keep the full master crop in '+file)
-    }
-  }
-  for (const lot of lots) {
-    if (!retakes || lot.character!=='vito') assert.ok(actors.includes(lot.character))
-    assert.ok(models.includes(lot.model))
-    assert.deepEqual(table.prints[lot.model].pose,lot.pose)
-    await check('present/'+lot.model)
-  }
-  for(const [i,name] of actors.entries()) {
-    const [x,y,w,h]=guests.cast[name].rect
-    assert.ok(x>0 && y>0 && x+w<guests.width && y+h<guests.height)
-    await check('actors/'+name,[2*w,h])
-    for(const [key,poses] of Object.entries(guests.poses)) {
-      for(const light of ['','-uv']) await check('actors/'+name+'-'+key+light,
-        [w*guests.columns,h*poses.length/guests.columns])
-    }
-    for(const suffix of ['','-uv']) await check('plates-hd/'+i+suffix)
-  }
+  const motion=await readFile('src/live/counter.js','utf8')
+  const slots=pools.flat()
+  assert.equal(slots.length,9)
+  assert.equal(new Set(slots.map(s=>s.character)).size,3)
+  for (const k of ['PAWNSHOP_ACTORS','PAWNSHOP_PRINTS']) assert.deepEqual(JSON.parse(definitions[k]),[])
+  assert.doesNotMatch(motion,/prepareOrbit|ActorPlate|SettledLot|applyMotion|evidence-window/)
+  assert.match(motion,/await readyForLens/)
+  assert.match(motion,/current\.character,current\.model/)
 })
 
 test('the turn window keeps the measured silhouette, UV ink and whole shadow at either zoom limit',async()=>{

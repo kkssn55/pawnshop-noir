@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, readdir } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { BufferAttribute, BufferGeometry } from 'three'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { prepareOrbit, drawOrbit } from '../src/scene/orbit.js'
+import { partition } from '../src/live/packets.js'
 import { subset } from '../src/scene/compact.js'
 
 test('compact geometry preserves the UVs, normalized colour and winding of the referenced vertices',()=>{
@@ -19,69 +18,34 @@ test('compact geometry preserves the UVs, normalized colour and winding of the r
   assert.equal(source.attributes.position.count,5)
 })
 
-test('all motion packets match the shipped GLBs and restore the exact scan after each draw',async () => {
-  const folder=new URL('../assets/detail/',import.meta.url)
-  const files=await readdir(folder)
-  assert.equal(files.length,11)
-  await MeshoptDecoder.ready
-  const previous=globalThis.document
-  let script
-  globalThis.document={createElement:()=>({remove(){}}),head:{append(s){script=s}}}
-  try {
-    for(const file of files) {
-      const name=file.slice(0,-3)
-      const glb=await readFile(new URL('../models/'+name+'.glb',folder))
-      const header=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)))
-      const node=header.nodes.find(n=>n.mesh!==undefined)
-      const mesh=header.meshes[node.mesh].primitives[0]
-      const original=new BufferGeometry()
-      const vertices=header.accessors[mesh.attributes.POSITION].count
-      const indices=header.accessors[mesh.indices].count
-      original.setAttribute('position',new BufferAttribute(new Float32Array(vertices*3),3))
-      original.setIndex(new BufferAttribute(new Uint32Array(indices),1))
-      const part={geometry:original,name:node.name}
-      const root={name,userData:{calibrated:true},children:[{children:[part]}]}
-      const draw=()=>part.geometry
-      script=null
-      prepareOrbit(name)
-      assert.ok(script.src.startsWith('./assets/detail/'+file+'?'))
-      assert.equal(drawOrbit(root,true,draw),original,'still loading')
-      assert.equal(drawOrbit(root,true,compact=>compact),false,'missing packet already drew the full lot')
-      script.orbit=JSON.parse((await readFile(new URL(file,folder),'utf8')).replace(/^document\.currentScript\.orbit=/,''))
-      script.onload()
-      await MeshoptDecoder.ready
-      const fast=drawOrbit(root,true,draw)
-      assert.notEqual(fast,original,name)
-      assert.equal(drawOrbit(root,true,compact=>compact),true,'motion mesh is active')
-      assert.equal(drawOrbit(root,false,compact=>compact),false,'full lot at rest')
-      assert.ok(fast.index.count>0 && fast.index.count<indices)
-      assert.ok(fast.attributes.position.count<vertices)
-      assert.equal(draw(),original)
-      assert.equal(drawOrbit(root,true,draw),fast)
-      const desk=drawOrbit(root,'desk',draw)
-      if (['luca','mara'].includes(name)) assert.equal(desk,original)
-      else {
-        assert.ok(desk.index.count>fast.index.count && desk.index.count<indices)
-        assert.equal(drawOrbit(root,'desk',draw),desk)
-        assert.equal(drawOrbit(root,true,draw),fast)
-        assert.equal(draw(),original)
-        assert.equal(drawOrbit(root,'desk',(_,geometry)=>geometry),desk)
+test('draw packets preserve position/UV indices, triangle counts, winding and seam duplicates',()=>{
+  for(const Count of [Uint16Array,Uint32Array]){
+    const positions=new Float32Array(3*403)
+    for(let i=0;i<positions.length;i++) positions[i]=Math.sin(i*.033)*.45+.5
+    const sequence=new Count(503*3)
+    for(let i=0;i<sequence.length;i++)sequence[i]=(i*17+3)%403
+    const original=sequence.slice()
+    const packed=partition(positions,sequence)
+    const triangles=indices=>Array.from({length:indices.length/3},(_,i)=>
+      indices.subarray(3*i,3*i+3).join(',')).sort()
+    assert.deepEqual(sequence,original)
+    assert.deepEqual(triangles(packed.sequence),triangles(original))
+    assert.equal(packed.boxes.at(-1),sequence.length)
+    assert.ok(packed.boxes.every(Number.isFinite))
+    let start=0
+    for(let k=0;k<packed.boxes.length;k+=12){
+      const end=packed.boxes[k+11]
+      assert.ok(end>start && end%3===0)
+      for(let j=start;j<end;j++)for(let c=0;c<3;c++){
+        const value=positions[packed.sequence[j]*3+c]
+        assert.ok(Math.abs(value-packed.boxes[k+c])<=packed.boxes[k+3+c]+.000001)
       }
-      assert.equal(drawOrbit(root,false,draw),original)
-      assert.throws(()=>drawOrbit(root,true,()=>{throw Error('context lost')}),/context lost/)
-      assert.equal(draw(),original)
-      part.name='replacement'
-      assert.equal(drawOrbit(root,true,draw),original)
-      part.name=node.name
-      root.userData.calibrated=false
-      assert.equal(drawOrbit(root,true,draw),original)
-      let freed=false
-      fast.addEventListener('dispose',()=>{freed=true})
-      original.dispose()
-      assert.ok(freed)
+      start=end
     }
-  } finally {
-    if (previous===undefined) delete globalThis.document
-    else globalThis.document=previous
   }
+})
+
+test('no auxiliary low-resolution stream on the evidence camera or the moving actor',async()=>{
+  const paths=await Promise.all(['counter','stage','rig'].map(n=>readFile('src/live/'+n+'.js','utf8')))
+  for(const code of paths) assert.doesNotMatch(code,/\.setDrawRange|drawOrbit|panDetail|motion\.bin|setPixelRatio\(\.5/)
 })

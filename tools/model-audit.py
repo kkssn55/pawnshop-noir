@@ -70,12 +70,12 @@ def main():
         "camera.glb": "원본 상부 다이얼과 렌즈통 왜곡. 렌즈와 다이얼 각인은 실시간 재질에서 보정.",
         "luca.glb": "전체 메시. 수염이 얼굴에 붙은 원본. 추가 클로즈업은 수염 분리 권장.",
         "mara.glb": "전체 메시. 다리·귀·옷깃은 리깅된 정적 스캔.",
-        "vito.glb": "기존 고양이 원본. 새 HD 교체본 미확인. 우선 재제작 후보.",
+        "vito.glb": "기존 고양이 원본. 눈 반사와 정장 보정. 새 HD 교체본 미확인. 우선 교체 후보.",
         "boss.glb": "진열장 전용. 이전 고양이 원본의 삼각형 수 한계.",
         "hd_contract_set.glb": "원본 표제 오자. 실시간 재질에서 교정.",
         "hd_hand_closeup.glb": "실시간 장면에 종이 부분만 사용. 지폐 묶음과 앞발 교체본 미확인.",
-        "hd_telephone.glb": "확인 가능한 기존 원본. 새 교체본 미확인.",
-        "hd_safe.glb": "확인 가능한 기존 원본. 새 교체본 미확인."
+        "hd_telephone.glb": "기존 원본. 다이얼 홈 9곳에 숫자 보정. 새 교체본 미확인.",
+        "hd_safe.glb": "기존 원본. 눈금을 추가했으나 손잡이와 축이 붙어 보임. 새 교체본 미확인."
     }
     for file, expected in RECORDED.items():
         current = (ROOT / "assets/models" / file).read_bytes()

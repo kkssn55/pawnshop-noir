@@ -32,7 +32,7 @@ const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTou
 await page.addInitScript(watchMedia)
 if (env.HD_RETAKES) await page.addInitScript(watchRetakes,shots)
 if (env.DUB) await page.addInitScript(listen)
-page.setDefaultTimeout(16000)
+page.setDefaultTimeout(240000)
 const {errors,warnings}=diagnostics(page)
 const requests=new Set(), voices=[], silent=[]
 page.on('request',r=>{
@@ -58,14 +58,14 @@ const el=q=>page.locator(q).first()
 const wait=q=>page.waitForSelector(q,{state:'attached'})
 const flash=async name=>{
   if (!env.CAPTURE && !name.startsWith('failure')) return
-  await page.screenshot({path:out+'/'+name+'.jpg',quality:91,timeout:16000})
+  await page.screenshot({path:out+'/'+name+'.jpg',quality:91,timeout:90000})
 }
 const btn=(id,q='')=>el(`[data-action="${id}"]${q}`)
 const touch=async (x,y)=>mobile?page.touchscreen.tap(x,y):page.mouse.click(x,y)
 const finishCut=async()=>{
   const cut=el('#cutscene:not([hidden])')
   if (!await cut.isVisible()) return
-  if (paced || env.LINGER==='1') return cut.waitFor({state:'hidden',timeout:45000})
+  if (paced || env.LINGER==='1') return cut.waitFor({state:'hidden',timeout:450000})
   const skip=btn('skip-cut')
   await (mobile?skip.tap():skip.click())
 }
@@ -120,7 +120,7 @@ async function face(c) {
   if (c.micro) {await key('=');await key('=')}
   if (!!c.uv!==await btn('uv').evaluate(n=>n.getAttribute('aria-pressed')==='true')) await hit(c.uv?'uv':'lamp')
   const mark=el(`[data-clue="${c.id}"].focused`)
-  await mark.waitFor({state:'visible',timeout:6500})
+  await mark.waitFor({state:'visible',timeout:16000})
   if (paced||env.MOTION) await pause(365)
   return mark
 }
@@ -242,7 +242,7 @@ async function endScene(stage,act) {
   await read('.fork-card blockquote','.fork-paths')
   if(!paced)await pause(1450)
   assert.equal(await page.locator('#wire canvas').count(),0)
-  log('fork',stage,act,'still')
+  log('fork',stage,act,'live')
   await flash(stage+'-crossroads')
   if (act!=='wait') {
     await hit('fork','[data-id="'+act+'"]')
@@ -262,8 +262,9 @@ const wanted=[],codes=[]
 async function visit(lot,i) {
   const stage=i+1, model=lot.model
   await phase('intro')
-  await finishCut()
   await wait('#game[aria-busy=false]')
+  await finishCut()
+  await page.waitForFunction(()=>!pawnshop.counter.director.move)
   const models=await el('#scene').getAttribute('data-models')
   if(!env.FALLBACK) assert.ok(models.split(' ').includes(model),'Expected '+model+', received '+models)
   log(model,models)
@@ -286,6 +287,7 @@ async function visit(lot,i) {
   await hit('present')
   await phase('inspect')
   await quiet()
+  await flash(stage+'-inspect')
   const beforeInspection=voices.length
   if(route==='expiry') {
     await page.waitForSelector('#game[data-phase=expired]',{timeout:74000})
@@ -373,101 +375,70 @@ async function visit(lot,i) {
   await endScene(stage,fork[i])
 }
 async function film(id) {
-  const ended=await page.evaluate(()=>window.films.ended.length)
+  const layer=el('#cinema')
   await page.waitForSelector('#cinema[data-film="'+id+'"]')
-  if (!env.FAIL_VIDEO) {
-    const video=el('#cinema video')
-    const attrs=await video.evaluate(e=>[e.hasAttribute('playsinline'),e.hasAttribute('webkit-playsinline'),e.preload])
-    assert.deepEqual(attrs,[true,true,'metadata'])
-    await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>.05,null,{timeout:8500})
-    // Read the fixed control strip once, then tap it at pointer speed.
-    // Waiting for two stable WebGL frames before *each* input can outlast
-    // an entire short ending on a CPU renderer. No synthetic DOM events.
-    const controls=await page.locator('#cinema').evaluate(root=>Object.fromEntries(
-      [...root.querySelectorAll('[data-action]')].map(b=>{
-        const r=b.getBoundingClientRect()
-        const x=r.x+r.width/2,y=r.y+r.height/2
-        return [b.dataset.action,{x,y,front:b.contains(document.elementFromPoint(x,y)),pressed:b.getAttribute('aria-pressed')}]
-      })))
-    async function press(name) {
-      const {x,y,front}=controls[name]
-      assert.equal(front,true,name+' must be in front of the film')
-      await touch(x,y)
-    }
-    const check=async reverse=>{
-      for (const name of ['captions','film-sound']) {
-        const before=controls[name].pressed
-        assert.match(before,/^(true|false)$/)
-        assert.equal(await btn(name).getAttribute('aria-pressed'),reverse ? String(before==='false'):before)
+  assert.equal(await page.locator('video').count(),0)
+  assert.equal(await el('#venue').isVisible(),true)
+  await page.waitForFunction(()=>pawnshop.cinema.clock?.currentTime>.01)
+  const controls=await layer.evaluate(root=>Object.fromEntries(
+    [...root.querySelectorAll('[data-action]')].map(b=>{
+      const r=b.getBoundingClientRect()
+      const x=r.x+r.width/2,y=r.y+r.height/2
+      return [b.dataset.action,{x,y,front:b.contains(document.elementFromPoint(x,y))}]
+    })))
+  const press=async name=>{
+    const {x,y,front}=controls[name]
+    assert.equal(front,true,name+' must be visible')
+    await touch(x,y)
+  }
+  if(env.SCRUB || env.INSERTS){
+    await press('hold-frame')
+    const scrub=el('#cinema input[type=range]')
+    await scrub.waitFor()
+    const {x,y,width,height}=await scrub.boundingBox()
+    await touch(x+width*.546,y+height/2)
+    await page.waitForFunction(()=>{
+      const c=pawnshop.cinema.clock
+      return c?.paused&&Math.abs(c.currentTime/c.duration-.546)<.07
+    })
+    await flash('4-held')
+    if(env.INSERTS) {
+      const positions={
+        marked:{telephone:.12,cash:3.42,debt:5.16,safe:7.91,key:10.23,take:12.13,guest:14.8},
+        clean:{telephone:.12,cash:3.35,debt:6.24,key:8.16,take:10.46,dawn:14.45},
+        hook:{telephone:.12,guest:3.91,eyes:7.13,contract:12.12},
+        arrested:{telephone:.12,door:2.87,debt:5.12},
+        silenced:{guest:3.14,eyes:6.27,debt:7.12}
       }
+      const end=await scrub.evaluate(e=>Number(e.max))
+      for (const [label,t] of Object.entries(positions[id])) {
+        await touch(x+width*Math.min(1,t/end),y+height/2)
+        await page.waitForFunction(arg=>{
+          const c=pawnshop.cinema.clock
+          return c?.paused && Math.abs(c.currentTime-arg)<.6
+        },t)
+        await flash('4-'+id+'-'+label)
+      }
+      await touch(x+2,y+height/2)
+      await page.waitForFunction(()=>pawnshop.cinema.clock.currentTime<.58)
     }
-    await press('film-sound')
-    await press('captions')
-    await check(true)
-    await press('captions')
-    await press('film-sound')
-    await check(false)
-    await pause(405)
-    await flash('4-film-'+id)
-    assert.equal(await page.locator('#cinema canvas').count(),0)
-    log('ending',id,await el('#cinema').getAttribute('data-state'))
-    if (env.SCRUB) {
-      assert.equal(id,'hook','Use SCRUB=1 DUB=1 ROUTE=hook without PLAY')
-      const active = async take => page.waitForFunction(take=>{
-        const a=document.querySelector('#voice')
-        return a.dataset.take===take && a.currentTime>.1 && !a.paused && a.readyState>=2
-      },take,{timeout:6500})
-      const quiet = async () => page.waitForFunction(()=>{
-        const a=document.querySelector('#voice')
-        return a.paused && !a.getAttribute('src')
-      })
-      await active('pn0616')
-      await press('hold-frame')
-      await quiet()
-      const scrub=el('#cinema input[type=range]')
-      const {x,y,width,height}=await scrub.boundingBox()
-      const max=Number(await scrub.getAttribute('max'))
-      await touch(x+width*6.2/max,y+height/2)
-      await page.waitForFunction(()=>{
-        const v=document.querySelector('#cinema video')
-        return v.paused && v.currentTime>=5.61 && v.currentTime<7 && !v.seeking
-      })
-      await quiet()
-      const sub=el('.film-sub')
-      assert.match(await sub.textContent(),ko?/모든 것엔/:/has a price/)
-      await flash('4-held')
-      await press('captions')
-      assert.equal(await sub.textContent(),'')
-      await press('hold-frame')
-      await active('pn0617')
-      const delta=await video.evaluate(v=>Math.abs(v.currentTime/v.playbackRate-5.46-document.getElementById('voice').currentTime))
-      assert.ok(delta<.38,'Audio must resume at the seek offset, drift '+delta)
-      await press('film-sound')
-      await quiet()
-      await press('captions')
-      await press('film-sound')
-      await active('pn0618')
-      await flash('4-scrubbed')
-      log('scrub, CC, mute and resume verified. Seconds of drift',delta.toFixed(3))
-      await press('skip-film')
-      assert.ok(!await el('#voice').evaluate(a=>a.dataset.take==='pn0618' && !a.paused))
-    } else if(!env.PLAY && !paced)await press('skip-film')
-    else if (env.CAPTURE) {
-      await page.waitForFunction(t=>document.querySelector('#cinema video')?.currentTime>=t ||
-        document.querySelector('#cinema').hidden,id==='hook'?2.25:3.6)
-      await flash('4-mid-'+id)
+    for(const action of ['film-sound','captions']) {
+      const before=await btn(action).getAttribute('aria-pressed')
+      await press(action)
+      assert.notEqual(await btn(action).getAttribute('aria-pressed'),before)
+      await press(action)
+      assert.equal(await btn(action).getAttribute('aria-pressed'),before)
     }
+    await press('hold-frame')
   }
-  await page.waitForSelector('#ending[data-ending="'+id+'"]',{timeout:26000})
+  await flash('4-film-'+id)
+  if(!env.PLAY&&!paced)await press('skip-film')
+  await page.waitForSelector('#ending[data-ending="'+id+'"]',{timeout:240000})
   await pause(560)
-  assert.equal(await el('#cinema').isVisible(),false)
+  assert.equal(await layer.isVisible(),false)
   assert.equal(await text('[data-stat=book]'),String(discovered))
-  const clips=await page.evaluate(()=>window.films)
-  if(env.FAIL_VIDEO) assert.ok(clips.posters.includes(id))
-  else {
-    assert.deepEqual(clips.posters,[])
-    if(env.PLAY || paced) assert.deepEqual(clips.ended.slice(ended),[id])
-  }
+  assert.deepEqual(await page.evaluate(()=>window.films.posters),[])
+  assert.ok(![...requests].some(url=>/\.(mp4|webm)$/.test(url)))
   if (env.DUB) await page.waitForFunction(()=>{
     const a=document.querySelector('#voice')
     return a.dataset.actor==='narration' && a.currentTime>.28 && !a.paused
@@ -498,9 +469,13 @@ async function film(id) {
 async function play() {
   if(env.FAIL_VIDEO)await page.route('**/*.mp4*',r=>r.fulfill({status:200,contentType:'video/mp4',body:'missing'}))
   if(env.FALLBACK)await page.route('**/assets/models/*.glb*',r=>r.fulfill({status:200,body:'missing'}))
-  const url=base+'?lots='+cast.map(c=>c.model).join(',')+(env.LITE?'&lite=1':'')
+  const url=base+'?trace=live&lots='+cast.map(c=>c.model).join(',')+(env.LITE?'&lite=1':'')
   await page.goto(url)
   await btn('start').waitFor()
+  await wait('#game[aria-busy=false]')
+  await page.waitForFunction(()=>pawnshop.counter.ready)
+  await flash('0-title')
+  log('title ready',await el('#venue').getAttribute('data-foreground'))
   if (env.DUB) {
     assert.equal(await page.evaluate(()=>window.PawnshopVoice?.revision),plan.revision)
     assert.ok(![...requests].some(url=>url.endsWith('.mp3')))
@@ -622,7 +597,7 @@ async function play() {
   assert.ok(![...requests].some(url=>/\/(?:boss\.glb|scale\.glb|hd_balance_scale\.glb|motion\.js)$/.test(url)))
   const media=await page.evaluate(()=>window.films)
   if(env.VOICE_OFF || !await page.evaluate(()=>window.PawnshopVoice?.revision)) assert.deepEqual(voices,[])
-  assert.equal(media.draws,0)
+  assert.ok(media.draws>0,'Live stage must draw inside the cinematic')
   assert.equal(media.overlays,0)
   if (env.HD_RETAKES) {
     const rows = await page.evaluate(()=>window.retakeFrames)

@@ -18,32 +18,32 @@ test('a black normal, colour or packed metal map invalidates a calibrated scan e
   }
 })
 
-test('touch profile preserves inspection resolution and bounds the resident shop texture data', async () => {
-  assert.equal(mobileSide('watch'),1536)
-  assert.equal(mobileSide('luca'),1024)
-  assert.equal(mobileSide('watch',false),1024)
-  assert.equal(mobileSide('luca',false),768)
-  assert.equal(mobileSide('scale'),1024)
-  assert.equal(mobileSide('scrap_iron'),512)
-  const { readFile } = await import('node:fs/promises')
-  for(const [name,limit] of [['dressing',56],['salon',16]]) {
-    const scans = JSON.parse(await readFile(new URL('../docs/'+name+'-manifest.json',import.meta.url)))
-    let bytes=0
-    for (const [slot,{mapWidths}] of Object.entries(scans)) {
-      mapWidths.forEach((source,i)=>{
-        bytes+=4*Math.min(source,mobileSide(slot.slice(0,-4),i===0))**2
-      })
-    }
-    assert.ok(bytes < limit*1024**2, name+' touch texture budget')
+test('no actor, lot or hero map is downsized on touch or on a gallery visit',async()=>{
+  const {readFile} = await import('node:fs/promises')
+  const files = Object.keys(JSON.parse(await readFile('docs/masters.json')))
+  for (const file of [...files,'cash_bundle.glb','hd_receipt_paw.glb']) {
+    for (const light of [true,false]) for(const gallery of [true,false])
+      assert.equal(mobileSide(file.slice(0,-4),light,gallery),Infinity)
   }
 })
 
-test('only a single HD gallery object gets the larger Apple RGBA decode',()=>{
-  for (const slot of ['hd_safe','hd_telephone','cash_bundle','hd_receipt_paw','vito']) {
-    assert.equal(mobileSide(slot,true,true),1536)
-    assert.equal(mobileSide(slot,false,true),1024)
-    assert.ok(mobileSide(slot,true)<1536)
+test('the optional block encoder emits complete native mip levels including 1x1',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const {instance:{exports:p}}=await WebAssembly.instantiate(await readFile('src/live/blocks.bin'))
+  assert.equal(typeof p.pack,'function')
+  assert.equal(typeof p.next,'function')
+  const heap=Number(p.__heap_base)
+  const source=new Uint8Array(p.memory.buffer,heap,8*8*4)
+  for(let i=0;i<source.length;i++)source[i]=i
+  const dest=new Uint8Array(p.memory.buffer,heap+256,128)
+  for(const width of [8,4,2,1]){
+    const bytes=16*Math.ceil(width/4)**2
+    for(const astc of [0,1]){
+      dest.fill(0)
+      p.pack(heap+256,heap,width,width,astc)
+      assert.ok(dest.subarray(0,bytes).some(v=>v))
+      assert.ok(dest.subarray(bytes).every(v=>v===0))
+    }
+    if(width>1)p.next(heap,width,0)
   }
-  assert.equal(mobileSide('hd_safe'),384)
-  assert.equal(mobileSide('hd_wall_panel',true,true),384)
 })
