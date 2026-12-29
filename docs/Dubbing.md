@@ -8,13 +8,13 @@
 
 - **다음 구절 / →**는 다음 발화가 시작되는 시점으로 이동합니다. 마지막 구절 뒤에는 **다음 대사**로 녹음을 넘길 수 있습니다. **건너뛰기 / Esc**로 지금 장면의 남은 대사를 모두 멈추세요. **P** 또는 왼쪽 아래 버튼으로 일시정지할 수 있습니다.
 - **설정 → 시네마틱 장면**을 끄거나 기기에서 동작 줄이기를 켜면 대화창에서 읽고 바로 선택할 수 있습니다. 기본 연출에서는 컷신을 보는 동안 감정 시간이 멈춥니다. 동작 줄이기에서도 대면·전화의 제한 시간은 대사를 다 듣고 나서 시작합니다.
-- 녹음이 없을 때도 같은 시점에 자막이 나옵니다. 영상을 열 수 없으면 그 컷의 첫 프레임을 사용합니다. 일반 거래와 탐색에는 컷신용 미디어를 요청하지 않습니다.
+- 녹음이 없을 때도 같은 시점에 자막이 나옵니다. 렌즈와 손님, 테이블 위의 물건은 게임 장면에서 계속 그립니다. 일반 거래와 탐색은 자막으로 진행합니다.
 
 일반 질문, 단서, 진술 비교, 가격 협상과 **엔딩 → 나의 분기표 → 취조 기록**은 자막으로 읽습니다. 감정 도중에는 성배의 17번 금고 표식, 돌발 사건을 포착하거나 기록을 다시 읽을 때, 손님이 기다리다 시간이 끝났을 때만 음성이 나옵니다.
 
 금고 표식을 찾으면 비토가 반응합니다. 수첩에서 표식을 누르면 내레이션이 나오고, 질문하면 주인과 비토의 대사가 이어집니다. 마지막 대면에서 비토는 장부에 확보한 증언만 읽습니다. 두 건이면 가격을 묻고 세 건이면 총격을 부인합니다.
 
-## Playback list · v4.2.0
+## Playback list · v4.3.0
 
 [Six groups of IDs and the approved cast](../src/voice/key-scenes.json) control [playback](../src/voice/lines.js) and [packaging](../tools/voices.py). The same 94 recordings serve both text languages. The IDs cover alternate paths, all nine lots and five endings. A single shift hears only the choices it reaches.
 
@@ -53,69 +53,32 @@ Only the active line loads at the counter. The title makes no MP3 request until 
 
 The 94 takes add up to **660.91 s** across all branches, previously 474.18 s. They do not play consecutively. Muse supplied the English cinematic performances. Sebastian voices the pawnbroker and narrator, Henry voices Luca, Marian voices Mara, Ronald voices Vito and Martin voices Detective Han.
 
-[The cut sheet](../src/direction/score.json) stores each recording's duration and each beat as `[startSeconds, endSeconds, KoreanWordCount, EnglishWordCount, optionalShot]`. It uses the game's own bilingual words. "Three sixty" occupies one printed word, "$360". All 204 subtitle intervals start inclusively and end exclusively. An edit falls halfway through the written gap before its new line. A take that stalls holds the image and text. On a missing or denied recording a silent clock uses the remaining time, and Skip remains available.
+[The cut sheet](../src/direction/score.json) stores each recording's duration and each beat as `[startSeconds, endSeconds, KoreanWordCount, EnglishWordCount, optionalShot]`. It uses the game's own bilingual words. "Three sixty" occupies one printed word, "$360". All 204 subtitle intervals start inclusively and end exclusively. An edit falls halfway through the written gap before its new line. If playback is blocked, a silent clock carries the remaining beats. Skip remains available. On slow renderers [the phrase clock](../src/direction/cadence.js) can hold the next phrase at a recorded pause while the lens catches up.
 
-[The cutscene player](../src/direction/cutscene.js) uses one muted video at a time. Each of the 81 non-film lines has its own sequence of inserts. The first time Vito says "I fired first" (`pn0627`), he looks down, a switch clicks and focus moves to the live telephone. During `pn0690` the phone rings in the gap after the footsteps. The music and rain have separate gains. A skipped or interrupted take cannot trigger a delayed bell.
+The [cutscene player](../src/direction/cutscene.js) connects 81 dialogue lines to the [live director](../src/live/director.js). The prologue follows Luca from the street. Each subsequent line picks up the previous lens or follows the moving item. The same WebGL set stays on the screen when control passes to the player. Music, indoor and outdoor rain have separate gains.
 
 The [confrontation](../src/game/witness.js) uses only admissions the player secured. The nine objects map to `pn0716`–`pn0724`. Vito asks a different question depending on whether there are two or three statements. The 16-second decision clock starts once the cut releases the choices. With reduced motion, the transcript remains interactive from the first word. The timer still waits until the voice finishes. The longest sequence of three admissions and a question lasts 16.06 seconds.
 
-The 13 film lines use the original five [ending videos](../src/movies.json). [Dubbed playback](../src/direction/timeline.js) sets the picture rate to 0.89 for Clean Exit, 0.90 for On the Hook, 0.91 for Marked, 0.57 for Caught Red-Handed and 0.69 for Silenced. Each recorded line plays at 1× with at least 400 ms of decoder headroom. The captions follow the MP3, or the matching frame when muted or scrubbing. CC only affects the text. The gunshot stays on the picture clock at 6.5 s. With no pack or with dubbing disabled the original films and full-line captions run at the original speed.
-
-## Regenerating the shots
-
-The runtime already contains [the 26 shots](../src/direction/footage.json). Only regenerate them when changing the models, blocking or lighting. The prop close-ups take a second view from below the counter to calculate the contact shadows. The encoder maps full-range JPEGs to limited-range H.264 with a BT.709 matrix. Use a local Chromium with WebGL 2 and FFmpeg with H.264 and WebP encoding. [Staging](../tools/negative.js) uses the existing Tripo models, camera and lens. No voice or soundtrack is embedded in a cut.
-
-```sh
-# Inspect framing at three positions before rendering a shot.
-STILLS=.08,.54,.95 ONLY=confession WIDTH=672 CAPTURE=test-results/stills node tools/direct-camera.mjs
-# Full-size 24 fps photography. Omit ONLY to render everything.
-ONLY=confession CAPTURE=test-results/rushes node tools/direct-camera.mjs
-cp test-results/rushes/confession.mp4 test-results/rushes/confession.webp assets/cuts/
-```
-
-Review the motion before packaging. Keep the intermediate JPEG frames outside `assets/`. Use a fresh render directory when changing camera settings. `RESUME=1` continues an interrupted run with the same settings.
+The 13 remaining lines share five live [ending sequences](../src/ui/cinema.js). Their captions follow the current recording or the ending clock during mute and scrubbing. CC affects the text. The shutter flash and gunshot in Silenced follow the same 6.5 s mark. Without an installed voice pack, the live set runs on its own clock.
 
 ## Release and verification
 
+[The current verification guide](Release430.md) describes the real-time recording and the separate fixed-step continuity pass. The archive checker verifies the model files, the selected English tracks and the absence of movie or poster dependencies. Use a fresh directory for the extracted files.
+
 ```sh
+npm run build
 python3 tools/package.py --http-only
 python3 tools/package.py
-python3 tools/package.py --update-only
 python3 tests/archives.py
-```
-
-For repeatable browser checks install Playwright Chromium and WebKit with the required media codecs. Point `GAME_ROOT` at the extracted **voiced** web archive. Run the commands below from the repository root. Use `GAME_URL=file:///absolute/path/index.html` for the extracted direct-open edition.
-
-```sh
 export GAME_ROOT=/absolute/path/to/extracted-web
-node tests/voice.mjs
-node tests/voice-cuts.mjs
-node tests/cutscene.mjs
-BROWSER=webkit IPHONE=1 node tests/cutscene.mjs
-CUT_FAILURES=1 node tests/cutscene.mjs
-MOTION=1 LINGER=1 DUB=1 PLAY=1 ROUTE=hook node tests/night.mjs
-node tests/voice-edge.mjs
-DUB=1 ROUTE=pickups SEAL=1 DETAIL=1 PROLOGUE=1 LINGER=1 VARIANT=0 node tests/night.mjs
-DUB=1 ROUTE=pickups EVENTS=1 LINGER=sample VARIANT=1 DEALS=report,report,report FORKS=wire,tape,trap node tests/night.mjs
-BROWSER=webkit IPHONE=1 DUB=1 ROUTE=pickups VARIANT=2 OMIT=2 DEALS=refuse,report,report FORKS=shut,walk,quiet node tests/night.mjs
-node tests/audio.mjs
-DUB=1 PLAY=1 TAPES=1 LINGER=1 ROUTE=clean node tests/night.mjs
-BROWSER=webkit IPHONE=1 DUB=1 PLAY=1 TAPES=1 LINGER=1 ROUTE=marked VARIANT=2 node tests/night.mjs
-DUB=1 PLAY=1 ROUTE=expiry node tests/night.mjs
-VOICE_OFF=1 PLAY=1 TAPES=1 ROUTE=hook node tests/night.mjs
-DUB=1 SCRUB=1 ROUTE=hook node tests/night.mjs
-SPEED=5 node tests/voice-films.mjs
-SPEED=2.5 node tests/voice-films.mjs
-BROWSER=webkit node tests/voice-films.mjs
+node tests/record.mjs
+python3 tools/check-frames.py test-results/walkthrough
+python3 tools/live-recording.py test-results/walkthrough
+python3 tools/check-recording.py test-results/walkthrough
+BROWSER=webkit IPHONE=1 PLAY=1 INSERTS=1 ROUTE=marked VARIANT=2 node tests/night.mjs
 ```
 
-`PROLOGUE=1` plays the prologue to its natural end before starting. On the five ending routes `LINGER=1` waits for the midnight call and result narration to finish. `SEAL=1` checks the chalice exchange and verifies that the appraisal bonus leaves Vito’s subtitle visible. `EVENTS=1` obtains incident reports by finding evidence. `ROUTE=expiry` lets the actual 60-second timer run out three times.
-
-The [pickup route](../tests/voice-pickups.mjs) checks the English file, speaker, localized caption, advancing media clock and natural end of selected pickups. It also verifies that routine pickup sentences appear in the chosen language without an MP3 request. `LINGER=1` waits for the arrivals, street conversations and midnight call. `LINGER=sample` advances through those scenes after checking the active subtitle and moving audio clock. `DETAIL=1` exercises the serial question, denials and second exhibits. `OMIT=2` with a quiet final choice leaves Vito’s third admission out. `CUT_VAULT=1` selects a response while the first sentence is playing. To stop after Mara’s entrance, set a single `DEALS` action and `FORKS=shut`. Options include `expire` (wait for the real deadline), `bluff`, `buy`, `report` and `refuse`. The warrant and the bluff roll are random. A single shift cannot yield every response.
-
-The [isolated screening](../tests/voice-cuts.mjs) takes about ten minutes. It plays all 81 non-film lines in sequence with the actual player and checks the 188 subtitle intervals against their native playback clocks. The single-shift tests exercise the choices that lead to each scene.
-
-The five ending routes are `clean`, `hook`, `marked`, `arrested` and `silenced`. Set a different `CAPTURE` directory for each run to retain screens and `play.json`. The observer records native media events, active file, speaker, visible caption, playback position and film time. An uninterrupted viewing must also produce a native `ended` event for every spoken line before the next subtitle. It counts a take only after its unmuted media clock advances beyond 100 ms. Failure injection is isolated in `voice-edge.mjs`. The focused `voice-films.mjs` check uses the actual cinema and voice modules with a real media clock. It checks all five endings for unintended seeks, extra requests and clipped lines. On Chromium, `SPEED` sets the simulated bandwidth in Mbit/s with a 120 ms latency.
+Use the [v4.2.2 production notes](https://github.com/kkssn55/pawnshop-noir/blob/beece308cc6213eb9fb87c5f150ab06c8f5deaf0/docs/Dubbing.md) for archival video workflows. The measurements below apply to earlier players.
 
 ### Cinematic session · v4.2.0 · 27 December 2026
 
