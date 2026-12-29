@@ -9,6 +9,7 @@ export class Presentation {
     const spec = archive.prints[lot.model]
     if (!prints.includes(lot.model) || !spec?.pose.every((v,i)=>v===lot.pose[i])) return
     this.pose = spec.pose
+    this.radius = spec.radius
     const img = this.image = new Image()
     img.alt = ''
     img.draggable = false

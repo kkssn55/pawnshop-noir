@@ -280,6 +280,10 @@ export class Counter {
       const box = model.userData.bounds
       const spread = box ? Math.hypot(...[0,1,2].map(i=>Math.max(Math.abs(box[i]),Math.abs(box[3+i])))) : 2
       this.itemRadius = (spread+.1)*1.685*this.itemScale
+      // Only the matching scan and pose have a measured pivot radius.
+      // Replacements keep the general bounds and their own clue anchors.
+      const measured = item && this.photo?.presentation?.radius
+      this.turnRadius = measured > 0 ? measured*1.685*this.itemScale : this.itemRadius
       this.clearance = Math.max(1.1, -bottom, ...this.marks.map(mark => mark.ink.position.length()))
       this.pivot.add(model)
       if (!item && current.model === 'watch') {

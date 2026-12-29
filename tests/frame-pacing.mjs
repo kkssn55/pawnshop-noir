@@ -16,9 +16,19 @@ await mkdir(dir,{recursive:true})
 const page = await browser.newPage({viewport:{width,height}, screen:{width,height}, hasTouch:mobile, isMobile:mobile,
   deviceScaleFactor:dpr, locale:'ko-KR', reducedMotion:'no-preference'})
 const {errors,warnings} = diagnostics(page)
-const models = []
+const models = [], files = new Map()
 page.context().on('response',res=>{
-  if (/\.glb(\?|$)/.test(res.url()) && res.ok()) models.push([res.url().split('/').at(-1),Number(res.headers()['content-length'])])
+  if (!res.ok() || res.request().method()!=='GET') return
+  // Decoded GLB textures can appear as local blob: responses. They
+  // have already been counted once, inside the model transfer.
+  const {protocol,pathname:path}=new URL(res.url())
+  if (protocol!=='http:' && protocol!=='https:') return
+  const bytes = Number(res.headers()['content-length'])
+  if (path.endsWith('.glb')) models.push([path.split('/').at(-1),bytes])
+  // Keep assets with byte ranges (voice and video) separate. Count unique
+  // complete static URLs, including worker requests, before the first turn.
+  if (res.status()===200 && Number.isFinite(bytes) && !/\.(mp3|mp4)$/i.test(path))
+    files.set(path,bytes)
 })
 page.setDefaultTimeout(40000)
 const lot = env.LOT || 'watch'
@@ -142,21 +152,31 @@ const measure = async (id,run) => {
   segments[id]=[start,await mark()]
 }
 const x = Math.floor(width*.42), y = Math.floor(height*.51)
+// CDP can send trusted finger paths. Playwright WebKit supports taps
+// only, so label its drags as mouse input even on a touch viewport.
+const client = mobile && engine==='chromium' && env.TOUCH==='1'
+  ? await page.context().newCDPSession(page) : null
+const finger = (type,x,y) => client.send('Input.dispatchTouchEvent',{
+  type, touchPoints:type==='touchEnd' ? [] : [{x,y,id:1}]
+})
+const move = (x,y) => client ? finger('touchMove',x,y) : page.mouse.move(x,y)
 const drag = async () => {
   const start = performance.now()
-  await page.mouse.down()
-  await page.mouse.move(x,y)
+  if (client) await finger('touchStart',x,y-8)
+  else await page.mouse.down()
+  await move(x,y)
   while (performance.now()-start < duration) {
     const sec = (performance.now()-start)/1000
-    await page.mouse.move(x+Math.round(width*.127*(1-Math.cos(sec*3.9))),y+Math.round(height*.107*Math.sin(sec*5)))
+    await move(x+Math.round(width*.127*(1-Math.cos(sec*3.9))),y+Math.round(height*.107*Math.sin(sec*5)))
     await page.waitForTimeout(12)
   }
-  await page.mouse.up()
+  if (client) await finger('touchEnd')
+  else await page.mouse.up()
 }
 const rotate = async id => {
   // Let the hover light settle before pressing and start with an 8px
   // motion past the 5px dead zone. Both builds then see the same turn.
-  await page.mouse.move(x,y-8)
+  if (!client) await page.mouse.move(x,y-8)
   await page.waitForTimeout(800)
   await measure(id,drag)
 }
@@ -189,6 +209,7 @@ try {
   assert.match(await page.locator('#scene').getAttribute('data-models'),new RegExp(lot))
   await measure('idle',sleep(1800))
   await still('inspect')
+  const toInspection = Object.fromEntries(files)
   await rotate('drag')
   await measure('release',sleep(900))
   await measure('switch',async()=>{await hit('uv');await page.waitForTimeout(1200)})
@@ -224,7 +245,7 @@ try {
       copies:copyTimes.length,copyMs:round(copyTimes.reduce((a,b)=>a+b,0))
     }
   }
-  const result={engine,version:browser.version(),mobile,lot,segments,stats,errors,warnings:[...warnings],...data}
+  const result={engine,version:browser.version(),mobile,dragInput:client?'touch':'mouse',lot,segments,toInspection,stats,errors,warnings:[...warnings],...data}
   await writeFile(dir+'/trace.json',JSON.stringify(result))
   console.log(engine,browser.version(),data.renderer,data.screen,data.models,'GLBs',data.resources.length)
   console.table(stats)

@@ -41,3 +41,29 @@ export async function skipCut(page, mobile=false) {
   const skip = page.locator('#cutscene [data-action=skip-cut]')
   if (await skip.isVisible()) await (mobile ? skip.tap() : skip.click())
 }
+
+// A lit preview can be followed by a sequence of private depth/colour
+// draws. Observe the draw target instead of guessing a fixed delay. Does
+// not poll GL state, alter the game, or count a framebuffer bind as a draw.
+export function observeExposure() {
+  const gl=WebGL2RenderingContext.prototype
+  const targets=new WeakMap()
+  const bind=gl.bindFramebuffer
+  gl.bindFramebuffer=function(slot,buffer) {
+    if (slot!==this.READ_FRAMEBUFFER) targets.set(this,buffer)
+    return bind.apply(this,arguments)
+  }
+  for (const key of ['drawArrays','drawElements']) {
+    const draw=gl[key]
+    gl[key]=function(...args) {
+      if (this.canvas.id==='scene') window.awaitingResolve=!!targets.get(this)
+      return draw.apply(this,args)
+    }
+  }
+}
+
+export async function waitForExposure(page) {
+  await page.waitForFunction(()=>!window.awaitingResolve)
+  // Frame counters flush at the start of the callback after the display draw.
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(done)))
+}

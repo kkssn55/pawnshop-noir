@@ -24,15 +24,16 @@ try {
   await page.goto(base+'lots')
   await page.addScriptTag({content:outputFiles[0].text})
   for (const slot of await page.evaluate(()=>window.lots)) {
-    const {pose,picture} = await page.evaluate(data=>window.arrange(data),{...params,slot})
+    const {pose,radius,picture} = await page.evaluate(data=>window.arrange(data),{...params,slot})
     assert.deepEqual(errors,[])
     const data=await readFile('assets/models/'+slot+'.glb')
-    prints[slot]={pose,sha256:createHash('sha256').update(data).digest('hex')}
+    assert.ok(Number.isFinite(radius) && radius>0,slot)
+    prints[slot]={pose,radius,sha256:createHash('sha256').update(data).digest('hex')}
     assert.ok(picture.startsWith('data:image/webp;base64,'))
     const bytes = Buffer.from(picture.split(',')[1],'base64')
     assert.ok(bytes.length>5000)
     await writeFile(dir+'/'+slot+'.webp',bytes)
-    console.log(slot,bytes.length)
+    console.log(slot,bytes.length,radius)
   }
   await writeFile(table,JSON.stringify({...params,prints},null,2)+'\n')
 } finally {await close()}

@@ -3,7 +3,7 @@
 // UV ink as well, then collect the serial with the normal game controls.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { harness, diagnostics, skipCut } from './setup.mjs'
+import { harness, diagnostics, skipCut, observeExposure, waitForExposure } from './setup.mjs'
 
 const { engine, base, browser, close } = await harness()
 const out = process.env.CAPTURE || 'test-results/sweep-'+engine
@@ -19,6 +19,7 @@ const button = action => page.locator('[data-action="'+action+'"]').first()
 const delay = ms => page.waitForTimeout(ms)
 const photo = id => page.screenshot({path:out+'/'+id+'.jpg',quality:93,scale:'css'})
 try {
+  await page.addInitScript(observeExposure)
   await page.addInitScript(()=>{
     window.sweep = { frames:[], changes:[] }
     const gl = WebGL2RenderingContext.prototype
@@ -90,6 +91,9 @@ try {
   await page.mouse.move(x,y)
   await page.waitForSelector('#signal[data-focus="0.5"]')
   await delay(480)
+  // A private UV exposure can outlast the first 950ms on WebKit.
+  // Require zero draws after the finished frame, including while held.
+  await waitForExposure(page)
   const far = await take()
   await down()
   await delay(380)

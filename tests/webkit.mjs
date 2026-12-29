@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
-import { diagnostics, harness } from './setup.mjs'
+import { diagnostics, harness, skipCut } from './setup.mjs'
 import { pools } from '../src/game/catalog.js'
 
 const { browser, base, close } = await harness('webkit')
@@ -15,7 +15,11 @@ const page = await browser.newPage({
   ...devices['iPhone 15'], viewport: portrait, locale: 'ko-KR', reducedMotion: 'reduce'
 })
 const { errors, warnings } = diagnostics(page)
-const tap = selector => page.locator(selector).first().tap()
+const live = process.env.CAST_LIVE==='1'
+const tap = async selector => {
+  await skipCut(page,true)
+  await page.locator(selector).first().tap()
+}
 const action = name => tap('[data-action="' + name + '"]:visible')
 const wait = selector => page.waitForSelector(selector)
 const photo = (name, css = false) => page.screenshot({
@@ -76,26 +80,41 @@ async function colorCheck(png) {
 
 try {
   // Old bookmarks should land on the crime story, with no demo shortcut.
-  await page.goto(base + '?demo=scales&lots=watch,jewel_box,chalice')
+  await page.goto(base + '?demo=scales&lots=watch,jewel_box,chalice'+(live ? '&cast=live' : ''))
   assert.equal(await page.locator('[data-action=start-balance],#balance').count(),0)
   await wait('#orientation:visible')
   assert.ok(await page.locator('#game').evaluate(el => el.inert))
   await page.setViewportSize(landscape)
   await page.waitForSelector('#orientation', { state: 'hidden' })
   await action('start')
+  await skipCut(page,true)
   await wait('#game[data-phase=intro][aria-busy=false]')
   const turned = await page.locator('#game').evaluate(el => el.classList.contains('turned'))
   let color
+  const maps=[]
   for (const [i, choice] of ['buy', 'refuse', 'refuse'].entries()) {
     const lot = pools[i][0]
     await wait('#scene[data-models~="' + lot.model + '"]')
+    if (!live) await wait('#scene[data-actor="'+lot.character+'"]')
     await action('approach')
     await action('present')
     await wait('#game[data-phase=inspect]')
+    // A full-size still can look correct even if a WebGL sampler turns
+    // black. Force the live object into the cropped mat before sampling.
+    await action('flip')
+    await wait('#scene:not([data-present])'+(live ? '' : '[data-mat]'))
+    // A second flip faces forward without restoring the exact photo pose.
+    await action('flip')
+    await page.waitForFunction(n => window.uploads.rgba >= n,(i+1)*(live ? 6 : 3))
+    maps.push(await page.evaluate(()=>window.uploads.rgba))
     if (!i) {
       await photo('inspect')
-      await page.waitForFunction(() => document.getElementById('scene').width > document.getElementById('scene').height)
+      await page.waitForFunction(() => {
+        const rect=document.getElementById('play').getBoundingClientRect()
+        return rect.width>rect.height
+      })
       await page.waitForTimeout(550)
+      assert.ok(await page.locator('#scene:not([data-present])').isVisible())
       color = await colorCheck(await photo('luca', true))
       await page.setViewportSize(portrait)
       await wait('#orientation:visible')
@@ -110,6 +129,7 @@ try {
     await tap('[data-choice="' + choice + '"]')
     await action('farewell')
     await action('next')
+    await skipCut(page,true)
     if(i!==2) {
       await wait('#wire:not([hidden])')
       await tap('[data-id="'+(i?'walk':'shut')+'"]')
@@ -120,16 +140,17 @@ try {
   await photo('phone')
   await action('answer-phone')
   await action('silence')
+  await skipCut(page,true)
   await wait('#cinema[data-film=marked]')
   await action('skip-film')
   await wait('#ending[data-ending=marked]')
   assert.equal(await page.locator('[data-action=start-balance]').count(),0)
   const uploads = await page.evaluate(() => window.uploads)
-  const result = { turned, color, uploads, errors, warnings: [...warnings] }
+  const result = { live, turned, color, maps, uploads, errors, warnings: [...warnings] }
   await writeFile(capture + '/result.json', JSON.stringify(result, null, 2))
   console.log(result)
   assert.ok(color.fur > 900 && color.brass > 300, 'Lost Luca’s fur or watch texture')
-  assert.ok(uploads.rgba >= 18 && !uploads.black, 'Expected three RGBA maps on each visible scan')
+  assert.ok(uploads.rgba >= (live ? 18 : 9) && !uploads.black, 'Expected three RGBA maps on each visible scan')
   assert.equal(turned, false, 'No synthetic rotation in the fallback')
   assert.deepEqual(errors, [])
 } finally {

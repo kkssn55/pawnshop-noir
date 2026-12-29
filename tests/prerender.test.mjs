@@ -41,6 +41,32 @@ test('photographs match the three guests and all nine authored lots', async()=>{
   }
 })
 
+test('the turn window keeps the measured silhouette, UV ink and whole shadow at either zoom limit',async()=>{
+  const {prints}=JSON.parse(await readFile('src/scene/present.json'))
+  for (const [slot,{radius}] of Object.entries(prints)) {
+    assert.ok(radius>0 && Number.isFinite(radius),slot)
+    // Use the largest base size. Shorter windows and custom slot scales
+    // only reduce the footprint, without changing the projected centre.
+    const turn=radius*1.685
+    for (const [w,h] of [[1280,720],[1920,1080],[844,390],[652,394],[741,569],[353,208]]) {
+      const u=h/10
+      for (const zoom of [.76,1,1.08]) {
+        const b=matArea(w,h,3.2,zoom,false,null,false,turn)
+        const x=w*.518, y=(5.952-(zoom-1)*.85)*u
+        const inside=(cx,cy,rx,ry)=>{
+          assert.ok(b.left<=Math.max(0,cx-rx) && b.left+b.width>=Math.min(w,cx+rx),slot)
+          assert.ok(b.top<=Math.max(0,cy-ry) && b.top+b.height>=Math.min(h,cy+ry),slot)
+        }
+        inside(x,y,turn*zoom*u,turn*zoom*u)
+        inside(x,y+1.12*1.685*zoom*u,4.1*.5*.65*1.685*u,.51*.5*.65*1.685*u)
+      }
+      for (const state of [[1.4,false,null,false],[1,true,null,false],[1,false,{x:-2},false],[1,false,null,true]]) {
+        assert.deepEqual(matArea(w,h,3.2,...state,turn),matArea(w,h,3.2,...state))
+      }
+    }
+  }
+})
+
 test('the isolated mat preserves all screen coordinates across zoom, touch and testimony',()=>{
   const domElement={dataset:{},style:{setProperty(){}}}
   const renderer={domElement,resizes:0,setDrawingBufferSize(w,h,ratio){

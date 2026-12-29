@@ -17,6 +17,8 @@ try {
     write:false,logLevel:'error',stdin:{resolveDir:process.cwd(),contents:`
     import * as T from 'three'
     import {pools} from './src/game/catalog.js'
+    import {printFor} from './src/game/ledger.js'
+    import exposures from './src/scene/present.json'
     import {Counter} from './src/scene/room.js'
     import {loadModel} from './src/scene/models.js'
     import {SettledLot} from './src/scene/settled-lot.js'
@@ -30,11 +32,28 @@ try {
     view.setResolution(1)
     window.slots=pools.flat().map(c=>c.model)
     window.compare=async slot=>{
-      const item=pools.flat().find(c=>c.model===slot)
-
-      await view.showCase(pools.findIndex(p=>p.includes(item)),item)
+      const original=pools.flat().find(c=>c.model===slot)
+      const item=printFor(original,731,713)
+      await view.showCase(pools.findIndex(p=>p.includes(original)),item)
       if (!view.subject.userData.calibrated) throw Error(slot)
       const {marks,subject,renderer,camera,evidence,focus,pivot}=view
+      // Independently verify the camera manifest against the decoded
+      // positions, including the registry, reverse-side ink and UV glows.
+      pivot.updateWorldMatrix(true,true)
+      const center=pivot.getWorldPosition(new T.Vector3())
+      const unit=pivot.getWorldScale(new T.Vector3()).x
+      const point=new T.Vector3()
+      let reach=0
+      pivot.traverse(obj=>{
+        if (!obj.isMesh) return
+        const p=obj.geometry.attributes.position
+        for (let k=0;k<p.count;k++) {
+          point.fromBufferAttribute(p,k).applyMatrix4(obj.matrixWorld)
+          reach=Math.max(reach,point.distanceTo(center)/unit)
+        }
+      })
+      const limit=exposures.prints[slot].radius
+      if (!(reach>0 && reach<=limit && limit-reach<.01)) throw Error('Turn radius '+slot+' '+reach+' / '+limit)
       const {width:w,height:h}=el
       const copy=canvas()
       copy.width=2*w
@@ -74,18 +93,32 @@ try {
         }
         const a=await paint(false,false), b=await paint(true,false)
         const A=mark ? await paint(false,true) : a, B=mark ? await paint(true,true) : b
-        let edge=0,n=0,err=0,ink=0,newInk=0
+        let edge=0,n=0,err=0,ink=0,newInk=0,solid=0,newSolid=0,raw=0,newRaw=0
+        // getImageData returns straight RGB. A pixel with 1/255 coverage
+        // otherwise counts as much as a fully opaque one. Measure the
+        // light contributed by the ink, including glows beyond the edge.
+        // Retain the original straight-RGB diagnostic for comparison.
+        const shown=(img,p,k)=>img[k]*img[p+3]/255
         for(let p=0;p<a.length;p+=4) {
+          if (!(a[p+3]||b[p+3]||A[p+3]||B[p+3])) continue
+          for (let k=p;k<p+3;k++) {
+            const ref=Math.abs(shown(a,p,k)-shown(A,p,k))
+            const test=Math.abs(shown(b,p,k)-shown(B,p,k))
+            ink+=ref
+            newInk+=test
+            if(a[p+3]===255 && b[p+3]===255) { solid+=ref; newSolid+=test }
+          }
           if (!(a[p+3]||b[p+3])) continue
           n++
           if ((a[p+3]>127)!==(b[p+3]>127)) edge++
           for(let k=p;k<p+3;k++) {
             err+=Math.abs(A[k]-B[k])
-            ink+=Math.abs(a[k]-A[k])
-            newInk+=Math.abs(b[k]-B[k])
+            raw+=Math.abs(a[k]-A[k])
+            newRaw+=Math.abs(b[k]-B[k])
           }
         }
-        stats.push({id:mark?.id||'lot',n,edge,mae:err/(3*n),ink,retained:ink?newInk/ink:1,
+        stats.push({id:mark?.id||'lot',reach,limit,n,edge,mae:err/(3*n),ink,retained:ink?newInk/ink:1,
+          solid,opaqueRatio:solid?newSolid/solid:1,raw,straightRatio:raw?newRaw/raw:1,
           pair:copy.toDataURL('image/png')})
       }
       return stats
@@ -108,6 +141,8 @@ try {
   assert.equal(Object.keys(output).length,9)
   for(const rows of Object.values(output)) for(const r of rows) {
     assert.ok(r.n>500 && r.mae<(process.env.AA ? 10 : .2) && r.edge/r.n<.01,JSON.stringify(r))
+    if (r.id!=='lot') assert.ok(r.ink>0,'Missing ink '+r.id)
     if(r.ink>5000) assert.ok(r.retained>.94 && r.retained<1.06,JSON.stringify(r))
+    if(r.solid>5000) assert.ok(r.opaqueRatio>.94 && r.opaqueRatio<1.06,JSON.stringify(r))
   }
 } finally {await close()}

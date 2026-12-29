@@ -2,7 +2,7 @@
 // Count actual WebGL submissions. No pause or inspection state is simulated.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { harness, diagnostics, skipCut } from './setup.mjs'
+import { harness, diagnostics, skipCut, observeExposure, waitForExposure } from './setup.mjs'
 
 const {engine,browser,base,close} = await harness()
 const mobile = !!process.env.IPHONE
@@ -20,9 +20,7 @@ const take = async () => {
   // The preview arrives immediately, followed by a full scan drawn over
   // multiple frames. Count the last resolve as part of the requested view.
   // Once that frame is visible a new claim must submit no additional work.
-  await page.waitForFunction(()=>!window.awaitingResolve)
-  // flush() runs at the start of the callback after the display draw.
-  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(done)))
+  await waitForExposure(page)
   return page.evaluate(()=>{
     const marker = document.querySelector('.examine i')
     const {x,y,width,height} = marker.getBoundingClientRect()
@@ -47,23 +45,15 @@ async function find(id,index) {
 }
 try {
   await mkdir(out,{recursive:true})
+  await page.addInitScript(observeExposure)
   await page.addInitScript(()=>{
     let triangles=0
     window.passes=[]
     const gl=WebGL2RenderingContext.prototype
-    const targets=new WeakMap()
-    const bind=gl.bindFramebuffer
-    gl.bindFramebuffer=function(slot,buffer) {
-      if (slot!==this.READ_FRAMEBUFFER) targets.set(this,buffer)
-      return bind.apply(this,arguments)
-    }
     for (const key of ['drawArrays','drawElements']) {
       const original=gl[key]
       gl[key]=function(...args) {
-        if (this.canvas.id==='scene') {
-          triangles+=args[key==='drawElements'?1:2]/3
-          window.awaitingResolve=!!targets.get(this)
-        }
+        if (this.canvas.id==='scene') triangles+=args[key==='drawElements'?1:2]/3
         return original.apply(this,args)
       }
     }
