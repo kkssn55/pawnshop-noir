@@ -87,7 +87,25 @@ export function stylePortrait(body,owner) {
         fur+=mix(vec3(.021,.131,.186),vec3(.286,.123,.027),smoothstep(-.72,.78,normal.x))
           *edge*(.49+comb*.43);
         float glint=pow(max(0.,dot(reflect(-ray,normal),normalize(vec3(.49,.247,.91)))),128.);
-        outgoingLight=mix(outgoingLight,mix(fur,outgoingLight*.83+vec3(.65,.85,.94)*glint,eye),printCoord.w);
+        // A cool catchlight and the warm counter return ride the
+        // irises of the scanned collector. No replacement eye surfaces.
+        vec2 centre=p.x<.02?vec2(-.016,.8327):vec2(.0655,.8406);
+        vec2 iris=p.xy-centre;
+        float lid=(1.-smoothstep(.013,.019,length(iris*vec2(.87,1.43))))*smoothstep(.092,.104,p.z);
+        float azimuth=atan(iris.y,iris.x);
+        float hairline=.16*cos(azimuth*43.)+.12*sin(azimuth*26.)+.09*sin(azimuth*78.);
+        float amber=.91+hairline*(1.-smoothstep(.0003,.0014,length(fwidth(p))));
+        amber*=1.-.58*smoothstep(.005,.018,length(iris*vec2(.91,1.65)));
+        vec2 light=iris+vec2(.0031,-.0013)+vec2(ray.x*.0016,ray.y*.0012);
+        float f=max(.00016,.61*length(fwidth(p)));
+        float window=1.-smoothstep(.0011-f,.0011+f,length(light*vec2(1.33,.86)));
+        float spark=1.-smoothstep(.00061-f,.00061+f,length(light-vec2(.0021,-.0011)));
+        vec3 glow=(window*vec3(.72,1.68,2.01)+spark*vec3(.733,.49,.24))*lid;
+        vec3 look=outgoingLight*vec3(.53,.655,.717)*amber+vec3(.21,.33,.44)*glint;
+        float shade=.52+.48*(1.-smoothstep(.791,.873,p.y));
+        float whiskerMask=smoothstep(.104,.123,p.z)*smoothstep(.026,.065,abs(p.x-.017));
+        fur*=mix(vec3(.871,.896,.966),vec3(1.29,1.23,1.04),whiskerMask)*shade;
+        outgoingLight=mix(outgoingLight,glow+mix(fur,look,eye),printCoord.w);
       }
       #include <opaque_fragment>`)
   }

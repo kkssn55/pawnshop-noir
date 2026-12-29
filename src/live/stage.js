@@ -8,6 +8,7 @@ import { payment, latchKey } from '../scene/props.js'
 import { cashBundle } from '../scene/settlement.js'
 import { dressVito } from '../scene/wardrobe.js'
 import { actor } from '../scene/acting.js'
+import { detailHardware } from './hardware.js'
 import { letterpress, titleDeed } from './finish.js'
 import { atmosphere } from './air.js'
 import { DISTANT, RoomPass } from './composite.js'
@@ -203,6 +204,7 @@ export class Stage {
     cabinet.position.set(.15,-1.18,3.945)
     n.behind=cabinet
     set.interiors.add(cabinet)
+    detailHardware(n)
     const cash=this.cash=set.library.cash_bundle?cashBundle(set.library.cash_bundle):payment(set.library.hand_closeup)
     if (cash) {
       if (cash.isInstancedMesh) letterpress(cash)

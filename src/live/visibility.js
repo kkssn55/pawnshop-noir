@@ -8,6 +8,26 @@ const frustum = new T.Frustum()
 const box = new T.Box3()
 const through = new T.Box3(new T.Vector3(.465,-1.25,-3.76),new T.Vector3(2.013,1.81,-3.2))
 
+// From outside, a ray into the shop must pass through the doorway.
+// Bound the whole thickness of the casing, never the moving edge of the
+// leaf. A sliver of the room can already show before the door swings clear.
+export function portal(eye) {
+  const {min:a,max:b}=through
+  const {x,y,z}=eye
+  if(z>=-4.26) return null
+  const near=1/(a.z-z), far=1/(b.z-z)
+  const left=Math.min((a.x-x)*near,(a.x-x)*far)
+  const right=Math.max((b.x-x)*near,(b.x-x)*far)
+  const lower=Math.min((a.y-y)*near,(a.y-y)*far)
+  const upper=Math.max((b.y-y)*near,(b.y-y)*far)
+  return ({min,max})=>{
+    if(min.z<b.z-.2) return true
+    const n=min.z-z, f=max.z-z
+    return max.x>=x+Math.min(left*n,left*f) && min.x<=x+Math.max(right*n,right*f) &&
+      max.y>=y+Math.min(lower*n,lower*f) && min.y<=y+Math.max(upper*n,upper*f)
+  }
+}
+
 export class Visibility {
   constructor(set,cast,latch) {
     this.set=set
@@ -38,10 +58,11 @@ export class Visibility {
     // The opaque scanned window and its jamb hide the other room.
     const inside=glimpse||z>-4.26
     const outside=glimpse||z<-3.16
+    const visible=glimpse && portal(camera.position)
     set.street.visible=set.nodes.crossing.visible=outside
     for (const {node,bounds,moves} of this.models) {
       if (moves) bounds.setFromObject(node)
-      node.visible=(bounds.min.z<=-3.15||inside) && frustum.intersectsBox(bounds)
+      node.visible=(bounds.min.z<=-3.15||inside) && frustum.intersectsBox(bounds) && (!visible||visible(bounds))
     }
     cast.visible=true
     if (cast.children.length) {
