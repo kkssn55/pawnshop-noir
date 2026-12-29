@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile,readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import config from '../tools/retake-slots.json' with { type:'json' }
 import { exhibits,categories } from '../src/game/exhibits.js'
@@ -72,10 +72,11 @@ if (hd) test('all five HD models match their source, web manifest and verified t
     assert.equal(info.images.length,3)
     assert.ok(info.images.every(a=>a.bufferView!==undefined && !a.uri))
     assert.equal(mapWidths.length,3)
-    assert.ok(mapWidths.every((width,i)=>width>0 && width<=config.web[slot][i+1]))
+    assert.ok(mapWidths.every(width=>width>0))
+    assert.deepEqual(textureHashes(data,info),[...retakes[name].imageDigests].sort())
     assert.equal(info.accessors[p.indices].count,3*triangles)
-    assert.ok(triangles>0 && triangles<=sourceTriangles && error>=0 && error<=.000851)
-    if (sourceTriangles<=config.web[slot][0]) assert.equal(triangles,sourceTriangles)
+    assert.equal(triangles,sourceTriangles)
+    assert.equal(error,0)
     assert.equal(draco.triangles,triangles)
     assert.ok(draco.position<=.00002 && draco.uv<=.00002 && draco.normal<=.0013)
   }
@@ -83,76 +84,81 @@ if (hd) test('all five HD models match their source, web manifest and verified t
   assert.equal(hashes.size,5)
 })
 
-for (const [catalog, cap] of [['dressing',12],['salon',5]]) {
-  test(catalog+' retains scan provenance, UVs and every supplied PBR channel', async () => {
-    const scans = await read('docs/'+catalog+'-manifest.json')
-    const plans = await read('src/'+catalog+'.json')
-    let total = 0
-    for (const [id,[budget]] of Object.entries(plans)) {
-      const name=id+'.glb'
-      // The old room manifest describes the original, smaller telephone and
-      // safe. The replacement group above has its own HD budgets and hashes.
-      if(retakes[name]) continue
-      const data = await bytes('assets/models/'+name)
-      const { web,triangles,sourceTriangles,mapWidths } = scans[name]
-      assert.equal(data.length,web.bytes)
-      assert.equal(createHash('sha256').update(data).digest('hex'),web.sha256)
-      assert.ok(triangles > 0 && triangles <= sourceTriangles && triangles <= budget)
-      total += web.bytes
-      const info = JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
-      assert.match(info.nodes[0].name,/^tripo_node_/)
-      assert.equal(info.images.length,mapWidths.length)
-      assert.ok(info.images.every(a=>a.bufferView !== undefined && !a.uri))
-      const m=info.materials[0]
-      assert.ok(m.pbrMetallicRoughness.baseColorTexture)
-      if (id !== 'hd_floor') assert.ok(m.normalTexture && m.pbrMetallicRoughness.metallicRoughnessTexture)
-      const primitive=info.meshes[0].primitives[0]
-      assert.ok(primitive.extensions.KHR_draco_mesh_compression)
-      for (const key of ['NORMAL','TEXCOORD_0','POSITION']) assert.ok(key in primitive.attributes)
-      assert.equal(info.accessors[primitive.indices].count,triangles*3)
-    }
-    assert.ok(total < cap*1024**2)
-  })
+// Hash the embedded encoded image, not just its extent. Resizing and then
+// resampling back to 4K must fail this test even when the header looks fine.
+const hash = b => createHash('sha256').update(b).digest('hex')
+function textureHashes(data,info) {
+  const base=20+data.readUInt32LE(12)+8
+  return info.images.map(img=>{
+    assert.equal(img.uri,undefined)
+    const {byteOffset=0,byteLength}=info.bufferViews[img.bufferView]
+    return hash(data.subarray(base+byteOffset,base+byteOffset+byteLength))
+  }).sort()
 }
 
-test('camera motion indices address only the vertices of their matching Tripo mesh', async () => {
-  const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js')
-  await MeshoptDecoder.ready
-  const motion=await bytes('src/motion.bin')
-  const base=4+motion.readUInt32LE(0)
-  const records=JSON.parse(motion.subarray(4,base))
-  for (const slot of ['luca','mara','vito','boss']) {
-    const scan=await bytes('assets/models/'+slot+'.glb')
-    const json=JSON.parse(scan.subarray(20,20+scan.readUInt32LE(12)))
-    const key=json.nodes.find(n=>n.mesh!==undefined).name.slice(0,19)
-    assert.ok(!(key in records), 'Reduced face in motion on '+slot)
+test('all artists’ master meshes and the exact encoded images ship intact',async()=>{
+  const masters=await read('docs/masters.json')
+  const names=exhibits.map(e=>e.slot+'.glb').sort()
+  assert.deepEqual(Object.keys(masters).sort(),names)
+  let faces=0,images=0
+  for(const name of names){
+    if (retakes[name]) continue
+    const {geometry:g,artist,master,imageDigests}=masters[name]
+    const data=await bytes('assets/models/'+name)
+    assert.match(artist.sha256,/^[0-9a-f]{64}$/)
+    assert.equal(data.length,master.bytes,name)
+    assert.equal(hash(data),master.sha256,name)
+    const info=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
+    assert.deepEqual(textureHashes(data,info),imageDigests,name)
+    let triangles=0,vertices=0
+    for(const primitive of info.meshes.flatMap(m=>m.primitives)){
+      const attrs=primitive.attributes
+      for (const k of ['NORMAL','TEXCOORD_0','POSITION'])assert.ok(k in attrs,name)
+      assert.ok(primitive.extensions.KHR_draco_mesh_compression,name)
+      triangles+=info.accessors[primitive.indices].count/3
+      vertices+=info.accessors[attrs.POSITION].count
+      const material=info.materials[primitive.material]
+      assert.ok(material.pbrMetallicRoughness.baseColorTexture,name)
+      if(imageDigests.length===3)assert.ok(material.normalTexture && material.pbrMetallicRoughness.metallicRoughnessTexture,name)
+    }
+    assert.equal(triangles,g.triangles,name)
+    assert.equal(vertices,g.decodedVertices,name)
+    assert.ok(vertices>=g.vertices,name)
+    faces+=triangles
+    images+=info.images.length
   }
-  const slots=['scale','fake_gem','broken_watch','scrap_iron',...Object.keys(await read('src/dressing.json')),
-    ...Object.keys(await read('src/salon.json')),...(hd?['cash_bundle','hd_receipt_paw']:[])]
-  const segments=[]
-  for(const slot of slots) {
-    const scan=await bytes('assets/models/'+slot+'.glb')
-    const json=JSON.parse(scan.subarray(20,20+scan.readUInt32LE(12)))
-    const node=json.nodes.find(n=>n.mesh!==undefined)
-    const p=json.meshes[node.mesh].primitives[0]
-    const key=node.name.slice(0,19)
-    assert.ok(records[key],slot)
-    const [vertices,full,count,offset,length]=records[key]
-    assert.equal(vertices,json.accessors[p.attributes.POSITION].count)
-    assert.equal(full,json.accessors[p.indices].count)
-    assert.ok(count>0 && count%3===0 && count<=full)
-    const reduced=new Uint32Array(count)
-    const packed=motion.subarray(base+offset,base+offset+length)
-    MeshoptDecoder.decodeIndexBuffer(new Uint8Array(reduced.buffer),count,4,packed)
-    assert.ok(reduced.every(i=>i<vertices),slot)
-    segments.push([offset,length])
-    delete records[key]
+  if(!hd){
+    assert.equal(faces,15793870)
+    assert.equal(images,151)
   }
-  assert.deepEqual(records,{})
-  let end=0
-  for (const [offset,length] of segments.sort((a,b)=>a[0]-b[0])) {
-    assert.equal(offset,end)
-    end+=length
+})
+
+test('only distant scenery may use the small duplicate set',async()=>{
+  const files=(await readdir('assets/distance')).sort()
+  const resized=await read('docs/distance.json')
+  assert.equal(files.length,16+Object.keys(resized).length)
+  const primary=new Set(['hd_counter','hd_desk_lamp','hd_door','hd_key_board','hd_ledger','hd_telephone',
+    'hd_hand_closeup','hd_safe','hd_loupe_tools','hd_wall_panel','hd_contract_set','cash_bundle','hd_receipt_paw'])
+  const room=await read('src/dressing.json')
+  const manifest=await read('docs/dressing-manifest.json')
+  for (const file of files) {
+    const slot=file.slice(0,-4)
+    assert.ok(!primary.has(slot)&&slot in room,slot)
+    const data=await bytes('assets/distance/'+file)
+    const old=resized[slot]||manifest[file].web
+    if(resized[slot]) {
+      const source=await bytes('assets/models/'+file)
+      assert.equal(hash(source),old.master)
+      const geometry=raw=>{
+        const n=raw.readUInt32LE(12)
+        const doc=JSON.parse(raw.toString('utf8',20,n+20))
+        const images=new Set(doc.images.map(x=>x.bufferView))
+        return doc.bufferViews.map(({byteOffset=0,byteLength})=>
+          hash(raw.subarray(28+n+byteOffset,28+n+byteOffset+byteLength))).filter((_,i)=>!images.has(i))
+      }
+      assert.deepEqual(geometry(data),geometry(source))
+    }
+    assert.equal(hash(data),old.sha256,file)
+    assert.equal(data.length,old.bytes,file)
   }
-  assert.equal(base+end,motion.length)
 })

@@ -176,7 +176,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Tripo ZIP or directory")
     parser.add_argument("output", type=Path, help="New directory outside assets/")
-    parser.add_argument("--stage", action="store_true", help="Build separate originals, web LOD and shooting set directories")
+    parser.add_argument("--stage", action="store_true", help="Build separate originals, full-resolution web and inspection directories")
     args = parser.parse_args()
     action = stage if args.stage else intake
     for filename, row in action(args.source, args.output).items():

@@ -1,0 +1,18 @@
+{
+  "hd_window_rain": {
+    "master": "ca7a2e523ed3ad850e4a7686388b0c19ee9e51795f7ee41e0d8b39bc9be77079",
+    "sha256": "7a678b11c6a727fa35ccb54cb58947776bf2716fa991c467bd07aeba975ded3c",
+    "bytes": 3085152,
+    "geometry": [
+      "f342e55a50ce1e4957ad85757933f7e86ff00a316e06152277e181613a9312ef"
+    ]
+  },
+  "hd_ashtray_cigar": {
+    "master": "c55ef963fabb7adfe9946516d0813e306eaf7ae93c356ada522ddd21c7dc8eb1",
+    "sha256": "f5efd732a5463023d62ccb82b419fb6613ed6abf6d2408a66e8eefc9498e5b4a",
+    "bytes": 3682748,
+    "geometry": [
+      "3395c41d0a361fca43fc10ed46f7a694abe18fc6d4e29a40732b9c8ca057a769"
+    ]
+  }
+}
