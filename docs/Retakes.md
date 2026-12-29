@@ -54,10 +54,21 @@ BROWSER=webkit GAME_ROOT=test-results/hd/camera \
 
 `originals/`는 원본과 출처 기록, `web/`은 압축 GLB와 `manifest.json`, `camera/`는 원본을 사용하는 별도 촬영 세트입니다. 컷별 `coverage.json`에서 실제로 보이는 픽셀을 확인합니다. FFmpeg가 있으면 `STILLS`를 빼고 새 `CAPTURE` 경로를 지정해 전 프레임을 촬영할 수 있습니다. 기존 영수증 위의 손은 사본까지 분리되므로, 종이 재질과 도장에 사용하는 `hd_hand_closeup.glb`는 유지합니다.
 
-소스에 정식으로 적용할 때는 검수한 웹 GLB 5개를 `assets/models/`에, 해당 `manifest.json`을 `docs/retakes-manifest.json`에 함께 둡니다. 촬영 결과와 입장 사진까지 같은 배치로 바꾼 뒤 번들을 다시 만듭니다. 패키저는 5개 중 하나라도 크기나 SHA-256이 다르면 중단합니다.
+## 검수한 촬영본을 작업 브랜치에 적용하기
+
+Studio에서 내보낸 웹 ZIP과 촬영 기록은 원본 ZIP과 함께 대조할 수 있습니다. 아래 명령은 새 폴더에 GLB 5개, 영상 9편, 스틸 19장과 검증 기록만 추립니다. 스틸에는 비토의 가로·세로 입장 사진 두 장과 세 손님의 일반광·UV 배경이 포함됩니다. 게임 스크립트는 실행하거나 복사하지 않습니다. 음성도 복사하지 않습니다.
 
 ```sh
-npm run build
+python3 tools/retake_media.py /path/to/pawnshop-tripo-5.zip \
+  /path/to/Pawnshop-Noir-HD-web.zip /path/to/shot-report.json test-results/edition
+```
+
+장면 검수 후 `test-results/edition/`의 `assets/`, `src/`, `docs/` 아래 파일을 같은 상대 경로에 반영합니다. 직접 카메라로 촬영했다면 검수한 웹 GLB 5개를 `assets/models/`에, 해당 `web/manifest.json`을 `docs/retakes-manifest.json`에 함께 둡니다. 촬영 결과와 입장 사진까지 같은 배치로 바꿉니다.
+
+`build:retakes`는 새 소품의 정점으로 촬영 도구용 이동 인덱스를 다시 만듭니다. 비토의 얼굴과 촬영 원본은 줄이지 않습니다. 패키저는 GLB 크기와 SHA-256, 번들의 배치 번호를 확인합니다. Studio에서 가져온 경우에는 영상과 스틸도 한 파일씩 대조합니다.
+
+```sh
+npm run build:retakes
 npm test
 python3 tests/retakes.py
 python3 tools/package.py --http-only

@@ -39,11 +39,25 @@ const at=(obj,x,y,z,size,angle=0)=>{
 const hide=(...ids)=>ids.forEach(k=>set.nodes[k].visible=false)
 const flash=(t,start,peak,end)=>ramp(t,start,peak)-ramp(t,peak,end)
 let reel,previous
-if (stock) stock.reset=()=>{previous=undefined}
-
-async function load(shot,retakes){
+function clearShot(){
   for (const entry of footprints.values()) entry.enabled.value = 0
   reel?.close()
+  reel=previous=undefined
+}
+
+// The last take leaves a moving cash shadow on the counter. Reset both
+// the scene and the shadow uniforms before making the six empty plates.
+// Keep the director's phone and safe adjustments in both lighting passes.
+window.counterPlate=async ({visit,uv,placement,width,height})=>{
+  if(!await ready)throw Error('Missing Tripo set')
+  clearShot()
+  renderer.setSize(width,height,false)
+  set.counter(width/height,uv,visit,()=>placeForTake(set,{},placement))
+  return stock ? renderer.domElement : renderer.domElement.toDataURL('image/png')
+}
+
+async function load(shot,retakes){
+  clearShot()
   const role=roles[shot]
   const cast={}
   if(role) {

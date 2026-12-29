@@ -60,12 +60,21 @@ def retake_slots():
     entries = json.loads(manifest.read_text(encoding="utf-8"))
     if set(entries) != {path.name for path in paths.values()}:
         raise ValueError("Expected all five retake entries")
+    js = (ROOT / "assets/game.min.js").read_bytes()
+    revision = "hd-" + hashlib.sha256(manifest.read_bytes()).hexdigest()[:20]
+    if revision.encode() not in js:
+        raise ValueError("Run npm run build:retakes for the installed model batch")
     for slot, path in paths.items():
         if not path.is_file() or path.is_symlink():
             raise ValueError("Missing retake model " + slot)
+        if entries[path.name]["node"].encode() not in js:
+            raise ValueError("Wrong retake bundle for " + slot)
         web = entries[path.name]["web"]
         if web["bytes"] != path.stat().st_size or web["sha256"] != hashlib.sha256(path.read_bytes()).hexdigest():
             raise ValueError("Wrong retake model " + slot)
+    if any("pictures" in row for row in entries.values()):
+        from retake_media import verify_pictures
+        verify_pictures(ROOT, entries)
     return extra
 
 

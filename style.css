@@ -1699,7 +1699,7 @@ dialog.pairing { width: min(92%, 39em) }
 #wire::before {
   content:""; position:absolute; inset:0; background-position:center; background-size:cover; background-repeat:no-repeat
 }
-#wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp') }
+#wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp?v=4.2.2') }
 #wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp?v=4.2.2') }
 #wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp?v=4.2.2') }
 #wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp?v=4.2.2') }

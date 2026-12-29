@@ -818,10 +818,13 @@ export class Pawnshop {
     return this.frameCounter(aspect,visit)
   }
 
-  counter(aspect, uv, visit) {
+  counter(aspect, uv, visit, dress) {
     const focus = this.alignCounter(aspect,uv,visit)
     const lift = [1.,.95,.89,.71][visit]
-    this.expose({ focus:focus*.86, iris:aspect <= 1.1 ? .012 : .009, lift:uv ? .72 : lift,
-      warmth:[0,-.37,.22,.14][visit], ember:null })
+    const restore = dress?.()
+    try {
+      this.expose({ focus:focus*.86, iris:aspect <= 1.1 ? .012 : .009, lift:uv ? .72 : lift,
+        warmth:[0,-.37,.22,.14][visit], ember:null })
+    } finally { restore?.() }
   }
 }

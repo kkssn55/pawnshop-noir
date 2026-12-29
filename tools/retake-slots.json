@@ -6,5 +6,12 @@
     "hd_receipt_paw.glb": ["hd_receipt_paw", "앞발", "Receipt paw", ["ticket"]],
     "hd_telephone.glb": ["hd_telephone", "회전식 전화", "Rotary phone", ["telephone", "receiver"]]
   },
+  "web": {
+    "vito": [136000, 2048, 1536, 1024],
+    "hd_safe": [58500, 1536, 1024, 768],
+    "hd_telephone": [69000, 1536, 1024, 768],
+    "cash_bundle": [44000, 1536, 1024, 768],
+    "hd_receipt_paw": [56000, 1536, 1024, 768]
+  },
   "retired": ["e97b1002", "1e907e6f", "4014eb45", "be72e0fd", "856431a2", "ab313a3b", "c1034588", "9853e587", "3171517f", "f663a18b"]
 }

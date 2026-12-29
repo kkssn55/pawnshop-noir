@@ -76,6 +76,8 @@ async function core() {
   if (!game.includes('__HD_VERSION__') || !game.includes('Cash bundle')) throw Error('Missing HD runtime')
   files['assets/game.min.js']=strToU8(game)
   files['assets/model-worker.js']=await readFile('assets/model-worker.js')
+  // The base ZIP can predate a cache fix for the Vito still.
+  files['style.css']=await readFile('style.css')
   for (const path of ['index.html','style.css']) {
     files[path]=strToU8(strFromU8(files[path]).replaceAll('?v='+pkg.version,'?v=__HD_VERSION__'))
   }

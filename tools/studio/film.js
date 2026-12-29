@@ -237,8 +237,7 @@ async function shoot(){
   // Return control to the browser before submitting any GPU readback.
   await pause()
   const files=ctx.files
-  const {renderer,set}=ctx.stage
-  const canvas=renderer.domElement
+  const {renderer}=ctx.stage
   const config={codec:'avc1.640028',width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:2350000,
     latencyMode:'realtime',avc:{format:'avc'}}
   if(!window.VideoEncoder || !(await VideoEncoder.isConfigSupported(config)).supported)
@@ -333,19 +332,31 @@ async function shoot(){
   ctx.reel=new Blob([reelTarget.buffer],{type:'video/mp4'})
   report(l('일반광과 UV 배경을 찍는 중','Taking standard and UV plates'),1)
   // Counter plates cover the wider landscape crop on touch screens.
-  renderer.setSize(2304,720,false)
   for(const i of [0,1,2]) for(const uv of [false,true]){
-    set.counter(3.2,uv,i)
+    const canvas=await window.counterPlate({visit:i,uv,placement,width:2304,height:720})
     const shot=webp(canvas,2304,720,.93)
     files['assets/plates/'+i+(uv?'-uv':'')+'.webp']=shot
     await frame()
   }
   renderer.setSize(WIDTH,HEIGHT,false)
-  globalThis.PawnshopRetakes.reset?.()
   globalThis.PawnshopRetakes.preview=true
   await render('vito',.26)
   const {placement:marks,...models}=ctx.reports
-  const stamp=Object.values(models).map(r=>r.original.sha256).join('')+JSON.stringify(marks)+ctx.limited
+  // A second take with the same five scans may have new lighting, a new
+  // grade or new blocking. Key the caches to the actual shots as well.
+  const pictures={}
+  for(const id of cuts) for(const ext of ['mp4','webp']){
+    const name='assets/cuts/'+id+'.'+ext
+    pictures[name]=await sha256(files[name])
+  }
+  for(const name of ['assets/night-phone.webp','assets/night-duel.webp',
+    ...Object.keys(files).filter(k=>k.startsWith('assets/plates/')).sort()]){
+    pictures[name]=await sha256(files[name])
+  }
+  pictures['src/arrivals/vito.webp']=await sha256(ctx.arrival)
+  pictures['src/arrivals/vito-tall.webp']=await sha256(ctx.tall)
+  const stamp=Object.values(models).map(r=>r.original.sha256+r.web.sha256).join('')+
+    JSON.stringify([marks,ctx.limited,pictures])
   const version='hd-'+(await sha256(strToU8(stamp))).slice(0,20)
   for(const file of ['assets/game.min.js','index.html','style.css']){
     let text=strFromU8(files[file]).replaceAll('__HD_VERSION__',version)
@@ -360,7 +371,8 @@ async function shoot(){
     if(/__PN_(?:vito|NODE_)|__HD_VERSION__/.test(text))throw Error('Check arrival photos and new models')
     files[file]=strToU8(text)
   }
-  ctx.log={version,limited:ctx.limited,models,placement:marks,coverage:window.takeReadings,films:ctx.record,width:WIDTH,height:HEIGHT,fps:FPS,seconds:(performance.now()-start)/1000}
+  ctx.log={version,limited:ctx.limited,models,placement:marks,coverage:window.takeReadings,films:ctx.record,
+    pictures,width:WIDTH,height:HEIGHT,fps:FPS,seconds:(performance.now()-start)/1000}
   mode(false)
   ctx.done=true
   $('#review').hidden=true

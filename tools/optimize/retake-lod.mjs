@@ -1,15 +1,10 @@
 import { MeshoptSimplifier as meshopt } from 'meshoptimizer'
 import { portraitMetric } from './portrait-metric.mjs'
+import config from '../retake-slots.json' with { type: 'json' }
 
 // High budgets for close inspection. A second stream for motion is optional.
 // Leave fine controls, cable, whiskers and the edge of the cuff intact.
-export const settings = {
-  vito: [136000, 2048, 1536, 1024],
-  hd_safe: [58500, 1536, 1024, 768],
-  hd_telephone: [69000, 1536, 1024, 768],
-  cash_bundle: [44000, 1536, 1024, 768],
-  hd_receipt_paw: [56000, 1536, 1024, 768]
-}
+export const settings = config.web
 
 export function geometry(doc) {
   const root = doc.getRoot()

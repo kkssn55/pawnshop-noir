@@ -11,6 +11,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from retakes import SLOTS, add_marks, intake  # noqa: E402
+from retake_media import DURATIONS, check_report, pictures, verify_pictures  # noqa: E402
 
 
 def split(glb):
@@ -111,6 +112,51 @@ class RetakeTests(TestCase):
         self.assertEqual(split(raw.read_bytes())[1], bin_chunk)
         self.assertEqual(meta["nodes"][0]["extras"]["noirVito"], marks)
         self.assertEqual(raw.read_bytes(), self.scans["hd_vito.glb"])
+
+    def test_shoot_checks_originals_frame_counts_and_both_subjects_on_the_receipt(self):
+        scans = self.run_import()
+        report = dict(width=1280, height=720, fps=24, models={}, films={}, pictures={}, coverage={})
+        for file, row in scans.items():
+            slot = row["slot"]
+            report["models"][file] = dict(slot=slot, node=row["node"], sourceTriangles=row["triangles"],
+                                          original={k: row[k] for k in ("bytes", "sha256")})
+            for shot in row["shots"]:
+                report["films"][shot] = dict(seconds=DURATIONS[shot], frames=DURATIONS[shot]*24)
+                report["coverage"].setdefault(shot, {"subjects": []})["subjects"].append(
+                    dict(slot=slot, node=row["node"], pixels=100))
+            for name in pictures(slot, row["shots"]):
+                report["pictures"][name] = None
+        self.assertEqual(len(check_report(scans, report)), 28)
+        pair = report["coverage"]["ticket"]["subjects"]
+        self.assertEqual({r["slot"] for r in pair}, {"cash_bundle", "hd_receipt_paw"})
+        pair[0]["pixels"] = 0
+        with self.assertRaisesRegex(ValueError, "ticket"):
+            check_report(scans, report)
+        pair[0]["pixels"] = 100
+        report["films"]["dawn"]["frames"] -= 1
+        with self.assertRaisesRegex(ValueError, "dawn"):
+            check_report(scans, report)
+        report["films"]["dawn"]["frames"] += 1
+        report["models"]["hd_vito.glb"]["original"]["sha256"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "hd_vito"):
+            check_report(scans, report)
+
+    def test_one_stale_arrival_or_clip_invalidates_a_complete_shoot(self):
+        entries = {}
+        for slot, shots in SLOTS.values():
+            checks = {}
+            for name in pictures(slot, shots):
+                path = self.folder / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(name.encode())
+                checks[name] = hashlib.sha256(name.encode()).hexdigest()
+            entries[slot + ".glb"] = {"pictures": checks}
+        verify_pictures(self.folder, entries)
+        for name in ("src/arrivals/vito-tall.webp", "assets/cuts/receiver.mp4", "assets/plates/2-uv.webp"):
+            (self.folder / name).write_bytes(b"stale")
+            with self.assertRaisesRegex(ValueError, "Wrong retake"):
+                verify_pictures(self.folder, entries)
+            (self.folder / name).write_bytes(name.encode())
 
 
 if __name__ == "__main__":
