@@ -426,7 +426,7 @@ export class Counter {
     this.turnLayer ??= new TurnLayer()
     this.settled ??= new SettledLot()
     r.compile(this.evidence,this.camera)
-    r.compile(this.turnLayer.quad,this.turnLayer.camera)
+    r.compile(this.mat ? this.turnLayer.probe : this.turnLayer.quad,this.turnLayer.camera)
     r.compile(this.settled.quad,this.settled.camera)
     if (parallel) return () => r.info.programs.every(program => program.isReady())
   }
@@ -707,7 +707,8 @@ export class Counter {
         this.inkLayer.draw(this.renderer,this.evidence,lens,this.subject,this.marks,this.shadow)
       } else if (turn && (cropped ? rehearsal || quality.level === 2 : this.softwareAA)) {
         this.turnLayer ??= new TurnLayer()
-        this.turnLayer.draw(this.renderer,this.evidence,lens,cropped ? quality.previewScale(turning,this.fullRatio) : 1.2)
+        if (cropped) this.turnLayer.expose(this,lens,quality.previewScale(turning,this.fullRatio))
+        else this.turnLayer.draw(this.renderer,this.evidence,lens)
       } else this.renderer.render(this.evidence,lens)
     }
     drawOrbit(this.subject,level,(compact,geometry) => {

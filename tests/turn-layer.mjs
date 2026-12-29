@@ -50,6 +50,22 @@ try {
           return Array.from(p)
         })
       }
+      // A narrow stroke in front of the lot is easy to lose when the
+      // entire image is scaled. A second stroke behind it must stay hidden.
+      const evidence=new T.Scene(), subject=new T.Group(), group=new T.Group()
+      const brass=new T.MeshBasicMaterial({color:0xa06831})
+      const scan=new T.Mesh(new T.PlaneGeometry(1.46,1.2),brass)
+      group.add(scan)
+      subject.add(group)
+      evidence.add(subject)
+      const marks=[-.36,0,.36].map((x,i)=>{
+        const ink=new T.Mesh(new T.PlaneGeometry(.007,.33),
+          new T.MeshBasicMaterial({color:0x17edd3,transparent:true,opacity:.8}))
+        ink.position.set(x,0,i===1 ? -.03 : .03)
+        evidence.add(ink)
+        return {ink}
+      })
+      const view={renderer:r,evidence,subject,marks,shadow:{visible:true}}
       window.results = []
       for (const [w,h] of [[631,354],[696,321],[521,335],[631,354]]) {
         r.setSize(w,h)
@@ -61,7 +77,23 @@ try {
         const moving = read()
         if (r.getRenderTarget() !== null || gl.getError() !== gl.NO_ERROR)
           throw Error('Motion pass changed the render target or returned a WebGL error')
-        results.push({w,h,direct,moving,storage:r.info.memory.textures})
+        r.clear()
+        r.render(evidence,camera)
+        const ink=read()
+        r.clear()
+        turn.expose(view,camera,.52)
+        const projected=read()
+        if (r.getRenderTarget() || scan.material !== brass || !view.shadow.visible ||
+            marks.some(m=>!m.ink.visible) || gl.getError()!==gl.NO_ERROR)
+          throw Error('Projection leaked camera, ink or material state')
+        results.push({w,h,direct,moving,ink,projected,storage:r.info.memory.textures})
+      }
+      evidence.onBeforeRender=()=>{if(scan.material!==brass) throw Error('cancel overlay')}
+      try {
+        turn.expose(view,camera,.52)
+        throw Error('Projection should have thrown')
+      } catch(e) {
+        if(e.message!=='cancel overlay' || scan.material!==brass) throw e
       }
       try {
         const bad = new T.Scene()
@@ -82,6 +114,11 @@ try {
     assert.ok(row.direct[5][3]>150 && row.direct[5][3]<170)
     row.delta = Math.max(...row.direct.flat().map((x,i)=>Math.abs(x-row.moving.flat()[i])))
     assert.ok(row.delta<=2,JSON.stringify(row))
+    // Three horizontal samples distinguish the two visible cyan strokes
+    // from the hidden one at the centre of the brass panel.
+    assert.ok(row.ink[2][1]>row.ink[3][1]+50 && row.ink[4][1]>row.ink[3][1]+50)
+    row.inkDelta = Math.max(...row.ink.flat().map((x,i)=>Math.abs(x-row.projected.flat()[i])))
+    assert.ok(row.inkDelta<=2,JSON.stringify(row))
     assert.equal(row.storage,rows[0].storage)
   }
   assert.deepEqual(errors,[])
