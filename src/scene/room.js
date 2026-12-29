@@ -8,6 +8,7 @@ import { waitForGPU } from './preflight.js'
 import { EvidenceWindow } from './evidence-window.js'
 import { SettledLot } from './settled-lot.js'
 import { TurnLayer } from './turn-layer.js'
+import { TurnQuality } from './turn-quality.js'
 import { Venue } from './venue.js'
 import { counterLightMap } from './exposure.js'
 import { dressOwner, dressVito } from './wardrobe.js'
@@ -54,6 +55,7 @@ export class Counter {
     // queued. Its lazy first use during texture upload is a driver sync.
     if (startup?.prerender) this.renderer.capabilities.getMaxAnisotropy()
     this.samples = gl.getParameter(gl.SAMPLES)
+    this.turnQuality = new TurnQuality(this.economy)
     this.softwareAA = this.economy && !!gl.getContextAttributes()?.antialias
     canvas.addEventListener('webglcontextrestored', () => {
       this.venue?.invalidate()
@@ -691,16 +693,21 @@ export class Counter {
         this.settled.cancel()
       }
     }
-    const level = orbit || previewLot || (refine && (this.settled?.pending || rehearsal) && 'desk')
+    const turn = orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated
+    const liveTurn = cropped && turn && !rehearsal
+    const quality = this.turnQuality
+    if (liveTurn) quality.submitted = true
+    const level = liveTurn ? quality.geometry :
+      orbit || previewLot || (refine && (this.settled?.pending || rehearsal) && 'desk')
     const paint = compact => {
       if (previewLot && compact) this.lastFrame = null
       else if (review) this.exhibit = review.exhibit
       if (relight && !refine) {
         this.inkLayer ??= new InkLayer(this.samples)
         this.inkLayer.draw(this.renderer,this.evidence,lens,this.subject,this.marks,this.shadow)
-      } else if ((cropped || this.softwareAA) && orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated) {
+      } else if (turn && (cropped ? rehearsal || quality.level === 2 : this.softwareAA)) {
         this.turnLayer ??= new TurnLayer()
-        this.turnLayer.draw(this.renderer,this.evidence,lens,cropped ? Math.min(1,turning*1.15/this.fullRatio) : 1.2)
+        this.turnLayer.draw(this.renderer,this.evidence,lens,cropped ? quality.previewScale(turning,this.fullRatio) : 1.2)
       } else this.renderer.render(this.evidence,lens)
     }
     drawOrbit(this.subject,level,(compact,geometry) => {

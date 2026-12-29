@@ -22,10 +22,16 @@ test('photographs match the three guests and all nine authored lots', async()=>{
   // until that casting has its own set of portraits.
   const retakes=existsSync('docs/retakes-manifest.json')
   assert.deepEqual(actors,retakes?['luca','mara']:['luca','mara','vito'])
-  const check=async file=>{
+  const check=async (file,expected)=>{
     const b=await readFile('assets/'+file+'.webp')
     assert.equal(b.toString('ascii',8,12),'WEBP',file)
     assert.equal(b.readUInt32LE(4)+8,b.length,file)
+    if (expected) {
+      const tag=b.toString('ascii',12,16)
+      const size=tag==='VP8X' ? [b.readUIntLE(24,3)+1,b.readUIntLE(27,3)+1] :
+        tag==='VP8L' ? [(b.readUInt32LE(21)&16383)+1,((b.readUInt32LE(21)>>>14)&16383)+1] : []
+      assert.deepEqual(size,expected,'Every pose must keep the full master crop in '+file)
+    }
   }
   for (const lot of lots) {
     if (!retakes || lot.character!=='vito') assert.ok(actors.includes(lot.character))
@@ -36,7 +42,11 @@ test('photographs match the three guests and all nine authored lots', async()=>{
   for(const [i,name] of actors.entries()) {
     const [x,y,w,h]=guests.cast[name].rect
     assert.ok(x>0 && y>0 && x+w<guests.width && y+h<guests.height)
-    for(const suffix of ['','-wait','-lie','-caught','-wait-uv','-lie-uv','-caught-uv']) await check('actors/'+name+suffix)
+    await check('actors/'+name,[2*w,h])
+    for(const [key,poses] of Object.entries(guests.poses)) {
+      for(const light of ['','-uv']) await check('actors/'+name+'-'+key+light,
+        [w*guests.columns,h*poses.length/guests.columns])
+    }
     for(const suffix of ['','-uv']) await check('plates-hd/'+i+suffix)
   }
 })
@@ -158,7 +168,7 @@ test('a new gesture discards unfinished pixels and releases its GPU fence withou
 })
 
 test('all reaction poses stay on one seat and load only in the requested light',async()=>{
-  const {poses,columns}=JSON.parse(await readFile('src/scene/actors.json'))
+  const {poses,columns,cast,width,height}=JSON.parse(await readFile('src/scene/actors.json'))
   const previous=globalThis.Image
   const files=[]
   try {
@@ -172,6 +182,9 @@ test('all reaction poses stay on one seat and load only in the requested light',
       guest.select(false,null,null)
       assert.equal(guest.sheet,guest.cover)
       const start=guest.bounds(1280,720)
+      const [x,y,w,h]=cast[guest.name].rect
+      const box=guest.bounds(width,height)
+      assert.deepEqual([box.left,box.top,box.width,box.height].map(Math.round),[x,y,w,h])
       for (const [kind,times] of Object.entries(poses)) {
         const keys=new Set()
         for (const uv of [false,true]) {
@@ -181,6 +194,7 @@ test('all reaction poses stay on one seat and load only in the requested light',
             assert.equal(guest.u,i%columns)
             assert.equal(guest.v,Math.floor(i/columns))
             assert.equal(guest.sheet,guest.prepare(uv,kind))
+            assert.ok(guest.strips.size<=2)
           }
           guest.select(uv,{time:1,duration:1,kind},null)
           assert.equal(guest.sheet,guest.cover)
@@ -195,4 +209,45 @@ test('all reaction poses stay on one seat and load only in the requested light',
     if (previous) globalThis.Image=previous
     else delete globalThis.Image
   }
+})
+
+test('moving scans stay native unless the device actually struggles',async()=>{
+  const {TurnQuality}=await import('../src/scene/turn-quality.js')
+  const policy=new TurnQuality(false)
+  const draws=(n,dt)=>{
+    for(let i=0;i<n;i++){
+      policy.submitted=true
+      policy.frame(dt)
+    }
+  }
+  assert.equal(policy.geometry,'desk')
+  policy.prime('lamp',15,true)
+  policy.prime('uv',80,true)
+  assert.equal(policy.geometry,false)
+  for(let i=0;i<90;i++) policy.frame(500) // no orbit, no evidence of pressure
+  assert.equal(policy.geometry,false)
+  draws(2,80)
+  draws(1,16)
+  assert.equal(policy.geometry,false)
+  draws(3,46)
+  assert.equal(policy.geometry,'desk')
+  draws(3,46)
+  assert.equal(policy.geometry,true)
+  assert.equal(policy.previewScale(.33,1),.52)
+  assert.equal(policy.previewScale(1,1),1)
+  draws(35,16)
+  assert.equal(policy.geometry,true)
+  draws(1,16)
+  assert.equal(policy.geometry,'desk')
+  draws(36,16)
+  assert.equal(policy.geometry,false)
+  policy.prime('lamp',170,false)
+  policy.prime('uv',8,false)
+  assert.equal(policy.geometry,'desk')
+  policy.prime('lamp',124,false)
+  policy.prime('uv',77,false)
+  assert.equal(policy.geometry,true)
+  draws(80,16)
+  assert.equal(policy.geometry,'desk')
+  assert.equal(new TurnQuality(true).geometry,true)
 })

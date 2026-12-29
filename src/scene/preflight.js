@@ -54,6 +54,7 @@ export async function prepareMat(counter,live,progress,resume) {
     spent += elapsed
     // A desk draw includes a real material upload and the GL fence.
     // Limit later work even on browsers that mask the renderer name.
+    counter.turnQuality?.prime(pass,elapsed,!counter.slow && !counter.touch && !counter.economy)
     if (pass==='lamp' && elapsed>64) counter.slow = true
     if (pass!=='turn' && live() && spent<4000) {
       const at = performance.now()

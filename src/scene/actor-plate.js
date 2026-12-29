@@ -6,6 +6,10 @@ import { Presentation } from './presentation.js'
 // available in the collection. Never play a previous actor over a recast.
 const available = typeof PAWNSHOP_ACTORS === 'object' ? PAWNSHOP_ACTORS : Object.keys(takes.cast)
 const reactions = Object.keys(takes.poses)
+// Mirror Counter.resize at the actual capture aspect. Dividing by the
+// rounded limit shifts whiskers even at the master resolution.
+const fit = aspect => Math.min(1.08,Math.max(.79,aspect/1.65))
+const master = fit(takes.width/takes.height)
 export function hasPlate(name) {
   return available.includes(name) && !(retakeRevision && name === 'vito')
 }
@@ -19,7 +23,7 @@ function read(name, priority, ready) {
   return image
 }
 
-// The two idle lights share a tiny file. A reaction sheet is optional
+// The two idle lights share one file. A reaction sheet is optional
 // and never part of the entrance barrier. Its cells contain actual poses
 // of the head, eyes, shoulders and sweat, including the matching UV light.
 export class ActorPlate {
@@ -35,8 +39,17 @@ export class ActorPlate {
   prepare(uv,kind = 'wait') {
     if (!this.cover || !reactions.includes(kind)) return
     const key = kind+(uv?'-uv':'')
-    if (!this.strips.has(key)) this.strips.set(key,read(this.name+'-'+key,'low'))
-    return this.strips.get(key)
+    let image = this.strips.get(key)
+    if (image) this.strips.delete(key)
+    else {
+      // Each 12-pose sheet is now native size. Keep at most the current
+      // and next sheet (two lamp states or two negotiation outcomes).
+      if (this.strips.size >= 2) this.strips.delete(this.strips.keys().next().value)
+      image = read(this.name+'-'+key,'low')
+      image.decode?.().catch(()=>{}) // A missing reaction keeps the idle portrait.
+    }
+    this.strips.set(key,image)
+    return image
   }
 
   select(uv, act, review) {
@@ -65,7 +78,7 @@ export class ActorPlate {
   bounds(width,height) {
     const {rect:[x,y,w,h]} = takes.cast[this.name]
     const aspect = width/height
-    const factor = Math.min(1,Math.max(.79,aspect/1.65)/1.08)
+    const factor = fit(aspect)/master
     const scale = factor*height/takes.height
     const centre = (.248-(this.review ? .06 : 0))*width
     const left = centre+(x-.248*takes.width)*scale

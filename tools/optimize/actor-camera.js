@@ -61,29 +61,30 @@ window.shootActor = async ({index, width, height, poses, columns}) => {
   // lighting switch or change of expression cannot make the suit jump.
   const even = v=>Math.ceil((v+12)/6)*6
   const rect = [l-5,t-5,even(r-l),even(b-t)]
-  const pack = (rows, scale, quality) => {
-    const w=rect[2]*scale, h=rect[3]*scale
+  // Do not shrink the face between a still and an expression. A brow,
+  // whisker or pinstripe should stay on the same pixel grid throughout.
+  const pack = (rows, quality) => {
+    const w=rect[2], h=rect[3]
     const atlas = canvas()
     atlas.width=w*rows[0].length
     atlas.height=h*rows.length
     const paint=atlas.getContext('2d')
-    paint.imageSmoothingQuality='high'
     rows.forEach((row,y)=>row.forEach(({tile,left,top},x)=>{
-      paint.drawImage(tile,x*w+(left-rect[0])*scale,y*h+(top-rect[1])*scale,tile.width*scale,tile.height*scale)
+      paint.drawImage(tile,x*w+left-rect[0],y*h+top-rect[1])
       tile.width=tile.height=0
     }))
     const result = atlas.toDataURL('image/webp',quality)
     atlas.width=atlas.height=0
     return result
   }
-  const plates = { '':pack([sets.map(s=>s.still)],1,.95) }
+  const plates = { '':pack([sets.map(s=>s.still)],1) }
   for (const [light,set] of sets.entries()) {
     for (const [index,name] of Object.keys(poses).entries()) {
       const frames = set.frames[index]
       if (frames.length%columns) throw Error('Incomplete sheet: '+name)
       const rows = []
       for (let i=0;i<frames.length;i+=columns) rows.push(frames.slice(i,i+columns))
-      plates['-'+name+(light?'-uv':'')] = pack(rows,2/3,.88)
+      plates['-'+name+(light?'-uv':'')] = pack(rows,.98)
     }
   }
   return {name:view.performer.name,rect,plates}

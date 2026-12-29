@@ -157,7 +157,7 @@ export class Venue {
     }
     const flat = !!(photo && (review || counter.lift > 0))
     if (this.last === uv && this.take === take && flat === this.flat) return
-    if (photo && flat && !review) photo.prepare(uv)
+    if (photo && flat && !review && !counter.reaction) photo.prepare(uv)
     // A reaction changes only the customer's silhouette. Clip to its
     // entire range, including the hat, shoulders and falling sweat.
     const expression = this.last===uv && this.take>=0 && flat && this.flat && !review
