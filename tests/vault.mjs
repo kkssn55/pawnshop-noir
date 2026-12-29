@@ -1,11 +1,16 @@
-// Inspect all 51 actual scans. Do not rely on filenames or loading flags:
+// Inspect every installed scan. Do not rely on filenames or loading flags:
 // the projected model must add visible non-transparent pixels to the stage.
 import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
-import { exhibits } from '../src/game/exhibits.js'
+import { exhibits as standard } from '../src/game/exhibits.js'
 import { harness, diagnostics, skipCut } from './setup.mjs'
 
+const exhibits = [...standard]
+if (process.env.HD_RETAKES) {
+  const before = exhibits.findIndex(entry=>entry.slot==='hd_hand_closeup')
+  exhibits.splice(before,0,{slot:'cash_bundle'},{slot:'hd_receipt_paw'})
+}
 const mobile = !!process.env.IPHONE
 const { browser,engine,base,close } = await harness(mobile ? 'webkit' : undefined)
 const capture = process.env.CAPTURE || 'test-results/vault-' + engine
@@ -54,7 +59,7 @@ try {
       return max-min
     },pixels.toString('base64'))
     assert.ok(variation > 17,slot+' missing or black '+variation)
-    if (process.env.ALL_SHOTS || ['luca','jewel_box','scale','hd_loupe_tools','hd_ledger','hd_neon_sign','hd_shelf_goods_a','hd_rain_props'].includes(slot)) await shot(slot)
+    if (process.env.ALL_SHOTS || ['luca','jewel_box','vito','cash_bundle','hd_receipt_paw','hd_telephone','hd_safe','scale','hd_loupe_tools','hd_ledger','hd_neon_sign','hd_shelf_goods_a','hd_rain_props'].includes(slot)) await shot(slot)
     if (i < 4) {
       await action('portrait')
       await page.waitForSelector('.turntable[data-view=portrait] #scene[data-exhibit="'+slot+'"]')

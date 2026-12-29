@@ -1,3 +1,4 @@
+import { retakeRevision } from '../retakes.js'
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { categories, exhibits } from '../game/exhibits.js'
@@ -166,7 +167,7 @@ export class Vault {
     // Mobile scenery is viewed one prop at a time. Release the previous
     // scan with the turntable rather than retaining the entire shop.
     const borrowed = !!reserved
-    const source = await (borrowed ? reserved : loadModel(slot))
+    const source = await (borrowed ? reserved : loadModel(slot, { gallery: !!retakeRevision }))
     if (this.version !== version) {
       if (!borrowed && source) disposeObject(source)
       return
@@ -196,7 +197,7 @@ export class Vault {
 
   recenter() {
     this.yaw = this.slot === 'hd_back_shelf' ? -Math.PI/2 : -.245
-    this.pitch = ['hd_ledger','hd_loupe_tools','hd_ashtray_cigar','hd_cat_bed',
+    this.pitch = ['cash_bundle','hd_ledger','hd_loupe_tools','hd_ashtray_cigar','hd_cat_bed',
       'hd_contract_set','hd_debt_ledger','hd_telephone_book','hd_treasure_pile','hd_fake_treasure'].includes(this.slot) ? .86 : .112
     if (this.current) {
       this.current.position.copy(this.center)
@@ -239,7 +240,7 @@ export class Vault {
     this.camera.aspect = w/h
     this.camera.updateProjectionMatrix()
     const fit = this.closeUp && this.face
-      ? portraits[this.slot]*this.current.scale.x*Math.max(1,1.04/this.camera.aspect)
+      ? portraits[this.slot]*(this.current.userData.portraitSpan || 1)*this.current.scale.x*Math.max(1,1.04/this.camera.aspect)
       : Math.max(this.size.x/this.camera.aspect,this.size.y,this.size.z*.79)
     this.pivot.scale.setScalar(this.magnification * 1.91 / fit)
     this.pivot.rotation.set(this.pitch,this.yaw,0,'XYZ')

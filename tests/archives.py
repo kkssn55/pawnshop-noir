@@ -22,6 +22,14 @@ extra.update(salon_scans)
 assert not manifest.keys() & extra.keys()
 slots.update(dressing)
 manifest.update(extra)
+retakes = root / "docs/retakes-manifest.json"
+if retakes.is_file():
+    batch = json.loads(retakes.read_text(encoding="utf-8"))
+    assert set(batch) == {name + ".glb" for name in ("vito", "hd_safe", "hd_telephone", "cash_bundle", "hd_receipt_paw")}
+    manifest.update(batch)
+    for slot in ("cash_bundle", "hd_receipt_paw"):
+        slots[slot] = []
+        extra[slot + ".glb"] = batch[slot + ".glb"]
 app = {"manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
        "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
 plates = {f"assets/night-{name}.webp" for name in ("luca", "mara", "phone", "duel")}

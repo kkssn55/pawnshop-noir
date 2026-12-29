@@ -79,13 +79,18 @@ async function decode(url, maxSide) {
 // Preserve the close-up colour resolution on touch devices. The packed
 // metal and normal maps rarely cover more than a few hundred screen pixels.
 const foreground = new Set(['hd_counter','hd_ledger','hd_hand_closeup','hd_ashtray_cigar','hd_desk_lamp',
-  'hd_window_rain','hd_key_board','hd_telephone','hd_loupe_tools',
+  'hd_window_rain','hd_key_board','hd_telephone','hd_loupe_tools','hd_receipt_paw','cash_bundle',
   'hd_balance_scale','hd_contract_set','hd_treasure_pile'])
 const distant = new Set(['hd_wall_panel','hd_floor','hd_rug','hd_fan','hd_back_shelf',
   'hd_safe','hd_street_exterior','hd_rain_props'])
 
-export function mobileSide(slot, albedo = true) {
-  if (slot.startsWith('hd_')) {
+const closeups = new Set(['hd_safe','hd_telephone','hd_receipt_paw','cash_bundle','vito'])
+
+export function mobileSide(slot, albedo = true, gallery = false) {
+  // A touch gallery owns just one detailed scan. Keep the smaller background
+  // allocation when the very same prop sits behind a customer.
+  if (gallery && closeups.has(slot)) return albedo ? 1536 : 1024
+  if (slot.startsWith('hd_') || slot === 'cash_bundle') {
     const size = foreground.has(slot) ? 768 : distant.has(slot) ? 384 : 512
     return albedo ? size : size/2
   }
@@ -95,7 +100,7 @@ export function mobileSide(slot, albedo = true) {
   return guest ? 768 : 1024
 }
 
-export function useAppleTextures(loader, slot) {
+export function useAppleTextures(loader, slot, gallery = false) {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   const touch = ios || touchDevice()
   if (!touch && !navigator.vendor?.startsWith('Apple')) return
@@ -116,7 +121,7 @@ export function useAppleTextures(loader, slot) {
       const image = parser.json.images?.[source]
       if (image?.bufferView === undefined || !['image/jpeg', 'image/png'].includes(image.mimeType)) return null
       const base = parser.json.materials?.some(m => m.pbrMetallicRoughness?.baseColorTexture?.index === index)
-      return parser.loadTextureImage(index, source, pixelLoader(touch ? mobileSide(slot,base) : Infinity))
+      return parser.loadTextureImage(index, source, pixelLoader(touch ? mobileSide(slot,base,gallery) : Infinity))
     }
   }))
 }

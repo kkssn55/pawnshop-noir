@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { resolve } from "node:path"
 import { readFile } from "node:fs/promises"
 import { build } from 'esbuild'
@@ -30,5 +32,17 @@ export const bundle = (options) => build({
 })
 
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
-  await bundle({ entryPoints: ['src/main.js'], outfile: 'assets/game.min.js' })
+  const manifest = 'docs/retakes-manifest.json'
+  let batch = null
+  if (existsSync(manifest)) {
+    const raw = await readFile(manifest)
+    batch = {
+      revision:'hd-'+createHash('sha256').update(raw).digest('hex').slice(0,20),
+      nodes:Object.fromEntries(Object.entries(JSON.parse(raw)).map(([file,entry])=>[file.slice(0,-4),entry.node]))
+    }
+  }
+  await bundle({
+    entryPoints:['src/main.js'], outfile:'assets/game.min.js',
+    define:{PAWNSHOP_HD:JSON.stringify(batch)}
+  })
 }

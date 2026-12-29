@@ -1,3 +1,4 @@
+import { retakeRevision } from '../retakes.js'
 import { $ } from '../ui/markup.js'
 import { icon } from '../ui/icons.js'
 import { preference } from '../ui/display.js'
@@ -7,7 +8,8 @@ import footage from './footage.json' with { type: 'json' }
 
 // An older cast can still be cached on returning devices. Version the
 // affected plates and takes together, including the next poster prefetch.
-const revision = name => ['luca','mara','alibi','passage','receiver','key','safe','telephone','phone'].includes(name) ? '?v=4.2.2' : ''
+const revision = name => retakeRevision ? '?v=' + retakeRevision :
+  ['luca','mara','alibi','passage','receiver','key','safe','telephone','phone'].includes(name) ? '?v=4.2.2' : ''
 const takeURL = (name, ext) => './assets/cuts/' + name + '.' + ext + revision(name)
 export const nightStill = name => './assets/night-' + name + '.webp' + revision(name)
 

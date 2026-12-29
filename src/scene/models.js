@@ -1,3 +1,4 @@
+import { retakeRevision, matchesRetake } from '../retakes.js'
 import { firstSurface } from './surface.js'
 import * as T from 'three'
 import { touchDevice } from '../device.js'
@@ -87,7 +88,7 @@ async function transfer(slot,limit) {
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=4.2.2')
+    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=' + (retakeRevision || '4.2.2'))
     const deadline = setTimeout(() => finish(null), limit)
     function finish(data, reuse = false) {
       clearTimeout(deadline)
@@ -142,6 +143,10 @@ function fit(scene, slot) {
   root.name = slot
   root.userData.calibrated = !!scan
   if (scan?.portrait) root.userData.portrait = scan.portrait
+  if (scan?.retake) {
+    root.userData.retake = true
+    root.userData.portraitSpan = scan.span
+  }
   if (scan) {
     bounds.translate(center.clone().negate()).applyMatrix4(
       new T.Matrix4().makeScale(scale, scale, scale))
@@ -172,10 +177,10 @@ export function prepareModels(slots) {
   return Promise.all(slots.map(id => upcoming.get(id))).then(() => {})
 }
 
-export function loadModel(slot) {
+export function loadModel(slot, options) {
   const pending = upcoming.get(slot)
   upcoming.delete(slot)
-  return pending || readModel(slot)
+  return pending || readModel(slot, undefined, options)
 }
 
 // The title and the scale reveal may temporarily stage the next visitor
@@ -222,19 +227,20 @@ export function panDetail(roots) {
   }
 }
 
-export async function readModel(slot, buffer) {
+export async function readModel(slot, buffer, {timeout = 10000, gallery = false} = {}) {
   const data = buffer ?? await requestSlot(slot)
   if (!data) return null
-  return bounded(unpack(slot, data), 10000, disposeObject)
+  return bounded(unpack(slot, data, gallery), timeout, disposeObject)
 }
 
-async function unpack(slot, data) {
+async function unpack(slot, data, gallery) {
   try {
     const view = new DataView(data)
     if (data.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
         view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||
         view.getUint32(16, true) !== 0x4e4f534a) return null
     const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))))
+    if (!matchesRetake(slot, meta.nodes)) return null
     if (['boss','vito','luca','mara'].includes(slot) &&
         retired.some(id=>meta.nodes?.some(n=>n.name?.startsWith('tripo_node_'+id)))) return null
     // Avoid broken sidecar URLs and keep user-provided models self-contained.
@@ -242,14 +248,14 @@ async function unpack(slot, data) {
     if (!meta.meshes?.length || resources.some(r => r.uri && !r.uri.startsWith('data:'))) return null
     if (meta.extensionsRequired?.includes('KHR_texture_basisu')) return null
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    useAppleTextures(loader, slot)
+    useAppleTextures(loader, slot, gallery)
     if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(await decoder())
     const { scene } = await loader.parseAsync(data, '')
     repairTangents(scene)
     const lights = []
     scene.traverse(child => { if (child.isLight) lights.push(child) })
     lights.forEach(l => l.removeFromParent())
-    if (slot.startsWith('hd_')) {
+    if (slot.startsWith('hd_') || slot === 'cash_bundle') {
       // Set dressing uses the common Tripo metre and bottom pivot. It must
       // not inherit the orbit centre, skeleton or scale of an inspection lot.
       const bounds = new T.Box3().setFromObject(scene)

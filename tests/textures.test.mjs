@@ -37,3 +37,13 @@ test('touch profile preserves inspection resolution and bounds the resident shop
     assert.ok(bytes < limit*1024**2, name+' touch texture budget')
   }
 })
+
+test('only a single HD gallery object gets the larger Apple RGBA decode',()=>{
+  for (const slot of ['hd_safe','hd_telephone','cash_bundle','hd_receipt_paw','vito']) {
+    assert.equal(mobileSide(slot,true,true),1536)
+    assert.equal(mobileSide(slot,false,true),1024)
+    assert.ok(mobileSide(slot,true)<1536)
+  }
+  assert.equal(mobileSide('hd_safe'),384)
+  assert.equal(mobileSide('hd_wall_panel',true,true),384)
+})

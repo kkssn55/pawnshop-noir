@@ -1,3 +1,4 @@
+import { retakeRevision } from '../retakes.js'
 import * as T from 'three'
 import { Pawnshop } from './set.js'
 import { counterAspect, weatherAt } from './exposure.js'
@@ -77,7 +78,7 @@ export class Venue {
         img.onload = () => {
           if (this.plates === plates && Number(this.counter.uv>=.5) === i) this.counter.invalidate()
         }
-        img.src = './assets/plates/'+index+(i?'-uv':'')+'.webp?v=4.2.1'
+        img.src = './assets/plates/'+index+(i?'-uv':'')+'.webp?v='+(retakeRevision || '4.2.1')
       }
     }
   }

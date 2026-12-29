@@ -4,6 +4,7 @@ import { externalScale } from './scale.js'
 import { dressOwner } from './wardrobe.js'
 import dialogue from '../subtitles.json'
 import { payment, latchKey } from './props.js'
+import { cashBundle, signReceipt } from './settlement.js'
 import { vertexFill } from './fill.js'
 import { dressContract } from './still-life.js'
 import { chaseBalance } from './goldsmith.js'
@@ -32,7 +33,15 @@ function double(source) {
   const model = clone(source)
   model.traverse(n => {
     if (n.isMesh) n.castShadow = n.receiveShadow = true
-    if (n.isSkinnedMesh) n.skeleton.pose()
+    if (n.isSkinnedMesh) {
+      n.skeleton.pose()
+      if (source.userData.retake) {
+        for (const sleeve of ['SleeveL','SleeveR']) {
+          const target=n.skeleton.getBoneByName(sleeve)
+          if (target) target.quaternion.copy(source.getObjectByName(sleeve).quaternion)
+        }
+      }
+    }
   })
   model.rotation.set(0,0,0)
   const root = new T.Group()
@@ -103,7 +112,9 @@ export class Reels {
       set.props.add(copy)
     }
     if (id==='clean') {
-      this.cash=payment(set.library.hand_closeup)
+      const { cash_bundle, receipt_paw } = set.library
+      this.cash=cash_bundle ? cashBundle(cash_bundle) : payment(set.library.hand_closeup)
+      if (receipt_paw) this.releaseSlip=signReceipt(set,receipt_paw,set.grip)
       this.key=latchKey(set.library.key_board)
       if (this.cash) set.props.add(this.cash)
       if (this.key) set.props.add(this.key)
@@ -153,9 +164,11 @@ export class Reels {
     this.set.props.traverse(n => n.skeleton?.dispose())
     this.undress?.()
     this.gilt?.close()
+    this.releaseSlip?.()
     for (const prop of [this.cash,this.key]) {
-      prop?.geometry.dispose()
-      prop?.material.dispose()
+      // The scanned bundle is a borrowed group, unlike the instanced fallback.
+      prop?.geometry?.dispose()
+      prop?.material?.dispose()
       prop?.dispose?.()
     }
     this.materials.forEach(m => m.dispose())

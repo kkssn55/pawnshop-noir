@@ -285,6 +285,10 @@ node tools/optimize/counter.mjs
 npm run build
 ```
 
+### HD 5종 교체와 9개 컷 재촬영
+
+[HD 촬영 안내](docs/Retakes.md)에 비토, 금고, 지폐 묶음, 앞발, 전화기의 슬롯과 촬영 경로를 정리했습니다. 원본을 받으면 새 작업 폴더에서 9개 컷을 확인하고 별도 웹·오프라인 ZIP을 만들 수 있습니다. 기본 배포본은 원본 파일을 요구하지 않습니다.
+
 ### v4.2.2 클로즈업 촬영
 
 WebKit과 FFmpeg를 준비합니다. 첫 네 컷은 배포용 인물로, 뒤의 네 컷은 원본 전화기·열쇠판·금고·장부로 촬영합니다. 아래의 임시 촬영 폴더는 배포본과 분리됩니다. 원본은 [환경 명세](docs/dressing-manifest.json)에 기록된 파일입니다. 촬영 후 `test-results/retakes/`의 MP4와 WebP만 확인해 `assets/cuts/`에 복사합니다. 촬영 파일을 변경했다면 [컷신 코드](src/direction/cutscene.js)의 캐시 버전도 올린 뒤 번들을 다시 빌드하세요.

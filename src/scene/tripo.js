@@ -38,6 +38,14 @@ const scans = {
 
 export function alignScan(scene, slot) {
   const scan = scans[slot], mesh = scene.children[0]
+  // A retake carries its own measured collar and eye line. Do not apply
+  // the previous actor's sleeve cuts, surface warp or painted whiskers.
+  const m = slot === 'vito' && mesh?.isMesh && mesh.userData.noirVito
+  if (m && Array.isArray(m.eyes) && m.eyes.length === 2 &&
+      [m.height,m.crop,m.x,m.z,m.neck,m.chin,m.shoulder,m.span,m.arms,...m.eyes].every(Number.isFinite) &&
+      m.height > 0 && m.span > 0 && m.shoulder < m.neck && m.neck < m.chin && m.chin < m.eyes[0]) {
+    return { ...m, id:mesh.name, portrait:'hd_vito', retake:true }
+  }
   if (!scan || !mesh?.isMesh || !mesh.name.startsWith('tripo_node_' + scan.id)) return null
   if (scan.rotation) scene.rotation.set(...scan.rotation)
   return scan
@@ -100,16 +108,29 @@ function rigScale(mesh) {
 
 // Measured collar and shoulder pivots. The gaze socket tracks the acting
 // cue, but owns no skin. Eyes, lids and pupils are one painted surface.
-function rigVisitor(mesh, {x, z, neck, chin, shoulder, eyes: [eyeY, eyeZ]}) {
+function rigVisitor(mesh, {x, z, neck, chin, shoulder, eyes: [eyeY, eyeZ], arms=0, span=1}) {
   const base = bone(null, 'Hips')
   const body = bone(base, 'Jacket', x, shoulder, z)
   const head = bone(body, 'Head', 0, neck - shoulder)
   const eyes = bone(head, 'Gaze', 0, eyeY - neck, eyeZ - z)
-  skin(mesh, [base, body, head, eyes], (_, y) => {
+  const joints = [base,body,head,eyes]
+  // The rigid portions of each sleeve rotate from the shoulder. Keep the
+  // paws, key and jacket separate from the neck even in a wide T-pose.
+  if (arms) joints.push(bone(body,'SleeveL',-arms,0),bone(body,'SleeveR',arms,0))
+  skin(mesh, joints, (px, y) => {
+    const distance = Math.abs(px-x)
+    if (arms && y < neck && y > shoulder-.21*span && distance > arms*.77) {
+      const weight = T.MathUtils.smoothstep(distance,arms*.77,arms*1.58)
+      return [px<x?4:5,weight,1]
+    }
     if (y >= chin) return [2]
     if (y > neck - .029) return [2, T.MathUtils.smoothstep(y, neck - .029, chin), 1]
     return [1, T.MathUtils.smoothstep(y, shoulder - .07, shoulder + .064)]
   })
+  if (arms) {
+    joints[4].rotation.z = 1.31
+    joints[5].rotation.z = -1.31
+  }
 }
 
 export function calibrate(scene, slot) {

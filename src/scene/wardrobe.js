@@ -235,6 +235,7 @@ function fitPortrait(root,rack) {
 }
 
 export function dressVito(vito,rack) {
+  if (vito?.userData.retake) return true
   return !!vito?.userData.portrait && fitPortrait(vito,rack)
 }
 

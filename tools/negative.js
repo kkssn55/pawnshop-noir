@@ -2,9 +2,11 @@
 // same Tripo set and lots as the game. The shot clock is local to each take.
 import * as T from 'three'
 import { seatCord } from './telephone.js'
+import { placeForTake } from './retake-pose.js'
+import { measureSubjects } from './retake-mask.js'
 import { unhook } from './key-insert.js'
 import { Pawnshop } from '../src/scene/set.js'
-import { loadModel } from '../src/scene/models.js'
+import { loadModel, readModel } from '../src/scene/models.js'
 import { reflectionMap } from '../src/scene/craft.js'
 import { Reels } from '../src/scene/shots.js'
 import { dressVito } from '../src/scene/wardrobe.js'
@@ -12,15 +14,21 @@ import { pools } from '../src/game/catalog.js'
 
 const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
 renderer.autoClear=false
-renderer.setSize(innerWidth,innerHeight)
-document.body.appendChild(renderer.domElement)
-const set=new Pawnshop(renderer,reflectionMap())
-const ready=set.prepareSalon()
+// The local review page supplies bytes without a server. The regular
+// photographer loads its models through the game's normal worker.
+const stock = globalThis.PawnshopRetakes
+renderer.setSize(stock?.width ?? innerWidth,stock?.height ?? innerHeight)
+;(stock?.screen ?? document.body).appendChild(renderer.domElement)
+const read = stock ? async slot => stock.read(slot,readModel) : loadModel
+const set=new Pawnshop(renderer,reflectionMap(),read)
+const ready=stock ? set.ready : set.prepareSalon()
+if (stock) stock.stage = {renderer,set,ready}
 const lot=new Map(pools.flat().map(c=>[c.model,c]))
 const roles={luca:'luca',mara:'mara',vito:'vito',alibi:'luca',passage:'mara',threat:'vito',confession:'vito'}
 const ramp=T.MathUtils.smoothstep
 const mix=T.MathUtils.lerp
 const actors=new Map()
+const readings=window.takeReadings={}
 const between=(a,b,x)=>a.map((v,i)=>mix(v,b[i],x))
 const aim=(eye,point,fov,roll=0)=>set.aim(eye,point,fov,16/9,roll)
 const at=(obj,x,y,z,size,angle=0)=>{
@@ -31,15 +39,16 @@ const at=(obj,x,y,z,size,angle=0)=>{
 const hide=(...ids)=>ids.forEach(k=>set.nodes[k].visible=false)
 const flash=(t,start,peak,end)=>ramp(t,start,peak)-ramp(t,peak,end)
 let reel,previous
+if (stock) stock.reset=()=>{previous=undefined}
 
-async function load(shot){
+async function load(shot,retakes){
   for (const entry of footprints.values()) entry.enabled.value = 0
   reel?.close()
   const role=roles[shot]
   const cast={}
   if(role) {
     if(!actors.has(role)){
-      const model=await loadModel(role)
+      const model=await read(role)
       if(!model)throw Error('Missing character '+role)
       if(role==='vito')dressVito(model,set.library.coat_rack)
       actors.set(role,model)
@@ -50,6 +59,15 @@ async function load(shot){
     const prop=await loadModel(shot)
     if(!prop)throw Error('Missing prop '+shot)
     cast.lot=prop
+  }
+  if (retakes && ['cash','ticket','dawn'].includes(shot)) {
+    set.library.cash_bundle ??= await read('cash_bundle')
+    if (!set.library.cash_bundle) throw Error('Missing cash_bundle.glb')
+    if (shot==='ticket') {
+      set.library.receipt_paw ??= await read('hd_receipt_paw')
+      if (!set.library.receipt_paw) throw Error('Missing hd_receipt_paw.glb')
+      set.grip = retakes.grip
+    }
   }
   reel=new Reels(set,['dawn','ticket','key','cash'].includes(shot)?'clean':shot,cast)
   if (shot==='key') unhook(reel.key)
@@ -136,7 +154,6 @@ function telephone(t,p,micro){
   n.telephone.position.x=-.18+.004*tremor
   n.telephone.rotation.z=.006*tremor
   n.telephone.position.y=.003
-  ground(n.telephone)
   s.key.intensity=1.73+.45*ring
   s.pool.intensity=1.15
   s.rim.color.set(0x86ccff)
@@ -241,10 +258,11 @@ function book(t,p){
 // Sample that footprint on the walnut itself, even through openings in
 // the mask. This second camera exists only in the offline photography tool.
 const footprints = new Map()
-function ground(obj, receiver='counter') {
+function ground(obj, receiver='counter', anchor, adjustment) {
+  const signature = adjustment ? JSON.stringify(adjustment) : ''
   let entry=footprints.get(receiver)
   const book=receiver==='ledger'
-  if (entry?.printed===obj) {
+  if (entry?.printed===obj && entry.signature===signature) {
     entry.enabled.value = entry.density
     return
   }
@@ -252,7 +270,7 @@ function ground(obj, receiver='counter') {
     const contact=new T.WebGLRenderTarget(512,512,{
       generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
     })
-    entry={contact,enabled:{value:0}}
+    entry={contact,enabled:{value:0},origin:{value:new T.Vector2()}}
     footprints.set(receiver,entry)
     set.nodes[receiver].traverse(mesh=>{
       if(!mesh.isMesh) return
@@ -262,13 +280,14 @@ function ground(obj, receiver='counter') {
       m.onBeforeCompile=(shader,renderer)=>{
         finish.call(m,shader,renderer)
         shader.uniforms.print={value:contact.texture}
+        shader.uniforms.printOrigin=entry.origin
         shader.uniforms.density=entry.enabled
         shader.uniforms.lamp={value:set.key.position}
         shader.vertexShader='varying vec3 tablePoint;\n'+shader.vertexShader.replace(
           '#include <project_vertex>', '#include <project_vertex>\ntablePoint=(modelMatrix*vec4(transformed,1.)).xyz;')
-        shader.fragmentShader='uniform sampler2D print; uniform float density; uniform vec3 lamp; varying vec3 tablePoint;\n'+
+        shader.fragmentShader='uniform sampler2D print; uniform vec2 printOrigin; uniform float density; uniform vec3 lamp; varying vec3 tablePoint;\n'+
           shader.fragmentShader.replace('#include <opaque_fragment>',`
-            vec2 uvTable = vec2(.5)+(tablePoint.xz-vec2(0.,.575))/1.2;
+            vec2 uvTable = vec2(.5)+(tablePoint.xz-printOrigin)/1.2;
             vec2 travel = (lamp.xz-tablePoint.xz)*${book ? '.27' : '1.'};
             float occlusion = .59*textureLod(print,uvTable,1.51).r
               + .41*textureLod(print,uvTable+.027*travel,3.63).g
@@ -281,9 +300,14 @@ function ground(obj, receiver='counter') {
   }
   const source=new T.Scene()
   const view=new T.OrthographicCamera(-.6,.6,.6,-.6,.01,2)
-  view.position.set(0,-1,.575)
+  // The money lies left of the old phone's 1.2-unit shadow map.
+  // Centre the map on the new bundle so its bottom edge meets the wood.
+  const origin=entry.origin.value
+  if(anchor)origin.set(obj.position.x,obj.position.z)
+  else origin.set(0,.575)
+  view.position.set(origin.x,-1,origin.y)
   view.up.set(0,0,1)
-  view.lookAt(0,0,.575)
+  view.lookAt(origin.x,0,origin.y)
   source.background=new T.Color(0)
   source.overrideMaterial=new T.ShaderMaterial({
     side:T.DoubleSide,
@@ -305,6 +329,7 @@ function ground(obj, receiver='counter') {
   source.overrideMaterial.dispose()
   entry.density = book ? .91 : obj === set.nodes.telephone ? .77 : 1
   entry.enabled.value = entry.density
+  entry.signature=signature
   entry.printed=obj
 }
 
@@ -346,9 +371,9 @@ function exhibit(name,t,p) {
   return {focus:focus-.034,iris:.016,lift:1.09,dust:.39,warmth:-.08}
 }
 
-window.expose=async ({name,t,duration})=>{
+window.expose=async ({name,t,duration,retakes})=>{
   if(!await ready)throw Error('Missing Tripo set')
-  if(previous!==name)await load(name)
+  if(previous!==name)await load(name,retakes)
   set.lighting()
   const p=t/duration
   const optics=roles[name]?face(name,t,p):
@@ -360,6 +385,31 @@ window.expose=async ({name,t,duration})=>{
     name==='debt'?book(t,p):
     name==='dawn'?reel.clean(8.805+p*6.179):
     name==='telephone'||name==='receiver'?telephone(t,p,name==='receiver'):exhibit(name,t,p)
-  set.expose({...optics,time:t+.61,diffusion:.472})
-  return renderer.domElement.toDataURL('image/jpeg',.96)
+  const poses = retakes?.placement
+  const undo = placeForTake(set,reel,poses)
+  try {
+    if (name==='telephone' || name==='receiver') {
+      ground(set.nodes.telephone,'counter',!!retakes,poses?.hd_telephone)
+    }
+    if (set.library.cash_bundle && ['cash','ticket','dawn'].includes(name)) {
+      ground(reel.cash,'counter',true,poses?.cash_bundle)
+    }
+    if (retakes) {
+      const records=Object.values(retakes).filter(row=>row.shots?.includes(name))
+      if (records.length && p<.5 && !readings[name] && !stock?.preview) {
+        readings[name]={time:t,subjects:measureSubjects(set,records)}
+      }
+      const active = new Set()
+      set.scene.traverseVisible(n=>{ if (n.isMesh) active.add(n.name) })
+      for (const row of records) {
+        // The signed slip leaves the frame partway through this take.
+        if (row.slot==='hd_receipt_paw' && !set.nodes.hand_closeup.visible) continue
+        if (!active.has(row.node)) throw Error('Retake missing on set '+row.slot+' in '+name)
+      }
+    }
+    set.expose({...optics,time:t+.61,diffusion:.472})
+    return stock ? renderer.domElement : renderer.domElement.toDataURL('image/jpeg',.96)
+  } finally {
+    undo?.()
+  }
 }

@@ -3,9 +3,9 @@ self.onmessage = async ({ data: slots }) => {
   for (const slot of slots) {
     if (!/^[a-z][a-z_0-9]*$/.test(slot)) continue
     try {
-      // These four permanent slots were recast in place. Separate their
+      // Character and retake slots can be updated in place. Separate their
       // cache keys from previous builds, including on static CDNs.
-      const version = ['boss', 'vito', 'luca', 'mara'].includes(slot) ? self.location.search : ''
+      const version = ['boss', 'vito', 'luca', 'mara', 'hd_safe', 'hd_telephone', 'cash_bundle', 'hd_receipt_paw'].includes(slot) ? self.location.search : ''
       const response = await fetch('./models/' + slot + '.glb' + version, { cache: 'no-cache' })
       if (response.ok && response.status !== 204) {
         const data = await response.arrayBuffer()

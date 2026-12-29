@@ -4,24 +4,12 @@
 import sharp from 'sharp'
 import { MeshoptSimplifier } from 'meshoptimizer'
 
+import { portraitMetric } from './portrait-metric.mjs'
+export { portraitMetric }
+
 export const callers = {
   luca: { file: 'hd_gangster_cat.glb', node: 'ae1643f9', triangles: 4990778 },
   mara: { file: 'hd_black_cat_female.glb', node: '3093bbc3', triangles: 4995940 }
-}
-
-export function portraitMetric(pos, gain) {
-  const metric = pos.slice()
-  for (let i = 0; i < pos.length/3; i++) {
-    const y = pos[3*i + 1]
-    // Smoothly increase the cost of collapsing a face or hat triangle.
-    // Integrate the same smoothstep in Y to keep local scales comparable.
-    const t = Math.max(0, Math.min(1, (y - .625) / .182))
-    const scale = 1 + gain * t*t*(3 - 2*t)
-    metric[3*i] *= scale
-    metric[3*i + 1] += gain * (y >= .807 ? y - .716 : .182 * t*t*t * (1 - .5*t))
-    metric[3*i + 2] *= scale
-  }
-  return metric
 }
 
 export async function reduceCaller(slot, scan) {
