@@ -51,8 +51,10 @@ async function worker() {
 
 async function core() {
   const files=unzipSync(await readFile(base))
-  if (!files['index.html'] || !files['assets/game.min.js'] ||
-      !strFromU8(files['index.html']).includes('game.min.js?v='+pkg.version) ||
+  const version=files['index.html'] && strFromU8(files['index.html']).match(/game\.min\.js\?v=([.\w-]+)"/)?.[1]
+  const previousShoot=/^hd-[0-9a-f]{20}$/.test(version) &&
+    strFromU8(files['assets/game.min.js'] || new Uint8Array()).includes(version)
+  if (!files['assets/game.min.js'] || (version!==pkg.version && !previousShoot) ||
       Object.keys(files).some(k=>k.startsWith('assets/offline/') || k.startsWith('/') || k.split('/').includes('..'))) {
     throw Error('Use the matching web distribution, with index.html at the root')
   }
@@ -79,7 +81,8 @@ async function core() {
   // The base ZIP can predate a cache fix for the Vito still.
   files['style.css']=await readFile('style.css')
   for (const path of ['index.html','style.css']) {
-    files[path]=strToU8(strFromU8(files[path]).replaceAll('?v='+pkg.version,'?v=__HD_VERSION__'))
+    const sourceVersion=path==='index.html'?version:pkg.version
+    files[path]=strToU8(strFromU8(files[path]).replaceAll('?v='+sourceVersion,'?v=__HD_VERSION__'))
   }
   const pack=zipSync(files,{level:5})
   await put('core.js',"globalThis.PawnshopCore='"+Buffer.from(pack).toString('base64')+"'\n")

@@ -67,6 +67,12 @@ python3 tools/retake_media.py /path/to/pawnshop-tripo-5.zip \
 
 `build:retakes`는 새 소품의 정점으로 촬영 도구용 이동 인덱스를 다시 만듭니다. 비토의 얼굴과 촬영 원본은 줄이지 않습니다. 패키저는 GLB 크기와 SHA-256, 번들의 배치 번호를 확인합니다. Studio에서 가져온 경우에는 영상과 스틸도 한 파일씩 대조합니다.
 
+같은 버전에서 다시 촬영해도 재촬영 기록의 SHA-256으로 스크립트, CSS, 모델과 컷신의 캐시 주소를 함께 갱신합니다. 웹 호스트가 쿼리 문자열을 캐시 키에 포함하는지 확인하고 `index.html`은 재검증하도록 설정합니다. 브라우저에 구버전이 남은 상황은 웹 ZIP 두 개를 풀어 아래처럼 검사합니다.
+
+```sh
+PREVIOUS_ROOT=/path/to/previous-web GAME_ROOT=/path/to/extracted-web node tests/upgrade.mjs
+```
+
 ```sh
 npm run build:retakes
 npm test
@@ -76,7 +82,10 @@ python3 tools/package.py
 python3 tools/package.py --update-only
 python3 tests/archives.py
 GAME_ROOT=/path/to/extracted-web HD_RETAKES=1 node tests/vault.mjs
-GAME_ROOT=/path/to/extracted-web ROUTE=clean COMPLETE=1 MOTION=1 PLAY=1 node tests/night.mjs
+GAME_ROOT=/path/to/extracted-web HD_RETAKES=1 ROUTE=trap SHOWDOWN=trap \
+  COMPLETE=1 ARGUE=1 MOTION=1 PLAY=1 LINGER=1 node tests/night.mjs
 ```
 
-더빙 포함 배포본에서는 마지막 명령에 `DUB=1 LINGER=1`을 더합니다. 자정 전화와 Clean Exit 후일담을 넘기지 말고, `pn0610`에서 영수증을 거두는 장면을 확인합니다. 모바일은 가로로 돌려 진행하며 WebKit 에뮬레이션과 실기기 결과를 따로 기록합니다.
+마지막 명령은 비토의 자백을 녹음하고 자정에 증언하는 경로를 따라갑니다. 더빙 포함 배포본에서는 `DUB=1 PROLOGUE=1`을 더합니다. 모바일 가로 검수는 `BROWSER=webkit IPHONE=1`을 추가하고, 바로 열기용에서는 `GAME_ROOT` 대신 `GAME_URL=file:///absolute/path/index.html`을 지정합니다. 환경별로 다른 `CAPTURE` 폴더를 쓰면 결과를 나란히 볼 수 있습니다.
+
+`HD_RETAKES=1`은 재촬영한 빌드에서만 사용합니다. `retakes.json`에는 대사 ID, 파일명, 배치 번호와 실제로 보인 프레임의 미디어 시각이 기록됩니다. 9종 모두 같은 배치의 1280×720 영상이 노출된 상태로 진행되고 Clean Exit가 끝까지 재생됐는지 검사합니다. 포스터만 표시되거나 같은 프레임만 반복되면 실패합니다. 화면 구성과 접지는 녹화본에서 따로 검수합니다. WebKit 에뮬레이션과 실기기 결과도 구분합니다.

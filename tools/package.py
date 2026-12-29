@@ -46,15 +46,15 @@ def write(archive, name, data):
     archive.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=9)
 
 
-def retake_slots():
-    """Only a complete, verified batch may turn on the optional archive slots."""
+def retake_batch():
+    """Return the optional slots and the matching bundle's cache revision."""
     config = json.loads((ROOT / "tools/retake-slots.json").read_text(encoding="utf-8"))
     names = [slot for slot, *_ in config["models"].values()]
     extra = {slot: [] for slot in names if slot not in SLOTS}
     paths = {slot: ROOT / "assets/models" / f"{slot}.glb" for slot in names}
     manifest = ROOT / "docs/retakes-manifest.json"
     if not manifest.exists() and not any(paths[slot].exists() for slot in extra):
-        return {}
+        return {}, VERSION
     if not manifest.is_file():
         raise ValueError("Install all five models and docs/retakes-manifest.json together")
     entries = json.loads(manifest.read_text(encoding="utf-8"))
@@ -75,19 +75,28 @@ def retake_slots():
     if any("pictures" in row for row in entries.values()):
         from retake_media import verify_pictures
         verify_pictures(ROOT, entries)
-    return extra
+    return extra, revision
+
+
+def game_file(name, revision):
+    # Cut and model URLs are versioned inside the bundle. Give the bundle,
+    # the counter plates in CSS and their preload links the same lifetime.
+    data = (ROOT / name).read_bytes()
+    if revision != VERSION and name in ("index.html", "style.css"):
+        data = data.replace(f"?v={VERSION}".encode(), f"?v={revision}".encode())
+    return data
 
 
 def package_update():
     """Web host update with the Tripo set, app manifest and five native films."""
     DIST.mkdir(exist_ok=True)
-    extras = retake_slots()
+    extras, revision = retake_batch()
     tracks = installed()
     destination = DIST / f"Pawnshop-Noir-v{VERSION}-update.zip"
     with ZipFile(destination, "w") as archive:
         models = [f"assets/models/{slot}.glb" for slot in (*DRESSING, *extras, "boss", "vito", "luca", "mara")]
         for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models, *tracks):
-            write(archive, name, (ROOT / name).read_bytes())
+            write(archive, name, game_file(name, revision))
     print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x or v4.2.0–4.2.1)")
 
 
@@ -131,11 +140,12 @@ def package(http_only=False):
     suffix = "-web" if http_only else ""
     tracks = installed()
     destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v{VERSION}{suffix}.zip"
-    slots = {**SLOTS, **retake_slots()}
+    extras, revision = retake_batch()
+    slots = {**SLOTS, **extras}
     embedded = []
     with ZipFile(destination, "w") as archive:
         for name in [*FILES, *tracks]:
-            write(archive, name, (ROOT / name).read_bytes())
+            write(archive, name, game_file(name, revision))
         write(archive, "assets/models/", b"")
         for slot, aliases in slots.items():
             name = next((f"assets/models/{s}.glb" for s in [slot, *aliases]

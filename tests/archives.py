@@ -43,6 +43,16 @@ footage = json.loads((root / 'src/direction/footage.json').read_text(encoding="u
 inserts = {f'assets/cuts/{k}.{ext}' for k in footage for ext in ['mp4', 'webp']}
 app.update(inserts)
 version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
+revision = "hd-" + hashlib.sha256(retakes.read_bytes()).hexdigest()[:20] if retakes.is_file() else version
+
+
+def expected_file(name):
+    data = (root / name).read_bytes()
+    if name in ("index.html", "style.css"):
+        return data.replace(f"?v={version}".encode(), f"?v={revision}".encode())
+    return data
+
+
 voice = json.loads((root / "assets/voice.js").read_text(encoding="utf-8").split("=", 1)[1])
 plan = json.loads((root / "src/voice/key-scenes.json").read_text(encoding="utf-8"))
 assert len(voice["keys"]) == 726
@@ -64,9 +74,9 @@ for offline, suffix in [(True, ""), (False, "-web")]:
         assert {n for n in files if n.startswith("assets/voice/") or n.endswith(".mp3")} == tracks
         assert {"index.html", "style.css", "assets/game.min.js", "assets/model-worker.js"} <= files
         for asset in ("style.css", "assets/voice.js", "assets/game.min.js"):
-            assert f'./{asset}?v={version}"'.encode() in archive.read("index.html")
+            assert f'./{asset}?v={revision}"'.encode() in archive.read("index.html")
         for name in plates:
-            assert name.encode() in archive.read("style.css")
+            assert f"./{name}?v={revision}".encode() in archive.read("style.css")
             data = archive.read(name)
             assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
         assert not any("teaser" in n or "swindler" in n for n in files)
@@ -105,7 +115,7 @@ for offline, suffix in [(True, ""), (False, "-web")]:
             if name.endswith("/") or name.startswith(("assets/offline/", "assets/offline-models.js")):
                 continue
             data = archive.read(name)
-            assert (root / name).read_bytes() == data
+            assert expected_file(name) == data
             if not name.endswith(".glb"):
                 continue
             expected = manifest[Path(name).name]["web"]
@@ -123,7 +133,7 @@ with ZipFile(update) as patch:
     assert len(patch.namelist()) == len(additions) + 4
     assert set(patch.namelist()) == additions | {"assets/game.min.js", "assets/model-worker.js", "index.html", "style.css"}
     for name in patch.namelist():
-        assert patch.read(name) == (root / name).read_bytes()
+        assert patch.read(name) == expected_file(name)
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.

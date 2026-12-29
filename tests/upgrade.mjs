@@ -17,10 +17,11 @@ const versions = {}
 for (const [build,dir] of Object.entries(roots)) {
   servers[build] = serve(undefined, dir)
   const html = await readFile(resolve(dir,'index.html'),'utf8')
-  versions[build] = html.match(/game\.min\.js\?v=([0-9.]+)/)?.[1]
+  versions[build] = html.match(/game\.min\.js\?v=([0-9.]+|hd-[a-f0-9]{20})"/)?.[1]
   assert.ok(versions[build])
 }
 assert.notEqual(versions.previous,versions.current)
+const retakes = versions.current.startsWith('hd-')
 const transfers = []
 const edge = new Map()
 let current = 'previous'
@@ -55,6 +56,7 @@ try {
   const url = base+'?lots=watch,jewel_box,chalice'
   // Keep an old GLB, poster and clip warm even if only the gallery was opened.
   const old = ['models/luca.glb','models/mara.glb','cuts/luca.webp','cuts/luca.mp4','night-mara.webp']
+  if (retakes) old.push('models/vito.glb','cuts/telephone.mp4','night-duel.webp')
   const read = () => page.evaluate(files => Promise.all(files.map(async file => {
     const r = await fetch('./assets/'+file,{cache:'force-cache'})
     if (!r.ok) throw Error(file)
@@ -68,8 +70,8 @@ try {
     await page.evaluate(()=>document.fonts.ready)
     await save('title')
     await hit('vault')
-    for (const slot of ['luca','mara']) {
-      if (slot==='mara') await hit('later')
+    for (const slot of retakes ? ['luca','mara','vito'] : ['luca','mara']) {
+      if (slot!=='luca') await hit('later')
       await page.waitForSelector('.turntable[data-slot="'+slot+'"] #scene[data-exhibit="'+slot+'"]')
       await page.waitForTimeout(450)
       await save(slot)
@@ -97,7 +99,9 @@ try {
   const after = await read()
   const originChecks = transfers.slice(beforeControls).filter(r=>old.some(file=>r.url==='/assets/'+file)).length
   const keys = ['/style.css','/assets/game.min.js','/assets/lobby.webp','/assets/model-worker.js',
-    '/assets/detail/luca.js','/assets/models/luca.glb','/assets/models/mara.glb']
+    '/assets/models/luca.glb','/assets/models/mara.glb']
+  // The motion indices of Luca are unchanged by this particular reshoot.
+  keys.push(retakes ? '/assets/models/vito.glb' : '/assets/detail/luca.js')
   if (DUB) keys.push('/assets/cuts/luca.mp4','/assets/cuts/luca.webp','/assets/cuts/telephone.mp4')
   const hits = keys.map(path => transfers.find(r=>r.build==='current' &&
     r.url===path+'?v='+versions.current && [200,206].includes(r.code)))

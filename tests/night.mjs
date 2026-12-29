@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { harness,diagnostics } from './setup.mjs'
 import { watchMedia } from './media-watch.mjs'
+import { shots, watchRetakes, checkRetakes } from './retake-playback.mjs'
 import { listen, evidence } from './listen.mjs'
 import plan from '../src/voice/key-scenes.json' with { type: 'json' }
 import { pools } from '../src/game/catalog.js'
@@ -29,6 +30,7 @@ await mkdir(out,{recursive:true})
 const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale,
   deviceScaleFactor:Number(env.DPR||1),reducedMotion:env.MOTION || paced?'no-preference':'reduce'})
 await page.addInitScript(watchMedia)
+if (env.HD_RETAKES) await page.addInitScript(watchRetakes,shots)
 if (env.DUB) await page.addInitScript(listen)
 page.setDefaultTimeout(16000)
 const {errors,warnings}=diagnostics(page)
@@ -317,6 +319,10 @@ async function visit(lot,i) {
     if (full) await testTools(lot)
     else if (paced) await testTools(lot,[i===1?'acid':'magnet'])
   }
+  // The last tool can trigger a voiced incident. Its media request may
+  // arrive after the click returns. Finish that cut inside the inspection
+  // window so it cannot be counted as speech at the bargaining table.
+  await finishCut()
   await checkView('inspection')
   const special=scenes.incident.concat(model==='chalice'?scenes.vault:[]).map(id=>id+'_en.mp3')
   for(const name of voices.slice(beforeInspection)) assert.ok(special.includes(name),name)
@@ -618,6 +624,13 @@ async function play() {
   if(env.VOICE_OFF || !await page.evaluate(()=>window.PawnshopVoice?.revision)) assert.deepEqual(voices,[])
   assert.equal(media.draws,0)
   assert.equal(media.overlays,0)
+  if (env.HD_RETAKES) {
+    const rows = await page.evaluate(()=>window.retakeFrames)
+    await writeFile(out+'/retakes.json',JSON.stringify(rows,null,2))
+    const version = checkRetakes(rows)
+    assert.deepEqual(media.ended,['clean'])
+    console.log('Retakes',version,shots.length,'moving cuts, ending played through')
+  }
   assert.deepEqual(errors,[])
   if (env.DUB) {
     const log = await evidence(page)
