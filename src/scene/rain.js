@@ -1,5 +1,29 @@
 import { seeded } from './craft.js'
 
+// Keep the weather canvas on the same CSS pixel grid as the counter.
+// WebKit composites every transparent pixel, even during a turn where
+// neither the glass nor the cigar moves. Leave room for the widest curl
+// of smoke, the stroke and the glow at its foot.
+export function weatherBounds(width, height, weather) {
+  if (!weather || !width || !height) return [0, 0, width, height]
+  const { ember, panes } = weather
+  let left = ember.x * width - height * .1
+  let right = ember.x * width + height * .1
+  let top = (ember.y - .29) * height
+  let bottom = (ember.y + .03) * height
+  for (const p of panes) {
+    left = Math.min(left, p.x * width)
+    right = Math.max(right, (p.x + p.w) * width)
+    top = Math.min(top, p.y * height)
+    bottom = Math.max(bottom, (p.y + p.h) * height)
+  }
+  const x = Math.max(0, Math.floor(left) - 3)
+  const y = Math.max(0, Math.floor(top) - 3)
+  const w = Math.min(width, Math.ceil(right) + 3) - x
+  const h = Math.min(height, Math.ceil(bottom) + 3) - y
+  return w > 0 && h > 0 ? [x, y, w, h] : [0, 0, width, height]
+}
+
 // Short glints on the other side of the glass. The masonry and the shelves
 // mask the rain because this canvas is behind every foreground mesh.
 export class Rain {
@@ -19,17 +43,33 @@ export class Rain {
   }
 
   resize() {
-    this.canvas.width = this.canvas.clientWidth
-    this.canvas.height = this.canvas.clientHeight
+    const board = this.canvas.parentElement
+    this.width = board.clientWidth
+    this.height = board.clientHeight
     this.lastDraw = null
+  }
+
+  fit(bounds) {
+    const [x, y, w, h] = bounds
+    const c = this.canvas
+    if (c.width !== w) c.width = w
+    if (c.height !== h) c.height = h
+    c.style.left = x + 'px'
+    c.style.top = y + 'px'
+    c.style.width = w + 'px'
+    c.style.height = h + 'px'
+    this.ctx.setTransform(1, 0, 0, 1, -x, -y)
   }
 
   draw(seconds, weather) {
     if (this.lastDraw != null && this.weather === weather &&
         seconds >= this.lastDraw && seconds-this.lastDraw < 1/32) return
+    if (this.lastDraw == null || this.weather !== weather) {
+      this.fit(weatherBounds(this.width, this.height, weather))
+    }
     this.weather = weather
     this.lastDraw = seconds
-    const { width, height } = this.canvas
+    const { width, height } = this
     const ctx = this.ctx
     ctx.clearRect(0, 0, width, height)
     if (weather) {
