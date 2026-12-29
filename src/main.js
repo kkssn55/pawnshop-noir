@@ -1012,7 +1012,11 @@ display.change = changed => {
   // deferred until the next draw. A stationary lot must appear immediately.
   const webkit = navigator.vendor?.startsWith('Apple') || /iPhone|iPad|iPod/.test(navigator.userAgent)
   if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
-    alpha:true, antialias:webkit || !display.mobile || devicePixelRatio < 1.5, powerPreference:'high-performance'
+    // WebKit can present transparent pixels while the next 17 draws
+    // target only the private detail FBO. Keep the cropped preview until
+    // the finished scan replaces it, without copying it on every pass.
+    alpha:true, preserveDrawingBuffer:webkit,
+    antialias:webkit || !display.mobile || devicePixelRatio < 1.5, powerPreference:'high-performance'
   })) game = new Game(display)
   else $('unsupported').hidden = false
 }

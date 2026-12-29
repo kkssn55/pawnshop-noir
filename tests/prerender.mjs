@@ -14,6 +14,34 @@ const cases={
   absent:{width:652,height:394,touch:true,missing:true},
   bypass:{width:844,height:390,touch:true,skip:true}
 }
+// DOM hit regions survive a discarded WebGL drawing buffer. Inspect the
+// actual composite, including the moment a private detail pass is active.
+// Never use readPixels here as it can change presentation on WebKit.
+async function visibleWatch(page,jpeg) {
+  const counts=await page.evaluate(async data=>{
+    const photo=new Image()
+    photo.src='data:image/jpeg;base64,'+data
+    await photo.decode()
+    const c=document.createElement('canvas')
+    // The mat centre is at .518 W / .5952 H independent of screen ratio.
+    c.width=Math.floor(photo.height*.31)
+    c.height=Math.floor(photo.height*.262)
+    const ctx=c.getContext('2d')
+    ctx.drawImage(photo,-Math.floor(photo.width*.518-c.width/2),-Math.floor(photo.height*.47))
+    const pixels=ctx.getImageData(0,0,c.width,c.height).data
+    let brass=0,ink=0
+    for(let i=0;i<pixels.length;i+=4){
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2]
+      if(r>b*1.35 && r>93) brass++
+      if(g>75 && g>r*1.25 && b>64) ink++
+    }
+    return {brass,ink,area:c.width*c.height}
+  },jpeg.toString('base64'))
+  assert.ok(counts.brass>counts.area*.01 && counts.ink>counts.area*.01,
+    'Missing watch case or UV writing on the screen '+JSON.stringify(counts))
+  return counts
+}
+
 const reports=[]
 try {
   for (const name of (process.env.RUNS || 'desktop,hd,phone,absent').split(',')) {
@@ -109,11 +137,11 @@ try {
       })
       assert.ok(box.ratio>0 && box.ratio<.45,JSON.stringify(box))
       await page.waitForTimeout(1250)
-      await shot('serial')
+      const pixels=await visibleWatch(page,await shot('serial'))
       await click('offer')
       await page.waitForSelector('.pairing[open]')
       await shot('table')
-      const row={name,width,height,engine,phases,draws,handoff,box,errors,warnings:[...warnings]}
+      const row={name,width,height,engine,phases,draws,handoff,box,pixels,errors,warnings:[...warnings]}
       reports.push(row)
       console.log(name,'primed draws',draws,'handoff',handoff-draws,'live area',(100*box.ratio).toFixed(1)+'%','errors',errors)
       assert.deepEqual(errors,[])
