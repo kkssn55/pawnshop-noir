@@ -72,7 +72,12 @@ class Game {
     this.counter = new Counter($('scene'), $('venue'), this.sound)
     this.voice.cut.director = this.cinema.director = this.counter.director
     this.counter.director.onMotion = () => this.schedule()
-    this.counter.director.onReframe = hold => this.hud.game.classList.toggle('reframing',hold)
+    this.counter.director.onReframe = (hold,opacity=0) => {
+      const game=this.hud.game
+      game.classList.toggle('reframing',hold)
+      if(hold)game.style.setProperty('--questions',String(opacity))
+      else game.style.removeProperty('--questions')
+    }
     this.graphics.watch($('scene'))
     this.graphics.watch($('venue'))
     // A translated clue or another row can raise the notebook while the

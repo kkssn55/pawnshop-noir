@@ -1,4 +1,5 @@
 import { breaths,cueTime,trackTime } from '../direction/cadence.js'
+import { phraseWave, continuation } from './phrase.js'
 import { Cutscene } from '../direction/cutscene.js'
 import { activeAt, timeline } from '../direction/timeline.js'
 import { $ } from '../ui/markup.js'
@@ -112,6 +113,9 @@ export class Dialogue {
     if (this.virtual) return this.resume()
     if(this.cut.active && this.cut.director?.protect && !this.film) {
       this.parts=breaths(this.print)
+      if(this.parts.length>1 && this.sound.ctx?.decodeAudioData && /^https?:$/.test(location.protocol)) {
+        return this.decodeParts()
+      }
       return this.playPart(0)
     }
     const src = this.path(cue)
@@ -120,11 +124,44 @@ export class Dialogue {
     this.resume()
   }
 
+  async decodeParts() {
+    const load=this.loadingParts=new AbortController()
+    const deadline=setTimeout(()=>load.abort(),4600)
+    try {
+      const response=await fetch(this.path(this.current),{signal:load.signal})
+      if(!response.ok) throw Error('Voice unavailable')
+      const buffer=await this.sound.ctx.decodeAudioData(await response.arrayBuffer())
+      if(load===this.loadingParts && buffer.duration>=this.parts.at(-1).end) this.samples=buffer
+    } catch {
+      // File mode, blocked fetch and unsupported codecs can still use the
+      // element's own MP3 decoder and its furthest audible position.
+    } finally {
+      clearTimeout(deadline)
+      if(load===this.loadingParts) {
+        this.loadingParts=null
+        this.playPart(0)
+      }
+    }
+  }
+
+  forgetPart() {
+    if(this.url)URL.revokeObjectURL(this.url)
+    this.url=null
+    this.loadingParts?.abort()
+    this.loadingParts=null
+  }
+
   playPart(i,start=this.parts[i].from) {
+    this.forgetPart()
     const part=this.segment={...this.parts[i],i,from:start}
     ++this.attempt
     cancelAnimationFrame(this.clock)
-    this.player.src=this.path(this.current)+'#t='+start.toFixed(3)+(part.tail?'':','+part.to.toFixed(3))
+    if(this.samples) {
+      try { this.url=URL.createObjectURL(phraseWave(this.samples,start,part.to)) }
+      catch { this.samples=null }
+    }
+    const source=this.url||this.path(this.current)
+    this.player.src=source+'#t='+start.toFixed(3)+(this.url||part.tail?'':','+part.to.toFixed(3))
     this.resume()
   }
 
@@ -182,7 +219,7 @@ export class Dialogue {
   }
 
   resume() {
-    if (!this.current || this.paused) return
+    if (!this.current || this.paused || this.loadingParts) return
     if (this.virtual||this.segment?.done) return this.startClock()
     if (!this.audible) return
     const request = ++this.attempt
@@ -215,7 +252,7 @@ export class Dialogue {
   seekBeat(seconds) {
     if (!this.cut.active || this.paused) return
     this.seconds = seconds
-    if(this.segment){
+    if(this.segment || this.loadingParts){
       this.cut.director?.seek(seconds)
       this.cut.at(seconds,false)
       return this.playPart(this.parts.findLastIndex(p=>p.from<=seconds),seconds)
@@ -247,10 +284,13 @@ export class Dialogue {
           p.done=true
         }
         if(audio.paused&&!this.buffering && audio.currentTime>p.to-.11)p.done=true
-        this.seconds=trackTime(this.seconds,p.done?p.to:Math.min(p.to,audio.currentTime),this.current.id==='pn0626')
-        if(p.done && this.seconds>=p.to) {
-          if(p.tail)return this.next()
-          return this.playPart(p.i+1)
+        const position=p.done && !this.url?Math.max(p.to,audio.currentTime):p.to
+        const limit=Math.min(position,this.print.duration)
+        this.seconds=trackTime(this.seconds,p.done?limit:Math.min(limit,audio.currentTime),this.current.id==='pn0626')
+        if(p.done && this.seconds>=limit) {
+          const next=continuation(this.parts,p.i,limit)
+          if(!next)return this.next()
+          return this.playPart(next.i,next.from)
         }
       } else {
         this.seconds = this.player.currentTime
@@ -351,7 +391,8 @@ export class Dialogue {
     if (!this.current && !audio.hasAttribute('src')) return
     this.pause(join)
     this.current = null
-    this.segment=this.parts=null
+    this.forgetPart()
+    this.samples=this.segment=this.parts=null
     this.virtual = false
     audio.preload = 'none'
     audio.playbackRate = 1

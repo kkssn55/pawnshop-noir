@@ -275,3 +275,38 @@ test('a door frame can hide furniture but never a ray through any corner of the 
   }
   assert.ok(skipped>100)
 })
+
+test('questions fade by distance on the lens return even if frames take a second',()=>{
+  const d=make(), alpha=[]
+  d.title()
+  const end=start(d,'pn0626')
+  d.at(end,'guest',true)
+  d.onReframe=(hold,value=0)=>alpha.push(hold?value:1)
+  d.leave('intro')
+  let t=d.move.last
+  while(d.move) d.go(++t)
+  assert.equal(alpha[0],0)
+  assert.equal(alpha.at(-1),1)
+  assert.deepEqual(alpha,alpha.slice().sort((a,b)=>a-b))
+  assert.ok(alpha.filter(n=>n>0 && n<1).length>=3)
+})
+
+test('guarded dialogue cannot leak another phrase while a driver owns the main thread',async()=>{
+  const {phraseWave,continuation}=await import('../src/voice/phrase.js')
+  const a=Float32Array.of(.34,.56,.79,.5,1,-1,-2,1,.5,-.01)
+  const buffer={numberOfChannels:2,sampleRate:44100,length:a.length,
+    getChannelData:channel=>channel?a.map(v=>-v):a}
+  const fragment=phraseWave(buffer,3/44100,7/44100)
+  const wave=new DataView(await fragment.arrayBuffer())
+  assert.equal(fragment.type,'audio/wav')
+  assert.equal(wave.byteLength,44+7*4)
+  assert.equal(wave.getUint32(40,true),7*4)
+  assert.equal(wave.getUint32(24,true),44100)
+  assert.equal(wave.getUint16(22,true),2)
+  assert.deepEqual(Array.from({length:14},(_,i)=>wave.getInt16(44+2*i,true)),
+    [0,0,0,0,0,0,16384,-16384,32767,-32768,-32768,32767,-32768,32767])
+  const parts=breaths(timeline(cue('pn0626')))
+  assert.deepEqual(continuation(parts,0,parts[0].to),{i:1,from:parts[0].to})
+  assert.deepEqual(continuation(parts,1,parts[3].end+.01),{i:4,from:parts[4].from})
+  assert.equal(continuation(parts,4,parts.at(-1).to),null)
+})

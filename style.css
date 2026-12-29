@@ -2249,7 +2249,7 @@ dialog.pairing { width: min(92%, 39em) }
 #game.departing .bottom-ui {visibility:hidden}
 #game.passing #board :is(.bottom-ui,.shade) {pointer-events:none}
 #game.reframing #board :is(.bottom-ui,.shade) {
-  opacity:0!important;pointer-events:none;visibility:hidden;
+  opacity:var(--questions,0)!important;transition:none;pointer-events:none;
 }
 @media (prefers-reduced-motion:reduce) {
   #game .vignette {transition:none}

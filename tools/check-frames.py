@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from capture_size import capture_size, scaled
+
 base = Path(sys.argv[1])
 raw = base / "raw"
 wall = (raw / "timing.json").exists()
@@ -87,12 +89,13 @@ def angle(x, y):
 
 
 assert len(files) > 1 and len(files) == len(times) == len(poses)
+(w, h), capture_sizes = capture_size(files)
 rows = []
 prev = last = im = None
 for i, (f, t, p) in enumerate(zip(files, times, poses)):
     with Image.open(f) as src:
-        w, h = src.size
-        im = np.asarray(src.convert("L"), dtype=np.int16)
+        input_w, input_h = src.size
+        im = np.asarray(scaled(src, (w, h)).convert("L"), dtype=np.int16)
         # Exclude matte, dialogue and control gutters; count blackouts on the entire frame as well.
         center = im[int(0.14 * h) : int(0.70 * h), int(0.10 * w) : int(0.90 * w)]
         val = float(im.mean())
@@ -112,6 +115,7 @@ for i, (f, t, p) in enumerate(zip(files, times, poses)):
     r = {
         "i": i,
         "image": f.name,
+        "captured": f"{input_w}x{input_h}",
         "sec": round((t - offset) / 1000, 4),
         "interval": 0 if last is None else round(t - last, 2),
         "section": stage(p),
@@ -190,6 +194,7 @@ for i, p in enumerate(moving):
 summary = {
     "mode": "real-time" if wall else "fixed-step",
     "size": [w, h],
+    "capture_sizes": capture_sizes,
     "images": len(rows),
     "duration": round((times[-1] - times[0]) * 0.001, 3),
     "samples": len(frames),

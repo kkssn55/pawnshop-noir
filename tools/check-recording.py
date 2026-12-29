@@ -86,6 +86,19 @@ def inspect(folder):
         ],
         "max_quiet_ms": round(max((b - a for a, b in silent), default=0) * 1000, 1),
     }
+    phrases = [
+        e for e in events
+        if e["ev"] == "playing" and e.get("phrase") is not None and e.get("id")
+    ]
+    if phrases:
+        result["spans"] = {
+            id: [e["phrase"] for e in phrases if e["id"] == id]
+            for id in dict.fromkeys(e["id"] for e in phrases)
+        }
+        result["bounded_plays"] = sum(e["bounded"] for e in phrases)
+        result["peak_late_stop_ms"] = round(1000 * max(
+            [0] + [e["t"] - e["to"] for e in events
+                   if e.get("to") and e["ev"] in ("pause", "ended")]), 3)
     if (raw / "mix.json").is_file():
         mix = json.loads((raw / "mix.json").read_text())
         rows = mix["samples"]

@@ -11,6 +11,10 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from PIL import Image
+
+from capture_size import capture_size, scaled
+
 
 def record(folder):
     raw = folder / "raw"
@@ -26,6 +30,8 @@ def record(folder):
     length = round((stamp["end"] - zero) * 1000)
     if min(points) < 0 or length <= points[-1]:
         raise ValueError("Invalid capture clock")
+    size, sizes = capture_size(raw / f"{n}.jpg" for n in order)
+    print(f"CDP sizes {sizes}. Output {size}.")
     paths = []
     for idx, current, after in zip(order, points, points[1:] + [length]):
         shot = raw / f"{idx}.jpg"
@@ -40,6 +46,17 @@ def record(folder):
         )
     paths.extend([f"file '../{order[-1]}.jpg'", "option framerate 1000"])
     with TemporaryDirectory(dir=raw) as temporary:
+        if len(sizes) > 1:
+            # Keep the source data and timestamps. Use lossless intermediates
+            # so that FFmpeg's concat demuxer sees one constant-size stream.
+            for idx in order:
+                with Image.open(raw / f"{idx}.jpg") as image:
+                    scaled(image, size).save(
+                        Path(temporary) / f"{idx}.png", compress_level=1
+                    )
+            paths = [
+                path.replace("../", "").replace(".jpg", ".png") for path in paths
+            ]
         files = Path(temporary) / "pts.ffconcat"
         files.write_text("ffconcat version 1.0\n" + "\n".join(paths) + "\n")
         audio = f"aresample=async=1:min_hard_comp=0.06:first_pts=0,asetpts=PTS+({offset:.6f})/TB"

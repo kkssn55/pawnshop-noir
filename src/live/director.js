@@ -186,9 +186,10 @@ export class Director {
     const age=m.time=Math.min(m.duration,m.time+dt)
     const pose=m.path(age)
     this.set(pose,'link',age)
-    if (m.reframe && age>=m.duration*.66) {
-      m.reframe=false
-      this.onReframe?.(false)
+    if (m.reframe) {
+      // The question must have intermediate states on a slow GPU too.
+      // A CSS timer alone can expire between adjacent presented frames.
+      this.onReframe?.(age<m.duration,between(age,.47*m.duration,m.duration))
     }
     if(age>=m.duration && this.move===m) {
       this.move=null
