@@ -92,7 +92,7 @@ try {
     await save('intro')
   }
   await skipCut(page,mobile)
-  await page.waitForSelector('#game[data-phase=intro][aria-busy=false] #scene[data-models~="luca"][data-models~="watch"]')
+  await page.waitForSelector('#game[data-phase=intro][aria-busy=false] #scene[data-actor=luca][data-models="watch"]')
   await page.waitForTimeout(800)
   await save('guest')
   const beforeControls = transfers.length

@@ -2,7 +2,7 @@
 
 > 자정까지 갚아야 할 돈은 $1,500. 금고에 든 돈은 $1,200. 손님은 셋. 경찰은 물건의 번호를 원하고, 조직은 빈 장부를 원한다.
 
-**Tripothon S1.5 Game Jam · v4.2.2 · 한국어 / English · HTML + Three.js**
+**Tripothon S1.5 Game Jam · v4.2.3 · 한국어 / English · HTML + Three.js**
 
 [잼 개발 일지 · Devlog](docs/DEVLOG.md) · [영어 더빙과 재생 검수 · English voices](docs/Dubbing.md)
 
@@ -12,8 +12,8 @@
 
 ## 열기
 
-- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.2.2.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다. 조직 정책으로 로컬 HTML 열기가 차단된 환경에서는 웹 버전을 사용하세요.
-- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.2.2-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
+- **바로 열기용** `Pawnshop-Noir-Chapter-Zero-v4.2.3.zip`을 전부 풀고 최상위 `index.html`을 여세요. 로컬 파일과 WebGL 2를 허용하는 데스크톱 브라우저가 필요합니다. 조직 정책으로 로컬 HTML 열기가 차단된 환경에서는 웹 버전을 사용하세요.
+- **웹 배포용** `Pawnshop-Noir-Chapter-Zero-v4.2.3-web.zip`은 압축을 풀어 정적 호스팅에 올리거나 HTML 게임으로 업로드하세요. 휴대폰에서는 이 버전의 웹 주소를 여세요. 두 ZIP 모두 루트에 `index.html`이 있습니다.
 - **저장소에서 실행**할 때는 번들과 모델이 포함되어 있으므로 Node.js로 `node tools/serve.mjs`를 실행하고 [localhost:3000](http://localhost:3000/)을 여세요. 서버가 없는 PC에서는 바로 열기용 ZIP을 사용하세요.
 
 ### 목소리와 자막
@@ -39,7 +39,7 @@ Extract the offline ZIP and open `index.html`, or run `node tools/serve.mjs` and
 
 English voices play in both text languages for the prologue and first offers, confrontations, Vault 17, the midnight call, incidents and endings. The first shift opens with the prologue. Use Next phrase or Right Arrow to jump to the next recorded beat. Next line advances to the following take. Skip or Esc returns to the counter. P pauses and resumes. Turn off Cinematic scenes in Settings to keep the transcript on screen. Use **Settings → English voices · Key scenes** to mute dialogue independently. Routine conversations, examination, bargaining and **My choices → Interview transcripts** use text only. See the [94 selected IDs](src/voice/key-scenes.json) and [local voice installation](docs/Dubbing.md). A checkout without the recordings remains playable with subtitles.
 
-The counter and collection use real-time Tripo models. Your final choice loads one native MP4. Use CC for subtitles, P to pause and scrub, Esc to skip. Caught Red-Handed and Silenced use temporary pre-rendered Tripo clips pending the two [Flow exports](docs/Flow-Shots.md).
+The room, guest poses and first handoff use pre-rendered views of the Tripo models. The item becomes fully interactive when you rotate, zoom, test it or switch to UV. The collection still shows the original GLBs. The inspection clock starts after preparation. You can press **Continue now** on a slow connection. Your final choice loads one native MP4. Use CC for subtitles, P to pause and scrub, Esc to skip. Caught Red-Handed and Silenced use temporary pre-rendered Tripo clips pending the two [Flow exports](docs/Flow-Shots.md).
 
 **You have three customers to make $300 before midnight.** Drag an item into the light, zoom and look for signs of tampering. Under UV, move the beam over a serial, tap the digits, rub across the paper and read the print. Check all three digits against the police bulletin. At the table, pair a claim with an exhibit or go straight to a deal. Revealing a private print can cost you protection later. Sometimes silence is a decision.
 
@@ -97,8 +97,9 @@ The counter and collection use real-time Tripo models. Your final choice loads o
 
 ### 장면과 로딩
 
-- 첫 손님과 물건을 우선 준비합니다. 카운터 장식이나 다음 장면을 기다릴 필요가 없습니다. **기다리지 않고 진행**을 누르거나 기본 대기 시간 6초가 지나면 준비된 자원으로 진행합니다. 첫 렌더 시간은 기기에 따라 달라집니다. 대화 중에는 늦게 도착한 모델을 적용합니다. 60초 감정이 시작되면 이번 손님의 배경과 증거 위치를 고정해 늦은 다운로드가 조작을 방해하지 않도록 합니다.
-- 휴대폰에서는 손님 3명의 원래 카메라와 두 조명으로 촬영한 Tripo 배경을 사용합니다. 손님과 물건, 감정 단서는 실시간 3D입니다. 예를 들어 첫 손님이 회중시계를 가져오면 기본 모델 요청은 4개입니다. 조작 중에는 같은 모델의 정점을 선별한 경량 메시를 사용하고, 손을 떼면 정밀 메시로 돌아옵니다. 단서 위치와 감정 판정은 원본 기준입니다. 진열장은 선택한 GLB를 별도로 불러옵니다.
+- PC와 모바일에서 카운터 배경, 손님의 두 조명과 표정, 물건을 건네는 첫 자세는 실제 Tripo 모델로 미리 촬영한 이미지를 씁니다. 첫 손님이 시계를 들고 오면 회중시계와 도구 세트 두 개의 GLB만 요청합니다. 진열장에서는 인물과 물건의 원본 GLB를 직접 돌릴 수 있습니다.
+- 손님과 대화하는 사이에 실제 회전, 스탠드, UV 화면을 준비합니다. 오래 걸리면 **기다리지 않고 진행**을 누를 수 있습니다. 모델은 6초 안에 도착하지 않으면 내장 대체 모델로 시작합니다. 늦게 도착한 원본은 대화 중에만 교체합니다. **감정 시작**을 눌러 물건을 받은 뒤에 60초가 시작됩니다.
+- 드래그, 확대, UV와 검사 도구는 3D로 작동합니다. 단서 위치와 판정은 원본 표면을 따릅니다. 모바일과 느린 기기에서는 손을 뗀 뒤 정밀한 표면을 여러 프레임에 나눠 그립니다. 다시 돌리면 직전 자세의 작업을 즉시 취소합니다.
 - WebKit은 RGBA 텍스처 경로를 유지합니다. WebGL 컨텍스트 손실 시 게임 시계를 멈춥니다. 복구가 지연되면 [가벼운 모드](http://localhost:3000/?lite=1)로 다시 시작할 수 있습니다. 진행 중인 거래는 초기화됩니다.
 - [촬영 목록](src/direction/footage.json)의 26개 컷은 게임의 Tripo 모델로 촬영했습니다. 발화 중에는 영어 음성의 재생 위치에 맞춰 [204개 구간](src/direction/score.json)으로 자막을 나눕니다. 현재 컷의 무음 MP4와 필요한 스틸만 불러옵니다. 재생할 수 없는 장면에는 해당 스틸이 남습니다. 촬영·검증은 [더빙 문서](docs/Dubbing.md)를 참고하세요.
 - 선택 중에는 기존 Tripo 배경 스틸을 사용합니다. 카운터 감정과 진열장에서는 모델을 직접 돌려 볼 수 있습니다.
@@ -146,7 +147,7 @@ node tools/ending-video.mjs /path/to/flow-exports
 
 ### 인물과 감정품, 저울 17종
 
-파일명은 [src/slots.json](src/slots.json)에 고정되어 있습니다. 대소문자를 지켜 **`assets/models/`**에 넣으세요. 새 모델로 교체해도 실시간 조명과 단서는 게임이 처리합니다. [Tripo 제작 수첩](docs/Tripo-Guide.md)에서 물건별 영문 프롬프트, 공통 네거티브 문구, 재질 설정 예시를 볼 수 있습니다.
+파일명은 [src/slots.json](src/slots.json)에 고정되어 있습니다. 대소문자를 지켜 **`assets/models/`**에 넣으세요. 모델을 바꿨다면 `npm run build`를 실행하세요. 빌드가 원본 GLB와 촬영 당시의 SHA-256을 비교하고, 바뀐 손님과 물건의 기존 사진을 제외합니다. 재촬영 전에는 바꾼 모델이 실시간 3D로 나타납니다. 빌드 전 원본 비교는 `?cast=live`로 할 수 있습니다. [Tripo 제작 수첩](docs/Tripo-Guide.md)에서 물건별 영문 프롬프트, 공통 네거티브 문구, 재질 설정 예시를 볼 수 있습니다.
 
 | 등장 장면 | 인물 | 물건 |
 | --- | --- | --- |
@@ -207,9 +208,9 @@ python3 tests/archives.py
 | 결과물 | 용도 |
 | --- | --- |
 | `assets/game.min.js` | `src/main.js`와 Three.js, Draco, Meshopt 디코더를 포함하는 정적 번들 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.2.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
-| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.2-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
-| `dist/Pawnshop-Noir-v4.2.2-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x·v4.2.0·v4.2.1 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.3.zip` | 직접 열기 및 정적 서버 겸용. `assets/offline/` 아래에 모델별 사본도 있어 브라우저가 로컬 GLB 접근을 차단해도 실행 가능 |
+| `dist/Pawnshop-Noir-Chapter-Zero-v4.2.3-web.zip` | 정적 웹 서버 전용. 중복 사본을 빼고 GLB만 포함 |
+| `dist/Pawnshop-Noir-v4.2.3-update.zip` | 웹 v2.1·v3.0·v3.1·v3.2·v3.3.x·v4.0·v4.1.x·v4.2.0·v4.2.1·v4.2.2 폴더에 덮어쓰는 파일입니다. 단독 실행하려면 위의 전체 ZIP 중 하나를 사용 |
 
 ### 브라우저 검수
 
@@ -260,11 +261,11 @@ GAME_ROOT=/path/to/web BROWSER=webkit SOUND_RESUME=1 node tests/voice-films.mjs
 GAME_ROOT=/path/to/web BROWSER=webkit node tests/voice-films.mjs
 ```
 
-[v4.2.2 촬영과 성능 검수](docs/Release422.md) · [v4.2.1 모바일 검수 기록](docs/MobileQA.md)
+[v4.2.3 카운터 최적화와 프레임 비교](docs/Release423.md) · [v4.2.2 촬영과 성능 검수](docs/Release422.md) · [v4.2.1 모바일 검수 기록](docs/MobileQA.md)
 
-**휴대폰에서 직접 측정하기** — 게임 URL 끝에 `?fps=1`을 붙여 열고 가로로 돌린 뒤 측정을 시작하세요. 회중시계를 일반 조명과 UV에서 각 5.2초씩 돌립니다. 결과에는 초당 실제로 그리기를 요청한 3D 프레임 수, 프레임 간격의 95백분위(P95), 진입 중 가장 긴 간격, 화면 크기와 전체화면 상태가 표시됩니다. 화면 패널의 갱신 주기나 GPU 표시 완료 횟수와는 차이가 있습니다. 값은 기기 화면에만 남습니다. 비교할 때 기종과 OS, 브라우저, 절전 모드 여부를 함께 기록하세요.
+**PC와 휴대폰에서 직접 측정하기** — 게임 URL 끝에 `?fps=1`을 붙여 열고 가로로 돌린 뒤 측정을 시작하세요. 회중시계를 일반 조명과 UV에서 각 5.2초씩 돌립니다. 결과에는 초당 실제로 그리기를 요청한 3D 프레임 수, 프레임 간격의 95백분위(P95), 진입 중 가장 긴 간격, 화면 크기와 전체화면 상태가 표시됩니다. 화면 패널의 갱신 주기나 GPU 표시 완료 횟수와는 차이가 있습니다. 값은 기기 화면에만 남습니다. 비교할 때 기종과 OS, 브라우저, 절전 모드 여부를 함께 기록하세요.
 
-브라우저 자동 검사는 `node tests/landscape.mjs`와 `node tests/frame-pacing.mjs`를 사용합니다. `BROWSER=webkit`을 붙이면 Linux 또는 macOS WebKit으로 검사합니다. `DESKTOP=1`을 붙이면 프레임 측정 창을 1280×720으로 설정합니다. `GAME_ROOT`로 두 빌드의 경로를 바꿔 같은 환경에서 비교할 수 있습니다.
+회전 프레임은 `node tests/device.mjs`로 측정합니다. `node tests/frame-pacing.mjs`는 실제 마우스 입력을 보낸 뒤 드래그 전후에 오래 걸린 프레임을 따로 확인합니다. `node tests/prerender.mjs`는 감정 준비와 인물 사진 누락을, `node tests/desk-lod.mjs`는 정밀 표면을 한 번에 그린 결과와 나눠 그린 결과를 비교합니다. `BROWSER=webkit`을 붙이면 Linux 또는 macOS WebKit으로 검사합니다. `DESKTOP=1`을 붙이면 프레임 측정 창을 1280×720으로 설정합니다. `GAME_ROOT`로 두 빌드의 경로를 바꿔 같은 환경에서 비교할 수 있습니다.
 
 [통신 검사](tests/cellular.mjs)는 `SPEED`로 초당 메가비트, `RTT`로 지연 밀리초를 지정합니다. 기본 모드에서는 첫 손님을 불러오고 UV를 켭니다. `MOVIES=1`로 실행하면 같은 조건에서 한국어 플레이어의 결말 5편을 건너뛰지 않고 재생한 뒤 요청한 용량과 재생 결과를 기록합니다.
 
@@ -275,13 +276,16 @@ GAME_ROOT=/path/to/web BROWSER=webkit node tests/voice-films.mjs
 
 ### 카운터 최적화 자료 갱신
 
-교체 모델의 검수와 슬롯 보정을 끝낸 뒤 아래 명령을 저장소 루트에서 실행합니다. 회전용 인덱스 11개는 `assets/detail/`에, 배경 6장은 `assets/plates/`에, 반사광과 창문 위치는 `src/scene/lighting.bin`과 `lighting.json`에 저장됩니다. 이미 촬영한 MP4와 컷신 스틸에는 새 GLB가 자동으로 반영되지 않으므로 해당 컷도 다시 촬영하세요.
+교체 모델의 검수와 슬롯 보정을 끝낸 뒤 저장소 루트에서 실행하세요. `assets/detail/`에는 회전과 중간 거리용 인덱스가 들어갑니다. 배경은 `assets/plates/`와 `assets/plates-hd/`에, 손님과 감정품 사진은 `assets/actors/`와 `assets/present/`에 저장됩니다. `src/scene/`의 조명 자료와 사진별 원본 해시도 함께 갱신하세요. 기존 MP4와 영상용 스틸은 따로 재촬영해야 합니다.
 
 ```sh
 npm ci --prefix tools/optimize
 npx playwright install chromium
 node tools/optimize/orbits.mjs
 node tools/optimize/counter.mjs
+node tools/optimize/counter.mjs --hd
+node tools/optimize/actors.mjs
+node tools/optimize/lots.mjs
 npm run build
 ```
 

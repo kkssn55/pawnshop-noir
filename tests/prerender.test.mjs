@@ -1,0 +1,172 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync} from 'node:fs'
+import {readFile} from 'node:fs/promises'
+import {Vector3,OrthographicCamera} from 'three'
+import {plateDefines} from '../tools/build.mjs'
+import {pools} from '../src/game/catalog.js'
+import {matArea,EvidenceWindow} from '../src/scene/evidence-window.js'
+import {prepareMat} from '../src/scene/preflight.js'
+import {ActorPlate} from '../src/scene/actor-plate.js'
+import {SettledLot} from '../src/scene/settled-lot.js'
+
+test('photographs match the three guests and all nine authored lots', async()=>{
+  const definitions=await plateDefines()
+  const lots=pools.flat()
+  const actors=JSON.parse(definitions.PAWNSHOP_ACTORS)
+  const models=JSON.parse(definitions.PAWNSHOP_PRINTS)
+  const table=JSON.parse(await readFile('src/scene/present.json'))
+  const guests=JSON.parse(await readFile('src/scene/actors.json'))
+  assert.equal(models.length,9)
+  // The five-slot HD installer replaces Vito and uses the new live rig
+  // until that casting has its own set of portraits.
+  const retakes=existsSync('docs/retakes-manifest.json')
+  assert.deepEqual(actors,retakes?['luca','mara']:['luca','mara','vito'])
+  const check=async file=>{
+    const b=await readFile('assets/'+file+'.webp')
+    assert.equal(b.toString('ascii',8,12),'WEBP',file)
+    assert.equal(b.readUInt32LE(4)+8,b.length,file)
+  }
+  for (const lot of lots) {
+    if (!retakes || lot.character!=='vito') assert.ok(actors.includes(lot.character))
+    assert.ok(models.includes(lot.model))
+    assert.deepEqual(table.prints[lot.model].pose,lot.pose)
+    await check('present/'+lot.model)
+  }
+  for(const [i,name] of actors.entries()) {
+    const [x,y,w,h]=guests.cast[name].rect
+    assert.ok(x>0 && y>0 && x+w<guests.width && y+h<guests.height)
+    for(const suffix of ['','-wait','-lie','-caught','-wait-uv','-lie-uv','-caught-uv']) await check('actors/'+name+suffix)
+    for(const suffix of ['','-uv']) await check('plates-hd/'+i+suffix)
+  }
+})
+
+test('the isolated mat preserves all screen coordinates across zoom, touch and testimony',()=>{
+  const domElement={dataset:{},style:{setProperty(){}}}
+  const renderer={domElement,resizes:0,setDrawingBufferSize(w,h,ratio){
+    domElement.width=Math.floor(w*ratio)
+    domElement.height=Math.floor(h*ratio)
+    this.resizes++
+  },setViewport(){}}
+  for(const [w,h] of [[1280,720],[1920,1080],[844,390],[652,394],[720,568],[353,208]]) {
+    const camera=new OrthographicCamera(-5*w/h,5*w/h,5,-5,.1,60)
+    camera.position.z=24
+    camera.updateMatrixWorld()
+    const mat=new EvidenceWindow(renderer)
+    const view={canvasWidth:w,canvasHeight:h,camera,fullRatio:1.731,itemRadius:2.65}
+    for (const zoom of [.76,1,1.07,1.25,1.61]) for (const review of [null,{x:-1.17}]) {
+      view.zoom=zoom
+      const lens=mat.frame(view,review,false,false)
+      const {left,top,width,height}=mat.box
+      assert.deepEqual(mat.box,matArea(w,h,view.itemRadius,zoom,false,review,false))
+      assert.ok(left>=0 && top>=0 && left+width<=w && top+height<=h)
+      assert.equal(camera.view,null)
+      for(const p of [[0,0,0],[-.86,.34,1],[1.14,-1.43,-1]]) {
+        const a=new Vector3(...p).project(camera)
+        const b=new Vector3(...p).project(lens)
+        assert.ok(Math.abs((a.x+1)*w/2-left-(b.x+1)*width/2)<1e-8)
+        assert.ok(Math.abs((1-a.y)*h/2-top-(1-b.y)*height/2)<1e-8)
+        assert.equal(a.z,b.z)
+      }
+      const count=renderer.resizes
+      mat.frame(view,review,false,false)
+      assert.equal(renderer.resizes,count)
+    }
+    mat.clear()
+    assert.ok(!('mat' in domElement.dataset))
+  }
+})
+
+test('an intervening question resumes the real passes, a bypass cancels them and GPU fences are released',async()=>{
+  const original=globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame=f=>queueMicrotask(f)
+  try {
+    const seen=[],fences=new Set()
+    let live=true,resumes=0,quick=false,lost=false
+    const gl={isContextLost:()=>lost,flush(){},TIMEOUT_EXPIRED:1,
+      fenceSync(){const s={};fences.add(s);return s},
+      clientWaitSync(sync,flags,ns){assert.equal(ns,0);return 0},
+      deleteSync(s){assert.ok(fences.delete(s))}}
+    let polls=0
+    const counter={renderer:{getContext:()=>gl},venue:{prepareBackdrop(){}},
+      compileMat(){return ()=>++polls===3},
+      materialLocations(){assert.equal(fences.size,0);assert.equal(polls,3)},
+      rehearse(pass){seen.push(pass);if(pass==='turn')live=false}}
+    const run=()=>prepareMat(counter,()=>live&&!quick,()=>{},async()=>{resumes++;live=true})
+    await run()
+    assert.deepEqual(seen,['turn','lamp','uv'])
+    assert.equal(resumes,1)
+    assert.equal(fences.size,0)
+    seen.length=0
+    quick=true
+    await run()
+    assert.deepEqual(seen,[])
+    quick=false
+    lost=true
+    await run()
+    assert.deepEqual(seen,[])
+  } finally {
+    if (original) globalThis.requestAnimationFrame=original
+    else delete globalThis.requestAnimationFrame
+  }
+})
+
+test('a new gesture discards unfinished pixels and releases its GPU fence without a blocking wait',()=>{
+  const layer=new SettledLot()
+  const fence={}
+  let freed=0
+  layer.gl={isContextLost:()=>false,TIMEOUT_EXPIRED:42,
+    clientWaitSync(s,flags,ns){assert.equal(ns,0);return 42},
+    deleteSync(s){assert.equal(s,fence);freed++}}
+  layer.fence=fence
+  layer.until=performance.now()+10000
+  layer.mesh={geometry:{}}
+  layer.pending=true
+  layer.cursor=123
+  layer.step({})
+  assert.equal(layer.cursor,123)
+  layer.cancel()
+  assert.ok(!layer.valid && !layer.pending && !layer.mesh)
+  layer.release()
+  assert.equal(freed,1)
+})
+
+test('all reaction poses stay on one seat and load only in the requested light',async()=>{
+  const {poses,columns}=JSON.parse(await readFile('src/scene/actors.json'))
+  const previous=globalThis.Image
+  const files=[]
+  try {
+    globalThis.Image=class {
+      naturalHeight=960
+      set src(url){files.push(url)}
+    }
+    for (const group of pools) {
+      const guest = new ActorPlate(group[0],false)
+      const count=files.length
+      guest.select(false,null,null)
+      assert.equal(guest.sheet,guest.cover)
+      const start=guest.bounds(1280,720)
+      for (const [kind,times] of Object.entries(poses)) {
+        const keys=new Set()
+        for (const uv of [false,true]) {
+          for (const [i,time] of times.entries()) {
+            keys.add(guest.select(uv,{time,duration:1,kind},null))
+            assert.deepEqual(guest.bounds(1280,720),start)
+            assert.equal(guest.u,i%columns)
+            assert.equal(guest.v,Math.floor(i/columns))
+            assert.equal(guest.sheet,guest.prepare(uv,kind))
+          }
+          guest.select(uv,{time:1,duration:1,kind},null)
+          assert.equal(guest.sheet,guest.cover)
+        }
+        assert.equal(keys.size,times.length)
+      }
+      assert.equal(files.length,count+6)
+      guest.select(false,null,{})
+      assert.ok(guest.bounds(1280,720).left<start.left)
+    }
+  } finally {
+    if (previous) globalThis.Image=previous
+    else delete globalThis.Image
+  }
+})

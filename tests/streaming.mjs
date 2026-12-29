@@ -32,7 +32,7 @@ try {
     const press=action=>page.locator('[data-action='+action+']:visible').first().click()
     const scene=page.locator('#scene')
     try {
-      await page.goto(base+'?lots=watch,jewel_box,chalice')
+      await page.goto(base+'?lots=watch,jewel_box,chalice&cast=live')
       await press('start')
       // The voiced build starts an optional prologue before the first visit.
       await skipCut(page)

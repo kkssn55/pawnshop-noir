@@ -103,7 +103,7 @@ try {
   await action('close')
   await action('start')
   await skipCut(page, mobile)
-  await page.waitForSelector('#game[data-phase=intro][aria-busy=false] #play #scene[data-models~="luca"][data-models~="watch"]')
+  await page.waitForSelector('#game[data-phase=intro][aria-busy=false] #play #scene[data-actor=luca][data-models="watch"]')
   await action('approach')
   await skipCut(page, mobile)
   await action('present')

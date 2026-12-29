@@ -35,9 +35,9 @@ export class TurnLayer {
     this.quad.frustumCulled = false
   }
 
-  draw(renderer, scene, camera) {
+  draw(renderer, scene, camera, scale = 1.2) {
     const {width,height} = renderer.domElement
-    this.target.setSize(Math.round(width*1.2), Math.round(height*1.2))
+    this.target.setSize(Math.round(width*scale), Math.round(height*scale))
     const previous = renderer.getRenderTarget()
     renderer.setRenderTarget(this.target)
     try {

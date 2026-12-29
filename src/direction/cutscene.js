@@ -9,7 +9,7 @@ import footage from './footage.json' with { type: 'json' }
 // An older cast can still be cached on returning devices. Version the
 // affected plates and takes together, including the next poster prefetch.
 const revision = name => retakeRevision ? '?v=' + retakeRevision :
-  ['luca','mara','alibi','passage','receiver','key','safe','telephone','phone'].includes(name) ? '?v=4.2.2' : ''
+  ['luca','mara','alibi','passage','receiver','key','safe','telephone','phone'].includes(name) ? '?v=4.2.3' : ''
 const takeURL = (name, ext) => './assets/cuts/' + name + '.' + ext + revision(name)
 export const nightStill = name => './assets/night-' + name + '.webp' + revision(name)
 

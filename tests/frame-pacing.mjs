@@ -54,12 +54,20 @@ await page.addInitScript(watchIntro => {
     },true)
   }
   const gl = WebGL2RenderingContext.prototype
-  let calls = 0, triangles = 0
+  let calls = 0, triangles = 0, presented = false
+  // Slices of a private exposure are GPU work, not display frames.
+  const bind = gl.bindFramebuffer
+  const drawing = new WeakMap()
+  gl.bindFramebuffer = function(target,buffer) {
+    if (target!==this.READ_FRAMEBUFFER) drawing.set(this,buffer)
+    return bind.apply(this,arguments)
+  }
   for (const key of ['drawElements','drawArrays']) {
     const draw = gl[key]
     gl[key] = function(...args) {
       if (this.canvas.id === 'scene') {
         calls++
+        if (!drawing.get(this)) presented = true
         triangles += args[key === 'drawElements' ? 1 : 2] / 3
       }
       return draw.apply(this,args)
@@ -108,7 +116,7 @@ await page.addInitScript(watchIntro => {
     const cut = document.getElementById('cutscene')
     if (scene && game && cut) {
       const time = stamp()
-      timings.frames.push([time,calls,Math.round(triangles)])
+      timings.frames.push([time,calls,Math.round(triangles),presented])
       if (hold?.span>5 && calls) {
         const beam=document.getElementById('beam')
         if (beam && !beam.hidden && beam.style.transform!==hold.beam.at(-1))
@@ -121,6 +129,7 @@ await page.addInitScript(watchIntro => {
       if (state !== last) timings.events.push([time,last=state])
     }
     calls = triangles = 0
+    presented = false
     requestAnimationFrame(sample)
   }
   requestAnimationFrame(sample)
@@ -203,7 +212,7 @@ try {
     const active=frames.filter(([t])=> t>=a && t<b)
     const times=[a,...active.map(([t])=>t),b]
     const gaps=times.slice(1).map((x,i)=>x-times[i]).sort((x,y)=>x-y)
-    const draws=active.filter(([,calls])=>calls>0)
+    const draws=active.filter(([,,,visible])=>visible)
     // A callback with a cached pose is not a new draw. Report both clocks.
     const submissions=draws.slice(1).map(([t],i)=>t-draws[i][0]).sort((x,y)=>x-y)
     const copyTimes=copies.filter(([t])=>t>=a && t<b).map(c=>c[1])

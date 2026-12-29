@@ -28,12 +28,11 @@ try {
   await page.waitForSelector('[data-action=start]')
   await page.locator('[data-action=start]').tap()
   await skipCut(page, true)
-  await page.waitForSelector('#scene[data-models~="luca"][data-models~="watch"]')
+  await page.waitForSelector('#scene[data-actor=luca][data-models="watch"]')
   await page.waitForSelector('#scene[data-set=exposure]')
-  // Touch devices fetch Luca, the watch and the two moving foreground
-  // props. Each scan has three maps. Only the interrupted one retries.
+  // Touch devices fetch the watch and the loupe kit. Each scan has three maps. Only the interrupted one retries.
   const decodes = await page.evaluate(() => window.decodes)
-  assert.equal(decodes, 4 * 3 + 1)
+  assert.equal(decodes, 2 * 3 + 1)
   assert.equal(await page.locator('#game').getAttribute('data-quality'), 'standard')
   assert.deepEqual(errors, [])
   console.log('WebKit repeated navigation and interrupted RGBA decode PASS', decodes, 'attempts')

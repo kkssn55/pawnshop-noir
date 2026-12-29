@@ -5,13 +5,14 @@ import { subset } from './compact.js'
 // untouched and never substitute this mesh for CPU raycasts or projected ink.
 const subjects = new Set(['watch','camera','lighter','jewel_box','dagger','perfume','chalice','mask','ring','luca','mara'])
 const packets = new Map()
-const copies = new WeakMap()
+const motion = new WeakMap()
+const table = new WeakMap()
 
 export function prepareOrbit(slot) {
   if (!subjects.has(slot) || !MeshoptDecoder.supported || packets.has(slot)) return
   packets.set(slot, null)
   const script = document.createElement('script')
-  script.src = './assets/detail/'+slot+'.js?v=4.2.2'
+  script.src = './assets/detail/'+slot+'.js?v=4.2.3'
   script.fetchPriority = 'low'
   script.onload = script.onerror = () => {
     script.remove()
@@ -22,11 +23,13 @@ export function prepareOrbit(slot) {
   document.head.append(script)
 }
 
-function geometryFor(root, mesh) {
+function geometryFor(root, mesh, desk) {
   const src = mesh.geometry
   const record = packets.get(root.name)
   if (!record || !src?.index) return
-  const [name, vertices, count, size, encoded] = record
+  const [name, vertices, count] = record
+  const size = record[desk ? 5 : 3], encoded = record[desk ? 6 : 4]
+  const copies = desk ? table : motion
   if (name !== mesh.name || src.attributes.position.count !== vertices ||
       src.index.count !== count || !(size > 0 && size < count && size % 3 === 0)) return
   const stored = copies.get(src)
@@ -55,12 +58,12 @@ function geometryFor(root, mesh) {
 // clone or disposal can see the motion geometry.
 export function drawOrbit(root, enabled, draw) {
   const mesh = enabled && root?.userData.calibrated && root.children[0]?.children[0]
-  const reduced = mesh && geometryFor(root,mesh)
+  const reduced = mesh && geometryFor(root,mesh,enabled === 'desk')
   // Tell the caller whether a full-resolution follow-up is needed.
   // If a packet is missing the original mesh is already on screen.
   if (!reduced) return draw(false)
   const full = mesh.geometry
   mesh.geometry = reduced
-  try { return draw(true) }
+  try { return draw(true,reduced) }
   finally { mesh.geometry = full }
 }

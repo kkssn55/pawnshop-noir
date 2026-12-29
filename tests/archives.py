@@ -34,6 +34,11 @@ app = {"manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-5
        "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
 plates = {f"assets/night-{name}.webp" for name in ("luca", "mara", "phone", "duel")}
 app.update(plates)
+subjects = ("luca", "mara") if retakes.is_file() else ("luca", "mara", "vito")
+app.update(f"assets/actors/{name}{suffix}.webp" for name in subjects for suffix in ("", "-wait", "-lie", "-caught", "-wait-uv", "-lie-uv", "-caught-uv"))
+app.update(f"assets/present/{name}.webp" for name in ("watch", "lighter", "camera", "jewel_box", "dagger", "perfume", "chalice", "ring", "mask"))
+if not retakes.is_file():
+    app.update(f"assets/plates-hd/{i}{light}.webp" for i in range(3) for light in ("", "-uv"))
 app.update(f"assets/plates/{index}{light}.webp" for index in range(3) for light in ("", "-uv"))
 app.update(f"assets/detail/{name}.js" for name in ("luca", "mara", "watch", "lighter", "camera",
            "jewel_box", "dagger", "perfume", "chalice", "ring", "mask"))
@@ -137,7 +142,7 @@ with ZipFile(update) as patch:
     print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
     # A development checkout usually has no historical archives. When
     # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2", "4.1.4", "4.2.0", "4.2.1"):
+    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0", "4.1", "4.1.1", "4.1.2", "4.1.4", "4.2.0", "4.2.1", "4.2.2"):
         baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
         if not baseline.exists():
             continue

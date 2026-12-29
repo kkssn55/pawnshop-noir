@@ -9,11 +9,15 @@ const click = key => document.querySelector('[data-action="'+key+'"]:not([hidden
 export function fieldTest(game) {
   const {hud,display,inspection,counter} = game
   const pick = hud.pick
+  const ready = () => {
+    const data = counter.renderer.domElement.dataset
+    return data.models === 'luca watch' || (data.actor === 'luca' && data.models === 'watch')
+  }
   const panel = document.createElement('section')
   panel.id = 'frame-check'
   const url = new URL(location.href)
   url.searchParams.delete('fps')
-  const title = pick('휴대폰 프레임 측정','Device frame check')
+  const title = pick('기기 프레임 측정','Device frame check')
   panel.innerHTML = `<div><h2>${title}</h2>
     <p>${pick('약 20초 동안 손을 떼고 기다려 주세요. 같은 회중시계를 일반 조명과 UV에서 자동으로 회전합니다. 결과는 이 화면에만 표시됩니다.',
       'Allow about 20 seconds. The watch spins automatically under two lights. Results stay on this screen.')}</p>
@@ -66,7 +70,7 @@ export function fieldTest(game) {
           // until the real scans arrive so we never benchmark the fallback.
           if (game.session.phase === 'intro' && game.session.question == null) click('approach')
           else if (game.session.phase === 'intro') {
-            if (counter.renderer.domElement.dataset.models === 'luca watch') click('present')
+            if (ready()) click('present')
             else if (now-begin>6000 && !note.dataset.wait) {
               note.dataset.wait='true'
               note.textContent=pick('3D 모델을 받는 중입니다. 다운로드가 끝나면 측정합니다.',
@@ -75,7 +79,7 @@ export function fieldTest(game) {
           }
         }
       }
-      if (counter.renderer.domElement.dataset.models !== 'luca watch')
+      if (!ready())
         throw Error(pick('3D 원본 로딩이 끝나지 않았습니다.','The full 3D scans did not load.'))
       const sweep = async label => {
         note.textContent = label

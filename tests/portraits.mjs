@@ -32,7 +32,7 @@ try {
   await writeFile(target+'/portraits.json',JSON.stringify({rows,errors,requests},null,2))
   for (const {id,rejected} of rows) {
     assert.equal(rejected,6)
-    assert.ok(requests.some(path=>path.endsWith('/'+id+'.glb?v=4.2.2')),id+' cache key')
+    assert.ok(requests.some(path=>path.endsWith('/'+id+'.glb?v=4.2.3')),id+' cache key')
   }
   assert.deepEqual(errors,[])
   for (const row of rows) {

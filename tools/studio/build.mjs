@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve, join } from 'node:path'
 import { build } from 'esbuild'
 import { strToU8, strFromU8, zipSync, unzipSync } from '../../node_modules/three/examples/jsm/libs/fflate.module.js'
-import { bundle } from '../build.mjs'
+import { bundle, plateDefines } from '../build.mjs'
 import config from '../retake-slots.json' with { type:'json' }
 import pkg from '../../package.json' with { type:'json' }
 
@@ -61,10 +61,11 @@ async function core() {
   for (const k of subjects) delete files['assets/models/'+k+'.glb']
   for (const shot of shots) for (const ext of ['mp4','webp']) delete files['assets/cuts/'+shot+'.'+ext]
   for (const shot of ['phone','duel']) delete files['assets/night-'+shot+'.webp']
-  for (const plate of Object.keys(files)) if (plate.startsWith('assets/plates/')) delete files[plate]
+  for (const plate of Object.keys(files)) if (plate.startsWith('assets/plates/') ||
+      plate.startsWith('assets/plates-hd/') || plate.startsWith('assets/actors/vito')) delete files[plate]
   const compiled = await bundle({
     entryPoints:['src/main.js'], write:false, logLevel:'error',
-    define:{PAWNSHOP_HD:JSON.stringify({
+    define:{...await plateDefines(), PAWNSHOP_HD:JSON.stringify({
       revision:'__HD_VERSION__',
       nodes:Object.fromEntries([...subjects].map(id=>[id,'__PN_NODE_'+id+'__']))
     })}

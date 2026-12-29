@@ -124,7 +124,7 @@ async function visit(mode) {
       assert.equal(await page.locator('#game').getAttribute('aria-busy'),'true')
       assert.equal(await page.locator('#quick').innerText(),tall ? 'Continue now' : '기다리지 않고 진행')
       await shot('slow')
-      assert.deepEqual([...models].sort(),['luca','watch'])
+      assert.deepEqual([...models].sort(),['watch'])
       if (mode!=='timeout') await tap('quick')
     }
     await tap('approach')
@@ -134,33 +134,33 @@ async function visit(mode) {
     const quality=await page.locator('#game').getAttribute('data-quality')
     assert.equal(quality,['memory','context'].includes(mode) ? 'light' : 'standard')
     if(delayed){
-      await plate()
-      assert.equal(await scene.getAttribute('data-backdrop'),'portrait')
+      await page.waitForSelector('#scene[data-backdrop=prerender]')
+      assert.equal(await scene.getAttribute('data-actor'),'luca')
       assert.equal(await slots(),'')
       if(mode==='late'){
         // Keep the connection open beyond the old 15-second worker cutoff.
         assert.ok(await page.evaluate(()=>matchMedia('(pointer: coarse)').matches))
         await page.waitForFunction(()=>performance.now()-metrics.start >= 15600)
-        assert.deepEqual([...models].sort(),['luca','watch'])
+        assert.deepEqual([...models].sort(),['watch'])
         gate.resolve()
-        await page.waitForSelector('#scene[data-models="luca watch"][data-backdrop=cached]')
+        await page.waitForSelector('#scene[data-models="watch"][data-actor=luca][data-backdrop=prerender]')
       }
     } else {
-      await page.waitForSelector('#scene[data-models="luca watch"]')
+      await page.waitForSelector('#scene[data-models="watch"][data-actor=luca]')
     }
     await shot('ready')
     const metric=await page.evaluate(()=>metrics)
     const elapsed=Math.round(metric.ready-metric.start)
     assert.ok(elapsed>0 && elapsed<13500,'Counter did not become playable in time')
     if(mode==='timeout') assert.ok(elapsed>=5900,'Expected automatic deadline')
-    if(mode==='decode') assert.ok(metric.decodes>=7 && metric.blank===1,'Did not recover the blank scan')
+    if(mode==='decode') assert.ok(metric.decodes>=4 && metric.blank===1,'Did not recover the blank scan')
     const first=await slots()
     await tap('present')
     await page.waitForSelector('#game[data-phase=inspect] #patience')
     if (delayed && mode!=='late') {
       const furnishing = context.waitForEvent('request', r=>/\/hd_\w+\.glb/.test(r.url()))
       gate.resolve()
-      // Requesting the first furnishing proves both held models have now
+      // Requesting the first furnishing proves the held watch request has now
       // finished. No geometry or clue sockets can move during inspection.
       await furnishing
       assert.equal(await slots(),first)
@@ -204,7 +204,7 @@ async function visit(mode) {
       await shot('reaction')
       assert.equal(await page.evaluate(()=>metrics.invalid),0)
     }
-    if (quality==='light') assert.deepEqual(models.sort(),['luca','watch'])
+    if (quality==='light') assert.deepEqual(models.sort(),['watch'])
     assert.deepEqual(errors,[])
     results.push({mode,viewport,elapsed,quality,first,metric,models,errors,warnings:[...warnings]})
     console.log('PASS',mode,elapsed+'ms',quality,first || 'local',errors)

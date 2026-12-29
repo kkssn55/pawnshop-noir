@@ -88,7 +88,7 @@ async function transfer(slot,limit) {
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
   return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=' + (retakeRevision || '4.2.2'))
+    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=' + (retakeRevision || '4.2.3'))
     const deadline = setTimeout(() => finish(null), limit)
     function finish(data, reuse = false) {
       clearTimeout(deadline)

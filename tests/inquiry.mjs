@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { devices } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { harness, diagnostics } from './setup.mjs'
+import { harness, diagnostics, skipCut } from './setup.mjs'
 
 const { browser, base, engine, close } = await harness(process.env.IPHONE ? 'webkit' : undefined)
 const capture = process.env.CAPTURE || 'test-results/inquiry'
@@ -39,6 +39,7 @@ async function run(mobile) {
     await page.screenshot({ path: `${capture}/${mode}-${label}.png`, scale: 'css' })
   }
   const choose = async (action, extra = '') => {
+    await skipCut(page,mobile)
     const el = page.locator(`[data-action="${action}"]${extra}:visible`).first()
     // The live 30-second combo window includes the time consumed by
     // Playwright's repeated stability polling on software WebGL. With

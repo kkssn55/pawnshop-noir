@@ -64,6 +64,20 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
 #rain, #marks, .vignette, .shade { pointer-events: none }
 #play { touch-action: none; cursor: grab }
 #play:active { cursor: grabbing }
+.presentation {
+  position:absolute; width:720px; height:720px; top:0; left:0;
+  pointer-events:none; transform-origin:0 0;
+}
+.presentation img { position:absolute; inset:0; width:100%; height:100% }
+.presentation.on-desk::before {
+  content:""; position:absolute; width:74%; height:9.2%; left:13%; top:76.5%;
+  background:radial-gradient(ellipse closest-side, #090408d6, #0904088e 30%, #0904082d 64%, #09040800);
+}
+#play #scene[data-present] { opacity:0 }
+#play #scene[data-mat] {
+  inset:var(--mat-top) auto auto var(--mat-left);
+  width:var(--mat-width); height:var(--mat-height)
+}
 .vignette {
   background:
     radial-gradient(ellipse at 50% 45%, transparent 40%, #0406071c 68%, #030608ba 100%),
@@ -526,7 +540,7 @@ html[data-portrait] #game { visibility: hidden; pointer-events: none }
   text-align: center; overflow: auto; touch-action: none; user-select: none;
   color: #ffdfa3; font-family: var(--serif); outline: none;
   background: linear-gradient(#040b10c9,#040b10a8 36%,#040b10ec 80%),
-    url("./assets/lobby-tall.webp?v=4.2.2") center / cover no-repeat, #071011;
+    url("./assets/lobby-tall.webp?v=4.2.3") center / cover no-repeat, #071011;
 }
 #orientation .rotate-brand {
   font: 600 clamp(15px,4.8vw,24px) var(--display); letter-spacing: .105em;
@@ -578,7 +592,7 @@ html[data-fit] #screen-help[hidden] ~ #game .toolbar-swipe {
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/lobby.webp?v=4.2.2") 75% center / cover no-repeat;
+  background: #070f10 url("./assets/lobby.webp?v=4.2.3") 75% center / cover no-repeat;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
@@ -650,7 +664,7 @@ html[lang="en"] .title-block .primary { font-size: .95em; text-transform: upperc
   .title-block h1 { font-size:3.88em }
 }
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.2.2") center 32% / cover no-repeat }
+  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.2.3") center 32% / cover no-repeat }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
@@ -949,7 +963,23 @@ blockquote b { color: var(--gold); margin-right: .87em }
 #quick { min-height:44px; color:#241914; font-weight:600; background:#ecc583 }
 #quick::after { content: " ›"; padding-left: .4em }
 #quick:is(:hover,:focus-visible) { background:#ffe4b6 }
-#preparing:has(#quick:not([hidden])) #preparing-text { display:none }
+#preparing:not([data-pass]):has(#quick:not([hidden])) #preparing-text { display:none }
+#preparing[data-pass] {
+  --step: .33;
+  left: 6cqw; bottom: max(6cqh,env(safe-area-inset-bottom));
+  top:auto; right:auto; width:min(34cqw,19em); align-items:stretch;
+}
+#preparing[data-pass=lamp] { --step: .67 }
+#preparing[data-pass=uv] { --step: 1 }
+#preparing[data-pass] #preparing-text {
+  position:relative; padding:.8em 1.1em; font-size:max(12px,1em);
+  background:linear-gradient(100deg,#111d1dfc,#0b1314ef);
+  color:var(--gold); letter-spacing:.05em;
+}
+#preparing[data-pass] #preparing-text::after {
+  content:""; position:absolute; inset:auto 0 0; height:2px; background:linear-gradient(90deg,#b3834e,#ffe5aa);
+  transform-origin:left; transform:scaleX(var(--step)); transition:transform .15s ease-out;
+}
 .ultraviolet #arrival { filter: brightness(.71) hue-rotate(-38deg) saturate(.77) }
 #recovery {
   position:absolute; z-index:80; inset:0; padding: 10%; background:#091011ed; color:var(--cream);
@@ -1416,6 +1446,10 @@ dialog.pairing { width: min(92%, 39em) }
 /* A single perspective set behind the orbit controls. The cover is only
    needed until the first live exposure of the visitor arrives. */
 #venue { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+/* The mobile inspection exposure already contains the weather and
+   vignette. Hit targets stay accessible and show their keyboard focus. */
+#game[aria-busy=false] #board:has(#venue[data-flat]:not([hidden])) :is(#rain,.vignette,.shade) { display:none }
+#game:not([data-tool]) #scene[data-mat] ~ #marks:not(:focus-within) { opacity:0 }
 #board:has(#venue:not([hidden])) #district { display: none }
 #board:has(#venue:not([hidden])) #arrival:not([hidden]) { visibility: hidden }
 #game[aria-busy=true] #board #arrival:not([hidden]) { visibility: visible }
@@ -1699,10 +1733,10 @@ dialog.pairing { width: min(92%, 39em) }
 #wire::before {
   content:""; position:absolute; inset:0; background-position:center; background-size:cover; background-repeat:no-repeat
 }
-#wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp?v=4.2.2') }
-#wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp?v=4.2.2') }
-#wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp?v=4.2.2') }
-#wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp?v=4.2.2') }
+#wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp?v=4.2.3') }
+#wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp?v=4.2.3') }
+#wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp?v=4.2.3') }
+#wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp?v=4.2.3') }
 #wire[data-decision]::after {
   content:""; position:absolute; inset:0; box-shadow:inset 0 0 18cqw #ffbd555c;
   animation:decision-glow .85s ease-out both

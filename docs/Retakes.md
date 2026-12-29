@@ -24,7 +24,7 @@ python3 tools/package.py --http-only
 ## 로컬 촬영과 게임 ZIP
 
 ```sh
-node tools/studio/build.mjs dist/Pawnshop-Noir-Chapter-Zero-v4.2.2-web.zip test-results/hd-studio
+node tools/studio/build.mjs dist/Pawnshop-Noir-Chapter-Zero-v4.2.3-web.zip test-results/hd-studio
 ```
 
 1. 새로 만든 `test-results/hd-studio/index.html`을 데스크톱 Chrome이나 Edge에서 엽니다. ZIP 안의 파일은 먼저 모두 풉니다. 촬영용 브라우저에 WebGL 2와 H.264 WebCodecs 인코더가 있어야 합니다.

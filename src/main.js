@@ -1,6 +1,8 @@
 import { Vault } from './ui/vault.js'
+import { ActorPlate, hasPlate } from './scene/actor-plate.js'
 import { Counter } from './scene/room.js'
 import { preparedModel, prepareModels } from './scene/models.js'
+import { prepareMat } from './scene/preflight.js'
 import { prepareOrbit } from './scene/orbit.js'
 import { prepareClues } from './scene/clues.js'
 import { Rain } from './scene/rain.js'
@@ -29,7 +31,9 @@ const now = () => performance.now()
 class Game {
   constructor(display) {
     this.display = display
-    this.measuring = new URLSearchParams(location.search).get('fps') === '1'
+    const options = new URLSearchParams(location.search)
+    this.measuring = options.get('fps') === '1'
+    this.prerender = options.get('cast') !== 'live'
     this.hud = new HUD(initialLanguage(navigator.language))
     this.sound = new Sound(preference('muted') === 'true', () => {
       if (this.voice?.cut.active) this.voice.unvoiced()
@@ -62,11 +66,12 @@ class Game {
 
   layoutCounter(primary) {
     if (this.counter) return
-    const priority = this.display.mobile
+    const priority = this.display.mobile || this.prerender
       ? primary.then(() => new Promise(resolve => setTimeout(resolve, 250)))
       : null
+    this.rain = new Rain($('rain'))
     this.counter = new Counter($('scene'), $('room'), undefined, $('venue'), {
-      priority, light:this.graphics.light, progress:this.incoming.progress
+      priority, rain:this.rain, prerender:this.prerender, mobile:this.display.mobile, light:this.graphics.light, progress:this.incoming.progress
     })
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
@@ -75,7 +80,6 @@ class Game {
       ledger.hidden || ledger.classList.contains('settled') ? null : ledger.offsetTop)
     this.ledgerObserver = new ResizeObserver(this.fitLedger)
     this.ledgerObserver.observe(ledger)
-    this.rain = new Rain($('rain'))
     this.inspection = new Inspection($('play'), this.counter,
       () => !this.display.blocked && this.session.phase === 'inspect' && !this.voice.cut.active && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
     this.bench = new Bench(this.counter, this.inspection, this.hud, this.sound)
@@ -182,13 +186,15 @@ class Game {
   prepareVisit(index) {
     const c = this.session.lineup[index]
     if (!c) return
-    const slots = [c.character, c.model]
+    const photo = this.preview = this.prerender && hasPlate(c.character)
+      ? new ActorPlate(c,this.graphics.light) : null
+    const slots = photo ? [c.model] : [c.character,c.model]
     const ready = prepareModels(slots)
+    slots.forEach(prepareOrbit)
     ready.then(async () => {
-      slots.forEach(prepareOrbit)
       const item = preparedModel(c.model)
       if (!item) return // already installed, restarted or skipped
-      const pair = await Promise.all(slots.map(preparedModel))
+      const pair = await Promise.all([photo ? null : preparedModel(c.character),item])
       prepareClues(pair[1],c.clues,() => preparedModel(c.model) === item &&
         !this.display.blocked && !this.voice.cut.active && !this.cinema.active && !this.graphics.paused)
       if (index !== 0 || this.session.phase !== 'opening') return
@@ -210,17 +216,32 @@ class Game {
     try {
       await pending
       if (counter.version !== version) return
-      this.incoming.staged()
+      const prime = counter.photo && counter.subject?.userData.calibrated && !this.graphics.light
+      if (!prime) this.incoming.staged()
       // A first shader compile or framebuffer readback can take seconds
       // on software WebGL. Give the browser a paint of the Tripo still
       // and questions after the fade, before doing any synchronous work.
       // A quick question can start the price cut during that paint.
-      do {
-        if (this.voice.cut.active) await this.voice.cut.closed
-        if (this.display.blocked) await this.display.visible()
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const resume = async () => {
+        while (counter.version===version && (this.voice.cut.active || this.display.blocked)) {
+          if (this.voice.cut.active) await this.voice.cut.closed
+          else await this.display.visible()
+        }
+      }
+      await resume()
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      await resume()
+      if (counter.version !== version) return
+      if (prime) {
+        const live = () => counter.version===version && this.session.phase==='intro' &&
+          !this.incoming.bypassed && !this.graphics.paused && !this.display.blocked &&
+          !this.voice.cut.active && !this.cinema.active && !document.hidden
+        await prepareMat(counter,live,phase=>this.incoming.rendering(phase),resume)
         if (counter.version !== version) return
-      } while (this.voice.cut.active || this.display.blocked)
+        this.incoming.staged()
+        await resume()
+        if (counter.version !== version) return
+      }
       if (!this.graphics.paused && !this.cinema.active && this.session.phase !== 'ending') {
         counter.render(0,null,false)
       }
@@ -243,7 +264,10 @@ class Game {
     hud.setLight(false)
     this.draw()
     this.voice.scene(session, event)
-    this.loadScene(this.counter.showCase(session.index, session.current))
+    if (this.preview?.name !== session.current.character && this.prerender && hasPlate(session.current.character))
+      this.prepareVisit(session.index)
+    this.loadScene(this.counter.showCase(session.index,session.current,this.preview))
+    this.preview = null
     this.finale.prepare(session.index<2 ? [session.current.character] : ['phone',...(session.admissions?['duel']:[])])
     this.inspection.reset(session.current.pose)
     this.arrival = .63
@@ -551,7 +575,10 @@ class Game {
         sound.play('click')
         return
       case 'quick':
-        if (hud.busy) this.counter.flight?.finish()
+        if (hud.busy) {
+          this.incoming.bypass()
+          this.counter.flight?.finish()
+        }
         return
       case 'present':
         if (hud.busy) return
@@ -686,6 +713,7 @@ class Game {
         return
       case 'proceed':
         if (!s.proceed()) return
+        if (s.canBluff) this.counter.photo?.prepare(false,'caught')
         hud.game.dataset.phase=s.phase
         deal(hud,s)
         return
@@ -791,6 +819,12 @@ class Game {
       case 'discover': this.discover(Number(data.index)); break
       case 'offer':
         if (!s.offer()) return
+        // The table is the first point where a claim can be challenged.
+        // Keep these optional poses off the first inspection download.
+        if (s.canArgue) {
+          this.counter.photo?.prepare(this.uv,'lie')
+          this.counter.photo?.prepare(this.uv,'caught')
+        }
         hud.urgent(false)
         sound.play('click')
         hud.game.dataset.phase = s.phase
@@ -895,11 +929,15 @@ class Game {
       const reduced = counter.economy || counter.touch || this.motion.matches
       const view = hud.inquiry.preview
       const changed = counter.exhibit !== view
-      if (!changed && (reduced || dt < 1 / 30)) return
+      if (!changed && counter.settled?.pending) {
+        counter.review(0,view,hud.inquiry.region,true)
+        return
+      }
+      if (!changed && (counter.photo || reduced || dt < 1 / 30)) return
       this.lastFrame = clock
       if (changed) hud.inquiry.fit()
       if (!reduced) this.elapsed += Math.min(dt, .1)
-      this.rain.draw(reduced ? 0 : this.elapsed, counter.venue.weather)
+      if (!counter.venue.flat) this.rain.draw(reduced ? 0 : this.elapsed, counter.venue.weather)
       // The rain has its own canvas. Only the UV glint and the moving
       // fallback character need another 3D pass while reading a statement.
       if (changed || view.clue?.uv || counter.cat) {
@@ -911,7 +949,9 @@ class Game {
       this.lastClock = this.lastFrame = clock
       return
     }
-    if (dt < 1 / 68) return
+    // An unconditional 68 Hz cutoff drops a 90 Hz panel to 45 Hz, and
+    // discards early callbacks on 60 Hz devices just as a drag begins.
+    if (dt < 1/68 && !this.inspection.manipulating && !counter.inMotion) return
     this.lastFrame = clock
     this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
     if (this.slowFrames >= 6) counter.economy = true
@@ -946,7 +986,7 @@ class Game {
     // to the entrance, never to the player's sixty seconds.
     if (presenting && s.phase === 'inspect') this.lastClock = now()
     if (this.exposure !== counter.renderer.domElement.dataset.backdrop) this.expose()
-    if (!counter.inMotion || !(counter.touch || counter.economy)) {
+    if (!counter.venue.flat && (!counter.inMotion || !(counter.touch || counter.economy))) {
       this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
     }
     if (s.phase === 'inspect' && points) {

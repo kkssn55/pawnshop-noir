@@ -85,7 +85,7 @@ async function openShop() {
       const game = document.getElementById('game')
       if (game?.dataset.phase === 'opening' && document.querySelector('button[data-action=start]')) times.title ??= ms()
       if (game?.dataset.phase === 'intro' && game.getAttribute('aria-busy') === 'false') times.ready ??= ms()
-      if (document.getElementById('scene')?.dataset.models === 'luca watch') times.live ??= ms()
+      if (document.getElementById('scene')?.dataset.models === 'watch') times.live ??= ms()
     }).observe(document, { childList:true, subtree:true, attributes:true,
       attributeFilter:['data-phase','aria-busy','data-models'] })
     document.addEventListener('click', e => {
@@ -103,7 +103,8 @@ async function openShop() {
   await tap('approach')
   await skipCut(page, true)
   await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
-  assert.deepEqual(models.slice(0,2).sort(), ['luca.glb','watch.glb'])
+  assert.equal(models[0], 'watch.glb')
+  assert.ok(!models.includes('luca.glb'))
   const scene = page.locator('#scene')
   if (await scene.getAttribute('data-backdrop') === 'portrait') {
     await page.waitForFunction(() => {
@@ -113,7 +114,7 @@ async function openShop() {
   }
   await shot('ready')
   if (wait) {
-    await page.waitForSelector('#scene[data-models="luca watch"]',{timeout:35000})
+    await page.waitForSelector('#scene[data-models="watch"]',{timeout:35000})
     await shot('live')
   }
   await tap('present')

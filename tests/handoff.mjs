@@ -39,8 +39,10 @@ try {
     await act('approach')
     // This fixture needs the real cast on the receipt. Exercise the
     // fast path with a deliberately absent cast in mobile-start.mjs.
-    const expected=['luca watch','mara jewel_box','vito chalice'][i]
-    await page.waitForSelector('#scene[data-models="'+expected+'"]')
+    const actor=['luca','mara','vito'][i]
+    const live=process.env.HD_RETAKES && actor==='vito'
+    const expected=(live?actor+' ':'')+['watch','jewel_box','chalice'][i]
+    await page.waitForSelector('#scene[data-models="'+expected+'"]'+(live?'':'[data-actor="'+actor+'"]'))
     await act('present')
     await page.waitForSelector('#game[data-phase=inspect]')
     const models=await page.locator('#scene').getAttribute('data-models')

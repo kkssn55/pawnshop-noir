@@ -31,6 +31,26 @@ export const bundle = (options) => build({
   ...options
 })
 
+// A replaced slot uses its live mesh until its photographs are recaptured.
+// Leave the artist workflow and the collection independent of this cache.
+async function matching(path,key) {
+  const records = JSON.parse(await readFile(path))[key]
+  const slots = []
+  for (const [slot,{sha256}] of Object.entries(records)) {
+    const file = 'assets/models/'+slot+'.glb'
+    if (existsSync(file) && createHash('sha256').update(await readFile(file)).digest('hex')===sha256)
+      slots.push(slot)
+  }
+  return JSON.stringify(slots)
+}
+
+export async function plateDefines() {
+  return {
+    PAWNSHOP_ACTORS:await matching('src/scene/actors.json','cast'),
+    PAWNSHOP_PRINTS:await matching('src/scene/present.json','prints')
+  }
+}
+
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const manifest = 'docs/retakes-manifest.json'
   let batch = null
@@ -43,6 +63,6 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   await bundle({
     entryPoints:['src/main.js'], outfile:'assets/game.min.js',
-    define:{PAWNSHOP_HD:JSON.stringify(batch)}
+    define:{...await plateDefines(), PAWNSHOP_HD:JSON.stringify(batch)}
   })
 }

@@ -7,8 +7,9 @@ const {base, browser, close, engine}=await harness()
 const desktop = !!process.env.DESKTOP
 const out=process.env.CAPTURE || 'test-results/field-'+engine+(desktop ? '-desktop' : '')
 await mkdir(out,{recursive:true})
-const viewport = desktop ? {width:1280, height:720} : {width:844, height:390}
-const page=await browser.newPage({hasTouch:!desktop,isMobile:!desktop,viewport,deviceScaleFactor:desktop?1:2,locale:process.env.LOCALE || 'ko-KR'})
+const [width,height] = (process.env.VIEWPORT || (desktop ? '1280x720' : '844x390')).split('x').map(Number)
+const viewport = {width,height}
+const page=await browser.newPage({hasTouch:!desktop,isMobile:!desktop,viewport,deviceScaleFactor:Number(process.env.DPR || (desktop?1:2)),locale:process.env.LOCALE || 'ko-KR'})
 const press = node => desktop ? node.click() : node.tap()
 const {errors}=diagnostics(page)
 const requests=[]
@@ -18,10 +19,19 @@ try {
     let saw = false
     window.framesDrawn = {}
     const p=WebGL2RenderingContext.prototype
-    const paint=p.drawElements
-    p.drawElements=function(...args){
-      if(this.canvas.id==='scene') saw=true
-      return paint.apply(this,args)
+    // Exclude private turn and progressive still targets from the check.
+    const bind=p.bindFramebuffer
+    const target=new WeakMap()
+    p.bindFramebuffer=function(slot,buffer){
+      if(slot!==this.READ_FRAMEBUFFER) target.set(this,buffer)
+      return bind.apply(this,arguments)
+    }
+    for(const key of ['drawElements','drawArrays']){
+      const paint=p[key]
+      p[key]=function(...args){
+        if(this.canvas.id==='scene' && !target.get(this)) saw=true
+        return paint.apply(this,args)
+      }
     }
     function sample(){
       const label=document.querySelector('#frame-check.running p')?.textContent

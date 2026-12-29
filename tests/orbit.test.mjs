@@ -58,6 +58,15 @@ test('all motion packets match the shipped GLBs and restore the exact scan after
       assert.ok(fast.attributes.position.count<vertices)
       assert.equal(draw(),original)
       assert.equal(drawOrbit(root,true,draw),fast)
+      const desk=drawOrbit(root,'desk',draw)
+      if (['luca','mara'].includes(name)) assert.equal(desk,original)
+      else {
+        assert.ok(desk.index.count>fast.index.count && desk.index.count<indices)
+        assert.equal(drawOrbit(root,'desk',draw),desk)
+        assert.equal(drawOrbit(root,true,draw),fast)
+        assert.equal(draw(),original)
+        assert.equal(drawOrbit(root,'desk',(_,geometry)=>geometry),desk)
+      }
       assert.equal(drawOrbit(root,false,draw),original)
       assert.throws(()=>drawOrbit(root,true,()=>{throw Error('context lost')}),/context lost/)
       assert.equal(draw(),original)

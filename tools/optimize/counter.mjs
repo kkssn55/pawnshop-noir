@@ -8,10 +8,11 @@ import { bundle } from '../build.mjs'
 import { harness, diagnostics } from '../../tests/setup.mjs'
 
 const {base,browser,close} = await harness('chromium')
-const folder = process.env.CAPTURE || 'assets/plates'
+const hd = process.argv.includes('--hd')
+const folder = process.env.CAPTURE || (hd ? 'assets/plates-hd' : 'assets/plates')
 const data = process.env.DATA || 'src/scene'
 // Safari's landscape toolbars can shrink an 852px screen to 310px tall.
-const frame = {width:2304,height:720}
+const frame = hd ? {width:4096,height:1280} : {width:2304,height:720}
 const aspect = frame.width/frame.height
 try {
   const {outputFiles} = await bundle({
@@ -74,7 +75,7 @@ try {
   assert.ok(raw.length===width*height*4 && raw.some((x,i)=>i%4!==3 && x>160))
   const packed = deflateRawSync(raw,{level:9})
   console.log('Environment',width,height,packed.length)
-  await writeFile(data+'/lighting.bin',packed)
+  if (!hd) await writeFile(data+'/lighting.bin',packed)
   await mkdir(folder,{recursive:true})
   const weather=[]
   for(let i=0;i<3;i++) for (const uv of [false,true]) {
@@ -89,5 +90,5 @@ try {
     if(!uv) weather.push(shot.weather)
   }
   const layout={width,height,aspect,weather}
-  await writeFile(data+'/lighting.json',JSON.stringify(layout,(k,v)=>typeof v==='number'?+v.toFixed(6):v,2)+'\n')
+  if (!hd) await writeFile(data+'/lighting.json',JSON.stringify(layout,(k,v)=>typeof v==='number'?+v.toFixed(6):v,2)+'\n')
 } finally {await close()}

@@ -19,7 +19,13 @@ SLOTS.update({slot: [] for slot in DRESSING})
 MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
 MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
 CUTS = json.loads((ROOT / "src/direction/footage.json").read_text(encoding="utf-8"))
+RETAKES = (ROOT / "docs/retakes-manifest.json").is_file()
+ACTORS = ("luca", "mara") if RETAKES else ("luca", "mara", "vito")
+LOTS = json.loads((ROOT / "src/scene/present.json").read_text(encoding="utf-8"))["prints"]
 ADDITIONS = [
+    *[f"assets/actors/{name}{suffix}.webp" for name in ACTORS for suffix in ("", "-wait", "-lie", "-caught", "-wait-uv", "-lie-uv", "-caught-uv")],
+    *[f"assets/present/{name}.webp" for name in LOTS],
+    *[f"assets/plates-hd/{index}{light}.webp" for index in range(3) for light in ("", "-uv") if not RETAKES],
     "assets/fflate-LICENSE.txt",
     *[f"assets/plates/{index}{light}.webp" for index in range(3) for light in ("", "-uv")],
     *[f"assets/detail/{name}.js" for name in ("luca", "mara", "watch", "lighter", "camera",
@@ -97,7 +103,7 @@ def package_update():
         models = [f"assets/models/{slot}.glb" for slot in (*DRESSING, *extras, "boss", "vito", "luca", "mara")]
         for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models, *tracks):
             write(archive, name, game_file(name, revision))
-    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x or v4.2.0–4.2.1)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x or v4.2.0–4.2.2)")
 
 
 def package_tripo(folder):
@@ -178,7 +184,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help=f"Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x or v4.2.0–4.2.1 distribution to v{VERSION}")
+    mode.add_argument("--update-only", action="store_true", help=f"Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x, v4.0, v4.1.x or v4.2.0–4.2.2 distribution to v{VERSION}")
     mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:

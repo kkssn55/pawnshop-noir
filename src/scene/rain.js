@@ -63,7 +63,7 @@ export class Rain {
 
   draw(seconds, weather) {
     if (this.lastDraw != null && this.weather === weather &&
-        seconds >= this.lastDraw && seconds-this.lastDraw < 1/32) return
+        seconds >= this.lastDraw && seconds-this.lastDraw < (weather?.mask ? 1/16 : 1/32)) return
     if (this.lastDraw == null || this.weather !== weather) {
       this.fit(weatherBounds(this.width, this.height, weather))
     }
@@ -72,6 +72,10 @@ export class Rain {
     const { width, height } = this
     const ctx = this.ctx
     ctx.clearRect(0, 0, width, height)
+    this.paint(ctx,width,height,seconds,weather)
+  }
+
+  paint(ctx,width,height,seconds,weather) {
     if (weather) {
       for (const [i,pane] of weather.panes.entries()) {
         const w=pane.w*width, h=pane.h*height
@@ -98,6 +102,14 @@ export class Rain {
           ctx.strokeStyle = '#ffa477'
           ctx.stroke(red)
         }
+        ctx.restore()
+      }
+      if (weather.mask) {
+        // The visitor is already on the counter. Keep rain behind the
+        // silhouette, using the very same pose without reading back pixels.
+        ctx.save()
+        ctx.globalCompositeOperation = 'destination-out'
+        weather.mask(ctx,width,height)
         ctx.restore()
       }
       // Cigar smoke is the only moving foreground part of the counter.

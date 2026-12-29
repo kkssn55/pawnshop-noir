@@ -58,7 +58,8 @@ try {
   await skipCut(page,true)
   await button('present').tap()
   await page.waitForSelector('#game[data-phase=inspect]')
-  assert.equal(await page.locator('#scene').getAttribute('data-models'),'luca watch')
+  assert.equal(await page.locator('#scene').getAttribute('data-models'),'watch')
+  assert.equal(await page.locator('#scene').getAttribute('data-actor'),'luca')
   await delay(1000)
   const [x,y] = await page.evaluate(()=>{
     for (let y=174;y>=81;y-=15) {

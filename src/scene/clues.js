@@ -194,7 +194,9 @@ function project(model, clue, external) {
   const texture = artwork(clue)
   const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
   const projected = surface && projectInk(surface, point, rotation, size)
-  return { point, normal, size, texture, rotation, projected }
+  // Remember the unrotated projection, not the live matrix of the hand.
+  const plane = projected && surface.matrixWorld.clone()
+  return { point, normal, size, texture, rotation, projected, plane }
 }
 
 // A ray and a decal each visit the original triangles. Spread that work
@@ -224,7 +226,7 @@ function inkExposure(x, y, beam) {
 
 export function makeMark(parent, model, clue, external) {
   const queue = prepared.get(model)
-  const { point, normal, size, texture, rotation, projected } = queue?.get(clue) || project(model,clue,external)
+  const { point, normal, size, texture, rotation, projected, plane } = queue?.get(clue) || project(model,clue,external)
   queue?.delete(clue)
   const mat = unlit(0xffffff, {
     map: texture, transparent: true, depthWrite: false, polygonOffset: true,
@@ -236,10 +238,26 @@ export function makeMark(parent, model, clue, external) {
     ['blood', 'sign'].includes(clue.art || clue.id) ? 0xff286c : 0x31ffdf, 0.39, true) : null
   if (glow) glow.renderOrder = 1
 
+  const levels = new WeakMap()
   const outward = new T.Vector3(), position = new T.Vector3()
   let x, y, exposure, litSide
   return {
-    id: clue.id, normal: normal.toArray(), image: texture.image, ink: object,
+    id: clue.id, uv: !!clue.uv, normal: normal.toArray(), image: texture.image, ink: object,
+    // Ink drawn on a moving LOD has to follow that surface as well.
+    // Keep the anchor, light, normal and pick threshold on the full scan.
+    detail(geometry) {
+      if (!plane) return
+      if (!levels.has(geometry)) {
+        const patch = projectInk({geometry,matrixWorld:plane},point,rotation,size)
+        if (patch) projected.addEventListener('dispose',()=>patch.dispose())
+        levels.set(geometry,patch)
+      }
+      const patch = levels.get(geometry)
+      if (patch) object.geometry = patch
+    },
+    restore() {
+      if (projected) object.geometry = projected
+    },
     relit(beam) {
       return litSide && exposure !== inkExposure(x,y,beam)
     },

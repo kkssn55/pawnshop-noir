@@ -24,6 +24,7 @@ export class Arrival {
 
   begin(index) {
     this.clear()
+    this.bypassed = false
     this.index = index
     this.mode = 'arrival'
     this.fit()
@@ -42,11 +43,36 @@ export class Arrival {
     this.translate()
   }
 
+  rendering(pass) {
+    if (!this.pass) {
+      // The introduction can be longer than the network deadline. Give
+      // the GPU its own escape control only if this phase actually lags.
+      clearTimeout(this.slow)
+      this.skip.hidden = true
+      this.slow = setTimeout(() => {
+        if (!this.bypassed) this.skip.hidden = false
+      },1200)
+    }
+    this.pass = pass
+    this.badge.dataset.pass = pass
+    this.translate()
+  }
+
+  bypass() {
+    this.bypassed = true
+    this.skip.hidden = true
+  }
+
   translate() {
     const l = this.hud.pick
-    this.label.textContent = this.done === this.count
+    const steps = {
+      turn:l('회전 준비','Preparing rotation'),
+      lamp:l('조명 조절','Focusing the lamp'),
+      uv:l('UV 단서 준비','Preparing UV ink')
+    }
+    this.label.textContent = steps[this.pass] || (this.done === this.count
       ? l('장면 준비 중', 'Setting the scene')
-      : l('감정대 준비 중', 'Preparing the counter') + ' · ' + this.done + '/' + this.count
+      : l('감정대 준비 중', 'Preparing the counter') + ' · ' + this.done + '/' + this.count)
     this.skip.textContent = l('기다리지 않고 진행', 'Continue now')
   }
 
@@ -74,6 +100,8 @@ export class Arrival {
   staged() {
     // Downloads are complete. Keep the guest plate until the first
     // WebGL frame, without offering a shortcut for a finished transfer.
+    this.pass = null
+    delete this.badge.dataset.pass
     clearTimeout(this.slow)
     this.skip.hidden = this.badge.hidden = true
   }

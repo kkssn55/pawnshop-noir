@@ -469,8 +469,8 @@ export class Pawnshop {
     this.ready = startup.light ? Promise.resolve(false) :
       Promise.resolve(startup.priority).then(async () => {
         if (!this.fixedView) return this.load()
-        // Only these two scans have moving parts in the mobile foreground.
-        await this.stream(['hd_loupe_tools','hd_coat_rack'])
+        // The actor plates already include the hat from the rack.
+        await this.stream(startup.prerender ? ['hd_loupe_tools'] : ['hd_loupe_tools','hd_coat_rack'])
         this.renderer.domElement.dataset.set = 'exposure'
         return false
       }).catch(() => false)

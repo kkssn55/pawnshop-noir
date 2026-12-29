@@ -48,13 +48,33 @@ for (const [slot,target] of Object.entries(targets)) {
   const portrait = scan && node.getName().startsWith('tripo_node_'+scan.node)
   const metric = portrait ? portraitMetric(pos, slot==='luca' ? 2 : 1.4) : pos
   const locks = portrait ? landmarks(slot,pos) : null
-  const weights = portrait ? [.8,.8] : [.075,.075]
-  const [lod,error] = MeshoptSimplifier.simplifyWithAttributes(base,metric,3,uv,2,weights,locks,target*3,.021)
+  // Smooth geometric error alone can destroy tiny metal reflections.
+  // Minimize the error of the scanned normals and UVs as well.
+  const normal = p.getAttribute('NORMAL').getArray()
+  const attr = portrait ? uv : new Float32Array(5*pos.length/3)
+  if (!portrait) for (let i=0; i<pos.length/3; i++) {
+    attr.set(uv.subarray(2*i,2*i+2),5*i)
+    attr.set(normal.subarray(3*i,3*i+3),5*i+2)
+  }
+  const weights = portrait ? [.8,.8] : [.18,.18,.052,.052,.052]
+  const simplify = (faces,error) => MeshoptSimplifier.simplifyWithAttributes(
+    base,metric,3,attr,weights.length,weights,locks,faces*3,error)
+  const [lod,error] = simplify(target,portrait ? .021 : .12)
   const data = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(lod.buffer),lod.length,4)
   const name = node.getName()
   if(!name.startsWith('tripo_node_') || !lod.length || lod.length%3 || lod.length>=base.length) throw Error(slot)
   // A script payload also works when a player opens the offline ZIP over file://.
   const packet = [name,pos.length/3,base.length,lod.length,Buffer.from(data).toString('base64')]
+  if (!portrait && !scan) {
+    // A second, finer stream for a desk-sized lot. The display error cap
+    // takes priority over the target count. Close-ups keep every triangle.
+    const [desk, bound] = simplify(target*3,.024)
+    if (desk.length > lod.length && desk.length < base.length) {
+      const full = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(desk.buffer),desk.length,4)
+      packet.push(desk.length,Buffer.from(full).toString('base64'))
+      console.log(slot,'desk',desk.length/3,'err',bound.toFixed(6),full.length,'bytes')
+    }
+  }
   await writeFile(new URL(slot+'.js',out),'document.currentScript.orbit='+JSON.stringify(packet)+'\n')
   console.log(slot,base.length/3,'→',lod.length/3,'err',error.toFixed(5),data.length,'bytes')
 }
