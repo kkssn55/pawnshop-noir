@@ -187,7 +187,7 @@ export class Inspection {
   // The gesture and its last sharp frame belong to the player. Give
   // them a moment to read a mark before an idle pose moves the guest.
   get canInterrupt() {
-    return !this.pointers.size && this.stillFor !== null && this.stillFor >= 1.5
+    return !this.pointers.size && !this.counter.settled?.pending && this.stillFor !== null && this.stillFor >= 1.5
   }
 
   update(dt, reduced) {
@@ -208,9 +208,10 @@ export class Inspection {
     else this.settle = Math.max(0,(this.settle || 0)-dt)
     const wasMoving = this.counter.inMotion
     this.counter.inMotion = this.settle > 0
-    // null means we have not seen the callback after the sharp draw
-    // yet. Its render time must not consume the player's reading time.
-    if (this.pointers.size || adjusting || wasMoving || this.counter.inMotion) this.stillFor = null
+    // Start the reading window on the callback after the sharp draw.
+    // A progressive exposure can take many frames after the finger lifts.
+    if (this.pointers.size || adjusting || wasMoving || this.counter.inMotion ||
+        this.counter.settled?.pending) this.stillFor = null
     else this.stillFor = this.stillFor === null ? 0 : this.stillFor + dt
   }
 }

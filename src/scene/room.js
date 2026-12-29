@@ -300,7 +300,9 @@ export class Counter {
 
   react(kind, reduced = false) {
     this.reaction = { kind, reduced, time: 0, duration: kind === 'wait' ? 2 : 1.65 }
-    this.lastFrame = null
+    // Photo reactions update the room independently. The framing signature
+    // already tracks a real camera push, including its return to neutral.
+    if (!this.photo) this.lastFrame = null
   }
 
   assayMode(tool, index = -1, result = null) {
@@ -326,7 +328,7 @@ export class Counter {
       this.reaction.time += dt
       if (this.reaction.time >= this.reaction.duration) {
         this.reaction = null
-        this.lastFrame = null
+        if (!this.photo) this.lastFrame = null
       }
     }
     this.reveal = Math.min(1, this.reveal + dt / 1.18)

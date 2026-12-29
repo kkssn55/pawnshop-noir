@@ -119,6 +119,26 @@ test('a long inspection settles to a sharp frame before a guest can interrupt', 
   assert.equal(view.canInterrupt,false)
 })
 
+test('only completed detail counts towards the reading window', () => {
+  const { view } = counter()
+  view.counter.pivot = {rotation:{set(){}}}
+  view.counter.zoom = 1
+  view.update(.016,true)
+  view.update(2,true)
+  assert.equal(view.canInterrupt,true)
+  view.counter.settled = {pending:true}
+  assert.equal(view.canInterrupt,false)
+  for (let i=0;i<17;i++) view.update(.2,true)
+  assert.equal(view.stillFor,null)
+  view.counter.settled.pending = false
+  view.update(.9,true)
+  assert.equal(view.stillFor,0)
+  view.update(1.49,true)
+  assert.equal(view.canInterrupt,false)
+  view.update(.01,true)
+  assert.equal(view.canInterrupt,true)
+})
+
 test('queued UV gestures respect the pointer timestamps instead of the delivery delay', () => {
   const { view } = counter()
   view.counter.beam = {}
