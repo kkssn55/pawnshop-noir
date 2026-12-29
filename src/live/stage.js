@@ -7,7 +7,7 @@ import { counterLightMap } from '../scene/exposure.js'
 import { payment, latchKey } from '../scene/props.js'
 import { cashBundle } from '../scene/settlement.js'
 import { dressVito } from '../scene/wardrobe.js'
-import { actor } from '../scene/acting.js'
+import { actor, drops } from '../scene/acting.js'
 import { detailHardware } from './hardware.js'
 import { letterpress, titleDeed } from './finish.js'
 import { atmosphere } from './air.js'
@@ -72,6 +72,9 @@ export class Stage {
     this.timing={}
     this.cast=new T.Group()
     this.set.scene.add(this.cast)
+    // The three reactions share one set of droplets. Keep their GPU
+    // buffers across visitors, but reset their visibility at each entrance.
+    this.beads=drops(this.cast)
     this.flat=true
     this.meter={frames:0,triangles:0,draws:0}
     this.key=new T.DirectionalLight(0xffd6a5,1.8)
@@ -270,14 +273,15 @@ export class Stage {
     this.cast.clear()
     this.subject=model
     this.visit=index
-    this.cast.add(model)
+    this.cast.add(model,...this.beads)
+    for(const drop of this.beads)drop.visible=false
     if (this.deed) {
       if(index===2)this.set.props.add(this.deed)
       else this.deed.removeFromParent()
     }
     this.cast.scale.setScalar([.17164,.1592,.27][index])
     this.head=lookAtVisitor(model,index)
-    this.act=actor(index,this.cast,model)
+    this.act=actor(index,this.cast,model,undefined,this.beads)
     this.body=model.getObjectByName('Jacket')
     this.stride=model.children[0]?.children[0]?.stride
     this.actorLog=dimensions(model)
@@ -288,6 +292,7 @@ export class Stage {
   }
 
   clear() {
+    this.cast.remove(...this.beads)
     if(this.cast.children.length)disposeObjectChildren(this.cast)
     this.head=this.body=this.subject=this.act=this.stride=null
     this.invalidate()

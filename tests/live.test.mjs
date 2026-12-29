@@ -6,7 +6,9 @@ import { portal } from '../src/live/visibility.js'
 import { studioLight } from '../src/live/lighting.js'
 import { Director } from '../src/live/director.js'
 import { seat, opening, lens, endings } from '../src/live/rail.js'
-import { passObjects, drawOnce } from '../src/live/preload.js'
+import { passObjects, drawOnce, stageAttribute } from '../src/live/preload.js'
+import { postpone } from '../src/live/priority.js'
+import { actor,drops } from '../src/scene/acting.js'
 import { DISTANT, RoomPass } from '../src/live/composite.js'
 import { breaths,cueTime,trackTime } from '../src/direction/cadence.js'
 import { timeline } from '../src/direction/timeline.js'
@@ -339,4 +341,69 @@ test('the private warm-up draws one original triangle even for empty or contiguo
     assert.equal(mesh.frustumCulled,true)
   }
   geometry.dispose()
+})
+
+test('only speculative work can wait on a player, with a fixed upper bound',()=>{
+  const job={index:1,timing:{begin:5000}}
+  const c={phase:'inspect',index:0,next:job,inMotion:false}
+  const waits=t=>postpone(c,job,job.timing.begin+t)
+  assert.equal(waits(749),true)
+  assert.equal(waits(750),false)
+  c.lastGesture=5775
+  assert.equal(waits(1094),true)
+  assert.equal(waits(1095),false)
+  c.inMotion=true
+  assert.equal(waits(29999),true)
+  assert.equal(waits(30000),false)
+  job.urgent=true
+  assert.equal(waits(30),false)
+  job.urgent=false
+  c.phase='receipt'
+  assert.equal(waits(1500),false)
+  c.phase='inspect'
+  c.next=null
+  assert.equal(waits(1900),false)
+  c.next=job
+  c.index=job.index
+  assert.equal(waits(10),false)
+})
+
+test('the private upload pass cannot lose an attribute, index or material on failure',()=>{
+  const mesh=new T.Mesh(new T.TorusGeometry(),new T.MeshStandardMaterial())
+  const {attributes,index}=mesh.geometry
+  for (const key of Object.keys(attributes)) {
+    const submit=()=>{
+      assert.deepEqual(Object.keys(mesh.geometry.attributes),[key])
+      assert.equal(mesh.geometry.getAttribute(key),attributes[key])
+      assert.equal(mesh.geometry.index,index)
+      assert.equal(mesh.material.visible,false)
+      assert.equal(mesh.frustumCulled,false)
+    }
+    stageAttribute(mesh,key,submit)
+    assert.equal(mesh.geometry.attributes,attributes)
+    assert.equal(mesh.material.visible,true)
+    assert.throws(()=>stageAttribute(mesh,key,()=>{submit();throw Error('draw interrupted')}),/interrupted/)
+    assert.equal(mesh.geometry.attributes,attributes)
+    assert.equal(mesh.geometry.index,index)
+    assert.equal(mesh.material.visible,true)
+    assert.equal(mesh.frustumCulled,true)
+  }
+  mesh.geometry.dispose()
+  mesh.material.dispose()
+})
+
+test('live visitors share resident reaction meshes without sharing poses',()=>{
+  const parent=new T.Group()
+  const beads=drops(parent)
+  const ids=beads.map(b=>b.getObjectByName('Sweat').geometry.uuid)
+  for(const i of [0,1,2,0]){
+    const performer=new T.Group()
+    const react=actor(i,parent,performer,undefined,beads)
+    assert.equal(parent.children.length,3)
+    react('lie',.38,false)
+    assert.equal(beads.filter(b=>b.visible).length,3-i)
+    react(null,0,false)
+    assert.ok(beads.every(b=>!b.visible))
+    assert.deepEqual(beads.map(b=>b.getObjectByName('Sweat').geometry.uuid),ids)
+  }
 })

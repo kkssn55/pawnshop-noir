@@ -31,6 +31,33 @@ await mkdir(out,{recursive:true})
 const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale,
   deviceScaleFactor:Number(env.DPR||1),reducedMotion:env.MOTION || paced?'no-preference':'reduce'})
 await page.addInitScript(watchMedia)
+// Keep the visitor's loading clock separate from the shot. Observe the
+// player's actual handoff and the first pose headed down to the drawer.
+await page.addInitScript(()=>{
+  const transfers=window.nextCustomer=[]
+  window.addEventListener('click',e=>{
+    const key=e.target.closest?.('[data-action]')?.dataset.action
+    if(key!=='move-on'&&key!=='next')return
+    const c=window.pawnshop?.counter
+    const bill=c?.next
+    if(!bill?.timing)return
+    const request=performance.now(), index=bill.index
+    requestAnimationFrame(()=>{
+      if(!bill.urgent||transfers.some(r=>r.index===index))return
+      if(index!==window.pawnshop.session.index || c.index===index)return
+      const row={index,model:bill.item.model,request,prepared:!!bill.warmedAt}
+      transfers.push(row)
+      const observe=()=>{
+        const d=c.director.move
+        if(d?.duration===Infinity){requestAnimationFrame(observe);return}
+        row.passage=performance.now()
+        Object.assign(row,bill.timing)
+        row.wait=Math.max(0,row.resident-request)
+      }
+      requestAnimationFrame(observe)
+    })
+  },true)
+})
 if (env.HD_RETAKES) await page.addInitScript(watchRetakes,shots)
 if (env.DUB) await page.addInitScript(listen)
 page.setDefaultTimeout(240000)
@@ -630,7 +657,9 @@ async function play() {
     assert.ok(await page.locator('#voice').evaluate(a=>a.paused && !a.hasAttribute('src')))
     console.log('Audible events',log.heard.length,log.actors)
   }
-  const result={media,engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,
+  const arrivals=await page.evaluate(()=>window.nextCustomer)
+  for(const visit of arrivals) assert.ok(visit.resident<=visit.passage,'An arrival moved before its scan was resident')
+  const result={media,engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,arrivals,
     full,paced,voiceOff:!!env.VOICE_OFF,assets:requests.size,voices:[...new Set(voices)],silent,errors,warnings:warnings.size,warningMessages:[...warnings]}
   console.log(JSON.stringify(result))
   await writeFile(out+'/result.json',JSON.stringify(result,null,2))

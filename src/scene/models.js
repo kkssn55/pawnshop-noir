@@ -234,13 +234,13 @@ export function panDetail(roots) {
   }
 }
 
-export async function readModel(slot, buffer, {timeout = 90000, gallery = false, live = false, directory = 'models', limit = Infinity} = {}) {
+export async function readModel(slot, buffer, {timeout = 90000, gallery = false, live = false, directory = 'models', limit = Infinity, budget} = {}) {
   const data = buffer ?? await requestSlot(slot, directory)
   if (!data) return null
-  return bounded(unpack(slot, data, gallery, live, limit), timeout, disposeObject)
+  return bounded(unpack(slot, data, gallery, live, limit, budget), timeout, disposeObject)
 }
 
-async function unpack(slot, data, gallery, live, limit) {
+async function unpack(slot, data, gallery, live, limit, budget) {
   let transient
   try {
     const view = new DataView(data)
@@ -256,7 +256,7 @@ async function unpack(slot, data, gallery, live, limit) {
     if (!meta.meshes?.length || resources.some(r => r.uri && !r.uri.startsWith('data:'))) return null
     if (meta.extensionsRequired?.includes('KHR_texture_basisu')) return null
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    useAppleTextures(loader, slot, gallery, limit)
+    useAppleTextures(loader, slot, gallery, limit, budget)
     if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) {
       const large = meta.accessors?.some(a => a.count > 1000000)
       const draco = await decoder(large)

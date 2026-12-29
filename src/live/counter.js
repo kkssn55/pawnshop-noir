@@ -6,6 +6,7 @@ import { counterLightMap } from '../scene/exposure.js'
 import { makeMark } from '../scene/clues.js'
 import { contacts, instruments } from '../scene/assay.js'
 import { testimony } from '../game/testimony.js'
+import { postpone } from './priority.js'
 import { readyForLens, nextPaint } from './preload.js'
 import { rememberScan,restoreScans,stagingBytes } from './residency.js'
 import { finishLot } from './finish.js'
@@ -139,14 +140,9 @@ export class Counter {
     const {item:current,index}=job
     const mark=job.timing={begin:performance.now()}
     const pauseForInput=async()=>{
-      // Start the transfer as the case opens. Decode and prime privately,
-      // away from the first touch and while the player's hands are still.
-      // A turn during a drag must never trigger a different model or map.
-      const stop=performance.now()+2400
-      while(valid() && !job.urgent && this.phase==='inspect' && index>this.index &&
-        performance.now()<stop && (this.inMotion || performance.now()-mark.begin<750))
-        await nextPaint()
+      while(postpone(this,job,performance.now()))await nextPaint()
     }
+    const background=job.index>this.index?pauseForInput:null
     const pivot=job.pivot=new T.Group()
     job.release=()=>{
       if(!job.pivot)return
@@ -160,7 +156,7 @@ export class Counter {
       if(!data||!valid())return null
       await pauseForInput()
       if(!valid())return null
-      return readModel(slot,data,{live:true})
+      return readModel(slot,data,{live:true,budget:background})
     }))
     mark.decoded=performance.now()
     job.visitor=visitor
@@ -169,13 +165,14 @@ export class Counter {
     if(!valid())return
     if(!item||!visitor)throw Error('Incomplete visit '+current.model)
     await this.library
+    if(background)await pauseForInput()
     mark.studio=performance.now()
     if(!valid())return
     // Cast in the original local coordinates, before moving to the desk.
     pivot.remove(item)
     if(index===2){
       const deed=await this.venue.prepareDeed()
-      if(deed)await readyForLens(this.venue.renderer,this.venue.set.scene,this.venue.camera,valid,deed)
+      if(deed)await readyForLens(this.venue.renderer,this.venue.set.scene,this.venue.camera,valid,deed,background)
     }
     if(!job.lead) {
       this.venue.tailor(index,visitor)
@@ -187,6 +184,7 @@ export class Counter {
     job.marks=[]
     try {
       for(const clue of current.clues) {
+        if(background)await pauseForInput()
         if(!valid())return
         job.marks.push(makeMark(pivot,item,clue,true))
         await nextPaint()
@@ -203,14 +201,14 @@ export class Counter {
     notify?.(1,1,'upload')
     await pauseForInput()
     if(!valid())return
-    if(!job.lead)await readyForLens(this.venue.renderer,this.venue.set.scene,this.venue.camera,valid,visitor)
+    if(!job.lead)await readyForLens(this.venue.renderer,this.venue.set.scene,this.venue.camera,valid,visitor,background)
     if(!valid())return
     // Preflight the near-field contact shadow as well. Its first frame
     // shares the GLB handoff, not the next texture upload.
     const mat=this.shadow.clone()
     mat.visible=true
     pivot.add(mat)
-    try {await readyForLens(this.renderer,this.evidence,this.camera,valid,pivot)}
+    try {await readyForLens(this.renderer,this.evidence,this.camera,valid,pivot,background)}
     finally {mat.removeFromParent()}
     job.warmedAt=mark.resident=performance.now()
   }
@@ -239,9 +237,13 @@ export class Counter {
         v.subject=null
         v.invalidate()
       })
-      this.library=this.venue.load(notify,curtain).then(()=>{
+      this.library=this.venue.load(notify,curtain).then(async()=>{
         notify?.(1,1,'shaders')
-        return readyForLens(this.venue.renderer,this.venue.set.scene,this.venue.camera,valid)
+        const v=this.venue
+        v.cast.add(...v.beads)
+        for(const drop of v.beads)drop.visible=true
+        try {await readyForLens(v.renderer,v.set.scene,v.camera,valid)}
+        finally {for(const drop of v.beads)drop.visible=false}
       })
       this.library.catch(()=>{this.library=null})
     }
@@ -346,6 +348,7 @@ export class Counter {
   }
 
   paint(state,t,key,review) {
+    if(this.inMotion || (this.assay?.result && this.assay.progress<1) || this.reaction)this.lastGesture=performance.now()
     this.exhibit=review?.exhibit
     if(this.projecting||!this.subject) return
     this.venue.draw(state,t,key)

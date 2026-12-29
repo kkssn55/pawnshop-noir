@@ -8,7 +8,7 @@ import { touchDevice } from '../device.js'
 // Keep GLTFLoader in charge of UVs, colour space, filtering and texture reuse.
 let decoded = Promise.resolve()
 
-async function pixels(url, maxSide) {
+async function pixels(url, maxSide, budget) {
   const image = new Image()
   const canvas = document.createElement('canvas')
   try {
@@ -35,6 +35,9 @@ async function pixels(url, maxSide) {
       image.src = url
       image.decode?.().then(() => finish(true), error => finish(false, error))
     })
+    // Keep the checked RGBA path on WebKit. A decoded image for the
+    // next visitor can wait before its large synchronous canvas read.
+    if(budget)await budget()
     const factor = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight))
     const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * factor))
     const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * factor))
@@ -62,9 +65,9 @@ function hasColor(rgba) {
   return false
 }
 
-async function decode(url, maxSide) {
+async function decode(url, maxSide, budget) {
   try {
-    const texture = await pixels(url, maxSide)
+    const texture = await pixels(url, maxSide, budget)
     if (hasColor(texture.image.data)) return texture
     // Retry a blank readback once. Keep a deliberately solid black map
     // on an artist replacement if the second readback is identical.
@@ -76,21 +79,22 @@ async function decode(url, maxSide) {
     if (error.name !== 'EncodingError') throw error
   }
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  return pixels(url, maxSide)
+  return pixels(url, maxSide, budget)
 }
 
 // The device type must not determine scan fidelity. All three material maps
 // retain their encoded dimensions. The distance library is for far décor only.
 export function mobileSide() { return Infinity }
 
-export function useAppleTextures(loader, slot, gallery = false, limit = Infinity) {
+export function useAppleTextures(loader, slot, gallery = false, limit = Infinity, budget) {
+  const sample=(url,side)=>decode(url,side,budget)
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   const touch = ios || touchDevice()
   const typed=touch||navigator.vendor?.startsWith('Apple')
   const pixelLoader = maxSide => ({
     load(url, done, progress, fail) {
       // The five-model scene can request fifteen JPEG decodes at once.
-      const image = decoded.then(() => decode(url, maxSide))
+      const image = decoded.then(() => sample(url, maxSide))
       image.then(done, fail)
       // Keep a rejected image or an exception in a caller from poisoning
       // the independent queue used by the next customer's textures.
@@ -103,7 +107,7 @@ export function useAppleTextures(loader, slot, gallery = false, limit = Infinity
       const source = parser.json.textures[index].source
       const image = parser.json.images?.[source]
       if (image?.bufferView === undefined || !['image/jpeg', 'image/png'].includes(image.mimeType)) return null
-      const compact=limit===Infinity && blockLoader(parser,index,typed,decode)
+      const compact=limit===Infinity && blockLoader(parser,index,typed,sample)
       if(!compact && !typed && limit===Infinity)return null
       return parser.loadTextureImage(index, source, compact||pixelLoader(limit))
     }

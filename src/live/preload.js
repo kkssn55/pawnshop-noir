@@ -72,7 +72,7 @@ export function drawOnce(renderer,room,camera) {
 }
 
 const warmed=new WeakSet()
-export async function primeTextures(renderer,room,valid=()=>true) {
+export async function primeTextures(renderer,room,valid=()=>true,onBudget) {
   const all=new Set()
   room.traverseVisible(o=>{
     if (!o.material) return
@@ -81,8 +81,9 @@ export async function primeTextures(renderer,room,valid=()=>true) {
   if(room.environment)all.add(room.environment)
   let start=performance.now()
   for(const tex of all) {
-    if(!valid())return
     if(warmed.has(tex))continue
+    if(onBudget)await onBudget()
+    if(!valid())return
     upload(renderer,tex)
     warmed.add(tex)
     if(performance.now()-start>3||tex.image?.width>1500){
@@ -105,13 +106,46 @@ export function passObjects(room,lens) {
   return pass
 }
 
-export async function readyForLens(renderer,source,eye,valid,object=null) {
+// In r180 a visible mesh uploads its vertex attributes before looking at
+// material.visible. Pawnshop's next full-body scan can be over 140 MB
+// decoded. Give input an opportunity between position, normal, UV and
+// index transfers. Only a private, undrawn model is borrowed here. Its
+// original attribute table is always back in place before an await.
+export function stageAttribute(mesh,name,submit) {
+  const g=mesh.geometry, all=g.attributes, material=mesh.material
+  const {visible}=material, {frustumCulled}=mesh
+  try {
+    mesh.frustumCulled=false
+    material.visible=false
+    g.attributes={[name]:all[name]}
+    submit()
+  } finally {
+    g.attributes=all
+    mesh.frustumCulled=frustumCulled
+    material.visible=visible
+  }
+}
+
+async function stageVisitor(r,target,scene,lens,valid,onBudget,object) {
+  const mesh=object.children[0]?.children[0]
+  if(!mesh?.stride || !mesh.isBatchedMesh || !mesh.geometry.boundingSphere ||
+    mesh.geometry.index?.count<1e6 || Array.isArray(mesh.material))return
+  for(const name of Object.keys(mesh.geometry.attributes)) {
+    await onBudget()
+    if(!valid())return
+    useTarget(r,target,()=>stageAttribute(mesh,name,()=>r.render(scene,lens)))
+    await waitForGPU(r.getContext(),valid)
+  }
+}
+
+export async function readyForLens(renderer,source,eye,valid,object=null,onBudget) {
   const room=understudy(source,object)
   const lens=eye.clone()
   const shields=[]
   try {
     const passes=object?[0]:[0,DISTANT]
     for(const layer of passes) {
+      if(onBudget)await onBudget()
       if(!valid())return
       lens.layers.set(layer)
       const target=warmTarget(renderer,layer===DISTANT)
@@ -119,9 +153,13 @@ export async function readyForLens(renderer,source,eye,valid,object=null) {
       const pass=passObjects(room,lens)
       await useTarget(renderer,target,()=>renderer.compileAsync(pass,lens,room))
     }
-    await primeTextures(renderer,room,valid)
+    await primeTextures(renderer,room,valid,onBudget)
+    if(onBudget)await onBudget()
+    if(!valid())return
     retainPerformer(renderer,object)
+    if(onBudget && object)await stageVisitor(renderer,shields[0],room,lens,valid,onBudget,object)
     for(const [i,layer] of passes.entries()) {
+      if(onBudget)await onBudget()
       if(!valid())return
       lens.layers.set(layer)
       useTarget(renderer,shields[i],()=>drawOnce(renderer,room,lens))

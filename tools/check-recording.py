@@ -95,7 +95,23 @@ def inspect(folder):
             id: [e["phrase"] for e in phrases if e["id"] == id]
             for id in dict.fromkeys(e["id"] for e in phrases)
         }
-        result["bounded_plays"] = sum(e["bounded"] for e in phrases)
+        # A waiting -> playing notification can also occur right at
+        # the previous phrase's EOF. Count each recording/phrase pair
+        # once and retain any additional starts for manual review.
+        seen = {}
+        repeated = []
+        for e in phrases:
+            key = e["id"], e["phrase"]
+            if key in seen:
+                repeated.append({
+                    "id": key[0], "phrase": key[1],
+                    "position_s": e["t"], "end_s": e.get("to"),
+                    "remaining_ms": round(1000 * (e["to"] - e["t"]), 3)
+                })
+            else:
+                seen[key] = e
+        result["bounded_plays"] = sum(e["bounded"] for e in seen.values())
+        result["repeat_notifications"] = repeated
         result["peak_late_stop_ms"] = round(1000 * max(
             [0] + [e["t"] - e["to"] for e in events
                    if e.get("to") and e["ev"] in ("pause", "ended")]), 3)

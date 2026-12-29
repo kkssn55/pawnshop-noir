@@ -23,7 +23,7 @@ const performances = [
   }
 ]
 
-function drops(parent) {
+export function drops(parent) {
   const water = surface(0x9ce5ec, 0.11, 0.18, {
     transparent: true, opacity: 0.75, emissive: 0x236779, depthWrite: false
   })
@@ -38,7 +38,7 @@ function drops(parent) {
   })
 }
 
-export function actor(index, parent, scan, fallback) {
+export function actor(index, parent, scan, fallback, beads = drops(parent)) {
   const spec = performances[index]
   const root = scan || fallback.root
   // An artist can opt in by exporting a neck pivot, an upper body and
@@ -57,7 +57,6 @@ export function actor(index, parent, scan, fallback) {
   const glanceX = eyes && !scan.userData.calibrated
     ? .052 / Math.max(.00001, eyes.parent.getWorldScale(root.position.clone()).x)
     : .009
-  const beads = drops(parent)
   const original = root.rotation.clone()
   // The fallback cat has its own breathing/blinking pose every frame.
   return (kind, t, reduced) => {

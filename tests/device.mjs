@@ -3,6 +3,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { harness, diagnostics } from './setup.mjs'
+import { traceTransfers } from './trace-gpu.mjs'
 const {base, browser, close, engine}=await harness()
 const desktop = !!process.env.DESKTOP
 const out=process.env.CAPTURE || 'test-results/field-'+engine+(desktop ? '-desktop' : '')
@@ -46,7 +47,8 @@ try {
     await route.continue()
   })
   const model=process.env.TOUR || process.env.LOT==='camera' ? 'camera' : 'watch'
-  await page.goto(base+'?fps=1&lot='+model+(process.env.TOUR?'&tour=1':''))
+  if(model==='camera') await page.addInitScript(traceTransfers)
+  await page.goto(base+'?fps=1&lot='+model+(process.env.TOUR?'&tour=1':'')+(model==='camera'?'&trace=live':''))
   const start = page.locator('#frame-check .primary')
   await press(start)
   if (process.env.LATE) await page.waitForSelector('#frame-check p[data-wait]',{timeout:15000})
@@ -64,6 +66,12 @@ try {
   assert.ok(models.some(m=>m.slot==='luca' && m.directory==='models'))
   await writeFile(out+'/field.json',JSON.stringify(detail,null,2))
   const frames=await page.evaluate(()=>framesDrawn)
+  if(model==='camera'){
+    const events=await page.evaluate(()=>slotTiming)
+    await writeFile(out+'/transfers.json',JSON.stringify(events,null,2))
+    const poses=await page.evaluate(()=>window.poseTiming)
+    await writeFile(out+'/poses.json',JSON.stringify(poses,null,2))
+  }
   console.log(engine,result,Object.entries(frames).map(([k,x])=>[k,x.length]),errors)
   await page.screenshot({path:out+'/field.jpg',quality:94,scale:'css'})
   const lines=result.split('\n')
