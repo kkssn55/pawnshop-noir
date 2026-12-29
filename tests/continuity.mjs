@@ -89,6 +89,7 @@ try{
        textures:c.venue.renderer.info.memory.textures,programs:c.venue.renderer.info.programs.length,meshes:c.venue.renderer.info.memory.geometries,near:c.renderer.info.programs.length,
        nearMaps:c.renderer.info.memory.textures,uploads:production.splice(0),
        outside:d.state.outside, actor:c.venue.subject?.id, lot:c.subject?.id,
+       questions:hud.game.style.getPropertyValue('--questions')||undefined,
        lights:[c.venue.set.rim,c.venue.set.key,c.venue.exterior,c.venue.key,c.venue.fill].map(l=>l.intensity),
        exposure:c.venue.renderer.toneMappingExposure,scope:getComputedStyle(document.querySelector('#scope')).opacity,
        line:voice.cut.part?hud.translate(voice.cut.part):''}
@@ -160,6 +161,15 @@ try{
  }
  assert.ok(moving.some(f=>f.door>.99))
  assert.ok(moving.some(f=>f.hero>.95&&f.held))
+ if(+RATE>=24) {
+   const fade=moving.filter(f=>f.questions!==undefined).map(f=>Number(f.questions))
+   const partial=fade.filter(a=>a>0&&a<1)
+   assert.ok(partial.length>=14,'Question panels must appear over multiple frames')
+   for(let i=1;i<fade.length;i++){
+     if(fade[i-1]>0&&fade[i]===0)continue
+     assert.ok(fade[i]>=fade[i-1]&&fade[i]-fade[i-1]<.18,'opacity step '+i)
+   }
+ }
  const lines=[...new Set(moving.filter(f=>f.voice).map(f=>f.voice))]
  assert.equal(lines[0],'pn0626')
  if(LOT==='camera')assert.deepEqual(lines,['pn0626','pn0096','pn0097'])

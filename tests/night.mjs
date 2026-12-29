@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { harness,diagnostics } from './setup.mjs'
+import { film as captureTab, observeTakes } from './tab-capture.mjs'
 import { watchMedia } from './media-watch.mjs'
 import { shots, watchRetakes, checkRetakes } from './retake-playback.mjs'
 import { listen, evidence } from './listen.mjs'
@@ -34,6 +35,8 @@ if (env.HD_RETAKES) await page.addInitScript(watchRetakes,shots)
 if (env.DUB) await page.addInitScript(listen)
 page.setDefaultTimeout(240000)
 const {errors,warnings}=diagnostics(page)
+const tape=env.RECORD?await captureTab(page,out+'/raw'):null
+let recording=false
 const requests=new Set(), voices=[], silent=[]
 page.on('request',r=>{
   const path=new URL(r.url()).pathname
@@ -474,6 +477,11 @@ async function play() {
   await btn('start').waitFor()
   await wait('#game[aria-busy=false]')
   await page.waitForFunction(()=>pawnshop.counter.ready)
+  if(tape) {
+    await page.evaluate(observeTakes)
+    await tape.begin()
+    recording=true
+  }
   await flash('0-title')
   log('title ready',await el('#venue').getAttribute('data-foreground'))
   if (env.DUB) {
@@ -532,6 +540,13 @@ async function play() {
   }
   const end=({idle:'marked',expiry:'marked',false:'arrested',boat:'clean',tape:'clean',trap:'clean'})[route]||route
   await film(end)
+  if(recording) {
+    await tape.end()
+    recording=false
+    const data=await page.evaluate(()=>({...filmTrace,phase:pawnshop.session.phase}))
+    Object.assign(data,{errors,warnings:[...warnings]})
+    await writeFile(out+'/trace.json',JSON.stringify(data))
+  }
   const duration=(Date.now()-began)/1000
   await checkView('ending')
   await hit('chart')
@@ -628,7 +643,9 @@ try {
   assert.deepEqual(errors,[])
 } catch(error) {
   await flash('failure').catch(()=>{})
-  console.error('failure',await el('#game').getAttribute('data-phase'),(await text('#surface')).slice(-640),errors.slice(0,2))
+  const state=await page.evaluate(()=>[document.querySelector('#game')?.dataset.phase,
+    document.querySelector('#surface')?.innerText?.slice(-640)])
+  console.error('failure',...state,errors.slice(0,2))
   throw error
 } finally {
   if (env.DUB) await writeFile(out+'/play.json',JSON.stringify(await evidence(page),null,2))

@@ -120,6 +120,10 @@ for i, (f, t, p) in enumerate(zip(files, times, poses)):
         "interval": 0 if last is None else round(t - last, 2),
         "section": stage(p),
         "phase": p["phase"],
+        "index": p.get("index"),
+        "questions": p.get("questions"),
+        "actor": p.get("actor"),
+        "lot": p.get("lot"),
         "submission": p.get("n", p.get("drawn")),
         "cue": p.get("shot"),
         "beat": p.get("beat"),
@@ -131,6 +135,12 @@ for i, (f, t, p) in enumerate(zip(files, times, poses)):
         "changed_ratio": round(change, 4),
         "black": int(black),
         "door": round(p.get("door", 0), 3),
+        "take": p.get("take", p.get("voice")) or "",
+        "guest_step_m": round(math.dist(p["guest"][:3], poses[max(i-1,0)]["guest"][:3]), 6),
+        "camera_step_m": round(math.dist(p["view"][:3], poses[max(i-1,0)]["view"][:3]), 6),
+        "head_step_deg": round(math.degrees(abs(math.remainder(
+            sum(p["guest"][3:5]) - sum(poses[max(i-1,0)]["guest"][3:5]), 2*math.pi
+        ))), 5),
         "fov": round(p["view"][6], 5),
         "exposure": round(p["exposure"], 5),
         "eye_deg": round(angle((poses[i - 1] if i else p)["view"], p["view"]), 4),
@@ -181,6 +191,42 @@ with (base / "check-sections.csv").open("w", encoding="utf-8-sig", newline="") a
     wri = csv.DictWriter(f, fieldnames=["section"] + list(next(iter(secs.values()))))
     wri.writeheader()
     wri.writerows([dict(section=k, **v) for k, v in secs.items()])
+
+# Keep disjoint answers and later visits separate. Include the interval
+# *into* the new shot. A camera cut is easiest to miss at this boundary.
+def runs(rows):
+    def key(row):
+        return row["index"], row["phase"], row["section"], row["take"]
+
+    for (visit, phase, name, take), group in itertools.groupby(rows, key):
+        seq = list(group)
+        a, b = seq[0], seq[-1]
+        moves = dict(visit=visit, phase=phase, section=name, take=take,
+                     first=a["i"], last=b["i"], seconds=a["sec"],
+                     black=sum(r["black"] for r in seq),
+                     ids="/".join(str(len({r[field] for r in seq if r[field] is not None}))
+                                  for field in ("actor", "lot")),
+                     assets=len({r["residency"] for r in seq}))
+        for field in ("interval", "mean_delta", "delta_luma", "eye_deg", "head_step_deg",
+                      "guest_step_m", "camera_step_m", "exposure", "fov"):
+            def change(r):
+                if field in ("exposure", "fov"):
+                    previous = rows[max(0, r["i"] - 1)]
+                    return round(abs(r[field] - previous[field]), 6)
+                return r[field]
+
+            peak = max(seq, key=change)
+            moves[field] = change(peak)
+            moves[field + "_at"] = peak["i"]
+        yield moves
+
+
+segments = list(runs(rows))
+with (base / "check-moves.csv").open("w", encoding="utf-8-sig", newline="") as f:
+    wri = csv.DictWriter(f, fieldnames=list(segments[0]))
+    wri.writeheader()
+    wri.writerows(segments)
+
 moving = [p for p in frames if p["phase"] != "inspect"]
 diffs = [
     a["ms"] - b["ms"]
@@ -255,6 +301,16 @@ if not wall and all("uploads" in p for p in moving):
         ],
     )
 if wall:
+    if "uploads" in log:
+        entry = list(itertools.takewhile(lambda p: p["phase"] != "inspect", frames))
+        summary.update(
+            pre_handoff_uploads=sum(e["phase"] != "inspect" and e["ms"] <= entry[-1]["ms"]
+                                    for e in log["uploads"]),
+            distinct_guests=len({p["actor"] for p in entry}),
+            distinct_lots=len({p["lot"] for p in entry}),
+            question_levels=sorted({round(float(p["questions"]), 4)
+                                    for p in entry if p.get("questions")})
+        )
     stamps = [
         p["ms"]
         for i, p in enumerate(moving)
