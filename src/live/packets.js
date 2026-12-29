@@ -184,9 +184,12 @@ function visible(boxes,k,volume,coat,face,stride,profile,cull,left,right) {
   const rigid=head+body+leg===1
   // Packets below the desk edge cannot be visible from the teller's
   // lens. The cut is conservative and includes the width of the walk.
-  if(rigid && box.plane) {
-    const n=box.plane
-    if (n.w+n.x*x+n.y*y+n.z*z+Math.abs(n.x)*rx+Math.abs(n.y)*(ry+walk)+Math.abs(n.z)*(rz+walk)<0) return false
+  if(box.plane && (rigid || !stride) &&
+     behind(box.plane,x,y,z,rx,ry+walk,rz+walk)) {
+    // A sleeve is a convex blend of the bind, jacket and head positions.
+    // Reject a flexible patch only if every contributing pose is hidden.
+    if (rigid || ((!head || !body || behind(coat.plane,x,y,z,rx,ry,rz)) &&
+                  (!leg || behind(volume.plane,x,y,z,rx,ry,rz)))) return false
   }
   const a=box.frustum.planes, b=coat.frustum.planes, c=volume.frustum.planes
   for(let i=0;i<6;i++) {
@@ -205,6 +208,9 @@ function visible(boxes,k,volume,coat,face,stride,profile,cull,left,right) {
     if(projected>boxes[k+9]*Math.sqrt(u*u+v*v+w*w)+boxes[k+10]+.00001)return false
   }
   return true
+}
+function behind(n,x,y,z,rx,ry,rz) {
+  return n.w+n.x*x+n.y*y+n.z*z+Math.abs(n.x)*rx+Math.abs(n.y)*ry+Math.abs(n.z)*rz<-.00001
 }
 function away(p,x,y,z,rx,ry,rz){
   const n=p.normal

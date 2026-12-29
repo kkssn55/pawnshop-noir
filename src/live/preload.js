@@ -38,8 +38,9 @@ function useTarget(r,target,draw) {
 // so the first visible frame will not allocate the original vertex/index
 // buffers or compile a new material variant. Never modify draw ranges in
 // the visible pass, and never leave a private target bound across an await.
-function drawOnce(renderer,room,camera) {
+export function drawOnce(renderer,room,camera) {
   const restore=[]
+  const first=new Int32Array([0]), triangle=new Int32Array([3])
   room.traverseVisible(o=>{
     if(!o.isMesh || !o.layers.test(camera.layers))return
     const {frustumCulled,geometry:g}=o
@@ -47,9 +48,22 @@ function drawOnce(renderer,room,camera) {
     o.frustumCulled=false
     g.setDrawRange(start,3)
     if(o.isBatchedMesh) {
+      // BatchedMesh bypasses geometry.drawRange. Its first span can
+      // comprise the entire scan, or its current view can be empty.
+      // Prime one real source triangle and leave the visible lists alone.
       const cb=o.onBeforeRender, n=o._multiDrawCount
-      o.onBeforeRender=(...args)=>{cb.apply(o,args);o._multiDrawCount=Math.min(1,o._multiDrawCount)}
-      restore.push(()=>{o.onBeforeRender=cb;o._multiDrawCount=n})
+      const starts=o._multiDrawStarts, counts=o._multiDrawCounts
+      o.onBeforeRender=()=>{
+        o._multiDrawStarts=first
+        o._multiDrawCounts=triangle
+        o._multiDrawCount=1
+      }
+      restore.push(()=>{
+        o.onBeforeRender=cb
+        o._multiDrawCount=n
+        o._multiDrawStarts=starts
+        o._multiDrawCounts=counts
+      })
     }
     restore.push(()=>{o.frustumCulled=frustumCulled;g.setDrawRange(start,count)})
   })

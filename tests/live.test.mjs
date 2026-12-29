@@ -6,7 +6,7 @@ import { portal } from '../src/live/visibility.js'
 import { studioLight } from '../src/live/lighting.js'
 import { Director } from '../src/live/director.js'
 import { seat, opening, lens, endings } from '../src/live/rail.js'
-import { passObjects } from '../src/live/preload.js'
+import { passObjects, drawOnce } from '../src/live/preload.js'
 import { DISTANT, RoomPass } from '../src/live/composite.js'
 import { breaths,cueTime,trackTime } from '../src/direction/cadence.js'
 import { timeline } from '../src/direction/timeline.js'
@@ -309,4 +309,34 @@ test('guarded dialogue cannot leak another phrase while a driver owns the main t
   assert.deepEqual(continuation(parts,0,parts[0].to),{i:1,from:parts[0].to})
   assert.deepEqual(continuation(parts,1,parts[3].end+.01),{i:4,from:parts[4].from})
   assert.equal(continuation(parts,4,parts.at(-1).to),null)
+})
+
+test('the private warm-up draws one original triangle even for empty or contiguous multiranges',()=>{
+  const geometry=new T.PlaneGeometry(1,1,100,100)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const mesh=new T.Mesh(geometry)
+  scene.add(mesh)
+  const starts=new Int32Array([0,2400]), counts=new Int32Array([1200,3000])
+  const original=()=>assert.fail('do not fill the visible ranges during priming')
+  Object.assign(mesh,{isBatchedMesh:true,onBeforeRender:original,_multiDrawStarts:starts,_multiDrawCounts:counts})
+  for(const length of [0,2]) {
+    mesh._multiDrawCount=length
+    const renderer={render(){
+      mesh.onBeforeRender()
+      assert.equal(mesh._multiDrawCount,1)
+      assert.equal(mesh._multiDrawStarts[0],0)
+      assert.equal(mesh._multiDrawCounts[0],3)
+      assert.equal(geometry.drawRange.count,3)
+      if(!length)throw Error('interrupted')
+    }}
+    if(length) drawOnce(renderer,scene,camera)
+    else assert.throws(()=>drawOnce(renderer,scene,camera),/interrupted/)
+    assert.equal(mesh._multiDrawStarts,starts)
+    assert.equal(mesh._multiDrawCounts,counts)
+    assert.equal(mesh._multiDrawCount,length)
+    assert.equal(geometry.drawRange.count,Infinity)
+    assert.equal(mesh.onBeforeRender,original)
+    assert.equal(mesh.frustumCulled,true)
+  }
+  geometry.dispose()
 })
