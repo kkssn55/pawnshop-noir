@@ -25,16 +25,26 @@ export class Graphics {
     this.arm()
     window.addEventListener('pagehide', () => marker(false))
     window.addEventListener('pageshow', e => { if (e.persisted) this.arm() })
-    const scene = $('scene')
-    scene.addEventListener('webglcontextlost', event => {
+    this.lostContexts=new Set()
+  }
+
+  watch(canvas) {
+    canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault()
+      this.lostContexts.add(canvas)
       this.problem(true)
+      this.onLost?.()
     })
-    scene.addEventListener('webglcontextrestored', () => {
-      if (!this.lost) return
-      this.lost = this.paused = false
-      $('recovery').hidden = true
-      this.onRestore?.()
+    canvas.addEventListener('webglcontextrestored',async()=>{
+      if(!this.lostContexts.has(canvas))return
+      try {
+        await this.recover?.(canvas)
+        this.lostContexts.delete(canvas)
+        if(this.lostContexts.size)return
+        this.lost=this.paused=false
+        $('recovery').hidden=true
+        this.onRestore?.()
+      } catch { this.problem(false) }
     })
   }
 
@@ -48,8 +58,8 @@ export class Graphics {
     const l = this.hud.pick
     $('recovery').querySelector('p').textContent = lost
       ? l('3D 화면을 복구하고 있습니다. 게임 시간은 멈춰 있습니다.', 'Restoring the 3D view. Your clock is paused.')
-      : l('이 장면을 열 수 없습니다. 가벼운 모드로 다시 시작할 수 있습니다.', 'This scene could not open. You can restart in light mode.')
-    $('lighter-version').textContent = l('가벼운 모드로 다시 시작', 'Restart in light mode')
+      : l('장면을 준비하지 못했습니다. 연결이나 압축 해제 상태를 확인하고 다시 시도하세요.', 'Scene unavailable. Check your connection or extract the full ZIP and try again.')
+    $('lighter-version').textContent = l('장면 다시 불러오기', 'Reload the shop')
     $('recovery').hidden = false
   }
 }

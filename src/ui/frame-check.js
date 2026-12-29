@@ -1,3 +1,5 @@
+import { traffic } from '../scene/traffic.js'
+
 // Opt-in, local field test. No device ID, network report or saved results.
 // Identical inspection code and camera as normal play. Drive two known
 // motions so a tap rate, screen refresh counter or idle screen can't stand
@@ -9,18 +11,17 @@ const click = key => document.querySelector('[data-action="'+key+'"]:not([hidden
 export function fieldTest(game) {
   const {hud,display,inspection,counter} = game
   const pick = hud.pick
-  const ready = () => {
-    const data = counter.renderer.domElement.dataset
-    return data.models === 'luca watch' || (data.actor === 'luca' && data.models === 'watch')
-  }
+  const ready = () => counter.ready && counter.itemLog?.triangles>0 && counter.venue.actorLog?.triangles>0
+  const tour=new URLSearchParams(location.search).get('tour')==='1'
+  const result={passes:[],transitions:[]}
   const panel = document.createElement('section')
   panel.id = 'frame-check'
   const url = new URL(location.href)
-  url.searchParams.delete('fps')
+  for (const key of ['fps','tour','lot'])url.searchParams.delete(key)
   const title = pick('기기 프레임 측정','Device frame check')
   panel.innerHTML = `<div><h2>${title}</h2>
-    <p>${pick('약 20초 동안 손을 떼고 기다려 주세요. 같은 회중시계를 일반 조명과 UV에서 자동으로 회전합니다. 결과는 이 화면에만 표시됩니다.',
-      'Allow about 20 seconds. The watch spins automatically under two lights. Results stay on this screen.')}</p>
+    <p>${pick('장면 준비 후 일반 조명과 UV에서 감정 물건을 자동 회전합니다. 가로 화면을 유지하세요.',
+      'Keep the device landscape while the shop loads and the lot spins under the lamp and UV.')}</p>
     <button class="primary">${pick('측정 시작','Start measurement')}</button>
     <button>${pick('게임으로','Play normally')}</button></div>`
   hud.game.append(panel)
@@ -36,6 +37,13 @@ export function fieldTest(game) {
     start.textContent = pick('다시 측정','Run again')
     start.onclick = () => location.reload()
     note.textContent = message
+    if(result.passes.length===2) {
+      const link=document.createElement('a')
+      link.textContent=pick('측정 기록 저장','Save measurements')
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}))
+      link.download='pawnshop-webgl.json'
+      panel.firstElementChild.append(link)
+    }
     panel.dataset.complete = 'true'
   }
   start.onclick = async () => {
@@ -55,32 +63,57 @@ export function fieldTest(game) {
       return stamp
     }
     try {
-      const begin = performance.now()
+      const requested=performance.now()
+      while(!ready() || hud.busy || !counter.titleAt) {
+        const time=await step()
+        if (time-requested>6000 && !note.dataset.wait)note.dataset.wait='true'
+        if (time-requested>360000)throw Error(pick('모델 불러오기 시간 초과','Scene load timed out.'))
+        note.textContent=pick('장면 준비 중 ','Preparing the scene ')+Math.floor((time-requested)*.001)+' s'
+      }
+      const field=counter.venue.canvas.dataset
+      Object.assign(result,{model:counter.current.model,titleMs:round(counter.titleAt),
+        foreground:field.foreground,background:field.background,devicePixelRatio,
+        studio:counter.venue.timing,visit:counter.timings[0],
+        item:counter.itemLog,actor:counter.venue.actorLog,releasedBytes:counter.staging,
+        viewport:[innerWidth,innerHeight],mode:display.mode,tour,initialTransfers:traffic?.summary()})
+      const begin=performance.now()
+      let previous=begin,max=0,priorFrames=counter.venue.meter.frames,priorPaint=begin
       click('start')
-      let previous = begin, max = 0
       while (game.session.phase !== 'inspect' || game.voice.cut.active) {
-        const now = await step()
-        max = Math.max(max,now-previous)
-        previous = now
-        if (now-begin > 45000) throw Error(pick('장면을 제시간에 불러오지 못했습니다.','Scene load timed out.'))
-        if (now-begin < 3400) continue
-        if (game.voice.cut.active) click('skip-cut')
-        else if (!hud.busy) {
-          // A slow connection may have opened on a still. Stay in dialogue
-          // until the real scans arrive so we never benchmark the fallback.
-          if (game.session.phase === 'intro' && game.session.question == null) click('approach')
-          else if (game.session.phase === 'intro') {
-            if (ready()) click('present')
-            else if (now-begin>6000 && !note.dataset.wait) {
-              note.dataset.wait='true'
-              note.textContent=pick('3D 모델을 받는 중입니다. 다운로드가 끝나면 측정합니다.',
-                'Waiting for the 3D scans before measuring.')
-            }
-          }
+        const stamp = await step()
+        max = Math.max(max,stamp-previous)
+        previous = stamp
+        const frames=counter.venue.meter.frames
+        if(frames!==priorFrames){
+          const d=counter.director
+          result.transitions.push({time:round(stamp-begin),delta:round(stamp-priorPaint),
+            shot:counter.handling?'handoff':d.name,take:d.running?d.line:null,
+            draws:frames-priorFrames,triangles:counter.venue.meter.triangles,
+            view:d.state.view.map(n=>Number(n.toFixed(5))),
+            visitor:d.state.guest.map(n=>Number(n.toFixed(5))),
+            door:d.state.door,exposure:counter.venue.renderer.toneMappingExposure,
+            textures:[counter.venue.renderer.info.memory.textures,counter.renderer.info.memory.textures],
+            programs:[counter.venue.renderer.info.programs.length,counter.renderer.info.programs.length]})
+          priorFrames=frames
+          priorPaint=stamp
+        }
+        if (stamp-begin>420000)throw Error(pick('시작 장면 시간 초과','Entrance timed out.'))
+        if (game.voice.cut.active) {
+          if(!tour)click('skip-cut')
+        } else if (!hud.busy && !counter.director.move && game.session.phase==='intro') {
+          click(game.session.question===null?'approach':'present')
         }
       }
-      if (!ready())
-        throw Error(pick('3D 원본 로딩이 끝나지 않았습니다.','The full 3D scans did not load.'))
+      result.entryMs=round(performance.now()-begin)
+      // Count only distinct submitted poses. A GPU fence at the end of
+      // each sweep measures outstanding work without stalling the render loop.
+      const scene=result.transitions
+      if(scene.length) {
+        const elapsed=scene.at(-1).time
+        const worst=Math.max(...scene.map(f=>f.delta))
+        result.entrance={frames:scene.length,elapsed,average:round(scene.length*1000/elapsed),
+          low:round(1000/worst),over100:scene.filter(f=>f.delta>100).length}
+      }
       const sweep = async label => {
         note.textContent = label
         const settle = await step()
@@ -105,15 +138,38 @@ export function fieldTest(game) {
         }
         const n = gaps.length
         if (!n) throw Error(pick('회전 프레임을 확인할 수 없습니다.','No frames observed.'))
+        const sample={label,frames:n,ms:round(t-begin),frameMs:gaps.map(round)}
         gaps.sort((a,b)=>a-b)
-        return label+'   '+round(n*1000/(t-begin))+' FPS   ·   P95 '+round(gaps[Math.ceil(.95*n)-1])+' ms'
+        sample.fps=round(n*1000/(t-begin))
+        sample.low=round(1000/gaps.at(-1))
+        sample.p95=round(gaps[Math.ceil(.95*n)-1])
+        const gl=counter.renderer.getContext()
+        const fence=gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+        if (fence) {
+          try {
+            gl.flush()
+            let status=gl.TIMEOUT_EXPIRED
+            while(status===gl.TIMEOUT_EXPIRED && performance.now()-t<6000) {
+              await step()
+              status=gl.clientWaitSync(fence,0,0)
+            }
+            const elapsed=performance.now()-begin
+            if(status===gl.ALREADY_SIGNALED || status===gl.CONDITION_SATISFIED) {
+              sample.finalFenceMs=round(elapsed-(t-begin))
+              sample.throughFenceFps=round(n*1000/elapsed)
+            }
+          } finally {gl.deleteSync(fence)}
+        }
+        result.passes.push(sample)
+        return label+'   '+sample.fps+' FPS   ·   '+pick('최저 ','min ')+sample.low+'   ·   P95 '+sample.p95+' ms'
       }
       const lamp = await sweep(pick('일반 조명','Lamp'))
       click('uv')
       if (!game.uv) throw Error(pick('UV 전환에 실패했습니다.','UV switch failed.'))
       const uv = await sweep('UV')
-      finish([lamp,uv,pick('진입 중 최대 간격 ','Longest entry gap ')+round(max)+' ms',
-        innerWidth+' × '+innerHeight+'   DPR '+devicePixelRatio+'   ·   '+display.mode+'   ·   '+hud.game.dataset.quality].join('\n'))
+      finish([lamp,uv,pick('타이틀 ','Title ')+result.titleMs+' ms · '+
+        pick('진입 중 최대 간격 ','Longest entry gap ')+round(max)+' ms',
+        pick('전경 ','Front ')+field.foreground+'   ·   '+pick('배경 ','Room ')+field.background+'   ·   '+display.mode].join('\n'))
     } catch(error) {
       finish(error.message)
     } finally {

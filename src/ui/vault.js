@@ -1,13 +1,11 @@
-import { retakeRevision } from '../retakes.js'
 import * as T from 'three'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { categories, exhibits } from '../game/exhibits.js'
 import { fitBuffer } from '../device.js'
-import { loadModel, preparedModel } from '../scene/models.js'
+import { readModel } from '../scene/models.js'
 import { disposeObject } from '../scene/craft.js'
 import { count } from './markup.js'
 import { icon } from './icons.js'
-import { drawOrbit, prepareOrbit } from '../scene/orbit.js'
+import { finishLot } from '../live/finish.js'
 
 // Heights in the four delivered scans, centred on their calibrated gaze
 // pivots. The zoom and drag now orbit the muzzle instead of the belt.
@@ -159,27 +157,21 @@ export class Vault {
       if (selected) button.scrollIntoView({ block:'nearest',inline:'nearest' })
     }
     this.canvas.setAttribute('aria-label',l(...name))
-    const scenery = slot.startsWith('hd_')
-    const set = this.counter.venue.set
-    if (scenery && !set.fixedView) await set.prepareSalon()
-    if (this.version !== version) return
-    const reserved = scenery ? set.library[slot.slice(3)] : preparedModel(slot)
-    // Mobile scenery is viewed one prop at a time. Release the previous
-    // scan with the turntable rather than retaining the entire shop.
-    const borrowed = !!reserved
-    const source = await (borrowed ? reserved : loadModel(slot, { gallery: !!retakeRevision }))
+    // Every shelf item, including distant shop furnishings, opens its own
+    // master. A gallery orbit must never borrow the room's distance tier.
+    const source = await readModel(slot,null,{gallery:true,live:true})
     if (this.version !== version) {
-      if (!borrowed && source) disposeObject(source)
+      if (source) disposeObject(source)
       return
     }
     this.slot = slot
-    this.borrowed = borrowed
+    this.borrowed = false
     this.table.setAttribute('aria-busy','false')
     this.table.dataset.slot = source ? slot : ''
     status.textContent = source ? '' : l('진열품을 불러오지 못했습니다.','Exhibit unavailable.')
     if (!source) return
-    this.current = borrowed ? clone(source) : source
-    prepareOrbit(slot)
+    this.current = source
+    if(!portraits[slot]) finishLot(source)
     this.pivot.rotation.set(0,0,0)
     this.pivot.scale.setScalar(1)
     this.pivot.add(this.current)
@@ -233,7 +225,7 @@ export class Vault {
     const { clientWidth:w, clientHeight:h } = this.table
     if (!w || !h) return
     const r = this.renderer
-    const ratio = Math.min(2,devicePixelRatio,Math.sqrt(1300000/(w*h)))
+    const ratio = devicePixelRatio || 1
     if (this.canvas.width !== Math.floor(w*ratio) || this.canvas.height !== Math.floor(h*ratio)) {
       fitBuffer(r,w,h,ratio)
     }
@@ -245,7 +237,7 @@ export class Vault {
     this.pivot.scale.setScalar(this.magnification * 1.91 / fit)
     this.pivot.rotation.set(this.pitch,this.yaw,0,'XYZ')
     r.clear()
-    drawOrbit(this.current, this.pointer && !this.closeUp, () => r.render(this.scene,this.camera))
+    r.render(this.scene,this.camera)
     this.canvas.dataset.exhibit = this.slot
   }
 }

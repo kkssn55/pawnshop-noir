@@ -1,3 +1,4 @@
+import { breaths,cueTime,trackTime } from '../direction/cadence.js'
 import { Cutscene } from '../direction/cutscene.js'
 import { activeAt, timeline } from '../direction/timeline.js'
 import { $ } from '../ui/markup.js'
@@ -45,7 +46,10 @@ export class Dialogue {
     this.player.onseeking = () => { this.waitingAt = undefined }
     this.player.ontimeupdate = () => this.progress()
     this.player.onended = () => {
-      if (this.matches() && this.player.ended) this.next()
+      if (this.matches() && this.player.ended) {
+        if (this.segment) this.segment.done=true
+        else this.next()
+      }
     }
     this.player.onerror = () => {
       if (this.current && this.player.error && !this.virtual) this.unvoiced()
@@ -106,14 +110,26 @@ export class Dialogue {
     if (cue.id === 'pn0626') this.prologueSeen = true
     if (!this.film && this.cut.available) this.cut.begin(cue, this.print)
     if (this.virtual) return this.resume()
+    if(this.cut.active && this.cut.director?.protect && !this.film) {
+      this.parts=breaths(this.print)
+      return this.playPart(0)
+    }
     const src = this.path(cue)
     if (audio.getAttribute('src') !== src || audio.error) audio.src = src
     else this.identify()
     this.resume()
   }
 
+  playPart(i,start=this.parts[i].from) {
+    const part=this.segment={...this.parts[i],i,from:start}
+    ++this.attempt
+    cancelAnimationFrame(this.clock)
+    this.player.src=this.path(this.current)+'#t='+start.toFixed(3)+(part.tail?'':','+part.to.toFixed(3))
+    this.resume()
+  }
+
   matches() {
-    return this.current && !this.virtual && this.player.currentSrc === this.player.src
+    return this.current && !this.virtual && this.player.currentSrc.split('#')[0]===this.player.src.split('#')[0]
   }
 
   identify() {
@@ -167,7 +183,7 @@ export class Dialogue {
 
   resume() {
     if (!this.current || this.paused) return
-    if (this.virtual) return this.startClock()
+    if (this.virtual||this.segment?.done) return this.startClock()
     if (!this.audible) return
     const request = ++this.attempt
     this.watch()
@@ -185,6 +201,10 @@ export class Dialogue {
     this.identify()
     clearTimeout(this.timeout)
     this.buffering = false
+    if(this.segment && this.player.currentTime<this.segment.from-.03) {
+      try {this.player.currentTime=this.segment.from}
+      catch {return this.unvoiced()}
+    }
     this.sound.duck(true)
     this.highlight()
     if (!this.film) this.startClock()
@@ -195,10 +215,16 @@ export class Dialogue {
   seekBeat(seconds) {
     if (!this.cut.active || this.paused) return
     this.seconds = seconds
+    if(this.segment){
+      this.cut.director?.seek(seconds)
+      this.cut.at(seconds,false)
+      return this.playPart(this.parts.findLastIndex(p=>p.from<=seconds),seconds)
+    }
     if (!this.virtual) {
       try { this.player.currentTime = seconds }
       catch { return this.unvoiced() }
     }
+    this.cut.director?.seek(seconds)
     this.cut.at(seconds, false)
   }
 
@@ -209,13 +235,34 @@ export class Dialogue {
       if (!this.current || this.paused) return
       const now = performance.now()
       if (this.virtual) {
-        this.seconds += (now - previous) / 1000
+        const target=this.seconds+(now-previous)/1000
+        this.seconds=this.cut.active ? trackTime(this.seconds,target,this.current.id==='pn0626') : target
         if (this.seconds >= this.print.duration) return this.next()
+      } else if (this.segment) {
+        const p=this.segment, audio=this.player
+        // Current HTML media fragments stop inside the breath. A decoder
+        // ignoring the optional end time is explicitly held there as well.
+        if(!p.tail && audio.currentTime>=p.to-.002) {
+          if(!audio.paused) audio.pause()
+          p.done=true
+        }
+        if(audio.paused&&!this.buffering && audio.currentTime>p.to-.11)p.done=true
+        this.seconds=trackTime(this.seconds,p.done?p.to:Math.min(p.to,audio.currentTime),this.current.id==='pn0626')
+        if(p.done && this.seconds>=p.to) {
+          if(p.tail)return this.next()
+          return this.playPart(p.i+1)
+        }
       } else {
         this.seconds = this.player.currentTime
       }
       previous = now
-      if (this.cut.active) this.cut.at(this.seconds, this.virtual || (!this.buffering && !this.player.paused))
+      if (this.cut.active) {
+        // Audio can finish a line during a single driver stall. Its caption
+        // belongs to the audible syllable. Once inside the breath, retain
+        // the last caption only until the lens has finished catching up.
+        const running=this.virtual || (!this.buffering && !this.player.paused)
+        this.cut.at(this.seconds,running,this.segment ? cueTime(this.seconds,this.player.currentTime,this.segment) : this.seconds)
+      }
       else this.readAlong(activeAt(this.print.captions, this.seconds))
       this.clock = requestAnimationFrame(advance)
     }
@@ -304,6 +351,7 @@ export class Dialogue {
     if (!this.current && !audio.hasAttribute('src')) return
     this.pause(join)
     this.current = null
+    this.segment=this.parts=null
     this.virtual = false
     audio.preload = 'none'
     audio.playbackRate = 1
@@ -350,7 +398,10 @@ export class Dialogue {
     }
     const audio = this.player
     if (!this.current) return
-    if (this.matches() && audio.readyState >= 1 && !alignTake(audio, offset, (cue.out - cue.in) / (cue.rate || 1))) {
+    // A slow but continuous camera must not rewind a speaking actor every
+    // frame. Pause, seek and a genuine restart can still align to the lens.
+    const running=video.continuous && !audio.paused && !audio.seeking && audio.currentTime>offset
+    if (!running && this.matches() && audio.readyState >= 1 && !alignTake(audio, offset, (cue.out - cue.in) / (cue.rate || 1))) {
       return this.release()
     }
     if (audio.paused && !audio.ended && !this.paused) this.resume()

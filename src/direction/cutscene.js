@@ -1,20 +1,10 @@
-import { retakeRevision } from '../retakes.js'
 import { $ } from '../ui/markup.js'
 import { icon } from '../ui/icons.js'
 import { preference } from '../ui/display.js'
 import { actors } from '../voice/lines.js'
 import { activeAt } from './timeline.js'
-import footage from './footage.json' with { type: 'json' }
-
-// An older cast can still be cached on returning devices. Version the
-// affected plates and takes together, including the next poster prefetch.
-const revision = name => retakeRevision ? '?v=' + retakeRevision :
-  ['luca','mara','alibi','passage','receiver','key','safe','telephone','phone'].includes(name) ? '?v=4.2.3' : ''
-const takeURL = (name, ext) => './assets/cuts/' + name + '.' + ext + revision(name)
-export const nightStill = name => './assets/night-' + name + '.webp' + revision(name)
-
-// A take uses one muted picture decoder. Sound, subtitles and edits share
-// the MP3 clock. Neither a slow frame nor a failed video can hold the game.
+// Dialogue and camera sample the same scene clock. All geometry is staged
+// on the live counter before this overlay can become active.
 export class Cutscene {
   constructor(dialogue) {
     this.dialogue = dialogue
@@ -43,12 +33,10 @@ export class Cutscene {
     $('board').inert = $('scrim').inert = true
     root.setAttribute('aria-label', l('시네마틱 장면','Cinematic scene'))
     root.innerHTML = `
-      <div class="aperture" aria-hidden="true"><div class="negative"></div></div>
       <div class="verse" role="status" aria-live="polite" aria-atomic="true"><b></b><span></span></div>
       <button data-action="pause-cut"></button>
       <button class="advance-cut"></button>
       <button data-action="skip-cut">${l('건너뛰기','Skip')}${icon('skip')}</button>`
-    this.frame = root.querySelector('.negative')
     this.line = root.querySelector('.verse')
     const [pause, advance, skip] = root.querySelectorAll('button')
     this.advance = advance
@@ -69,6 +57,7 @@ export class Cutscene {
     skip.onclick = () => dialogue.stop()
     this.control(false)
     root.hidden = false
+    hud.game.classList.add('recording')
     skip.focus({ preventScroll:true })
   }
 
@@ -91,51 +80,15 @@ export class Cutscene {
     // it on a skip or restart, with no orphan timers.
     this.effect = cue.id === 'pn0690' ? {at: print.captions[2].start - .76, name:'phone'} :
       cue.id === 'pn0627' ? {at: print.captions[2].end + .12, name:'click'} : null
+    this.director?.begin(cue,print,this.hud.game.dataset.phase)
     this.at(0, false)
   }
 
-  angle(cut) {
-    this.unload()
-    this.cut = cut
-    const { frame, root } = this
-    root.dataset.shot = cut.name
-    // A first-frame print for slow connections, then the existing native
-    // backdrop if both versions of an insert are missing.
-    const actor = root.dataset.actor
-    const back = actor === 'vito' ? 'duel' : ['luca','mara'].includes(actor) ? actor : 'phone'
-    frame.style.backgroundImage = `url("${takeURL(cut.name, 'webp')}"), url("${nightStill(back)}")`
-    const video = this.video = document.createElement('video')
-    for (const attr of ['playsinline', 'webkit-playsinline', 'muted']) video.setAttribute(attr, '')
-    video.playsInline = video.defaultMuted = true
-    video.disablePictureInPicture = true
-    video.preload = 'none'
-    video.onloadedmetadata = () => { video.muted = true }
-    const speed = footage[cut.name] / (cut.end - cut.start)
-    this.rate = Math.min(1.22, Math.max(.45, speed))
-    video.defaultPlaybackRate = video.playbackRate = this.rate
-    video.onplaying = () => {
-      if (video === this.video && !video.paused) video.classList.add('exposed')
-    }
-    video.onerror = () => {
-      if (video === this.video) this.unload()
-    }
-    frame.append(video)
-    video.src = takeURL(cut.name, 'mp4')
-    video.muted = true
-    // Only the next *still* in this one line. Never spool all prop videos.
-    const next = this.print.cuts[this.print.cuts.indexOf(cut) + 1]
-    if (next) {
-      this.still = new Image()
-      this.still.fetchPriority = 'low'
-      this.still.src = takeURL(next.name, 'webp')
-    }
-  }
-
-  at(time, running) {
-    const { captions, cuts, duration } = this.print
+  at(time, running, captionTime=time) {
+    const { captions, cuts } = this.print
     const cut = activeAt(cuts, time) || cuts.at(-1)
-    const part = activeAt(captions, time)
-    const next = captions.find(b => b.i > 0 && b.start > time + .001)
+    const part = activeAt(captions, captionTime)
+    const next = captions.find(b => b.i > 0 && b.start > captionTime + .001)
     if (next !== this.nextBeat) {
       this.nextBeat = next
       const button = this.advance
@@ -144,7 +97,11 @@ export class Cutscene {
       button.innerHTML = (next ? this.hud.pick('다음 구절','Next phrase') : this.hud.pick('다음 대사','Next line')) + icon('play')
       if (button.hidden && document.activeElement === button) button.nextElementSibling.focus()
     }
-    if (this.cut !== cut) this.angle(cut)
+    if (this.cut !== cut) {
+      this.cut = cut
+      this.root.dataset.shot = cut?.name || 'counter'
+    }
+    this.director?.at(time,this.root.dataset.shot,running)
     if (this.part !== part) {
       this.part = part
       this.line.firstElementChild.textContent = part ? this.speaker : ''
@@ -156,56 +113,22 @@ export class Cutscene {
       this.dialogue.sound.play(this.effect.name)
       this.effect = null
     }
-    const tail = !this.dialogue.queue.length ? Math.min(1, (duration - time) / .45) : 1
-    if (tail < 1 || this.darkening) {
-      this.frame.style.opacity = String(Math.max(0, tail))
-      this.darkening = tail < 1
-    }
-    const v = this.video
-    if (!v) return
-    if (!running) {
-      this.freeze()
-      return
-    }
-    if (!this.rolling) {
-      this.rolling = true
-      v.muted = true
-      v.play()?.catch(() => {
-        if (v === this.video && this.rolling) this.unload()
-      })
-    }
-    const position = (time - cut.start) * this.rate
-    if (v.readyState >= 2 && !v.seeking && !v.ended && position < v.duration - .15 &&
-        Math.abs(v.currentTime - position) > .38) v.currentTime = position
   }
 
-  freeze() {
-    if (!this.rolling) return
-    this.rolling = false
-    this.video?.pause()
-  }
-
-  unload() {
-    this.freeze()
-    const v = this.video
-    if (!v) return
-    this.video = null
-    v.onplaying = v.onerror = v.onloadedmetadata = null
-    v.removeAttribute('src')
-    v.load()
-    v.remove()
-  }
+  // No independent picture clock to pause under a voice hold.
+  freeze() {}
 
   close() {
     if (!this.active) return
-    this.unload()
+    this.director?.leave(this.hud.game.dataset.phase)
+    this.hud.game.classList.remove('recording')
     if (this.dialogue.holds.delete('cut')) this.dialogue.sound.pause(document.hidden)
     const {root} = this
     root.hidden = true
     root.replaceChildren()
     for (const k of ['take','actor','shot','held']) delete root.dataset[k]
-    this.still = this.part = this.nextBeat = this.cut = this.print = this.effect = null
-    this.frame = this.line = this.advance = this.pause = null
+    this.part = this.nextBeat = this.cut = this.print = this.effect = null
+    this.line = this.advance = this.pause = null
     $('board').inert = !!this.hud.active
     $('scrim').inert = false
     if (this.previous?.isConnected) this.previous.focus({preventScroll:true})

@@ -71,6 +71,24 @@ export function stylePortrait(body,owner) {
       vec3 ray=normalize(vViewPosition);
       float coat=1.-smoothstep(.02,.64,printCoord.w);
       if(coat>0.) outgoingLight=mix(outgoingLight,flannel(diffuseColor.rgb,outgoingLight,ray,normal),coat);
+      if (!house && printCoord.w>.001) {
+        // Keep the supplied irises, muzzle and ear markings in their
+        // original UVs. Grazing light catches the pile below the brim.
+        vec3 p=printCoord.xyz;
+        float underHat=1.-smoothstep(.836,.932,p.y);
+        float eye=smoothstep(.057,.184,diffuseColor.g-diffuseColor.b)
+          *smoothstep(.817,.839,p.y)*(1.-smoothstep(.881,.913,p.y));
+        vec2 direction=vec2(p.x+p.z*.31,p.y-.227*abs(p.x-.015)-.25*p.z);
+        float fleck=noiseFibre(floor(direction*vec2(920.,4951.)));
+        float fine=noiseFibre(floor(direction*vec2(1696.,7394.)));
+        float comb=(.61*fleck+.39*fine-.5)*(1.-smoothstep(.00071,.0021,length(fwidth(p))));
+        float edge=pow(1.-max(0.,dot(normal,ray)),2.);
+        vec3 fur=outgoingLight*mix(.224,.841,underHat)*(1.+comb*.58);
+        fur+=mix(vec3(.021,.131,.186),vec3(.286,.123,.027),smoothstep(-.72,.78,normal.x))
+          *edge*(.49+comb*.43);
+        float glint=pow(max(0.,dot(reflect(-ray,normal),normalize(vec3(.49,.247,.91)))),128.);
+        outgoingLight=mix(outgoingLight,mix(fur,outgoingLight*.83+vec3(.65,.85,.94)*glint,eye),printCoord.w);
+      }
       #include <opaque_fragment>`)
   }
   m.needsUpdate=true

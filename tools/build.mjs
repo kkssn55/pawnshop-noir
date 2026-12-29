@@ -63,6 +63,6 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   await bundle({
     entryPoints:['src/main.js'], outfile:'assets/game.min.js',
-    define:{...await plateDefines(), PAWNSHOP_HD:JSON.stringify(batch)}
+    define:{PAWNSHOP_HD:JSON.stringify(batch)}
   })
 }

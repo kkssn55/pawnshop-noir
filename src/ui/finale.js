@@ -1,22 +1,10 @@
-import { nightStill } from '../direction/cutscene.js'
 import { $ } from './markup.js'
 
-// Players choose how long to read each interlude. A still from that
-// Tripo scene can hold indefinitely without a video loop or GL redraws.
+// Interludes remain on the same 3D counter while the choice clock runs.
 export class FinalAct {
   constructor(hud, sound) {
     this.hud = hud
     this.sound = sound
-  }
-
-  prepare(ids) {
-    this.plates = ids.map(id => {
-      const image = new Image()
-      image.decoding = 'async'
-      image.fetchPriority = 'low'
-      image.src = nightStill(id)
-      return image
-    })
   }
 
   react(id) {

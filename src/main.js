@@ -1,11 +1,6 @@
+import { waitForGPU } from './scene/preflight.js'
 import { Vault } from './ui/vault.js'
-import { ActorPlate, hasPlate } from './scene/actor-plate.js'
-import { Counter } from './scene/room.js'
-import { preparedModel, prepareModels } from './scene/models.js'
-import { prepareMat } from './scene/preflight.js'
-import { prepareOrbit } from './scene/orbit.js'
-import { prepareClues } from './scene/clues.js'
-import { Rain } from './scene/rain.js'
+import { Counter } from './live/counter.js'
 import { HUD } from './ui/hud.js'
 import { Arrival } from './ui/arrival.js'
 import { Graphics } from './ui/graphics.js'
@@ -33,7 +28,6 @@ class Game {
     this.display = display
     const options = new URLSearchParams(location.search)
     this.measuring = options.get('fps') === '1'
-    this.prerender = options.get('cast') !== 'live'
     this.hud = new HUD(initialLanguage(navigator.language))
     this.sound = new Sound(preference('muted') === 'true', () => {
       if (this.voice?.cut.active) this.voice.unvoiced()
@@ -50,7 +44,15 @@ class Game {
     this.rubbing = new Rubbing(this.hud,this.display,this.sound)
     this.finale = new FinalAct(this.hud, this.sound)
     this.graphics = new Graphics(this.hud, this.display.mobile)
+    this.graphics.onLost=()=>{
+      this.voice.hold('graphics',true)
+      this.cinema.visibility?.()
+      this.sound.pause(true)
+    }
+    this.graphics.recover=canvas=>this.counter.recover(canvas)
     this.graphics.onRestore = () => {
+      this.voice.hold('graphics',false)
+      this.cinema.visibility?.()
       this.lastClock = this.lastFrame = now()
       this.counter.resize()
       this.sound.pause(this.display.blocked || document.hidden || this.cinema.active || this.voice.holds.has('cut'))
@@ -62,17 +64,17 @@ class Game {
     this.restart()
     this.resize()
     if (this.measuring) fieldTest(this)
+    if(options.get('trace')==='live') globalThis.pawnshop=this
   }
 
-  layoutCounter(primary) {
+  layoutCounter() {
     if (this.counter) return
-    const priority = this.display.mobile || this.prerender
-      ? primary.then(() => new Promise(resolve => setTimeout(resolve, 250)))
-      : null
-    this.rain = new Rain($('rain'))
-    this.counter = new Counter($('scene'), $('room'), undefined, $('venue'), {
-      priority, rain:this.rain, prerender:this.prerender, mobile:this.display.mobile, light:this.graphics.light, progress:this.incoming.progress
-    })
+    this.counter = new Counter($('scene'), $('venue'), this.sound)
+    this.voice.cut.director = this.cinema.director = this.counter.director
+    this.counter.director.onMotion = () => this.schedule()
+    this.counter.director.onReframe = hold => this.hud.game.classList.toggle('reframing',hold)
+    this.graphics.watch($('scene'))
+    this.graphics.watch($('venue'))
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
     const ledger = this.hud.ledger
@@ -108,6 +110,8 @@ class Game {
 
   visibility(reason, paused) {
     this.voice.hold(reason,paused)
+    const move=this.counter?.director.move
+    if(move)move.last=now()*.001
     if (this.cinema.active) this.cinema.visibility?.()
     else this.sound.pause(document.hidden || this.display.blocked || this.voice.holds.has('cut'))
     this.lastClock = this.lastFrame = now()
@@ -121,10 +125,8 @@ class Game {
     this.size = size
     this.inspection?.pointers.clear()
     this.inspection?.centerLamp()
-    this.counter?.resize()
-    this.incoming?.fit()
+    if(!this.graphics.paused)this.counter?.resize()
     this.fitLedger?.()
-    this.rain?.resize()
   }
 
   bind() {
@@ -165,125 +167,134 @@ class Game {
 
   restart() {
     this.voice.stop()
+    this.voice.prologueSeen=false
+    this.hud.game.classList.remove('departing','linking','reframing','passing')
     this.voice.hold('settings', false)
     this.bench?.close(this.session)
     this.counter?.clear()
     this.incoming.clear()
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
-    const preset = this.measuring ? ['watch','jewel_box','chalice'] :
+    const preset = this.measuring ?
+      [new URLSearchParams(location.search).get('lot')==='camera'?'camera':'watch','jewel_box','chalice'] :
       (new URLSearchParams(location.search).get('lots') || '').split(',')
     this.session = new Session(drawCases(previous, preset))
-    const primary = this.prepareVisit(0)
-    this.layoutCounter(primary)
-    this.counter.venue.hide()
+    this.layoutCounter()
     this.hud.close()
     this.hud.setLight(false)
     this.hud.tip.hidden = true
     this.uv = false
     this.draw()
+    this.openShop()
   }
 
-  prepareVisit(index) {
-    const c = this.session.lineup[index]
-    if (!c) return
-    const photo = this.preview = this.prerender && hasPlate(c.character)
-      ? new ActorPlate(c,this.graphics.light) : null
-    const slots = photo ? [c.model] : [c.character,c.model]
-    const ready = prepareModels(slots)
-    slots.forEach(prepareOrbit)
-    ready.then(async () => {
-      const item = preparedModel(c.model)
-      if (!item) return // already installed, restarted or skipped
-      const pair = await Promise.all([photo ? null : preparedModel(c.character),item])
-      prepareClues(pair[1],c.clues,() => preparedModel(c.model) === item &&
-        !this.display.blocked && !this.voice.cut.active && !this.cinema.active && !this.graphics.paused)
-      if (index !== 0 || this.session.phase !== 'opening') return
-      if (this.session.phase === 'opening' && !this.display.blocked && !this.hud.active && !this.graphics.paused)
-        this.counter.warm(...pair)
-    })
-    return ready
-  }
-
-  expose() {
-    this.exposure = this.counter.renderer.domElement.dataset.backdrop
-    this.incoming.painted(this.exposure)
-  }
-
-  async loadScene(pending) {
-    const { counter } = this
-    const version = counter.version
-    this.incoming.begin(this.session.index)
+  async openShop() {
+    const c=this.counter, night=this.session
+    this.incoming.begin(0)
     try {
-      await pending
-      if (counter.version !== version) return
-      const prime = counter.photo && counter.subject?.userData.calibrated && !this.graphics.light
-      if (!prime) this.incoming.staged()
-      // A first shader compile or framebuffer readback can take seconds
-      // on software WebGL. Give the browser a paint of the Tripo still
-      // and questions after the fade, before doing any synchronous work.
-      // A quick question can start the price cut during that paint.
-      const resume = async () => {
-        while (counter.version===version && (this.voice.cut.active || this.display.blocked)) {
-          if (this.voice.cut.active) await this.voice.cut.closed
-          else await this.display.visible()
-        }
+      await c.prepare(0,night.lineup[0],this.incoming.progress)
+      if(this.session!==night||!c.ready) return
+      if(this.display.blocked) await this.display.visible()
+      if(this.session!==night||!c.ready) return
+      const start=now()
+      c.director.title()
+      await waitForGPU(c.venue.renderer.getContext(),()=>this.session===night)
+      c.director.protect=now()-start>135
+      c.venue.timing.titleDraw=now()-start
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      if(this.session===night) {
+        c.titleAt=now()
+        this.incoming.clear()
       }
-      await resume()
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      await resume()
-      if (counter.version !== version) return
-      if (prime) {
-        const live = () => counter.version===version && this.session.phase==='intro' &&
-          !this.incoming.bypassed && !this.graphics.paused && !this.display.blocked &&
-          !this.voice.cut.active && !this.cinema.active && !document.hidden
-        await prepareMat(counter,live,phase=>this.incoming.rendering(phase),resume)
-        if (counter.version !== version) return
-        this.incoming.staged()
-        await resume()
-        if (counter.version !== version) return
-      }
-      if (!this.graphics.paused && !this.cinema.active && this.session.phase !== 'ending') {
-        counter.render(0,null,false)
-      }
-      this.expose()
-      this.lastClock = this.lastFrame = now()
-    } catch (error) {
-      if (counter.version !== version) return
-      this.incoming.clear()
-      this.graphics.problem(false)
-      console.error('Could not stage the counter',error)
+    } catch(error) {
+      if(this.session===night) this.problem(error)
     }
   }
 
+  problem(error) {
+    this.incoming.clear()
+    this.graphics.problem(false)
+    console.warn('Unable to open the shop',error)
+  }
+
+  prepareVisit(index) {
+    return this.counter.reserve(this.session.lineup[index],index)
+  }
+
   begin(event) {
-    const { session, hud } = this
+    const { session:s, hud, counter:c } = this
     hud.close()
     hud.tip.hidden = true
-    this.waitShown = false
-    this.uv = false
+    this.waitShown = this.uv = false
     hud.setLight(false)
+    this.inspection.reset(s.current.pose)
+    this.arrival = c.lift = 0
+    c.handling=false
+    const title=event==='start'&&!this.motion.matches
+    if(title)hud.game.classList.add('departing')
     this.draw()
-    this.voice.scene(session, event)
-    if (this.preview?.name !== session.current.character && this.prerender && hasPlate(session.current.character))
-      this.prepareVisit(session.index)
-    this.loadScene(this.counter.showCase(session.index,session.current,this.preview))
-    this.preview = null
-    this.finale.prepare(session.index<2 ? [session.current.character] : ['phone',...(session.admissions?['duel']:[])])
-    this.inspection.reset(session.current.pose)
-    this.arrival = .63
-    this.counter.enter = 1
-    this.counter.lift = 0
-    this.lastClock = this.lastFrame = now()
+    if(title)setTimeout(()=>hud.game.classList.remove('departing'),650)
+    const greet=()=>{
+      this.incoming.clear()
+      hud.game.classList.remove('linking')
+      this.voice.scene(s,event)
+      if(!this.voice.cut.active) {
+        c.director.entered=true
+        c.director.connect(c.director.rest('intro'),this.motion.matches?0:.51)
+      }
+      this.lastClock=this.lastFrame=now()
+      this.schedule()
+    }
+    if(event==='start' && c.ready && c.index===0) {
+      if(this.voice.prologueSeen&&!c.director.entered&&!this.motion.matches) {
+        // A title-screen preview may have been stopped in the street.
+        // Continue through the doorway before the first customer speaks.
+        hud.game.classList.add('linking')
+        c.director.leave('intro')
+        if(c.director.move) {
+          c.director.move.callback=greet
+          return
+        }
+      }
+      return greet()
+    }
+    hud.loading(true)
+    hud.game.classList.add('linking')
+    const next=s.current
+    const prepared=this.prepareVisit(s.index)
+    c.director.waitFor(prepared,async()=>{
+      if(this.session!==s||s.current!==next) return
+      try {
+        await c.prepare(s.index,next)
+        if(this.session!==s||!c.ready||s.current!==next) return
+        if(this.motion.matches) greet()
+        else c.director.arrive(greet)
+      } catch(error) {
+        if(this.session===s)this.problem(error)
+      }
+    })
+    this.schedule()
   }
 
   draw() {
     this.hud.draw(this.session, this.sound.muted, this.uv)
+    if (this.incoming.mode) this.incoming.translate()
     this.schedule()
+  }
+
+  revealTools() {
+    if (!this.hud.game.classList.contains('passing')) return
+    this.hud.game.classList.remove('passing')
+    this.draw()
   }
 
   finishArrival() {
     if (this.session.phase !== 'arrival') return
+    this.revealTools()
+    this.hud.game.classList.remove('linking')
     this.session.arrive()
+    this.counter.handling=false
+    this.counter.phase='inspect'
+    this.prepareVisit(this.session.index+1)
     this.counter.enter = this.counter.lift = 1
     this.sound.play('wood')
     this.hud.game.dataset.phase = 'inspect'
@@ -302,9 +313,7 @@ class Game {
     this.bench.close(this.session)
     if (this.uv !== uv) {
       this.sound.play(uv ? 'uv' : 'light')
-      // Lighting interpolation already selects the travelling mesh. In
-      // instant-light mode a stationary lamp switch must not allocate
-      // a turn-sized buffer, then another full one, or pose the guest twice.
+      // The UV beam and the printed mark share the same focal plane.
       this.inspection.centerLamp()
     }
     this.uv = uv
@@ -378,6 +387,7 @@ class Game {
     this.draw()
     this.lastClock = this.lastFrame = now()
     this.voice.scene(s)
+    this.counter.director.settle(s.phase,this.motion.matches)
     const { correct, before, after, bonus } = outcome
     const l = hud.pick
     if (correct) {
@@ -452,7 +462,7 @@ class Game {
     const clock = now()
     const dt = (clock - this.lastClock) / 1000
     this.lastClock = clock
-    if (this.display.blocked || this.graphics.paused || this.hud.busy || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
+    if (this.display.blocked || this.graphics.paused || this.hud.busy || this.counter?.director.move || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
     const { session:s, hud, sound } = this
     // With motion off, the longest four admissions still take 16.06 s.
     // Keep choices clickable while reading, but start their countdown
@@ -508,6 +518,7 @@ class Game {
     const modal = hud.active
     this.tick()
     if (this.graphics.paused || this.cinema.active || this.voice.cut.active || hud.active!==modal) return
+    if (hud.busy && !['menu','ko','en','fullscreen','sound','close','dub-toggle','cut-toggle'].includes(action)) return
     if (this.bench?.applying && action !== 'sound') return
     if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
     const v = this.voice
@@ -555,7 +566,7 @@ class Game {
         this.vault.open()
         return
       case 'start':
-        if (s.phase !== 'opening') return
+        if (s.phase !== 'opening' || hud.busy || !this.counter.ready) return
         if (this.display.mobile) this.display.enter({ automatic: true })
         s.start()
         if (!this.measuring) preference('last-lots', s.lineup.map(c => c.model).join(','))
@@ -574,18 +585,14 @@ class Game {
         this.counter.mood = 1
         sound.play('click')
         return
-      case 'quick':
-        if (hud.busy) {
-          this.incoming.bypass()
-          this.counter.flight?.finish()
-        }
-        return
       case 'present':
         if (hud.busy) return
-        this.counter.receiving = false
+        this.counter.director.handoff(this.motion.matches)
+        this.counter.handling=true
         s.present()
         this.arrival = 0
-        this.draw()
+        if(this.motion.matches) this.draw()
+        else hud.game.classList.add('passing','linking')
         v.scene(s)
         return
       case 'dismiss-tip':
@@ -713,7 +720,6 @@ class Game {
         return
       case 'proceed':
         if (!s.proceed()) return
-        if (s.canBluff) this.counter.photo?.prepare(false,'caught')
         hud.game.dataset.phase=s.phase
         deal(hud,s)
         return
@@ -744,6 +750,7 @@ class Game {
         }
         this.draw()
         v.scene(s)
+        this.counter.director.settle(s.phase,this.motion.matches)
         return
       }
     }
@@ -819,12 +826,6 @@ class Game {
       case 'discover': this.discover(Number(data.index)); break
       case 'offer':
         if (!s.offer()) return
-        // The table is the first point where a claim can be challenged.
-        // Keep these optional poses off the first inspection download.
-        if (s.canArgue) {
-          this.counter.photo?.prepare(this.uv,'lie')
-          this.counter.photo?.prepare(this.uv,'caught')
-        }
         hud.urgent(false)
         sound.play('click')
         hud.game.dataset.phase = s.phase
@@ -917,6 +918,12 @@ class Game {
       this.lastClock = this.lastFrame = clock
       return
     }
+    counter.phase=s.phase
+    if (counter.director.go()) {
+      this.lastClock=this.lastFrame=clock
+      return
+    }
+    if (!counter.ready) return
     if (hud.active==='last-call' || hud.active==='rubbing' || hud.active==='crossroads') {
       if (dt < 1/30) return
       this.lastFrame=clock
@@ -926,22 +933,11 @@ class Game {
     if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
       // Inspecting a recorded test must never repeat it or consume patience.
       this.lastClock = clock
-      const reduced = counter.economy || counter.touch || this.motion.matches
       const view = hud.inquiry.preview
-      const changed = counter.exhibit !== view
-      if (!changed && counter.settled?.pending) {
-        counter.review(0,view,hud.inquiry.region,true)
-        return
-      }
-      if (!changed && (counter.photo || reduced || dt < 1 / 30)) return
-      this.lastFrame = clock
-      if (changed) hud.inquiry.fit()
-      if (!reduced) this.elapsed += Math.min(dt, .1)
-      if (!counter.venue.flat) this.rain.draw(reduced ? 0 : this.elapsed, counter.venue.weather)
-      // The rain has its own canvas. Only the UV glint and the moving
-      // fallback character need another 3D pass while reading a statement.
-      if (changed || view.clue?.uv || counter.cat) {
-        hud.inquiry.point(counter.review(reduced ? 0 : this.elapsed, view, hud.inquiry.region))
+      if(counter.exhibit!==view) {
+        this.lastFrame=clock
+        hud.inquiry.fit()
+        hud.inquiry.point(counter.review(this.elapsed,view,hud.inquiry.region))
       }
       return
     }
@@ -953,9 +949,7 @@ class Game {
     // discards early callbacks on 60 Hz devices just as a drag begins.
     if (dt < 1/68 && !this.inspection.manipulating && !counter.inMotion) return
     this.lastFrame = clock
-    this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
-    if (this.slowFrames >= 6) counter.economy = true
-    const reduced = this.motion.matches || counter.economy
+    const reduced = this.motion.matches
     const speed = reduced ? 1 : 1 - Math.exp(-dt * 13)
     this.elapsed += Math.min(0.12, dt)
     this.tick()
@@ -965,14 +959,12 @@ class Game {
     }
     counter.advanceFX(Math.min(.28, dt))
     const presenting = s.phase === 'arrival'
-    if (s.phase === 'intro') {
-      this.arrival += dt
-      counter.enter = reduced ? 1 : ease(this.arrival / 0.63)
-    } else if (presenting) {
-      this.arrival += dt
-      counter.enter = 1
-      counter.lift = ease(this.arrival / 0.45)
-      if (this.arrival >= 0.45 || reduced) this.finishArrival()
+    if (presenting) {
+      this.arrival += reduced ? dt : Math.min(dt,.085)
+      counter.lift = Math.min(1,this.arrival/counter.director.handTime)
+      if (counter.lift>=.15) this.revealTools()
+      if (counter.lift>=.744) hud.game.classList.remove('linking')
+      if (counter.lift>=1) this.finishArrival()
     }
     counter.mood *= 1 - Math.min(1, dt * 1.03)
     const uv = Number(this.uv && !this.bench.tool)
@@ -981,15 +973,10 @@ class Game {
     this.inspection.update(dt, reduced)
     counter.reducedMotion = this.motion.matches
     this.inspection.illuminate(s.phase==='inspect' && this.uv && !this.bench.tool)
-    counter.turnQuality.frame(dt*1000)
     const points = counter.render(reduced ? 0 : this.elapsed, null, this.inspection.manipulating)
     // Shader compilation on the first visible inspection frame belongs
     // to the entrance, never to the player's sixty seconds.
     if (presenting && s.phase === 'inspect') this.lastClock = now()
-    if (this.exposure !== counter.renderer.domElement.dataset.backdrop) this.expose()
-    if (!counter.venue.flat && (!counter.inMotion || !(counter.touch || counter.economy))) {
-      this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
-    }
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
       else hud.positionMarkers(s,points,counter.zoom,this.uv,counter.canvasWidth,counter.canvasHeight)
@@ -1013,9 +1000,7 @@ display.change = changed => {
   // deferred until the next draw. A stationary lot must appear immediately.
   const webkit = navigator.vendor?.startsWith('Apple') || /iPhone|iPad|iPod/.test(navigator.userAgent)
   if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
-    // WebKit can present transparent pixels while the next 17 draws
-    // target only the private detail FBO. Keep the cropped preview until
-    // the finished scan replaces it, without copying it on every pass.
+    // The near layer can stay stationary through background-only camera work.
     alpha:true, preserveDrawingBuffer:webkit,
     antialias:webkit || !display.mobile || devicePixelRatio < 1.5, powerPreference:'high-performance'
   })) game = new Game(display)

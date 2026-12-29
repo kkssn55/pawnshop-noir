@@ -13,16 +13,6 @@
   <link rel="icon" href="./assets/emblem.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
   <script>
-    // A phone can report a portrait screen in a landscape viewport.
-    // Preload once using the same viewport breakpoint as the title.
-    {
-      const cover = document.createElement('link')
-      cover.rel = 'preload'
-      cover.as = 'image'
-      cover.href = innerWidth * 10 > innerHeight * 11
-        ? './assets/lobby.webp?v=4.2.3' : './assets/lobby-tall.webp?v=4.2.3'
-      document.head.append(cover)
-    }
     if (/^ko/i.test(navigator.language)) document.documentElement.lang = 'ko'
     // Let a phone turn to the retry link even if the deferred game script
     // has not arrived. The game takes over once the browser reports a mode.
@@ -35,9 +25,10 @@
       guide()
     }
   </script>
-  <link rel="stylesheet" href="./style.css?v=4.2.3">
-  <script defer src="./assets/voice.js?v=4.2.3"></script>
-  <script defer src="./assets/game.min.js?v=4.2.3"></script>
+  <link rel="stylesheet" href="./style.css?v=4.3.0">
+  <script defer src="./assets/offline-models.js?v=4.3.0"></script>
+  <script defer src="./assets/voice.js?v=4.3.0"></script>
+  <script defer src="./assets/game.min.js?v=4.3.0"></script>
 </head>
 <body>
   <section id="orientation" role="dialog" aria-modal="true" aria-labelledby="rotate-title" tabindex="-1">
@@ -57,12 +48,9 @@
   <main id="game" data-phase="opening">
     <div id="surface">
       <div id="board">
-        <div id="district" aria-hidden="true"></div>
-        <img id="arrival" alt="" hidden>
         <canvas id="venue" hidden aria-hidden="true"></canvas>
         <canvas id="rain" aria-hidden="true"></canvas>
         <div id="play">
-          <canvas id="room" hidden aria-hidden="true"></canvas>
           <canvas id="scene" aria-label="3D pawnshop counter"></canvas>
           <i id="beam" aria-hidden="true" hidden></i>
           <div id="marks"></div>
@@ -96,7 +84,6 @@
         </header>
         <div id="preparing" hidden>
           <span id="preparing-text" role="status"></span>
-          <button id="quick" data-action="quick" hidden></button>
         </div>
         <section id="dialogue" hidden class="bottom-ui" aria-live="polite"></section>
         <aside id="ledger" hidden class="paper bottom-ui"></aside>
@@ -113,6 +100,7 @@
       <audio id="voice" preload="none" playsinline hidden></audio>
       <div id="voice-sub" role="status" hidden><b></b><span></span></div>
       <div id="effects" aria-live="polite"></div>
+      <div id="scope" aria-hidden="true"></div>
       <section id="cutscene" role="dialog" aria-modal="true" hidden></section>
       <section id="cinema" role="dialog" aria-modal="true" hidden></section>
       <section id="recovery" role="alert" hidden>

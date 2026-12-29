@@ -57,27 +57,10 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
 #district, #rain, #play, #room, #scene, #marks, .vignette, .shade, #ending, #unsupported {
   position: absolute; inset: 0; width: 100%; height: 100%
 }
-#district {
-  height: 61%; background: url("./assets/counter.webp") center top / 100% 172% no-repeat;
-  transition: filter .5s;
-}
+
 #rain, #marks, .vignette, .shade { pointer-events: none }
 #play { touch-action: none; cursor: grab }
 #play:active { cursor: grabbing }
-.presentation {
-  position:absolute; width:720px; height:720px; top:0; left:0;
-  pointer-events:none; transform-origin:0 0;
-}
-.presentation img { position:absolute; inset:0; width:100%; height:100% }
-.presentation.on-desk::before {
-  content:""; position:absolute; width:74%; height:9.2%; left:13%; top:76.5%;
-  background:radial-gradient(ellipse closest-side, #090408d6, #0904088e 30%, #0904082d 64%, #09040800);
-}
-#play #scene[data-present] { opacity:0 }
-#play #scene[data-mat] {
-  inset:var(--mat-top) auto auto var(--mat-left);
-  width:var(--mat-width); height:var(--mat-height)
-}
 .vignette {
   background:
     radial-gradient(ellipse at 50% 45%, transparent 40%, #0406071c 68%, #030608ba 100%),
@@ -540,7 +523,7 @@ html[data-portrait] #game { visibility: hidden; pointer-events: none }
   text-align: center; overflow: auto; touch-action: none; user-select: none;
   color: #ffdfa3; font-family: var(--serif); outline: none;
   background: linear-gradient(#040b10c9,#040b10a8 36%,#040b10ec 80%),
-    url("./assets/lobby-tall.webp?v=4.2.3") center / cover no-repeat, #071011;
+    #071011;
 }
 #orientation .rotate-brand {
   font: 600 clamp(15px,4.8vw,24px) var(--display); letter-spacing: .105em;
@@ -592,7 +575,7 @@ html[data-fit] #screen-help[hidden] ~ #game .toolbar-swipe {
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/lobby.webp?v=4.2.3") 75% center / cover no-repeat;
+  background: transparent;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
@@ -664,7 +647,7 @@ html[lang="en"] .title-block .primary { font-size: .95em; text-transform: upperc
   .title-block h1 { font-size:3.88em }
 }
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.2.3") center 32% / cover no-repeat }
+  #opening { align-items: flex-end; background: transparent }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
@@ -948,7 +931,7 @@ blockquote b { color: var(--gold); margin-right: .87em }
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   object-position: center top; pointer-events: none
 }
-#game[aria-busy="true"] :is(#play,#venue) { visibility: hidden }
+
 #game[aria-busy="true"] .primary:disabled { opacity: .68; cursor: progress }
 #preparing {
   position: absolute; z-index: 4; right: var(--margin); top: 17cqh;
@@ -1225,25 +1208,12 @@ dialog.pairing { width: min(92%, 39em) }
 
 /* A 16:9 projection inside the actual game viewport. Letterbox bars stay
    black, including after a manual quarter turn on a portrait phone. */
-#board { transition: opacity .28s ease-out }
-#game[data-phase="cinema"] #surface { background: black }
-#game[data-phase="cinema"] :is(#board,#effects) { opacity: 0; transition: none }
 #cinema {
   --film-floor: max(var(--top), env(safe-area-inset-bottom));
   --above-controls: calc(var(--film-floor) + max(3.4em, 44px) + 10px);
   position: absolute; inset: 0; z-index: 45; display: grid; place-items: center;
-  overflow: hidden; background: #000; animation: lights-out .28s ease-out;
+  overflow: hidden; background: transparent;
 }
-#cinema[data-state="leaving"] { animation: film-out .36s ease-in-out both }
-@keyframes lights-out { from { opacity: 0 } to { opacity: 1 } }
-@keyframes film-out { from { opacity: 1 } to { opacity: 0 } }
-#cinema :is(video,img,.film-cover) {
-  display: block; position: absolute; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
-  object-fit: contain; pointer-events: none; background: black;
-}
-#cinema .film-cover { background-position:center; background-size:contain; background-repeat:no-repeat }
-#cinema:not([data-state="loading"]) .film-cover { display:none }
-#cinema[data-state="poster"] video, #cinema:has(img) video { display: none }
 #cinema button {
   position: absolute; right: var(--margin); min-height: 44px; min-width: 44px;
   padding: .61em 1.03em; gap: .65em; font-size: max(13px, .95em);
@@ -1729,14 +1699,7 @@ dialog.pairing { width: min(92%, 39em) }
 .offer > .text-btn { display:flex; margin:.3em auto 0 }
 .fine-print { display:block; line-height:1.55; color:var(--muted); font-size:.9em; text-align:center; text-wrap:balance }
 /* Tripo stills keep the decision timer independent of GPU speed. */
-#wire { position:absolute; inset:0; pointer-events:none; z-index:14; background:#071011 }
-#wire::before {
-  content:""; position:absolute; inset:0; background-position:center; background-size:cover; background-repeat:no-repeat
-}
-#wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp?v=4.2.3') }
-#wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp?v=4.2.3') }
-#wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp?v=4.2.3') }
-#wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp?v=4.2.3') }
+#wire { position:absolute; inset:0; pointer-events:none; z-index:14; background:transparent }
 #wire[data-decision]::after {
   content:""; position:absolute; inset:0; box-shadow:inset 0 0 18cqw #ffbd555c;
   animation:decision-glow .85s ease-out both
@@ -1900,7 +1863,7 @@ dialog.pairing { width: min(92%, 39em) }
 }
 /* Two decisions after the till closes, with the camera across the desk. */
 #scrim:has(.crossroads[open]) { backdrop-filter:none; background:transparent }
-#surface:has(.crossroads[open],.last-call[open]) #board { visibility:hidden }
+#surface:has(.crossroads[open],.last-call[open]) #board :is(.top,.bottom-ui,#incident,#marks) {visibility:hidden}
 #overlay.crossroads[open] {
   position:absolute; inset:0; width:100%; height:100%; max-width:100%; max-height:100%; padding:0;
   border:0; box-shadow:none; background:linear-gradient(to left,#020709ed,#0611155e 44%,transparent 69%);
@@ -2128,32 +2091,11 @@ dialog.pairing { width: min(92%, 39em) }
   .tapes .reel-strip { gap: 2px }
 }
 
-/* In-engine cutaways. The mask opens within the same coordinate space as
-   the rotated touch screen. No WebGL pass runs behind the moving picture. */
+/* The in-engine lens stays visible beneath both caption transports. */
 #cutscene {
   --scope: min(90cqh, 47.2cqw);
   --floor: max(0px, (100cqh - var(--scope)) / 4 - 22px, env(safe-area-inset-bottom));
   position: absolute; inset: 0; z-index: 38; isolation: isolate; overflow: hidden;
-  background: #030405; animation: lights-out .21s ease-out;
-}
-#cutscene .aperture {
-  position: absolute; width: min(100cqw, 204cqh); height: var(--scope);
-  /* Retire the aperture mask after the opening move. A persistent
-     clip-path and transformed parent can make mobile browsers composite
-     a second full-size video layer on every frame. */
-  top: calc((100% - var(--scope)) / 2); left: 0; right: 0; margin-inline: auto; overflow: hidden;
-  animation: open-scope .58s cubic-bezier(.25,.72,.26,1);
-}
-@keyframes open-scope { from { clip-path: inset(9% 0) } to { clip-path: inset(0) } }
-#cutscene .negative, #cutscene video, #cutscene .aperture::after {
-  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-}
-#cutscene .negative { background-size: cover; background-position: 50% 50% }
-#cutscene video { object-fit: cover; opacity: 0 }
-#cutscene video.exposed { opacity: 1 }
-#cutscene .aperture::after {
-  content: ""; background: linear-gradient(transparent 52%, #0305061c 65%, #020405bd),
-    radial-gradient(ellipse at 50% 44%, transparent 46%, #0204053b 100%);
 }
 #cutscene .verse {
   position: absolute; left: 50%; transform: translateX(-50%);
@@ -2182,19 +2124,19 @@ dialog.pairing { width: min(92%, 39em) }
 #cutscene [data-action="pause-cut"] { left: var(--margin) }
 #cutscene .advance-cut { left: calc(var(--margin) + 48px) }
 #cutscene button:is(:hover,:focus-visible), #cutscene[data-held] button { opacity: 1; color: var(--gold) }
-#cutscene[data-held] .negative { filter: brightness(.67) }
+
 #cutscene .icon { width: 1.12em; height: 1.12em }
 .speaking mark { background: none; color: #fffdf7; text-shadow: 0 0 .75em #ffb247 }
 @container game (max-aspect-ratio: 11/10) {
   #cutscene { --scope: min(60cqh, 103cqw); --floor: max(3cqh, env(safe-area-inset-bottom)) }
-  #cutscene .aperture { top: calc(44cqh - 8px - var(--scope) / 2) }
-  #cutscene .aperture::after { background: linear-gradient(transparent 80%, #03040569) }
+
+
   #cutscene .verse {
     top: calc(44cqh + var(--scope) / 2 + 1.6cqh); bottom: auto;
     font-size: clamp(15px, min(4.72cqw, 2.75cqh), 29px); width: 91cqw;
   }
-  #cutscene[data-shot="street"] .negative { background-position: 67% 50% }
-  #cutscene[data-shot="street"] video { object-position: 67% 50% }
+
+
 }
 @container game (max-height: 510px) and (min-aspect-ratio: 11/10) {
   #cutscene .verse { font-size: clamp(14px, 4.32cqh, 20px); bottom: max(calc(var(--floor) + 52px), 11cqh); width: 80cqw }
@@ -2220,3 +2162,134 @@ dialog.pairing { width: min(92%, 39em) }
 #frame-check.running div { width: max-content; margin: auto; padding: .4em 1.1em }
 #frame-check.running p { margin: 0; color: var(--gold) }
 #frame-check.running :is(h2,button) { display: none }
+
+/* The two WebGL canvases remain composited through every transition.
+   The letterbox travels independently of the caption and choice layers. */
+#board { background:#081214 }
+#game #board #opening {
+  background:linear-gradient(90deg,#031013eb 1%,#060b0eb5 32%,transparent 60%);
+  transition:opacity .42s, transform .54s cubic-bezier(.21,.53,.18,1);
+}
+#game #board #opening::before {
+  background:radial-gradient(ellipse at 73% 43%,transparent 21%,#03080b5c 75%,#04070abe);
+}
+#board #venue { pointer-events:none }
+#game[data-warming] #board {
+  background:radial-gradient(ellipse at 76% 48%,#193136 0%,#0d1d1e 33%,#050908 81%);
+}
+#game[data-warming] #opening::after {
+  content:""; position:absolute; inset:0 0 0 44%; z-index:-1;
+  background: url("./assets/emblem.svg") center / min(21cqh,14cqw) auto no-repeat;
+  opacity:.69; animation:pendant 2.2s ease-in-out alternate infinite;
+}
+@keyframes pendant { to {opacity:.39;transform:translateY(3px)} }
+#game #preparing {
+  top:66%;inset-inline:44% 0; align-items:center;pointer-events:none;
+  font: 500 clamp(12px,1.35cqw,19px) var(--serif); color:#edce9b; letter-spacing:.025em
+}
+#game #preparing-text {
+  padding:.42em .2em; border:0;box-shadow:none;background:none;
+  width:clamp(169px,21cqw,340px);text-align:center;
+}
+#game #preparing-text::before {content:none}
+#preparing-text::after {
+  content:"";display:block;height:2px;margin-top:1.2em;
+  background:linear-gradient(90deg,#d4ac72 var(--loaded),#826d4c55 var(--loaded));
+}
+#scope {
+  position:absolute; inset:0; z-index:36; pointer-events:none;
+  --bar:clamp(5cqh,(100cqh - 44.6cqw)/2,10.4cqh);
+  transition:opacity .44s; opacity:0;
+  background:linear-gradient(transparent 48%,#05080b36 67%,#020508cd 100%),
+    radial-gradient(ellipse at 50% 44%,transparent 40%,#02040560);
+}
+#scope::before,#scope::after {
+  content:""; position:absolute; left:0; right:0; height:var(--bar);
+  background:#040506; transition:transform .58s cubic-bezier(.33,.05,.12,1);
+}
+#scope::before { top:0;transform:translateY(-101%) }
+#scope::after { bottom:0;transform:translateY(101%) }
+:is(.recording,.linking) #scope { opacity:1 }
+:is(.recording,.linking) #scope::before,:is(.recording,.linking) #scope::after { transform:none }
+#surface :is(.top,.bottom-ui,#marks,#scrim,#wire,#ending,#effects,#pulse,#beam,#incident,#tip,.shade) {
+  transition:opacity .36s ease;
+}
+#game:is(.recording,.linking) :is(.top,.bottom-ui,#marks,#scrim,#wire,#ending,#effects,#pulse,#beam,#incident,#tip,.shade) {
+  opacity:0!important; pointer-events:none;
+}
+#game:is(.recording,.linking) #board { pointer-events:none }
+#game:is(.recording,.linking) #board #opening:not([hidden]) {opacity:0;pointer-events:none}
+#game:is(.recording,.linking) #play { visibility:visible }
+#game:is(.recording,.linking) #play #scene { opacity:1 }
+#cutscene,#cinema { background:transparent }
+#cutscene .verse,#cinema .film-sub { text-shadow:0 2px 4px #000,0 0 15px #000e }
+#cutscene button,#cinema button { animation:bar-up .43s .07s both }
+#cutscene .verse span,#cinema .film-sub:not(:empty) { animation:bar-up .154s ease-out }
+@keyframes bar-up { from {transform:translateY(6px);opacity:0} }
+#cutscene[data-held], #cinema[data-held] { background:#02070842 }
+#game[data-phase="cinema"] #board {opacity:1}
+@media (prefers-reduced-motion:reduce) {
+  #scope, #scope::before, #scope::after {transition:none}
+  #game[data-warming] #opening::after {animation:none}
+}
+/* Leave the shop title in the same composition until the first dolly
+   is in motion. The hidden section never accepts focus or pointer input. */
+#game.departing #board #opening[hidden] {
+  display:flex!important;
+  pointer-events:none;
+  animation:title-out .62s cubic-bezier(.32,.03,.39,1) both;
+}
+#game.departing #opening * {pointer-events:none!important}
+/* On the initial frame the HUD's regular fade starts at full opacity.
+   Hold its invisible pieces until the title (and its own gradient) clears. */
+#game.departing .top {justify-content:flex-end}
+#game.departing :is(.brand,.status,#stage,.shade) {visibility:hidden}
+#game[data-phase="opening"] .vignette {opacity:0}
+#game .vignette {transition:opacity .68s ease}
+#game.departing .bottom-ui {visibility:hidden}
+#game.passing #board :is(.bottom-ui,.shade) {pointer-events:none}
+#game.reframing #board :is(.bottom-ui,.shade) {
+  opacity:0!important;pointer-events:none;visibility:hidden;
+}
+@media (prefers-reduced-motion:reduce) {
+  #game .vignette {transition:none}
+}
+@keyframes title-out {to {opacity:0;transform:translateX(-2.5cqw)}}
+@media(prefers-reduced-motion:reduce) {
+  #game.departing #board #opening[hidden] {display:none!important}
+}
+/* The handheld UV pool falls outside the digital negative. The item's
+   shader still controls the inspection light and the projected ink. */
+#play::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 51% 61%,#3716914d,#09062385 64%,#01071555 89%);
+  opacity:0;transition:opacity .34s ease;
+}
+.ultraviolet:not(.recording) #play::before {opacity:1}
+#frame-check a {display:block;color:var(--gold);padding:.8em .3em .1em;text-underline-offset:.24em}
+#frame-check:not(.running) div {max-height:92cqh;overflow:auto;touch-action:pan-y}
+@container game (max-height:440px) {
+  #frame-check div {padding:1em 1.5em}
+  #frame-check p {font-size:12px;line-height:1.45}
+}
+/* The first complete frame can be held while the interior is uploading. */
+#game[data-warming] #board:has(#venue[data-portrait]) #opening::after {display:none}
+#game[data-warming]:has(#venue[data-portrait]) #preparing {
+  clip-path:inset(100%)
+}
+#game[data-warming]:has(#venue[data-portrait]) #opening [data-progress] {
+  position:relative; opacity:1; background:#121713ed; color:transparent; box-shadow:none;
+}
+#game[data-warming]:has(#venue[data-portrait]) #opening [data-progress]::after {
+  content:attr(data-progress);color:#f6d79e;font-size:.93em;font-weight:500;
+  display:grid;place-items:center;position:absolute;inset:0;letter-spacing:.025em;
+  background:linear-gradient(90deg,#f8d997 var(--loaded),#533b27 0) bottom / 100% 3px no-repeat;
+}
+#game[data-warming] #opening [data-progress] .icon {visibility:hidden}
+#game[data-warming] #opening :is(.vault-open,.listen) {
+  visibility:hidden
+}
+@media (prefers-reduced-motion:no-preference) {
+  #game[data-warming] #venue[data-portrait] {animation:unseal .6s ease-out}
+}
+@keyframes unseal {from {opacity:.36}to {opacity:1}}

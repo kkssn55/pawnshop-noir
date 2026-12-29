@@ -1,6 +1,7 @@
 import { clamp } from '../scene/craft.js'
 
 const HALF_PI = Math.PI / 2
+const HOLD = 230
 // Input can queue behind a shader upload. Measure a hold from the events
 // themselves so that a delayed handler cannot turn a drag into a UV sweep.
 const inputTime = e => Number.isFinite(e.timeStamp) ? e.timeStamp : performance.now()
@@ -108,8 +109,11 @@ export class Inspection {
     // A resize or orientation change clears the active pointers. Keep
     // this gesture's origin until then, so high-rate touchmove does not
     // flush layout after every marker, patience or lamp update.
+    const start = inputTime(e)
+    const received = performance.now()
     this.pointers.set(e.pointerId, {
-      x, y, startX:x, startY:y, start:inputTime(e),
+      x, y, startX:x, startY:y, start,
+      queuedUntil: received - start > HOLD ? received : null,
       left:e.clientX - x, top:e.clientY - y
     })
     this.surface.setPointerCapture(e.pointerId)
@@ -138,7 +142,13 @@ export class Inspection {
     } else if (this.pointers.size === 1) {
       if (!this.hasMoved && Math.hypot(point.x - point.startX, point.y - point.startY) > 5) {
         this.hasMoved = true
-        point.sweep = this.counter.beam && inputTime(e) - point.start > 230
+        // If both events queued together, their original spacing is real.
+        // A fresh move immediately after a blocked touchstart is different.
+        // The player has only just seen the press acknowledged, so don't
+        // spend the entire hold interval waiting for that first frame.
+        const time = inputTime(e)
+        const start = point.queuedUntil != null && time >= point.queuedUntil ? point.queuedUntil : point.start
+        point.sweep = this.counter.beam && time - start > HOLD
       }
       if (!this.hasMoved) return
       if (point.sweep) { this.aim={x,y}; return }

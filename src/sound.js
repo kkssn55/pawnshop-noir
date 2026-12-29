@@ -36,8 +36,19 @@ export class Sound {
         source.connect(filter).connect(rain).connect(this.main)
         source.start()
         this.rain = rain
+        // The outdoor band and the filtered rain come from one continuous
+        // noise source, so the threshold has no phase or scheduling seam.
+        const street = ctx.createBiquadFilter()
+        street.type = 'bandpass'
+        street.frequency.value = 3100
+        street.Q.value = .47
+        this.pavement = ctx.createGain()
+        this.pavement.gain.value = .018
+        source.connect(street).connect(this.pavement).connect(this.main)
+
         this.music = ctx.createGain()
         this.music.connect(this.main)
+        this.mix(this.speaking)
         const schedule = jazz(ctx, this.music, noise)
         const fill = () => {
           if (!this.muted && !this.paused && this.ctx?.state === 'running') {
@@ -76,10 +87,19 @@ export class Sound {
     this.mix(speaking)
   }
 
+  perspective(value) {
+    if (Math.abs((this.outside ?? -1) - value) < .012 && value !== 0 && value !== 1) return
+    if (this.outside === value) return
+    this.outside = value
+    if (this.ctx && !this.paused && !this.muted) this.mix(this.speaking)
+  }
+
   mix(speaking) {
     const t = this.ctx.currentTime
-    this.music.gain.setTargetAtTime(speaking ? .19 : 1, t, speaking ? .055 : .39)
-    this.rain.gain.setTargetAtTime(speaking ? .031 : .047, t, .18)
+    const outside = this.outside ?? 1
+    this.music.gain.setTargetAtTime((speaking ? .21 : 1)*(1-.53*outside), t, speaking ? .072 : .41)
+    this.rain.gain.setTargetAtTime((speaking ? .031 : .047)*(1-.39*outside), t, .21)
+    this.pavement.gain.setTargetAtTime((speaking ? .057 : .113)*outside, t, .21)
   }
 
   setMuted(muted) {

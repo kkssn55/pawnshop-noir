@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { rigScan } from '../live/rig.js'
 import { fittings, bindPortrait } from './silhouette.js'
 
 // Some exports include a non-standard 3-vector TANGENT with NaNs. Let
@@ -133,11 +134,12 @@ function rigVisitor(mesh, {x, z, neck, chin, shoulder, eyes: [eyeY, eyeZ], arms=
   }
 }
 
-export function calibrate(scene, slot) {
+export function calibrate(scene, slot, live = false) {
   const scan = alignScan(scene, slot)
   if (!scan) return null
   const mesh = scene.children[0]
-  if (scan.eyes) rigVisitor(mesh, scan)
+  if (live && scan.eyes && !scan.retake) rigScan(mesh,scan)
+  else if (scan.eyes) rigVisitor(mesh, scan)
   else if (scan.portrait) bindPortrait(mesh,scan,bone,skin)
   else if (slot === 'scale') rigScale(mesh)
   return scan

@@ -219,7 +219,7 @@ const finish = {
     outgoingLight += inGlass*(diffuseColor.rgb*vec3(.34,1.1,1.23)+vec3(.002,.015,.017))*slats;
     float golden = max(.0, diffuseColor.r - diffuseColor.g);
     outgoingLight += vec3(4.,1.56,.47)*golden*inGlass;
-    if (lettering>1.5) {
+    if (lettering>.5) {
       float panel=1.-smoothstep(.322,.35,abs(local.x));
       panel*=smoothstep(.138,.187,local.y)*(1.-smoothstep(.65,.681,local.y));
       outgoingLight=mix(outgoingLight*.6,contractPane(local.xy,outgoingLight,rainTime),panel);
@@ -230,26 +230,6 @@ const finish = {
       vec3 morning = vec3(.121,.083,.052)*(.34+slats)*inGlass;
       outgoingLight = mix(outgoingLight*vec3(1.,.82,.63)+morning,
         vec3(.67,.379,.109)*patina, .86*leaf);
-    } else if (lettering > .5) {
-      vec2 a = (local.xy-vec2(-.025,.542))*vec2(-2.93,8.5)+.5;
-      outgoingLight = outgoingLight*vec3(.78,.469,.352)+vec3(.037,.022,.019);
-      a.y += (a.x-.5)*.052;
-      vec2 box = max(abs(a-.5)-.5,0.);
-      vec3 sign = texture2D(pawn,a).rgb;
-      vec3 lit = sign * vec3(5.8,3.3,2.1);
-      outgoingLight = mix(outgoingLight, lit, 1. - smoothstep(.001,.009,length(box)));
-      outgoingLight += vec3(.183,.022,.012)*exp(-dot(box,box)*28.);
-    }
-    if(inGlass>.0 && rainTime>.0 && lettering<1.5) {
-      vec2 grid=local.xy*vec2(158.,42.);
-      float column=fract(sin(floor(grid.x)*13.183)*4273.72);
-      grid.y+=rainTime*(.29+column*1.72);
-      float seed=fract(sin(dot(floor(grid),vec2(13.412,67.72)))*6183.17);
-      vec2 bead=fract(grid)-vec2(.41+.24*column,.432);
-      float line=1.-smoothstep(.014,.14,abs(bead.x));
-      float falloff=1.-smoothstep(.02,.40,abs(bead.y));
-      float spark=(1.-smoothstep(.016,.059,length(bead*vec2(.24,1.))));
-      outgoingLight+=vec3(.176,.249,.271)*inGlass*step(.63,seed)*(spark+line*falloff*.54);
     }
   `,
   opposite: `
@@ -340,12 +320,37 @@ const finish = {
       outgoingLight = outgoingLight*vec3(.31,.68,.73) + diffuseColor.rgb*vec3(.043,.091,.131);
     }
   `,
+  telephone: `
+    // The enamel is almost black. A soft window reflection follows the
+    // original scan normal around the handset as the lens circles it.
+    vec3 reflection = reflect(-normalize(vViewPosition), normal);
+    float strip = smoothstep(.57,.96,reflection.y)*(.49+.51*abs(reflection.x));
+    float edge = 1.-max(0.,dot(normalize(vViewPosition),normal));
+    float enamel=1.-smoothstep(.028,.102,diffuseColor.r);
+    outgoingLight += enamel*(vec3(.069,.028,.018)*strip+
+      vec3(.026,.054,.064)*edge*edge+diffuseColor.rgb*.63);
+  `,
+  safe: `
+    float steel=1.-smoothstep(.05,.18,diffuseColor.r);
+    float rim=1.-abs(dot(normalize(vViewPosition),normal));
+    outgoingLight += steel*vec3(.019,.026,.031)*(.21+rim*.81+.282*normal.y);
+  `,
   door: `
     float pane = smoothstep(.075,.32,min(diffuseColor.r,diffuseColor.b));
     // In daylight the street is visible through the centre of the glass.
     if (lettering<-.5 && pane>.51) discard;
     float paneFalloff = .36+smoothstep(.42,.81,local.y)*.48;
     outgoingLight = mix(outgoingLight, paneFalloff*vec3(.026,.098,.146),pane);
+    if(lettering>.5 && lettering<1.5) {
+      if(pane>.002)outgoingLight=mix(outgoingLight,frosted(local.xy,normalize(vViewPosition),rainTime),pane);
+      else {
+        float wear=smoothstep(.19,.259,abs(local.x))+.52*smoothstep(.944,.984,local.y);
+        float gloss=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+        float handle=smoothstep(.153,.42,diffuseColor.g);
+        outgoingLight*=mix(vec3(.694,.647,.612),vec3(1.),handle);
+        outgoingLight+=vec3(.014,.055,.062)*gloss+handle*vec3(.048,.026,.006)+wear*vec3(.018,.008,.005);
+      }
+    }
     if(lettering>2.5){
       float frost = fract(sin(dot(floor(local.xy*377.),vec2(11.149,53.62)))*1573.146);
       float lamp = exp(-24.*length(local.xy-vec2(.043,.656)));
@@ -364,17 +369,26 @@ const finish = {
         .87*spot(q, ledger.xz,vec2(.49,.3)) +
         .76*spot(q,ashtray_cigar.xz,vec2(.245,.215)) +
         .94*spot(q,uv_lamp.xz,vec2(.19,.22));
+      if(lettering>.5 && lettering<1.5) {
+        vec2 bank=mat2(.9735,-.2288,.2288,.9735)*(q-vec2(-.323,.663));
+        vec2 rim=abs(bank)-vec2(.25,.143);
+        float mark=length(max(rim,0.));
+        ao+=.457*exp(-mark*mark*894.)+.18*spot(q,vec2(-.372,.646),vec2(.47,.286));
+        ao+=.56*spot(q,latch.xz,vec2(.153,.036));
+      }
       if (foot.z>.001) ao += 1.48*spot(q,foot.xy,vec2(foot.z,foot.z*.79));
       if (wrists.x > .0) {
         ao += .978*spot(q,wrists.xy,vec2(.204,.414)) +
               .946*spot(q,wrists.zw,vec2(.193,.323));
+      }
+      {
         // Fine wear on the lacquer, revealed by the grazing light.
         float scratch = sin(q.y*669.+5.7*sin(13.*q.x-q.y)+7.*diffuseColor.r);
         float glint = pow(max(.0,scratch),14.);
         float rough = fract(sin(dot(floor(q*581.),vec2(13.131,17.13)))*3465.);
         float key = spot(q, vec2(-.34,-.24),vec2(.57,.89));
-        outgoingLight += vec3(.056,.047,.035)*key*(.28+.68*rough+.71*glint);
-        outgoingLight += vec3(.12,.017,.009)*spot(q, vec2(-1.3,.13),vec2(.28,.83))*
+        outgoingLight += vec3(.016,.013,.009)*key*(.28+.68*rough+.71*glint);
+        outgoingLight += vec3(.083,.013,.007)*spot(q, vec2(-1.3,.13),vec2(.28,.83))*
           (.58+.42*sin(319.*q.y+4.*rough));
       }
       if (lettering<-.5) {
@@ -389,7 +403,15 @@ const finish = {
   `
 }
 
+// The exported panels have wallpaper on the shop side. Wet masonry is
+// projected only onto the reverse face visible from the street.
+finish.facade = `
+  if(surfaceSide<-.05) {
+    ${finish.masonry}
+  }
+`
 function lightSurface(root, id, bulb, nodes) {
+  if(/^(east|west)\d/.test(id))id='facade'
   if (!finish[id]) return
   root.traverse(node => {
     if (!node.isMesh) return
@@ -402,7 +424,7 @@ function lightSurface(root, id, bulb, nodes) {
       if (id === 'streetGlass') shader.uniforms.rainTime = nodes.rainTime
       if (id === 'rug') shader.uniforms.foot = nodes.foot
       if (id === 'door' || id === 'rug' || id === 'counter' || id === 'ceiling_lamp') shader.uniforms.lettering = nodes.lettering
-      if (id === 'window_rain' || id === 'marquee') {
+      if (id === 'window_rain' || id === 'marquee' || id==='door') {
         shader.uniforms.pawn = nodes.pawn
         shader.uniforms.scriptTube = nodes.scriptTube
         shader.uniforms.gilding = nodes.gilding
@@ -412,12 +434,18 @@ function lightSurface(root, id, bulb, nodes) {
       if (id === 'counter') {
         shader.uniforms.foot = nodes.foot
         shader.uniforms.wrists = nodes.wrists
+        shader.uniforms.latch = nodes.latch
         for (const key of ['ledger','ashtray_cigar','desk_lamp','uv_lamp','telephone']) {
           shader.uniforms[key] = { value: nodes[key].position }
         }
       }
       shader.vertexShader = 'varying vec3 local;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nlocal=position;')
+      if (id==='facade') {
+        shader.vertexShader='varying float surfaceSide;\n'+shader.vertexShader
+          .replace('local=position;', 'local=position; surfaceSide=normal.z;')
+        shader.fragmentShader='varying float surfaceSide;\n'+shader.fragmentShader
+      }
       if (id==='window_rain') {
         // Level the inner sheet beneath the tube. The embossed slats and
         // workshop sign occupy different faces of the same shopfront.
@@ -430,11 +458,11 @@ function lightSurface(root, id, bulb, nodes) {
         uniform sampler2D slip, pawn, gilding, scriptTube;
         uniform float lettering, rainTime;
         uniform vec4 wrists;
-        uniform vec3 ledger, ashtray_cigar, desk_lamp, uv_lamp, telephone, foot;
+        uniform vec3 ledger, ashtray_cigar, desk_lamp, uv_lamp, telephone, foot, latch;
         float spot(vec2 p, vec2 c, vec2 size) {
           vec2 d = (p-c)/size;
           return exp(-dot(d,d)*1.65);
-        }\n` + (id==='window_rain' ? windowLight : id==='counter' ? counterLight : '') + shader.fragmentShader
+        }\n` + (id==='window_rain' || id==='door' ? windowLight : id==='counter' ? counterLight : '') + shader.fragmentShader
         .replace('#include <opaque_fragment>', finish[id] + '\n#include <opaque_fragment>')
     }
   })
@@ -445,7 +473,7 @@ function lightSurface(root, id, bulb, nodes) {
 export class Pawnshop {
   constructor(renderer, environment, read = loadModel, startup = {}) {
     this.renderer = renderer
-    this.lens = new Lens(renderer)
+    this.lens = startup.live ? null : new Lens(renderer)
     this.scene = new T.Scene()
     this.scene.background = new T.Color(0x0c1c21)
     this.scene.environment = environment
@@ -546,7 +574,7 @@ export class Pawnshop {
     this.top.shadow.camera.far = 6
     this.top.shadow.normalBias = .006
     this.top.shadow.bias = -.00025
-    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.enabled = !!this.lens
     this.renderer.shadowMap.type = T.PCFSoftShadowMap
     this.scene.add(this.top, this.top.target)
     this.rim = lamp(0x59eaff, 3.98, 4., -.98,1.34,-2.53)
@@ -674,6 +702,7 @@ export class Pawnshop {
     nodes.lettering = { value:0 }
     nodes.rainTime = { value:0 }
     nodes.wrists = { value:new T.Vector4() }
+    nodes.latch = { value:point(.334,.021,.476) }
     nodes.foot = this.foot = { value:point(0,0,0) }
     const invisible = new T.MeshBasicMaterial({ colorWrite: false })
     this.mask.traverse(n => { if (n.isMesh) { n.material = invisible; n.renderOrder = -5 } })
