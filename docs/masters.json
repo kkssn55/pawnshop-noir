@@ -1,0 +1,1024 @@
+{
+  "boss.glb": {
+    "artist": {
+      "bytes": 4690436,
+      "file": "hd_owner.glb",
+      "sha256": "54fb33df711c5db78503f1c7fe7c80af1558d5b6e009a686378e18ca69875e92"
+    },
+    "geometry": {
+      "decodedVertices": 4022,
+      "triangles": 4338,
+      "vertices": 4022
+    },
+    "imageDigests": [
+      "2924629363bd8995e6c221851a03da993167eacb26dadccfd79581565dfbfb56",
+      "2ec89ff699bd7f625fa3ce1284e4b88c23824f987cd8fed594b79035de3f330b",
+      "ea3984d20d6233cae066c3299027fe46dea1d59f86589d9ffdb279c186818f28"
+    ],
+    "master": {
+      "bytes": 4508700,
+      "sha256": "625df7e0c4536580bb6a08c7d7a092ea1a8d1c059e13ce8b60e19b1eace2ca3e"
+    }
+  },
+  "broken_watch.glb": {
+    "artist": {
+      "bytes": 17885860,
+      "sha256": "f93a9cf266670ce9da3cbff83f2182688006b93b003459d08c96832a91fded75"
+    },
+    "geometry": {
+      "decodedVertices": 105363,
+      "triangles": 196574,
+      "vertices": 105362
+    },
+    "imageDigests": [
+      "5a27ff5a7aad8b8f91211c6dd5a52288e71bbbd4b33673fab97b5f0c82e481cc",
+      "6e40e97225ccb7f644e6f121812c89cded843c54e57d219dcd858dfca6b79cc0",
+      "94526d655bc06e24a5a1ccd70cb092592fc9f4f76881dcd5729a90a7a48e5591"
+    ],
+    "master": {
+      "bytes": 11822440,
+      "sha256": "c662758fd77083686f4559f5058e90a8c70eed29b23905fd1e873816357126f0"
+    }
+  },
+  "camera.glb": {
+    "artist": {
+      "bytes": 21739380,
+      "sha256": "a224bcacdb764ddf7b871b5ad72fc4894461fef2dfc42db6535740e1832d30a7"
+    },
+    "geometry": {
+      "decodedVertices": 107274,
+      "triangles": 198248,
+      "vertices": 107272
+    },
+    "imageDigests": [
+      "770e37c294605effdcc4ab0a181a4da9a4bae6210aa05bbe98774fc317f0693a",
+      "9d6a7d5cc23bfa4b3b78d640bc4c45883da98fc87a93d33554430111b05684d4",
+      "be77288e9182f2b19ac9b2a3845fb170b115727585301ebd552022a8f7951a98"
+    ],
+    "master": {
+      "bytes": 15618076,
+      "sha256": "2ff9bf3b930a9ddb2dd577e564f293a4a492fada2fe24f1f0b4e4b9161b2b62d"
+    }
+  },
+  "chalice.glb": {
+    "artist": {
+      "bytes": 19811924,
+      "sha256": "f2e3cef6d286f38ea0ff1accebe8fafdafb366ed2fc4eb24404a0c49812489ac"
+    },
+    "geometry": {
+      "decodedVertices": 103481,
+      "triangles": 190896,
+      "vertices": 103480
+    },
+    "imageDigests": [
+      "8848c7013b3af2d6e9f882341200b1f676e4cab3a5123cbfb6d71d0d70093f16",
+      "90d53d7ac01116b33159aa1f3c3da001bfecdc9146acae26087eebe8e5557f73",
+      "cb53a0787c8866a6fb01bdfb2b80f40ecd6e93619394b3788171b827e4294c88"
+    ],
+    "master": {
+      "bytes": 13906420,
+      "sha256": "3d3c1656ca6fd62b04cb54f59948301bd497756351e1b55a46ab4bc3dfd3dfa6"
+    }
+  },
+  "dagger.glb": {
+    "artist": {
+      "bytes": 19158604,
+      "sha256": "204433413d10dcf7b81583e8913d45afb5e673920a946b9550c358b1e20d5a45"
+    },
+    "geometry": {
+      "decodedVertices": 106701,
+      "triangles": 198014,
+      "vertices": 106701
+    },
+    "imageDigests": [
+      "2c85f7c6ef14708f7545c1f383728054ad562562bdc8a79ef1ed8c858b7ffa51",
+      "5881633dacdfefd3cbf40cc2f5c53d2d10acb71a14f8c842b058c9ed218a9e0c",
+      "f7cf54a4791d68136c6a09acbce213e69af1768f6c722e600cb5076eee662ea5"
+    ],
+    "master": {
+      "bytes": 12964500,
+      "sha256": "c4df4dc4316fdfea7d8a2139e850d229f311480a2fd0cd07b8c54a8e34e487ff"
+    }
+  },
+  "fake_gem.glb": {
+    "artist": {
+      "bytes": 21293860,
+      "sha256": "d8295bc18561cc0ed45f192d18cfbb7329ab69e769422ea8b47f8a8606e6b5da"
+    },
+    "geometry": {
+      "decodedVertices": 103482,
+      "triangles": 194914,
+      "vertices": 103482
+    },
+    "imageDigests": [
+      "501c1facc03a945d108fefa5083d4ec54d011e46696d9faeb447b7262a539ea6",
+      "6b85c100e2213ebb609d04e31488de9787371a501142dbc589024edfa907fb8e",
+      "772d03e8775c692b1a823eeba7983c741842c31c38b57de9773da6264495dde3"
+    ],
+    "master": {
+      "bytes": 15297332,
+      "sha256": "ddeb751599e83a9bdef8f4d195befef86b32187ac7af44599a8c8a14af9f29a4"
+    }
+  },
+  "hd_armchair.glb": {
+    "artist": {
+      "bytes": 13968052,
+      "sha256": "503cdb8ade7266aad15934f35ace9efb4eaed0911fd688e05a6a4e4f5fd20b7e"
+    },
+    "geometry": {
+      "decodedVertices": 53865,
+      "triangles": 99346,
+      "vertices": 53865
+    },
+    "imageDigests": [
+      "219a21ef2305b7ffe446a56de6a975a21ae8c44276e6ea438b1d7e963471c8d9",
+      "64bbd54e08ca362b4a086b13fd2ec3a0245e42de473f505ae76c4e5b3c5c5b05",
+      "ea132d3126116a7ed077312b149625e352124cc350d7ed340e07fb6d0dc9fa0c"
+    ],
+    "master": {
+      "bytes": 10903956,
+      "sha256": "53fd4329f14ec40142702820879b139f657096cfb0b4cff99f6f85979c6656d0"
+    }
+  },
+  "hd_ashtray_cigar.glb": {
+    "artist": {
+      "bytes": 17983240,
+      "sha256": "301388bf17d1f35e42b0caee1859373b0015b2372114529e23f5506045356b1a"
+    },
+    "geometry": {
+      "decodedVertices": 54497,
+      "triangles": 97410,
+      "vertices": 54496
+    },
+    "imageDigests": [
+      "0b4e948270227501f51b32d56dc1296677830f68817bd5e17870a9bf987eb458",
+      "388307e52bbaef95019e21c170b954cb1137b14622d6edc2a2c4079789ac3aa1",
+      "b76a44cff3b89089b1e1fbb3d15ff691627b6ddd11e3592365086e4ffc96c1c8"
+    ],
+    "master": {
+      "bytes": 14940104,
+      "sha256": "c55ef963fabb7adfe9946516d0813e306eaf7ae93c356ada522ddd21c7dc8eb1"
+    }
+  },
+  "hd_back_shelf.glb": {
+    "artist": {
+      "bytes": 13768684,
+      "sha256": "c6bd5487819b233e88741d8facd25de100d90568dd323889fad86a3f3bba767a"
+    },
+    "geometry": {
+      "decodedVertices": 54663,
+      "triangles": 96550,
+      "vertices": 54662
+    },
+    "imageDigests": [
+      "4e32612d75b77a5ba57e84247604ba40f7bda8bb4ce07943b8eac74fee3d01a3",
+      "badac77bb5935550bb1064c2498aa30e7f0fbeba6e73d15faac306dba71766ac",
+      "df18b82b13c77a7facd589796bd0f166c78aaad34b58f9bde0bd43628970964a"
+    ],
+    "master": {
+      "bytes": 10666716,
+      "sha256": "c8accedb5d14fd9b1d0e6ddd5c39774667aff3847472617f3680cf4da2499270"
+    }
+  },
+  "hd_balance_scale.glb": {
+    "artist": {
+      "bytes": 15721292,
+      "sha256": "e2358dc18915f8828d14bf5fd0f9618d91cb32390d6f822b07d165fe2d5e26f4"
+    },
+    "geometry": {
+      "decodedVertices": 59607,
+      "triangles": 96538,
+      "vertices": 59607
+    },
+    "imageDigests": [
+      "9be2e41fa672d0b94954a8bacfa688097bca16f7e82b72114ceace25886116bd",
+      "9dd1d735cc5aec25685fee209e384b6fcba21577e677792e63ac4e29dd41212f",
+      "dde00ea4ba7bf0df8dbcc43e3c85ba84e0d7b5bbf29c9e3aa7fc1fec628fec5a"
+    ],
+    "master": {
+      "bytes": 12513928,
+      "sha256": "800be93c45f9a9e93d8a71802ea1390684cfbd9e29db2c1d48a136f14460c0a8"
+    }
+  },
+  "hd_cash_register.glb": {
+    "artist": {
+      "bytes": 13897812,
+      "sha256": "d11b466d20869b507309e96630363426e006d11ed53d2dbf9aee41c2d0d2a1a3"
+    },
+    "geometry": {
+      "decodedVertices": 55608,
+      "triangles": 99096,
+      "vertices": 55608
+    },
+    "imageDigests": [
+      "421777f75c32f955b998d9a724f73967047bdaed0a8fb8ddd59c801930c5ba00",
+      "9f8afc9c801ff277e99403320e11c0f716d5ca0fa4dffe7ef37283e1ff03756a",
+      "b818c9db8691ed1be9117e5b86442c0f32333fc25baa9c838667ffee1d3a06ab"
+    ],
+    "master": {
+      "bytes": 10779264,
+      "sha256": "21beb2dbda0cb81f61a536fa789869d8eb31a38342829eb18b1e603e52705838"
+    }
+  },
+  "hd_cat_bed.glb": {
+    "artist": {
+      "bytes": 15673948,
+      "sha256": "d3140e3ffd396f939f0da8ba143d6e5d719d6088beab470f08c508251945526f"
+    },
+    "geometry": {
+      "decodedVertices": 55738,
+      "triangles": 99550,
+      "vertices": 55737
+    },
+    "imageDigests": [
+      "1935ba0842f72571c1dc575ac2ad1b86b46deb2ed1311cd683bee223d9c01581",
+      "90b89501631a910736d3f06fc35dcd5f63a57c233633c115ff5a9ecc6ce42e1e",
+      "b70cce6c7cd43697199299851dddd00a0e53460f25c1b1fef8896d0bfce0f744"
+    ],
+    "master": {
+      "bytes": 12558096,
+      "sha256": "afed61c8251d166b8fe3f92d11ee151b2883538d38484f24d432a5ea329d0533"
+    }
+  },
+  "hd_ceiling_lamp.glb": {
+    "artist": {
+      "bytes": 12026976,
+      "sha256": "d015865e27067786e9e2cd3fe68b164d1ca6b082797c687d92a8eb644ab8b40f"
+    },
+    "geometry": {
+      "decodedVertices": 54058,
+      "triangles": 99768,
+      "vertices": 54058
+    },
+    "imageDigests": [
+      "43a5c2397665c7a42edb257422bcd8e0340c6a1af5c3c566ced8583ba526dd73",
+      "694c4777ea3a43e47e7b6d38dfd5ec53ef3435fddab27285d2520f9773ec5867",
+      "e8e191fe98b66ee12c9b4a2f0ded9493ab0447646b63c5e8390e55bd69c5a744"
+    ],
+    "master": {
+      "bytes": 8955488,
+      "sha256": "84a34bc1b42287d02e23ecf8bd30b147f689e5ec411779da5976d0a36732e3a9"
+    }
+  },
+  "hd_coat_rack.glb": {
+    "artist": {
+      "bytes": 15538584,
+      "sha256": "1f48069433f4fd56fbfe5105feb2f6316579376f7679338771b981282405d3db"
+    },
+    "geometry": {
+      "decodedVertices": 59268,
+      "triangles": 97968,
+      "vertices": 59268
+    },
+    "imageDigests": [
+      "7a7f3f035c74160937400c15b19c3726882a051b841ef202fa8c2c3880a4bf67",
+      "7d78590de7a8881539cc25ad0ad123a6ff91184a01643b415602db3187bc5566",
+      "a24cf1fef0fdd7e54c23459e24340c69b662edba1884a0b2c818e17ce796ab0c"
+    ],
+    "master": {
+      "bytes": 12317968,
+      "sha256": "0f6e5e25b89b754e809914761f9e0f9677a3788249c8573a32e76d0a4f1a3c05"
+    }
+  },
+  "hd_contract_set.glb": {
+    "artist": {
+      "bytes": 16624080,
+      "sha256": "8149f32a21717c7cc4ebde5f4108d3794fb5b10a1ac2bebd0308ebc15474e341"
+    },
+    "geometry": {
+      "decodedVertices": 55896,
+      "triangles": 99480,
+      "vertices": 55896
+    },
+    "imageDigests": [
+      "27937f7d0fc557c2d30a8aa4ec211269ba3795a2117ad1cb6a3d52b029553c7e",
+      "6e685d63d7aec9ee84aa4b4207c26f43658fb915b74ea8f69df67a33f7726262",
+      "8be50379a2cd00f3fc1be825a08f19f19becfc826532b44cbb869478abe708c7"
+    ],
+    "master": {
+      "bytes": 13510864,
+      "sha256": "e28d6baf56329f48bbbda8b54e56f222a527c54d74614aa01ba29c8b59f563e8"
+    }
+  },
+  "hd_counter.glb": {
+    "artist": {
+      "bytes": 15952264,
+      "sha256": "86d6b3a318150e1370cfb83e8d053b6dfbb48595c109b678d446c9bc49379991"
+    },
+    "geometry": {
+      "decodedVertices": 54375,
+      "triangles": 96130,
+      "vertices": 54375
+    },
+    "imageDigests": [
+      "7ce6c537de06faf7f93e273bb7fcdd7ac6272659a0eb9f9bcfb4306b57cb4c75",
+      "b860d0c5b5948c77ff7cc299424db0b6e75a76690727c05dc61d14d05fa0a05b",
+      "c45873a726409f5f90463152ef1a0abf46c9b9a23a463ebab14a688b90d54c43"
+    ],
+    "master": {
+      "bytes": 12923068,
+      "sha256": "d1e3ee652e61fd0e8edce93ab06f731c9598e50136d518fb5ab72770fb0dcd7d"
+    }
+  },
+  "hd_debt_ledger.glb": {
+    "artist": {
+      "bytes": 17579752,
+      "sha256": "2757ddf16bab2a4db3620835ca3f079ad53496cce7d53c70ec05e54827f0d426"
+    },
+    "geometry": {
+      "decodedVertices": 53111,
+      "triangles": 96568,
+      "vertices": 53111
+    },
+    "imageDigests": [
+      "35a39617d08d41c3155bcca9fdc1e638c93ea9df1afe420a02a7a695a32ce277",
+      "ab816e3a19d5130dda78413a8b8bdeedfc3a9619aede45150276f6a90cbc7376",
+      "ea537550cdd9ea3c6fc6e2e049913df2f69d8671f9c50a22dce44a580e74ab9c"
+    ],
+    "master": {
+      "bytes": 14594160,
+      "sha256": "f1a93e978cdaf203ada95719dcba3f6dfdc07380cc8fd12cfb5b8694508d6ec5"
+    }
+  },
+  "hd_desk_lamp.glb": {
+    "artist": {
+      "bytes": 12251228,
+      "sha256": "6b176ee7e4c7d85ee3f1d5d95d578f69049e2725525ab77e8bda4da3c4c8c0e2"
+    },
+    "geometry": {
+      "decodedVertices": 54496,
+      "triangles": 99734,
+      "vertices": 54496
+    },
+    "imageDigests": [
+      "85216e9729dd8b7db37df496290d19497e2784a7e9e4fbba40a895724c803835",
+      "cd207f5937e2e7fedd618a5d184eb6f12b7ccba91d77405b373c390859f56f11",
+      "f5b6753ea57ab1346461e0182d9f62668b3d451d0455c7e0b0f220cb22a497ca"
+    ],
+    "master": {
+      "bytes": 9163444,
+      "sha256": "a145a8be52e3fc93a2bd2a4ae71bfc62b0881de4f36c0bc78f4679f95c703e78"
+    }
+  },
+  "hd_door.glb": {
+    "artist": {
+      "bytes": 14603372,
+      "sha256": "9a9774c5a7e4597481c394c2d85bf17d2a34664390e1dcfb6dfb22205a7e8f4a"
+    },
+    "geometry": {
+      "decodedVertices": 53173,
+      "triangles": 95244,
+      "vertices": 53173
+    },
+    "imageDigests": [
+      "073871fca9ba2835c2ea6d96548b7c161934515fa1342d4af84c3200fd5aa9b7",
+      "22ad679f7d07e95d56d2db85d01b954db95aa287fc7c13ca11c09d9d8030769a",
+      "735c27ede1858b11d0fd6951b54f5bb2076105da4403daad9d8a40beeba48a28"
+    ],
+    "master": {
+      "bytes": 11594836,
+      "sha256": "47269c2f9297b7cdfecba6241ee442cb4aa5f7ed1f2f931c3d689c63d5cc373c"
+    }
+  },
+  "hd_fake_treasure.glb": {
+    "artist": {
+      "bytes": 20633240,
+      "sha256": "c3564e9ef3abb9f1855b57059bb797aca26c8a23d9538f6fbcdcf3e56d7d18a5"
+    },
+    "geometry": {
+      "decodedVertices": 61883,
+      "triangles": 98902,
+      "vertices": 61883
+    },
+    "imageDigests": [
+      "05d6f9c1abd92fb77279da9404c6ed085b98fe81cf8c3d6e3e29e220fff95029",
+      "3407ff2717ff28eab97878cc341ada200a3684c00d128b72dbf78664fcde1feb",
+      "fdaaf77b93cf1f4f54ab2281e9ca8653d4e463e6e4c6fabec406825c47ad90dc"
+    ],
+    "master": {
+      "bytes": 17340276,
+      "sha256": "e8c5d5f30414cd659642c3d0767e09a08e8d39d82acb54cf865aec76131b9d59"
+    }
+  },
+  "hd_fan.glb": {
+    "artist": {
+      "bytes": 15451128,
+      "sha256": "6469251606ad27cf89b37818995c093e7ad180123b995ff1edee9177720900dc"
+    },
+    "geometry": {
+      "decodedVertices": 60751,
+      "triangles": 99486,
+      "vertices": 60751
+    },
+    "imageDigests": [
+      "6f3931eefe9efc248d0575f4be1084a4f64220e9ed1ccdbb9159db47b1a18a59",
+      "ec6b80bb58a4a8c5530c80687a1cd639fada4cc85743d9612b449d73afef812d",
+      "ec724a525784528905fedf08e655726a925a97c211524d361145867f3c91fb3f"
+    ],
+    "master": {
+      "bytes": 12178208,
+      "sha256": "7ccea7e00734eca2cf3dcd921025c3370f698c593601592d8aff9e2db2978622"
+    }
+  },
+  "hd_floor.glb": {
+    "artist": {
+      "bytes": 1236740,
+      "sha256": "d708322ee2470bb0e2e7447c4185eaf67a74d156471b4761d5026007e559ed01"
+    },
+    "geometry": {
+      "decodedVertices": 2776,
+      "triangles": 4136,
+      "vertices": 2776
+    },
+    "imageDigests": [
+      "c3f61c878099507caea89b707dbb4fb709532af1a172e33919755916911cdb92"
+    ],
+    "master": {
+      "bytes": 1132156,
+      "sha256": "bab1948e9b6446dc4c3f7272d95a7e9cfca9e4562e8334cdf7ce8cb53ecb1be9"
+    }
+  },
+  "hd_hand_closeup.glb": {
+    "artist": {
+      "bytes": 12537756,
+      "sha256": "8ef2df19217766441995bb99d706c4e5c0358d5ffd6c7cc2f9cc847b80bc0171"
+    },
+    "geometry": {
+      "decodedVertices": 51526,
+      "triangles": 95622,
+      "vertices": 51526
+    },
+    "imageDigests": [
+      "6538ee4c6a7a854d8bd3b5a72c8e55f2b754e21f848d9373df71fe50f494d386",
+      "a80c170c9c805882dcc6fcf334225a8af5342b8d8833796b57a39a76084d0f5b",
+      "c39ca4744522425d4801874614d9ffdf9ee605224cb6baaa6068a28b1e259a3f"
+    ],
+    "master": {
+      "bytes": 9589108,
+      "sha256": "32eb1ac36256b98ede5b5ec70c5883907470617437cea259e8a70b30ac51281d"
+    }
+  },
+  "hd_key_board.glb": {
+    "artist": {
+      "bytes": 16517412,
+      "sha256": "4e27adc644eddd57c397ef7f3ea53b251213030df9d4da032c58d6f4574f203b"
+    },
+    "geometry": {
+      "decodedVertices": 54146,
+      "triangles": 95962,
+      "vertices": 54146
+    },
+    "imageDigests": [
+      "15c01c806c74a2f3d54f0d73fcfada43ac328e856a9a3846c08c5f5bcf678ad3",
+      "28d0cacf079415ca674a1fcf4c3d7051feddefda36376413eaecd4978aa1d71e",
+      "90dfe6012aef0d0906c41e963bb23141054b744f0aae5fee4e9c4ad93003e83d"
+    ],
+    "master": {
+      "bytes": 13488140,
+      "sha256": "055722d13b7159646d28d12c4ce78e2857f36c7b4d0bd700ace71c5c089d5893"
+    }
+  },
+  "hd_ledger.glb": {
+    "artist": {
+      "bytes": 15357220,
+      "sha256": "87b120d2520d506ebe275eab93db8bd9ebe79c705837c8405f55ee7279e0dcd9"
+    },
+    "geometry": {
+      "decodedVertices": 54887,
+      "triangles": 99466,
+      "vertices": 54887
+    },
+    "imageDigests": [
+      "4c9323a57bd2defe0d5b3c54cadcfba9d1aef77475a0d5cdc23403155c475896",
+      "b1f18847949b5a25ef237d0702a4d232af9f894e6e7db0e24fad0e06ddf4f770",
+      "f610501eb5023dcdb01bc333265064633a5bd3b75d2bc29ae9b3a6715873c45f"
+    ],
+    "master": {
+      "bytes": 12260736,
+      "sha256": "89a39a261c74f8c5e10a359022ec644882b69e514bc054db5659ca76be106956"
+    }
+  },
+  "hd_loupe_tools.glb": {
+    "artist": {
+      "bytes": 12309512,
+      "sha256": "8d921622aeaf70247118827fb9a82becd0bda9af38c33fb084e0c8e66f78d5ab"
+    },
+    "geometry": {
+      "decodedVertices": 53221,
+      "triangles": 99664,
+      "vertices": 53221
+    },
+    "imageDigests": [
+      "b81aea87fe98e786e110fb51a6f9bd46e1b179834f2b121b9836aa1902975819",
+      "d6328ed95799173f6eb52ee3d1cfe41a2f16744698e1ae7298b761a3bf32b314",
+      "e98c78ae22700913ee5a659cb3a5c73cab320cbb8cf61f5c2796acc36e405514"
+    ],
+    "master": {
+      "bytes": 9253980,
+      "sha256": "e8fd7621eed927f547f95c09e167e5e6a5ae8dea43854032b4d7c43be37e8b3a"
+    }
+  },
+  "hd_neon_sign.glb": {
+    "artist": {
+      "bytes": 16271532,
+      "sha256": "24e59c1d8c66faffda45aef826afcc0c19316b38c2b1d33e5f6a966aa1a0223f"
+    },
+    "geometry": {
+      "decodedVertices": 56910,
+      "triangles": 99096,
+      "vertices": 56909
+    },
+    "imageDigests": [
+      "254860ac625528f703275e20f633bbc183ce9276a0630f31629f1e8d44e5189e",
+      "4e18f849c1c53ddde3a562a3bf24c6f95fa7abe917fe44d66ff4863ecc2d3dc2",
+      "b2245742578200d45094ced9c1f99d3a74141cccbad2a8b7362f87059a83aa32"
+    ],
+    "master": {
+      "bytes": 13121224,
+      "sha256": "3222f28c095dae1b20c95c01e809794339083471e81d385c478c7bdc72e86f2a"
+    }
+  },
+  "hd_rain_props.glb": {
+    "artist": {
+      "bytes": 6585776,
+      "sha256": "64d540ba36a66257b322dcd2befd88a5f0f06f2284c55432e944f57fff0837bb"
+    },
+    "geometry": {
+      "decodedVertices": 61018,
+      "triangles": 99000,
+      "vertices": 59657
+    },
+    "imageDigests": [
+      "d4f33171172a22677ba152671e68068c1d68a448aacac6dcf75a8e426ccc4e44",
+      "efdc374bc82e66d493d7fee6141ce639b1fa6092cf62d1afcfafd85c7c1da047",
+      "f741ca0a06980e6005ed52c75bda08b0299c212e356d28fac7eca165ee9a1e7d"
+    ],
+    "master": {
+      "bytes": 4697440,
+      "sha256": "0cb0b25e4ad9bda2606a990184a4a3a0856f76b28f7fa6df3522fce62a3a380c"
+    }
+  },
+  "hd_rug.glb": {
+    "artist": {
+      "bytes": 18517980,
+      "sha256": "067ae4f3793591c27ea197fad86095602fd6b8dab6151d7ac48539284080e3ff"
+    },
+    "geometry": {
+      "decodedVertices": 53351,
+      "triangles": 95734,
+      "vertices": 53351
+    },
+    "imageDigests": [
+      "6109f08c550bbab643ad84a8ffb6d4a7d24af00e6098ecbf07dd46f100f2e1d6",
+      "d98e0e7c11fa88a3c3c7d5bfd8dba3190e6e00642cdae8432be9fc8b3603ed64",
+      "ee74e97a2b286cc42319f6d1659e1b065f8f24476ed25374c247c5d5b609b9e6"
+    ],
+    "master": {
+      "bytes": 15483260,
+      "sha256": "753a42b21dc1837c04038498284954b03dcfad2ca10a749b98cb50f1642e98a4"
+    }
+  },
+  "hd_safe.glb": {
+    "artist": {
+      "bytes": 11769672,
+      "sha256": "8d4c725a79b381344cd2f717fd1eadf98b474b1796dfd7582b7d35421b37a3ee"
+    },
+    "geometry": {
+      "decodedVertices": 53390,
+      "triangles": 96456,
+      "vertices": 53390
+    },
+    "imageDigests": [
+      "1b205c8563d71b75d288cf37fb83f420866452bf707d84b67e1bdc4a3de6b8e7",
+      "71a8e4db8f9cc042d4e7e4e4d48915bf13b1d981f7f51766902c10ca9f43bd15",
+      "7c0887e7833c84ed92594ac86b92de0249078bbef83426205b09ef2781439f76"
+    ],
+    "master": {
+      "bytes": 8709052,
+      "sha256": "85bf82a0440505d8d7423c656d5fac6d1cd627b0f1ce88a557f771d0f1a70fb1"
+    }
+  },
+  "hd_shelf_goods_a.glb": {
+    "artist": {
+      "bytes": 16734792,
+      "sha256": "dd3ac2e5bfcd857d4113a240f48a450735ab6ead2eb7e3d0ed11db695b6d09b9"
+    },
+    "geometry": {
+      "decodedVertices": 60200,
+      "triangles": 98860,
+      "vertices": 60200
+    },
+    "imageDigests": [
+      "17b6adda0662a27372f48f5c751d4b58535f48ed0d9e9defe109a5b024770efb",
+      "4c7ca9d51327047e5f44d42928608329d07ca1879bc1762bf8017e10e90ba19d",
+      "d98f1f481463a506aeefd7db88bc36c3978bcecddae850820910f27cf9148951"
+    ],
+    "master": {
+      "bytes": 13500408,
+      "sha256": "cfaa7eb908bd8757aa2a5a378bc1b5c8053cdd0f24a5aff63e34c6d217215729"
+    }
+  },
+  "hd_shelf_goods_b.glb": {
+    "artist": {
+      "bytes": 15655924,
+      "sha256": "9ca6711ba516e1d543d4afdb322cb6546437c36ed41c3d0b38a7a18c86bd69c2"
+    },
+    "geometry": {
+      "decodedVertices": 55835,
+      "triangles": 96964,
+      "vertices": 55835
+    },
+    "imageDigests": [
+      "584db9224cf86dd0d8681deb197b63901d18a7272890817713551b8dbd6d526e",
+      "c70f8c4a02a0628507359334bc112fb24a6c617485177a8b18c033c651df6db0",
+      "f21c04bc86a3f8d825b0a9edd7fe509ff99408a9544623ceafaece19184fffe8"
+    ],
+    "master": {
+      "bytes": 12579656,
+      "sha256": "08108d13284f90c428f637f2436c6f9cf6a6e7107dcdfc2ad4c3c649c77a9673"
+    }
+  },
+  "hd_shelf_goods_c.glb": {
+    "artist": {
+      "bytes": 14282716,
+      "sha256": "0d2d15cc69bd7285f4ec7fa9ae0984be2e0bb6e47ba644ae8ccd1e43365d5a92"
+    },
+    "geometry": {
+      "decodedVertices": 56116,
+      "triangles": 98720,
+      "vertices": 56116
+    },
+    "imageDigests": [
+      "4ed27ff890232f09ad25d48d6cc6fd79829c2fe89a2ce678efecdbd6e6f94c29",
+      "c92ef484c678e958fb259712b24a472b1d2b4e3fc7146569a3fcdd5e6fae03c1",
+      "ea334655ea0e85c0beac1dc8c4c7bf97f4bd41ef0c7037e25c6e0142b6553bbd"
+    ],
+    "master": {
+      "bytes": 11175468,
+      "sha256": "bc609eba5b4bd0968cbae45cc654d0883f1f597e52fa441fb5bf7026ea066539"
+    }
+  },
+  "hd_street_exterior.glb": {
+    "artist": {
+      "bytes": 15837180,
+      "sha256": "a5ff295eae099258608a899de5d7b0f1e1c5f25fc2bbbc4c6b2793b7392f7edc"
+    },
+    "geometry": {
+      "decodedVertices": 57899,
+      "triangles": 99000,
+      "vertices": 57899
+    },
+    "imageDigests": [
+      "d2317ce1f4a506fe1a3326571079eba496a60878affc3eaefa0f6c5f3d8c5163",
+      "efdc374bc82e66d493d7fee6141ce639b1fa6092cf62d1afcfafd85c7c1da047",
+      "f741ca0a06980e6005ed52c75bda08b0299c212e356d28fac7eca165ee9a1e7d"
+    ],
+    "master": {
+      "bytes": 12682352,
+      "sha256": "92ebab07d48f4d4d8c90834099bf0efb5492ec819aa919b84e930a1b6729b0cb"
+    }
+  },
+  "hd_telephone.glb": {
+    "artist": {
+      "bytes": 12828824,
+      "sha256": "167f78702162ba52fb51b89e10f493f6a63394922251645d975784bdb85188b0"
+    },
+    "geometry": {
+      "decodedVertices": 54232,
+      "triangles": 97212,
+      "vertices": 54232
+    },
+    "imageDigests": [
+      "05df607a66c8cf320039b1f79162195a58be0e32af0bd29cee8958f5503ae0a4",
+      "8359cee5c7700b698c4495241bf205b19a0388fb29883d8921ea916e2141b427",
+      "f81c1f3b8247d2ce72c1917788a467ce87212334f0c2d6e4b5e947fa6b19e021"
+    ],
+    "master": {
+      "bytes": 9782264,
+      "sha256": "33e1c1e67d1bc8a6cbc33aba5b9cea888e2294f757e5456d52f45174fa4e8bd3"
+    }
+  },
+  "hd_telephone_book.glb": {
+    "artist": {
+      "bytes": 14929632,
+      "sha256": "219e5c59881df22b66ff95464b67a0849f3116f41cff580afd083974b7f65277"
+    },
+    "geometry": {
+      "decodedVertices": 56324,
+      "triangles": 98594,
+      "vertices": 56324
+    },
+    "imageDigests": [
+      "35c3160fe885a27b8ed82a86fb4173ff989f660e892eace47fbad61c6997761f",
+      "7e8668d997b43abcfe53fb304756fc39643e69a577b158615165af259178af15",
+      "f76ae6e95292e067a123eca6be5e6534ac1ced93494fffee328ba48f949087b5"
+    ],
+    "master": {
+      "bytes": 11796672,
+      "sha256": "6fb268403b497c1a0aff9effd08aa9236b2cec7d7f30e9c2fd80b31ecf16b47a"
+    }
+  },
+  "hd_treasure_pile.glb": {
+    "artist": {
+      "bytes": 18855096,
+      "sha256": "313d3e7d0978b34281bdad1cd4c60170b1eb7053f9562d7988aba43ff6e13a38"
+    },
+    "geometry": {
+      "decodedVertices": 60471,
+      "triangles": 98908,
+      "vertices": 60470
+    },
+    "imageDigests": [
+      "6433dc3210e815adf252cedafd4252d4c5d0ebc210b7aa7df5b6b78e0966da60",
+      "a254deddb33e16cc0ed07aefd06e570d1735956ec95bb10b116b91def8f503a5",
+      "d77cb9ad4861e6c0aa22245780e91913309c32339f124cd7ac6926bc00ba5156"
+    ],
+    "master": {
+      "bytes": 15608572,
+      "sha256": "c58ee00a04acf190930e12dc7e4e7e87189434488b9ea7ca430f18d73d914823"
+    }
+  },
+  "hd_uv_lamp.glb": {
+    "artist": {
+      "bytes": 12426908,
+      "sha256": "eebcb86d8db74f57d0b44565e612cca682f9d25ba35753743c12b875a98bbb76"
+    },
+    "geometry": {
+      "decodedVertices": 54686,
+      "triangles": 98684,
+      "vertices": 54686
+    },
+    "imageDigests": [
+      "3157c1d219f6f236c775d7e9651623a7c00691c4378418240a208c360796f737",
+      "b618c4af7f222919922a99f381925dab0e435776e16c9b4dcc6277279f5dcbe9",
+      "fd174ad444d6afe2f5e7644cead4a21b3fbd187b677f3181952bfd655dd11902"
+    ],
+    "master": {
+      "bytes": 9319656,
+      "sha256": "3205fb1c9577593752fbca1db5cb3b314f5cca7d915722f040fc0bfd27ef7fd3"
+    }
+  },
+  "hd_wall_panel.glb": {
+    "artist": {
+      "bytes": 19477204,
+      "sha256": "5dd4098eaf6fef16de9f2b59af9af97d550de0a8b805c0f60dc72096a8347f90"
+    },
+    "geometry": {
+      "decodedVertices": 53739,
+      "triangles": 98280,
+      "vertices": 53739
+    },
+    "imageDigests": [
+      "3420c4d97991cb16878f4a88f35533a1bb63ac18a6b0bdb2cb3e571a415b4c33",
+      "4b2b9f83518441a4f2bd1647116f744284c16d54efdbb5fbb4f947d287768e7c",
+      "bbb0f3b7a7d034c41e8176013040446727e667a6d37819f08084cda431eaeb03"
+    ],
+    "master": {
+      "bytes": 16441420,
+      "sha256": "881f11e18e7749e132898511c994793da303cf654e95bb65bea8e693b0ba5225"
+    }
+  },
+  "hd_window_rain.glb": {
+    "artist": {
+      "bytes": 15486896,
+      "sha256": "dc2ba0895a20ce9a69f03d3bf389bd13fa322261b429ac0d0fabcdb54044a998"
+    },
+    "geometry": {
+      "decodedVertices": 53364,
+      "triangles": 92116,
+      "vertices": 53364
+    },
+    "imageDigests": [
+      "227bc229f5124a19a7fc09f07bb7ce30ea8d925084f3195bb1211e3c647d5c25",
+      "403e99a09194aeaa8c7a5d6e5be419850dc655fe7836c616529c3457f2353944",
+      "4bffed77611f694029e495d7458584bc8579caea33e634981ec64e91cd711593"
+    ],
+    "master": {
+      "bytes": 12566816,
+      "sha256": "ca7a2e523ed3ad850e4a7686388b0c19ee9e51795f7ee41e0d8b39bc9be77079"
+    }
+  },
+  "jewel_box.glb": {
+    "artist": {
+      "bytes": 18735948,
+      "sha256": "5f34be89ec2a4020a0689dfaae64e224093e63c0ca6a11b9f3c0c403897faf29"
+    },
+    "geometry": {
+      "decodedVertices": 110236,
+      "triangles": 199438,
+      "vertices": 110236
+    },
+    "imageDigests": [
+      "ad3986712f133cf0ccd8782782ec7638b56dbc6bac26a137f4087ad3d51f5357",
+      "d1ca1302a1d9e5c3241c88cd87afdeaef860a4487c8402b9a8d9354c58bb97bf",
+      "f787b70d84a385669989072b65ad96515b9c91611e03ac716c16226ce7b81d07"
+    ],
+    "master": {
+      "bytes": 12492944,
+      "sha256": "745bb669dee00b1fb0eaaee62439b0931be844bbecd90b6c864182551c8536be"
+    }
+  },
+  "lighter.glb": {
+    "artist": {
+      "bytes": 23547500,
+      "sha256": "5a843bf112c8bd05de2ea2da731cf47877f5cb3d1333424c54f0ddb4d5911b0f"
+    },
+    "geometry": {
+      "decodedVertices": 106037,
+      "triangles": 198438,
+      "vertices": 106037
+    },
+    "imageDigests": [
+      "30e15b36c8704a75ba2989a32d7cf4dd43e28ef3e101140f79cef1f0a0e76605",
+      "c017d9c7266bf911b35148b221be4b27976f3c1e1de3baa4539c8c775736d1d4",
+      "ca7ad1b53e2bf48bc613efc551ac4d313bc5f9d504a543340e909bf48a1dc534"
+    ],
+    "master": {
+      "bytes": 17452896,
+      "sha256": "fdb33beabe309ebad06f9cd77d7497dda7c4b78984abed5e5089342e31fa64c5"
+    }
+  },
+  "luca.glb": {
+    "artist": {
+      "bytes": 185295116,
+      "file": "hd_gangster_cat.glb",
+      "sha256": "746d0ff67228959c6e74ace38ed095ecdcc05fa834e3667183958eaaa3855abb"
+    },
+    "geometry": {
+      "decodedVertices": 2552643,
+      "triangles": 4990778,
+      "vertices": 2552643
+    },
+    "imageDigests": [
+      "0260d92bbf8fd592acd78ebbbef450c14a62696d611c2b1accf0d814e037ea3e",
+      "353858a24d6e7cecad0997d27dc792563c1351f17111426575275ac345b49186",
+      "d41b72dbfc434992cd2c85c562f2948e9044b6013d9028867f3ed5c5985ec53f"
+    ],
+    "master": {
+      "bytes": 29291160,
+      "sha256": "811e5b00fbbd3a8023c4a5761d82ebb802cc09e83c2d398ec0a042a3169f7ebb"
+    }
+  },
+  "mara.glb": {
+    "artist": {
+      "bytes": 183392100,
+      "file": "hd_black_cat_female.glb",
+      "sha256": "5b8117121b30a93be0eba92ca0d71573f5d40d7d4968977788d471b67f1f52ea"
+    },
+    "geometry": {
+      "decodedVertices": 2554687,
+      "triangles": 4995940,
+      "vertices": 2554686
+    },
+    "imageDigests": [
+      "165e2b1c9319bc4635d91a2480e0f743449e4962f6a80da9c71cb4466d24dd44",
+      "f0406451317cdc8e0cc7e8fd72cf2af2a037245e48646f45ba8434fc17532eb0",
+      "f933046d57c600b01ccbe5207468583139ea1077183ce9c39f1ed172cd906f05"
+    ],
+    "master": {
+      "bytes": 26961684,
+      "sha256": "f5377e388f011bd2c9a10480a000e03a072e0ef27fc2d2c5864934b77881c97a"
+    }
+  },
+  "mask.glb": {
+    "artist": {
+      "bytes": 20303912,
+      "sha256": "baf6002c07c01fbc4b218b74986e1fbdae7baf7b1940409161bc886a3713b934"
+    },
+    "geometry": {
+      "decodedVertices": 111230,
+      "triangles": 198644,
+      "vertices": 111229
+    },
+    "imageDigests": [
+      "1ff41a91934285db810caf1c163e3091ab78941b6025e4623e946edf9fd35ccb",
+      "36a8ae319b07e6e41e075f7966e4fcd42d83b376956a2a476e715bca10c0997c",
+      "c5bdecef48bbaa4d1a4ee311202aaf58265a85d96b84d5cb9046ed67031fa11c"
+    ],
+    "master": {
+      "bytes": 14013580,
+      "sha256": "6dbf25f3a495a0173c2ca2b25d35b0b1b11666c0846f8869a75ca4b946746bcb"
+    }
+  },
+  "perfume.glb": {
+    "artist": {
+      "bytes": 17980792,
+      "sha256": "e817fbbc96f8c5e11f714cda960d5043370f464fef57140ddd4d80194ae472c4"
+    },
+    "geometry": {
+      "decodedVertices": 106055,
+      "triangles": 199668,
+      "vertices": 106055
+    },
+    "imageDigests": [
+      "a32b66f294dab5d73288d75543ea790f9c939ef5ee156c8a4f8a8bd4c867ce0d",
+      "bc09f5d3d0c9e665bd0d10123d51cd5de72af70b786e856dd2bd366e11ce4c38",
+      "cb3c502b0aa4c22466ee668bd910c243ef49b6b2464cc145fe008ea1d1075272"
+    ],
+    "master": {
+      "bytes": 11806536,
+      "sha256": "476ce33949a91ec3fc817e7b7902267cffff2682471d8c559a3693743c7fab94"
+    }
+  },
+  "ring.glb": {
+    "artist": {
+      "bytes": 16863852,
+      "sha256": "53792a1f699cbb50c2384767bdc97ae8ceb6e7cce1be838dcbd7d0b1f1cc24f2"
+    },
+    "geometry": {
+      "decodedVertices": 103882,
+      "triangles": 193966,
+      "vertices": 103882
+    },
+    "imageDigests": [
+      "a9b9932d8b0b5d4d501289b12d65a6ed0e9e61a0c2618347f7b9f368c86b3b91",
+      "af07b4edcaaf0df85f81cea336c2b485ac9c7afbe5fac7a4a6424bb429c2b9f8",
+      "f5265e551477cfb97d5d410289b941d30845d2654c124ae7f45c7b2b33e1ea51"
+    ],
+    "master": {
+      "bytes": 10839116,
+      "sha256": "d00237130dc40c940943eb6d06261bef5779c0bdc308721ef7e123c5402f56e9"
+    }
+  },
+  "scale.glb": {
+    "artist": {
+      "bytes": 17902548,
+      "sha256": "20862af4668cfbfd23967f72cb612a64cc685cf01e6abb9bbeff0c798311b4b6"
+    },
+    "geometry": {
+      "decodedVertices": 119154,
+      "triangles": 199100,
+      "vertices": 119154
+    },
+    "imageDigests": [
+      "8ce240ebefeae52a77e011598a9f072b39faa479a5c9a9b212929ce26c36c1bf",
+      "ccaa483c586b2565e127b668e502fb4e0ce3f777f1b65f2481b03f8896c40e66",
+      "fda353d7837093fa8b86c49ee0a794fe50bae83c86a4beab82a0c9f74079ceba"
+    ],
+    "master": {
+      "bytes": 11333052,
+      "sha256": "53904caed3327db4db574991ac9bedb15d496cb6ab9cc939d75ba9a54f3cbd06"
+    }
+  },
+  "scrap_iron.glb": {
+    "artist": {
+      "bytes": 24419308,
+      "sha256": "f9d1101ca4c4289cee110cabddb3eb5c49460f4b09d31acd8babb2b93273f2db"
+    },
+    "geometry": {
+      "decodedVertices": 107780,
+      "triangles": 198952,
+      "vertices": 107780
+    },
+    "imageDigests": [
+      "693f8d1d20072b1e6363462a296a30fec886d17aad87af3c018aa47b189f9fd6",
+      "842265adccbe4ff622054d47a59e3d0f7b93bacd14e5c0ab8d97039ca4fac629",
+      "eca41a63e8684b25d95f41c30f0ea3e3272df6aa95a0a75cc1713e06f875dd8f"
+    ],
+    "master": {
+      "bytes": 18265308,
+      "sha256": "50f8949ed76808104c5d5d073ffe5ee0a8405893eff2cd300d604a2b626ed010"
+    }
+  },
+  "vito.glb": {
+    "artist": {
+      "bytes": 4410272,
+      "file": "hd_vito.glb",
+      "sha256": "15553e3aff892c7f383c98bfe87cebde99c9042f91616c44f544908761525367"
+    },
+    "geometry": {
+      "decodedVertices": 3644,
+      "triangles": 4812,
+      "vertices": 3644
+    },
+    "imageDigests": [
+      "50065f538929fc4df4bb661d3a4a4c352c93e4bc078e85f665b3d0de954c1942",
+      "5e32ad9c6be2c07fb53bf9274326d018599a29dfbc5b3facec5391abc4193c60",
+      "80d62e9d8429ce010ed9344d3f55d7d5e58478e7a3dc9eb0cd8efb6d27c5eed3"
+    ],
+    "master": {
+      "bytes": 4233876,
+      "sha256": "979166a025689ad924a954129ed8dfd8e7b93dad33a9cf316ac820251147d9be"
+    }
+  },
+  "watch.glb": {
+    "artist": {
+      "bytes": 20433188,
+      "sha256": "c04e4149cd30dd95594e0ad30d410dcccb6b27e79d98201d544fdce19004c9a3"
+    },
+    "geometry": {
+      "decodedVertices": 111282,
+      "triangles": 196906,
+      "vertices": 111282
+    },
+    "imageDigests": [
+      "bcb238dd14d434fecfb397ebfdbcdfefc6dcb6b93139bb161c63d2e486d991af",
+      "ec1e98ecf60c8908b1f1710027303f647c1a09c11d89628626f421a1ee7ab023",
+      "ee3c35406636c6685ee0b150cfaba86141a16813777d6dade977a89892d465aa"
+    ],
+    "master": {
+      "bytes": 14190184,
+      "sha256": "bc2d897420a34f76932801a74699457dec9ad453bcad2dde6210160735f8af94"
+    }
+  }
+}
