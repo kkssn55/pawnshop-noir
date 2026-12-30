@@ -1,5 +1,8 @@
+// Historical v4.2 exporter. It simplifies surfaces and resizes maps.
+// For current masters, including characters and exhibits, use masters.mjs.
 // Offline conversion for the 17 Tripo scans. Never rewrite the artist's originals.
 // Rebuild into a separate directory and compare manifest.json before deployment.
+import { callers, reduceCaller, fitCornea } from './callers.mjs'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -9,9 +12,13 @@ import draco from 'draco3dgltf'
 import sharp from 'sharp'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
-const [, , src, dest, portraits] = process.argv
+// --callers only needs the two new HD scans. In a full rebuild, give
+// NEW_CAST_DIR all four replacements to avoid resurrecting the old pair.
+const onlyCallers = process.argv[2] === '--callers'
+const [, , src, dest, portraits] = onlyCallers
+  ? [null, null, process.argv[3], process.argv[4], process.argv[3]] : process.argv
 if (!src || !dest || resolve(src) === resolve(dest)) throw Error('Usage: node pack.mjs SOURCE_DIR NEW_OUTPUT_DIR [NEW_CAST_DIR]')
-const names = Object.keys(JSON.parse(await readFile(new URL('../../src/slots.json', import.meta.url))))
+const names = onlyCallers ? Object.keys(callers) : Object.keys(JSON.parse(await readFile(new URL('../../src/slots.json', import.meta.url))))
 const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
   'draco3d.encoder': await draco.createEncoderModule(),
   'draco3d.decoder': await draco.createDecoderModule()
@@ -36,7 +43,8 @@ const same = (a, b) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)
 await mkdir(dest, { recursive: true })
 for (const slot of names) {
   const name = slot + '.glb'
-  const file = { boss:'hd_owner.glb', vito:'hd_vito.glb' }[slot]
+  const caller = portraits && callers[slot]
+  const file = caller?.file || { boss:'hd_owner.glb', vito:'hd_vito.glb' }[slot]
   const input = await readFile(file && portraits ? join(portraits, file) : join(src, name))
   const doc = await io.readBinary(input)
   const root = doc.getRoot()
@@ -44,7 +52,7 @@ for (const slot of names) {
   if (root.listMaterials().length !== 1 || !root.listNodes()[0]?.getName().startsWith('tripo_node_')) {
     throw Error('Unexpected scan format in ' + name)
   }
-  const initial = faces(doc)
+  const sourceTriangles = faces(doc)
   for (const mesh of root.listMeshes()) {
     for (const primitive of mesh.listPrimitives()) {
       const attr = primitive.getAttribute('TANGENT')
@@ -54,23 +62,39 @@ for (const slot of names) {
       }
     }
   }
+  if (caller) {
+    const p = primitive(doc)
+    if (root.listMeshes().length !== 1 || root.listMeshes()[0].listPrimitives().length !== 1 ||
+        p.listAttributes().length !== 3) throw Error('Expected one XYZ / normal / UV mesh in ' + file)
+    const result = await reduceCaller(slot, {
+      name: root.listNodes()[0].getName(), indices: p.getIndices().getArray(),
+      pos: p.getAttribute('POSITION').getArray(), normal: p.getAttribute('NORMAL').getArray(),
+      uv: p.getAttribute('TEXCOORD_0').getArray()
+    })
+    p.getIndices().setArray(result.indices)
+    p.getAttribute('POSITION').setArray(result.pos)
+    p.getAttribute('NORMAL').setArray(result.normal)
+    p.getAttribute('TEXCOORD_0').setArray(result.uv)
+  }
+  const initial = faces(doc)
   // Small items only occupy a few dozen screen pixels on the right pan.
   // Preserve full chroma in tangent-space normals and packed material maps.
   const factor = ['fake_gem', 'broken_watch', 'scrap_iron'].includes(slot) ? 0.5 : 1
   const maps = [
-    [material.getBaseColorTexture(), 2048, file?92:93],
-    [material.getNormalTexture(), file?1024:1536, 94],
-    [material.getMetallicRoughnessTexture(), 1024, file?90:91]
+    [material.getBaseColorTexture(), 2048, caller ? 91 : file ? 92 : 93],
+    [material.getNormalTexture(), caller ? 1344 : file ? 1024 : 1536, 94],
+    [material.getMetallicRoughnessTexture(), caller ? 832 : 1024, file && !caller ? 90 : 91]
   ]
   for (const [tex, width, quality] of maps) {
-    const data = await sharp(tex.getImage()).resize({ width: width * factor, withoutEnlargement: true })
-      .jpeg({ quality, chromaSubsampling: '4:4:4', optimiseCoding: true }).toBuffer()
+    let map = sharp(tex.getImage()).resize({ width: width * factor, withoutEnlargement: true })
+    if (caller && tex === material.getMetallicRoughnessTexture()) map = await fitCornea(slot, map)
+    const data = await map.jpeg({ quality, chromaSubsampling: '4:4:4', optimiseCoding: true }).toBuffer()
     tex.setImage(data).setMimeType('image/jpeg').setName(tex.getName().replace(/\.png$/, '.jpg'))
   }
   const dracoExt = doc.createExtension(KHRDracoMeshCompression).setRequired(true)
   const encode = async method => {
     dracoExt.setEncoderOptions({
-      method, encodeSpeed: 4, decodeSpeed: 5, quantizationBits: { POSITION: 16, NORMAL: 12, TEX_COORD: 16 }
+      method, encodeSpeed: 4, decodeSpeed: caller ? 6 : 5, quantizationBits: { POSITION: 16, NORMAL: 12, TEX_COORD: 16 }
     })
     const bytes = await io.writeBinary(doc)
     return [bytes, await io.readBinary(bytes)]
@@ -114,7 +138,7 @@ for (const slot of names) {
   manifest[name] = {
     original: { bytes: input.length, sha256: sha(input), file: portraits ? file : undefined },
     web: { bytes: packed.length, sha256: sha(packed) },
-    triangles, panTriangles, mapWidths: maps.map(([, width]) => width * factor)
+    sourceTriangles: caller ? sourceTriangles : undefined, triangles, panTriangles, mapWidths: maps.map(([, width]) => width * factor)
   }
   await writeFile(join(dest, name), packed)
   console.log(name, input.length, '→', packed.length, triangles, 'triangles')

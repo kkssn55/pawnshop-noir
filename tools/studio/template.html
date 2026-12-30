@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: file:; style-src 'unsafe-inline'; worker-src blob:; font-src data:; img-src data: blob:; media-src blob:; connect-src blob: data:">
+<title>Pawnshop Noir · HD Screening</title>
+<style>
+@font-face{font-family:Cinzel;src:url("data:font/woff2;base64,CINZEL")}
+@font-face{font-family:SerifKR;src:url("data:font/woff2;base64,SERIFKR")}
+@font-face{font-family:SansKR;src:url("data:font/woff2;base64,SANSKR")}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{background:radial-gradient(ellipse at 24% -20%,#1b2829,transparent 55%),#0b1012;color:#f8eddb;margin:0;
+font-family:SansKR,Arial,sans-serif;font-size:14px;--fg:#e3bd81;--muted:#aaa69d;--line:#b397644a;--wash:#141a1b;min-height:100vh}
+header,footer,.spread,nav,#workspace,#editrow,.bar,#review,#out,#controls,#select,#prep,#brief{display:flex;align-items:center}
+header,footer,.spread,nav,#editrow,.bar{justify-content:space-between}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+a,button{color:inherit;text-decoration:none}h1,h2,p{margin:0}
+header div{display:flex;align-items:center;gap:12px;font:600 21px Cinzel;letter-spacing:.025em;color:#f1d090}
+header img{width:44px;height:44px}
+main{max-width:1460px;width:92%;padding-bottom:30px;margin:auto}
+small,em,#time,#percent,#stats,.slate{font:normal 12px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.09em}
+em,#stats{color:var(--fg)}em{display:inline-flex;align-items:center;gap:10px}
+header em:before{content:'';width:7px;height:7px;background:#8fb9a3;box-shadow:0 0 12px #76c49c99;border-radius:50%}
+#brief{margin:30px 0 20px;gap:17px}h1,h2,h3,#label{font-family:Cinzel,SerifKR,Georgia,serif;font-weight:600}
+h1{font-size:clamp(23px,2.1vw,34px);letter-spacing:-.04em}h2{font-size:clamp(24px,2.8vw,42px);line-height:1.36;margin:10px 0 12px}h3{font-size:19px;margin:0}
+#brief span{color:#6b665e}#brief em{letter-spacing:.18em}
+#workspace{align-items:stretch;gap:2.5%;margin-bottom:20px}
+#camera{width:72%;min-width:0}#side{width:25.5%;min-width:244px;border-top:1px solid #9a7a4c}
+#panel{position:relative;display:grid;aspect-ratio:16/9;box-shadow:0 16px 48px #0006}
+#panel>*{grid-area:1/1}#select,#prep{flex-direction:column;justify-content:center;text-align:center;
+background:linear-gradient(#02111671,#100b09b0 43%,#080908e0),url("data:image/webp;base64,BACKGROUND") center/cover;border:1px solid var(--line);padding:28px}
+#select em,#prep em{letter-spacing:.32em;color:#e5c48e}
+#select p,#prep p{color:#e3ded6;font-size:15px;line-height:1.85;word-break:keep-all;margin:0 auto 27px}
+button{font:inherit;cursor:pointer;padding:11px 17px;border:1px solid #64563e;border-radius:4px;background:#111919;transition:background .18s,color .18s}
+button:disabled{cursor:wait;opacity:.55}button:enabled:hover{background:#473822;color:white}
+button:focus-visible,input:focus-visible{outline:2px solid #efc17d;outline-offset:3px}
+.primary{background:#ebc188;color:#221812;border-color:#fad59d;font-weight:700}
+.primary:enabled:hover{background:#ffdfac;color:#1c1711}
+#start{padding:15px 28px;min-width:226px}
+#select small{color:#b7ada0;margin-top:19px;font-size:11px}
+#screen{width:100%;height:100%;overflow:hidden;position:relative}canvas{display:block;width:100%!important;height:100%!important;object-fit:contain;position:absolute;inset:0}
+nav{padding:18px 0 17px}#cast{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:auto max-content;align-items:center;gap:4px 5px;padding:12px 5px 12px 21px;border-top:1px solid var(--line);position:relative}
+li:before{position:absolute;left:2px;top:19px;content:'';width:6px;height:6px;border:1px solid #998363;transform:rotate(45deg)}
+li span{font-weight:600}li small{color:var(--muted);grid-row:2;grid-column:1 / -1;letter-spacing:0}strong{font:normal 13px monospace;color:#969694}
+li.active{background:linear-gradient(90deg,#b4843722,transparent);color:var(--fg)}li.active:before{background:var(--fg)}
+li.done strong{color:#b9d2b4}li.done:before{background:#99c5af}
+#adjust{border-top:1px solid var(--line);margin-top:17px;padding:15px 0 0}
+summary{font-weight:600;color:var(--fg);cursor:pointer}
+#subject{-webkit-appearance:none;appearance:none;color-scheme:dark;color:#f5e4c9;
+background:linear-gradient(45deg,transparent 50%,#e2c78d 50%) calc(100% - 16px) 50% / 5px 5px no-repeat,linear-gradient(135deg,#e2c78d 50%,transparent 50%) calc(100% - 11px) 50% / 5px 5px no-repeat,#172225;border:1px solid #725e44;border-radius:3px;width:100%;padding:8px;margin:11px 0 6px;font:inherit}
+#marks label{display:grid;grid-template-columns:55px minmax(50px,1fr) 43px;gap:8px;align-items:center;font-size:12px;color:#cabdab;padding:5px 0}
+#marks input{width:100%;accent-color:#e7bf82}
+#marks output{font:13px monospace;text-align:right;font-variant-numeric:tabular-nums;color:#fad097}
+#clear{font-size:12px;padding:6px 11px;margin:6px 0}
+#side p{color:#aca89d;line-height:1.84;word-break:keep-all;font-size:13px;border-top:1px solid var(--line);padding:17px 0 0}
+.bar{padding:16px 0 10px;gap:14px}#work{color:#dad2c5;font-size:13px}#percent{color:var(--fg)}
+#work.failed{color:#ff9383}progress{width:100%;height:4px;appearance:none;display:block;background:#39352d;border:none;border-radius:4px}
+progress::-webkit-progress-bar{background:#39352d}progress::-webkit-progress-value{background:#e4bc77}
+footer{gap:16px;color:#9c9d93;border-top:1px solid var(--line);padding:18px 0;margin-top:26px;font-size:12px;word-break:keep-all}
+#prep b{display:block;width:27px;height:27px;border:1px solid #fff3;border-top-color:#f5d5a2;transform:rotate(45deg);animation:spin 2s linear infinite;margin-bottom:24px}
+@keyframes spin{to{transform:rotate(405deg)}}
+#controls{background:#141a1b;gap:16px;padding:13px 16px}
+#scrub{min-width:40px;flex:1;accent-color:#dfa966}
+#time{color:#dabe8c;white-space:nowrap}
+#edits{display:flex;gap:7px;flex-wrap:wrap}
+#edits button{font-size:13px;padding:8px 12px;color:#d2c7b5}
+#edits .active{color:#f4d398;border-color:var(--fg);background:#32291e}
+#editrow{margin-top:16px;display:flex;flex-wrap:wrap;row-gap:14px}
+#review,#out{gap:8px;flex-wrap:wrap}#restart{margin-top:13px}.over{outline:2px dashed #edc587;outline-offset:8px}
+@media(max-width:950px){#workspace{display:block}#camera,#side{width:auto}#side{margin-top:25px}#cast{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}header{padding:16px 0}#brief{margin:17px 0}}
+@media(max-width:640px){#select,#prep{padding:18px 12px}#select p,#prep p{font-size:12px;margin-bottom:14px}#panel{min-height:300px}small,em,#time,.slate{font-size:10px}#brief em,#brief span,header em{display:none}#cast{display:block}#controls{padding:8px 6px;gap:8px}#label{font-size:12px}header div{font-size:17px}}
+</style>
+<main id="upload">
+<header><div><img alt="" src="data:image/svg+xml;base64,EMBLEM">Pawnshop Noir</div><em>LOCAL &nbsp; / &nbsp; TRIPO HD</em></header>
+<div id="brief"><h1 data-en="Chapter Zero · Cinematic retakes">Chapter Zero · 컷신 재촬영</h1><span>/</span><em id="stats">05 MODELS &nbsp; · &nbsp; 09 TAKES</em></div>
+<div id="workspace">
+<section id="camera"><div id="panel">
+<div id="select">
+<em>PRIVATE SCREENING</em>
+<h2 data-en="Bring the new cast to the counter">새 모델로 컷신 촬영하기</h2>
+<p data-en="Drop pawnshop-tripo-5.zip or all five GLB files here.">pawnshop-tripo-5.zip 또는 GLB 5개를 여기에 놓아 주세요.</p>
+<button id="start" class="primary" data-en="Choose ZIP or GLBs">ZIP · GLB 선택</button>
+<input id="pick" type="file" accept=".zip,.glb" multiple hidden>
+</div>
+<div id="prep" hidden><b></b><em>TRIPO HD</em><h2 data-en="Preparing the five models">촬영 준비 중</h2><p data-en="Compressing geometry and checking every face and original texture. Keep this tab visible.">형상을 압축하고 삼각형과 원본 텍스처를 대조하는 중입니다. 이 탭을 열어 두세요.</p></div>
+<div id="screen" hidden></div>
+</div>
+<div id="controls" hidden><em id="shot"></em><span id="label"></span><input id="scrub" type="range" min="0" max="1" step=".001" value=".3" aria-label="Time" class="need-idle"><span id="time">00:00:00:00</span></div>
+<div class="bar"><span id="work" role="status" data-en="Waiting for the HD files">HD 원본 대기 중</span><span id="percent">0%</span></div>
+<progress value="0" max="1"></progress>
+<button id="restart" hidden data-en="Start over">다시 시작</button>
+</section>
+<aside id="side"><nav><h3 data-en="Model slots">교체 슬롯</h3><em>GLB</em></nav><ul id="cast"></ul>
+<details id="adjust" hidden><summary data-en="Adjust framing">모델 위치 조정</summary>
+<select id="subject" class="need-idle" aria-label="Subject"></select>
+<div id="marks"></div>
+<button id="clear" class="need-idle" data-en="Reset this model">이 모델 초기화</button>
+<p data-en="Applies to every take of this model. The receipt stays fixed at the grip.">같은 모델이 나오는 모든 컷에 적용됩니다. 앞발은 종이를 쥔 지점을 중심으로 회전합니다.</p>
+</details>
+<p data-en="Use Chrome or Edge on a computer. Files stay in your browser. The five originals are never overwritten.">컴퓨터용 Chrome이나 Edge에서 열어 주세요. 모든 작업은 브라우저 안에서 진행하며 원본 파일은 그대로 보관됩니다.</p></aside></div>
+<div id="editrow" hidden><div id="edits"></div>
+<div id="review" hidden><button id="still" class="need-idle" data-en="Save frame">스틸 저장</button>
+<button id="shoot" class="primary need-idle" data-en="Film all nine takes">전체 촬영</button></div>
+<div id="out" hidden><button id="reel" class="need-idle" data-en="9 takes · MP4">9컷 영상</button><button id="log" class="need-idle" data-en="Report">촬영 기록</button><button id="offline" class="need-idle" data-en="Offline ZIP">바로 열기 ZIP</button><button id="web" class="primary need-idle" data-en="Web ZIP">웹 배포 ZIP</button></div>
+</div>
+<footer><span data-en="Review the framing, film all nine takes, then save a playable ZIP. Keep this tab visible until filming finishes.">구도를 확인한 뒤 전체 촬영을 누르면 플레이용 ZIP을 저장할 수 있습니다. 촬영이 끝날 때까지 탭을 열어 두세요.</span><em>STUDIO ASHBELL</em></footer>
+</main>
+<script src="encoder.js"></script><script src="studio.js"></script>
+</html>

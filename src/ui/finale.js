@@ -1,21 +1,10 @@
 import { $ } from './markup.js'
 
-// Players choose how long to read each interlude. A still from that
-// Tripo scene can hold indefinitely without a video loop or GL redraws.
+// Interludes remain on the same 3D counter while the choice clock runs.
 export class FinalAct {
   constructor(hud, sound) {
     this.hud = hud
     this.sound = sound
-  }
-
-  prepare(ids) {
-    this.plates = ids.map(id => {
-      const image = new Image()
-      image.decoding = 'async'
-      image.fetchPriority = 'low'
-      image.src = `./assets/night-${id}.webp`
-      return image
-    })
   }
 
   react(id) {
@@ -28,7 +17,7 @@ export class FinalAct {
     root.dataset.scene = id
     root.hidden = false
     if (id === 'phone') this.bell = setInterval(() => {
-      if (this.hud.game.dataset.phase === 'midnight' && !document.hidden) this.sound.play('phone')
+      if (this.hud.game.dataset.phase === 'midnight' && !document.hidden && !this.hud.voice?.cut.active) this.sound.play('phone')
     }, 4650)
   }
 

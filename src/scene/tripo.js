@@ -1,22 +1,47 @@
 import * as T from 'three'
+import { rigScan } from '../live/rig.js'
 import { fittings, bindPortrait } from './silhouette.js'
 
-// Some exports include a non-standard 3-vector TANGENT with NaNs. Let
-// Three derive a tangent frame from the UVs while keeping the normal map.
+// The non-standard VEC3 TANGENT in some Tripo exports can include NaNs.
+// After parsing one, r180 has *already* chosen its normal-map convention.
+// Match GLTFParser.assignFinalMaterial for derivative tangents, as when
+// the offline packer discards the invalid channel before loading the GLB.
+// Preserve valid meshes sharing the original material, and fix every
+// instance of a shared geometry exactly once, including clearcoat.
 export function repairTangents(scene) {
-  scene.traverse(node => {
-    const attr = node.geometry?.getAttribute('tangent')
-    if (attr && (attr.itemSize !== 4 || !attr.array.every(Number.isFinite))) {
-      node.geometry.deleteAttribute('tangent')
+  const changed = new Set()
+  const repaired = new Map()
+  function derivative(source) {
+    if (!source?.normalScale && !source?.clearcoatNormalScale) return source
+    if (!repaired.has(source)) {
+      const material = source.clone()
+      if (material.normalScale) material.normalScale.y *= -1
+      if (material.clearcoatNormalScale) material.clearcoatNormalScale.y *= -1
+      repaired.set(source, material)
     }
+    return repaired.get(source)
+  }
+  scene.traverse(node => {
+    const geometry = node.geometry
+    const attr = geometry?.getAttribute('tangent')
+    if (attr && (attr.itemSize !== 4 || !attr.array.every(Number.isFinite))) {
+      geometry.deleteAttribute('tangent')
+      changed.add(geometry)
+    }
+    if (!changed.has(geometry)) return
+    const material = node.material
+    node.material = Array.isArray(material) ? material.map(derivative) : derivative(material)
   })
 }
 
 // Apply these poses only to the 17 delivered Tripo nodes. A replacement
 // in the same slot keeps its artist's transform and uses generic fitting.
 const scans = {
-  luca: { id: '3171517f', height: 7.82, crop: 0.473 },
-  mara: { id: 'f663a18b', height: 6.17, crop: 0.331 },
+  // Full-body scans have off-centre tails. Anchor at the collar axis.
+  luca: { id: 'ae1643f9', portrait: 'hd_gangster_cat', height: 13.4, crop: .694, x: -.014, z: .058,
+    neck: .764, chin: .785, shoulder: .548, eyes: [.863, .13] },
+  mara: { id: '3093bbc3', portrait: 'hd_black_cat_female', height: 14.45, crop: .717, x: -.037, z: .074,
+    neck: .788, chin: .800, shoulder: .564, eyes: [.879, .146] },
   ...fittings,
   watch: { id: 'd7acdb17', rotation: [0.205, 0.436, 0.094, 'ZXY'], pivot: [-0.091, 0.411, 0.082], size: 2.2 },
   lighter: { id: '2b7a4dc1', pivot: [0.076, 0.36, 0], size: 2.3 },
@@ -35,6 +60,14 @@ const scans = {
 
 export function alignScan(scene, slot) {
   const scan = scans[slot], mesh = scene.children[0]
+  // A retake carries its own measured collar and eye line. Do not apply
+  // the previous actor's sleeve cuts, surface warp or painted whiskers.
+  const m = slot === 'vito' && mesh?.isMesh && mesh.userData.noirVito
+  if (m && Array.isArray(m.eyes) && m.eyes.length === 2 &&
+      [m.height,m.crop,m.x,m.z,m.neck,m.chin,m.shoulder,m.span,m.arms,...m.eyes].every(Number.isFinite) &&
+      m.height > 0 && m.span > 0 && m.shoulder < m.neck && m.neck < m.chin && m.chin < m.eyes[0]) {
+    return { ...m, id:mesh.name, portrait:'hd_vito', retake:true }
+  }
   if (!scan || !mesh?.isMesh || !mesh.name.startsWith('tripo_node_' + scan.id)) return null
   if (scan.rotation) scene.rotation.set(...scan.rotation)
   return scan
@@ -97,33 +130,39 @@ function rigScale(mesh) {
 
 // Measured collar and shoulder pivots. The gaze socket tracks the acting
 // cue, but owns no skin. Eyes, lids and pupils are one painted surface.
-const visitors = {
-  luca: [0.614, 0.46, 0.754],
-  mara: [0.469, 0.32, 0.671],
-}
-
-function rigVisitor(mesh, [neck, shoulder, eyeY]) {
+function rigVisitor(mesh, {x, z, neck, chin, shoulder, eyes: [eyeY, eyeZ], arms=0, span=1}) {
   const base = bone(null, 'Hips')
-  const body = bone(base, 'Jacket', 0, shoulder)
+  const body = bone(base, 'Jacket', x, shoulder, z)
   const head = bone(body, 'Head', 0, neck - shoulder)
-  const eyes = bone(head, 'Gaze', 0, eyeY - neck)
-  skin(mesh, [base, body, head, eyes], (x, y, z) => {
-    if (y < neck - 0.035) return [1, T.MathUtils.smoothstep(y, shoulder - 0.07, shoulder + 0.064)]
-    if (y < neck + 0.035) return [2, T.MathUtils.smoothstep(y, neck - 0.035, neck + 0.035), 1]
-    return [2]
+  const eyes = bone(head, 'Gaze', 0, eyeY - neck, eyeZ - z)
+  const joints = [base,body,head,eyes]
+  // The rigid portions of each sleeve rotate from the shoulder. Keep the
+  // paws, key and jacket separate from the neck even in a wide T-pose.
+  if (arms) joints.push(bone(body,'SleeveL',-arms,0),bone(body,'SleeveR',arms,0))
+  skin(mesh, joints, (px, y) => {
+    const distance = Math.abs(px-x)
+    if (arms && y < neck && y > shoulder-.21*span && distance > arms*.77) {
+      const weight = T.MathUtils.smoothstep(distance,arms*.77,arms*1.58)
+      return [px<x?4:5,weight,1]
+    }
+    if (y >= chin) return [2]
+    if (y > neck - .029) return [2, T.MathUtils.smoothstep(y, neck - .029, chin), 1]
+    return [1, T.MathUtils.smoothstep(y, shoulder - .07, shoulder + .064)]
   })
+  if (arms) {
+    joints[4].rotation.z = 1.31
+    joints[5].rotation.z = -1.31
+  }
 }
 
-export function calibrate(scene, slot) {
+export function calibrate(scene, slot, live = false) {
   const scan = alignScan(scene, slot)
   if (!scan) return null
   const mesh = scene.children[0]
-  if (scan.portrait) {
-    bindPortrait(mesh,scan,bone,skin)
-    return scan
-  }
-  if (slot === 'scale') rigScale(mesh)
-  if (visitors[slot]) rigVisitor(mesh, visitors[slot])
+  if (live && scan.eyes && !scan.retake) rigScan(mesh,scan)
+  else if (scan.eyes) rigVisitor(mesh, scan)
+  else if (scan.portrait) bindPortrait(mesh,scan,bone,skin)
+  else if (slot === 'scale') rigScale(mesh)
   return scan
 }
 
@@ -131,7 +170,7 @@ export function calibrate(scene, slot) {
 // Only the transverse coordinates matter. Cast inward along the given
 // normal to find the exact contact point, even on curved or recessed faces.
 const probes = {
-  seconds: [0.429, 0.414], powder: [0.653, 0.566],
+  seconds: [0.4314, 0.3904], powder: [0.653, 0.566],
   crack: [0.358, 0.52], serial: [0.431, 0.267],
   glass: [0.735, 0.29], wick: [0, 0.56, 0.51], lamp_oil: [0.737, 0, 0.49], rota: [0.74, 0.31],
   lens: [0.579, 0.399], bulb: [0.755, 0, 0.316], film: [0.55, 0.41], flash: [0.195, 0.381],

@@ -7,7 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { gzipSync } from 'node:zlib'
 import { devices } from 'playwright'
-import { diagnostics, harness } from './setup.mjs'
+import { diagnostics, harness, skipCut } from './setup.mjs'
 import { watchMedia } from './media-watch.mjs'
 import { bundle } from '../tools/build.mjs'
 import films from '../src/movies.json' with { type:'json' }
@@ -19,7 +19,7 @@ const wait = !!process.env.WAIT_REAL
 const movies = !!process.env.MOVIES
 const folder = process.env.CAPTURE || 'test-results/cellular-' + speed + (movies ? '-movies' : wait ? '-wait' : '')
 await mkdir(folder, {recursive:true})
-const { browser, base, close } = await harness('webkit')
+const { engine, browser, base, close } = await harness(process.env.BROWSER || 'webkit')
 const prefix = '/pawnshop-noir/'
 const streams = new Set(), models = [], transfers = []
 const server = createServer(async (req, res) => {
@@ -75,7 +75,7 @@ const url = 'http://127.0.0.1:' + server.address().port + prefix
 
 async function openShop() {
   const page = await browser.newPage({
-    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:394,height:652}
+    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:652,height:394}
   })
   const { errors, warnings } = diagnostics(page)
   await page.addInitScript(() => {
@@ -85,7 +85,7 @@ async function openShop() {
       const game = document.getElementById('game')
       if (game?.dataset.phase === 'opening' && document.querySelector('button[data-action=start]')) times.title ??= ms()
       if (game?.dataset.phase === 'intro' && game.getAttribute('aria-busy') === 'false') times.ready ??= ms()
-      if (document.getElementById('scene')?.dataset.models === 'luca watch') times.live ??= ms()
+      if (document.getElementById('scene')?.dataset.models === 'watch') times.live ??= ms()
     }).observe(document, { childList:true, subtree:true, attributes:true,
       attributeFilter:['data-phase','aria-busy','data-models'] })
     document.addEventListener('click', e => {
@@ -99,9 +99,12 @@ async function openShop() {
   const shot = name => page.screenshot({path:folder+'/'+name+'.jpg', scale:'css', quality:92})
   await page.goto(url+'?lots=watch,jewel_box,chalice', {waitUntil:'commit'})
   await tap('start')
+  await skipCut(page, true)
   await tap('approach')
+  await skipCut(page, true)
   await page.waitForSelector('#game[data-phase=intro][aria-busy=false]')
-  assert.deepEqual(models.slice(0,2).sort(), ['luca.glb','watch.glb'])
+  assert.equal(models[0], 'watch.glb')
+  assert.ok(!models.includes('luca.glb'))
   const scene = page.locator('#scene')
   if (await scene.getAttribute('data-backdrop') === 'portrait') {
     await page.waitForFunction(() => {
@@ -111,7 +114,7 @@ async function openShop() {
   }
   await shot('ready')
   if (wait) {
-    await page.waitForSelector('#scene[data-models="luca watch"]',{timeout:35000})
+    await page.waitForSelector('#scene[data-models="watch"]',{timeout:35000})
     await shot('live')
   }
   await tap('present')
@@ -120,7 +123,7 @@ async function openShop() {
   await page.waitForSelector('.ultraviolet')
   await shot('inspect')
   const times = await page.evaluate(() => window.timing)
-  const report = { speed, latency, wait, times, slots:await scene.getAttribute('data-models'),
+  const report = { engine, speed, latency, wait, times, slots:await scene.getAttribute('data-models'),
     requested:models, errors, warnings:[...warnings] }
   await writeFile(folder+'/results.json', JSON.stringify(report,null,2))
   console.log(report)
@@ -133,7 +136,7 @@ async function openShop() {
 // No dragging, sound changes or skipping once each MP4 has been requested.
 async function playFilms() {
   const page = await browser.newPage({
-    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:390,height:844}
+    ...devices['iPhone 15'], locale:'ko-KR', viewport:{width:844,height:390}
   })
   const { errors, warnings } = diagnostics(page)
   await page.addInitScript(watchMedia)
@@ -159,7 +162,7 @@ async function playFilms() {
     await page.waitForSelector('#cinema',{state:'hidden',timeout:30000})
   }
   const media = await page.evaluate(()=>window.films)
-  const report = { speed,latency,media,transfers,errors,warnings:[...warnings] }
+  const report = { engine, speed,latency,media,transfers,errors,warnings:[...warnings] }
   await writeFile(folder+'/results.json',JSON.stringify(report,null,2))
   console.log(JSON.stringify(report))
   assert.deepEqual(media.ended,ids)

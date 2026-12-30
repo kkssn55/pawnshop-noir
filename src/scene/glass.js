@@ -26,6 +26,32 @@ export const windowLight = `
     return vec4(v*wet,glint+trail*.107,shadow)*smoothstep(.194,.351,f);
   }
 
+  // The inscription and the rough glass share the door transform, even
+  // while the leaf is turning through the warm pool of the shop lamp.
+  vec3 frosted(vec2 p,vec3 V,float clock) {
+    vec4 drop=beadsOnGlass(p*vec2(86.,62.),clock*.29);
+    vec2 frame=p-vec2(.0,.703);
+    vec2 corner=abs(frame)*vec2(6.6,5.23);
+    float wear=shopSeed(floor(p*807.));
+    float paneNoise=.56+.24*sin(419.*p.x+.226*wear)+.26*wear;
+    float rib=.35+.59*smoothstep(.15,.94,sin(p.x*311.+.44*sin(507.*p.y)));
+    float furrow=shopSeed(vec2(floor(p.x*129.),1.));
+    float pool=exp(-12.*length(frame-vec2(.056+.074*V.x,.087+.032*V.y)));
+    float police=exp(-18.*length(frame-vec2(-.097,.067)+V.xy*.044));
+    float rail=(1.-smoothstep(.005,.021,abs(p.y-.628)));
+    vec3 mist=(vec3(.006,.024,.032)+vec3(.02,.052,.064)*rib+
+      vec3(.772,.317,.093)*pool+vec3(.032,.145,.153)*police)*
+      paneNoise*(.83+.25*furrow)*(1.-.53*rail);
+    mist*=1.-.58*smoothstep(.68,.98,max(corner.x,corner.y));
+    vec2 address=(frame+.0009*drop.xy)*vec2(-3.84,8.12)+.5;
+    float leaf=texture2D(gilding,address).a;
+    float edge=abs(max(corner.x,corner.y)-.913);
+    float brass=1.-smoothstep(.002,.019,edge);
+    vec3 etch=vec3(.816,.524,.208)*(.61+.47*wear)*(.61+.64*pool);
+    mist=mix(mist,etch,max(leaf,.61*brass));
+    return mist*(1.-.41*drop.w)+vec3(.2,.27,.286)*drop.z;
+  }
+
   vec3 contractPane(vec2 position,vec3 backing,float clock) {
     vec2 p=position;
     vec4 drops=beadsOnGlass(p*vec2(69.,64.),clock*.243)+

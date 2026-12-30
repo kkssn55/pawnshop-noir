@@ -1,4 +1,4 @@
-"""Verify the distributions and the web updates from v2.1, v3.0, v3.1, v3.2, v3.3.x and v4.0 against the checked-in files."""
+"""Verify both live distributions, including every lazy model and optional spoken line."""
 
 import base64
 import hashlib
@@ -7,90 +7,89 @@ from pathlib import Path
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
-manifest = json.loads((root / "docs/model-manifest.json").read_text(encoding="utf-8"))
-slots = json.loads((root / "src/slots.json").read_text(encoding="utf-8"))
-assert len(slots) == 17 and set(manifest) == {key + ".glb" for key in slots}
-dressing = json.loads((root / "src/dressing.json").read_text(encoding="utf-8"))
-extra = json.loads((root / "docs/dressing-manifest.json").read_text(encoding="utf-8"))
-assert len(dressing) == 28 and set(extra) == {key + ".glb" for key in dressing}
-salon = json.loads((root / "src/salon.json").read_text(encoding="utf-8"))
-salon_scans = json.loads((root / "docs/salon-manifest.json").read_text(encoding="utf-8"))
-assert len(salon) == 6 and set(salon_scans) == {key + ".glb" for key in salon}
-assert not dressing.keys() & salon.keys()
-dressing.update(salon)
-extra.update(salon_scans)
-assert not manifest.keys() & extra.keys()
-slots.update(dressing)
-manifest.update(extra)
-app = {"manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
-       "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"}
-plates = {f"assets/night-{name}.webp" for name in ("luca", "mara", "phone", "duel")}
-app.update(plates)
-media = {f"assets/video/{slug}{ext}" for slug in (
-    "ending-clean-exit", "ending-on-the-hook", "ending-marked", "ending-arrested", "ending-silenced"
-) for ext in (".mp4", "-poster.jpg")}
+
+
+def config(name):
+    return json.loads((root / name).read_text(encoding="utf-8"))
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def fingerprint(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+version = config("package.json")["version"]
+masters = {k: v["master"] for k, v in config("docs/masters.json").items()}
+slots = set(config("src/slots.json"))
+scenery = set(config("src/dressing.json")) | set(config("src/salon.json"))
+assert len(slots) == 17 and len(scenery) == 34
+assert set(masters) == {k + ".glb" for k in slots | scenery}
+retakes = root / "docs/retakes-manifest.json"
+revision = version
+if retakes.is_file():
+    batch = config(retakes)
+    assert set(batch) == {name + ".glb" for name in ("vito", "hd_safe", "hd_telephone", "cash_bundle", "hd_receipt_paw")}
+    masters.update({k: v["web"] for k, v in batch.items()})
+    revision = "hd-" + digest(retakes.read_bytes())[:20]
+
+paths = {"assets/models/" + k: k[:-4] for k in masters}
+distance = list((root / "assets/distance").glob("*.glb"))
+assert len(distance) == 18
+for file in distance:
+    assert file.stem in scenery
+    paths[file.relative_to(root).as_posix()] = "distance_" + file.stem
+
+voice = json.loads((root / "assets/voice.js").read_text(encoding="utf-8").split("=", 1)[1])
+plan = config("src/voice/key-scenes.json")
+assert len(voice["keys"]) == 726 and voice["revision"] in (None, plan["revision"])
+ids = [take for group in plan["scenes"].values() for take in group]
+assert len(set(ids)) == len(ids) == 94
+tracks = {f"assets/voice/en/{take}_en.mp3" for take in ids} if voice["revision"] else set()
+static = {
+    "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+    "assets/icons/apple-touch-icon.png", "assets/voice.js", "assets/game.min.js",
+    "index.html", "style.css", "assets/model-worker.js", "assets/emblem.svg",
+    "assets/Three-LICENSE.txt", "assets/Draco-LICENSE.txt", "assets/Meshoptimizer-LICENSE.txt", "assets/fflate-LICENSE.txt",
+    *(f"assets/fonts/{face}{suffix}" for face in ("Cinzel", "NotoSansKR", "NotoSerifKR")
+      for suffix in (".woff2", "-OFL.txt")),
+} | tracks
+index = "assets/offline-models.js"
 for offline, suffix in [(True, ""), (False, "-web")]:
-    path = root / "dist" / ("Pawnshop-Noir-Chapter-Zero-v4.1" + suffix + ".zip")
+    path = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{version}{suffix}.zip"
     with ZipFile(path) as archive:
         files = set(archive.namelist())
-        assert len(archive.namelist()) == len(files)
-        assert [entry.filename for entry in archive.infolist() if entry.is_dir()] == ["assets/models/"]
-        assert {n for n in files if n.startswith("assets/video/")} == media
-        assert {"index.html", "style.css", "assets/game.min.js", "assets/model-worker.js"} <= files
-        version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
-        for asset in ("style.css", "assets/game.min.js"):
-            assert f'./{asset}?v={version}"'.encode() in archive.read("index.html")
-        for name in plates:
-            assert name.encode() in archive.read("style.css")
-            data = archive.read(name)
-            assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
-        assert not any("teaser" in n or "swindler" in n for n in files)
-        for name in ("index.html", "style.css", "assets/game.min.js"):
-            assert b"teaser-scales" not in archive.read(name)
-            assert b"Scales of the Swindler" not in archive.read(name)
-        assert {n for n in files if n.endswith(".glb")} == {"assets/models/" + n for n in manifest}
-        assert all(n.startswith("assets/") or n in {"index.html", "style.css", "manifest.webmanifest"} for n in files)
-        assert app <= files
-        assert "assets/motion.js" not in files
-        assert {n for n in files if n.startswith("assets/night-")} == plates
-        assert not any(".." in Path(n).parts for n in files)
-        assert len([n for n in files if n.endswith(("LICENSE.txt", "OFL.txt"))]) == 6
-        embedded = json.loads(archive.read("assets/offline-models.js").split(b"=", 1)[1])
-        assert embedded == (list(slots) if offline else [])
-        assert {n for n in files if n.startswith("assets/offline/")} == {
-            f"assets/offline/{s}.js" for s in embedded}
-        for name in files:
-            if name.endswith("/") or name.startswith(("assets/offline/", "assets/offline-models.js")):
-                continue
-            data = archive.read(name)
-            assert (root / name).read_bytes() == data
-            if not name.endswith(".glb"):
-                continue
-            expected = manifest[Path(name).name]["web"]
-            assert expected["sha256"] == hashlib.sha256(data).hexdigest() and expected["bytes"] == len(data)
+        assert len(files) == len(archive.namelist())
+        assets = {f"assets/offline/{key}.js" for key in paths.values()} if offline else set(paths)
+        assert files == static | assets | {index}, files ^ (static | assets | {index})
+        assert not any(name.endswith((".mp4", ".webm", ".webp", ".jpg")) for name in files)
+        assert b"<video" not in archive.read("index.html")
+        embedded = json.loads(archive.read(index).decode().removeprefix("globalThis.PawnshopModels = "))
+        assert len(embedded) == len(set(embedded))
+        assert set(embedded) == (set(paths.values()) if offline else set())
+        for name in static:
+            data = (root / name).read_bytes()
+            if name in ("index.html", "style.css"):
+                data = data.replace(f"?v={version}".encode(), f"?v={revision}".encode())
+            assert archive.read(name) == data, name
+        for name, key in paths.items():
             if offline:
-                script = archive.read("assets/offline/" + Path(name).stem + ".js")
+                script = archive.read("assets/offline/" + key + ".js")
                 prefix = b'document.currentScript.modelBytes="'
                 assert script.startswith(prefix) and script.endswith(b'"\n')
-                assert base64.b64decode(script[len(prefix):-2], validate=True) == data
-        print(path.name, len(files) - 1, "files + 1 directory", hashlib.sha256(path.read_bytes()).hexdigest())
+                data = base64.b64decode(script[len(prefix):-2], validate=True)
+            else:
+                data = archive.read(name)
+            assert data[:4] == b"glTF" and int.from_bytes(data[8:12], "little") == len(data), name
+            assert digest(data) == fingerprint(root / name), name
+            if name.startswith("assets/models/"):
+                expected = masters[Path(name).name]
+                assert expected["sha256"] == digest(data) and expected["bytes"] == len(data), name
+        print(path.name, len(files), "files", len(assets), "models", len(tracks), "lines", fingerprint(path))
 
-update = root / "dist/Pawnshop-Noir-v4.1-update.zip"
-with ZipFile(update) as patch:
-    additions = app | media | {"assets/models/" + n for n in (*extra, "boss.glb", "vito.glb")}
-    assert len(patch.namelist()) == len(additions) + 4
-    assert set(patch.namelist()) == additions | {"assets/game.min.js", "assets/model-worker.js", "index.html", "style.css"}
-    for name in patch.namelist():
-        assert patch.read(name) == (root / name).read_bytes()
-    print(update.name, len(patch.namelist()), "entries", hashlib.sha256(update.read_bytes()).hexdigest())
-    # A development checkout usually has no historical archives. When
-    # they are present, check the actual overlay, including unchanged files.
-    for previous in ("2.1", "3.0", "3.1", "3.2", "3.3", "3.3.2", "4.0"):
-        baseline = root / "dist" / f"Pawnshop-Noir-Chapter-Zero-v{previous}-web.zip"
-        if not baseline.exists():
-            continue
-        with ZipFile(baseline) as old, ZipFile(root / "dist/Pawnshop-Noir-Chapter-Zero-v4.1-web.zip") as web:
-            for name in web.namelist():
-                source = patch if name in patch.namelist() else old
-                assert source.read(name) == web.read(name), (previous, name)
-            print(f"v{previous} + update matches all {len(web.namelist())} web ZIP entries")
+update = root / "dist" / f"Pawnshop-Noir-v{version}-update.zip"
+if update.exists():
+    assert fingerprint(update) == fingerprint(path), "Updates must carry the full web distribution"

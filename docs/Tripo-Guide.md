@@ -1,10 +1,10 @@
-# Pawnshop Noir v4.0 · Tripo 제작 가이드
+# Pawnshop Noir v4.2.2 · Tripo 제작 가이드
 
 시작 화면에서 **3D 진열장**을 누르면 51종의 실제 배포 모델을 회전하고 확대할 수 있습니다. 이 문서는 인물 4명, 감정품 9개, 천칭과 바꿔치기 소품 3개의 제작용 프롬프트입니다. 가게 공간과 촬영 소품 28종, 거래실 소품 6종, 컷신별 재제작 우선순위는 [촬영용 Tripo 에셋 가이드](Cinematic-Assets.md)에 정리했습니다. 왼쪽 접시에 놓이는 루비는 `fake_gem.glb`의 형태와 UV를 공유합니다. 광학 재질과 수량이 다릅니다.
 
 참고 이미지 ZIP은 PNG 240장입니다. 제공받은 인물과 소품 17종에서 78장, 공간과 촬영 소품 28종에서 117장, 거래실 소품 6종에서 29장을 렌더링했습니다. 나머지 16장은 루카, 마라, 비토, 주인에게 실제 게임의 보정을 적용해 정면·사선·측면·후면으로 촬영한 상반신입니다. `references/캐릭터명/fitted` 폴더에서 열 수 있습니다. 전신의 균형은 `front.png`로 잡고, 털결과 모자·안경·옷감은 `fitted/front.png`를 참고하세요. 정면과 회전축을 정리해 게임 안 물건과 방향을 맞췄습니다. 영문 문장은 같은 분위기로 새 에셋을 만들 수 있도록 작성한 제안입니다.
 
-**주인과 비토**는 최신 GLB를 적용했습니다. [고양이 제작 가이드](Tripo-Casting.md)의 01번과 02번에 원본 파일명, 교체 슬롯과 두 인물의 영문 문구가 있습니다. 수첩에서 **이미지 → 3D**를 누르면 해당 캐릭터의 입력 이미지 위치가 표시됩니다.
+현재 인물 원본은 [고양이 제작 가이드](Tripo-Casting.md)에서 확인하세요. v4.2.2에서 교체한 루카와 마라는 아래 10번과 11번에, 주인과 비토는 위 가이드의 01번과 02번에 영문 문구가 있습니다. 이전 이미지 ZIP에는 예전 얼굴이 남아 있을 수 있습니다. [현재 두상 비교 사진](cast.jpg)을 기준으로 삼으세요. 수첩에서 **이미지 → 3D**를 누르면 해당 캐릭터의 입력 이미지 위치가 표시됩니다.
 
 v4.0에서 저울과 바꿔치기 소품은 진열장과 제작 자료에 남겼습니다. 본편에서는 아홉 감정품의 각인에 조명이 닿고 탁본이 정확히 붙는지를 먼저 확인하세요. UV 각인은 런타임에 매번 새로 생성되므로 텍스처에 수배 번호를 적지 마세요. 기준면은 [ledger.js](../src/game/ledger.js)의 `plates`에 있습니다.
 
@@ -136,18 +136,18 @@ One rigid black Venetian half mask facing straight forward. Two fully open almon
 
 ### 10 · 루카 — `luca.glb`
 
-회색 줄무늬, 붉은 모자 띠와 넥타이, 짙은 정장으로 읽혀야 합니다. 양쪽 귀를 가리지 마세요.
+회색 줄무늬와 파란 눈, 붉은 모자 띠와 넥타이, 짙은 정장으로 읽혀야 합니다. 양쪽 귀를 가리지 마세요.
 
 ```text
-Luca, a wary grey tabby mob courier with a white muzzle and paws, pink nose and warm dark eyes. Charcoal felt fedora with a garnet hatband between the ears, nearly black fine pinstripe suit, white shirt, bright crimson silk necktie, dark dress shoes. Arms relaxed at his sides. One adult anthropomorphic cat in a full-body standing pose facing straight forward. Slightly enlarged expressive feline head, natural muzzle, deep reflective eyes, separate whiskers and triangular ears, real directional guard hairs over short fine fur. Art-directed game character with tailored woven cloth, clean lapel seams, silk tie and subtle variation in roughness. No human skin, no counter. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+Luca, a wary grey tabby mob courier with a white muzzle and paws, pink nose and deep blue eyes. Charcoal felt fedora with a garnet hatband between the ears, nearly black fine pinstripe suit, white shirt, bright crimson silk necktie, dark dress shoes. Arms relaxed at his sides. One adult anthropomorphic cat in a full-body standing pose facing straight forward. Slightly enlarged expressive feline head, natural muzzle, deep reflective eyes, separate whiskers and triangular ears, real directional guard hairs over short fine fur. Art-directed game character with tailored woven cloth, clean lapel seams, silk tie and subtle variation in roughness. No human skin, no counter. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 11 · 마라 — `mara.glb`
 
-짧은 검정 털과 남색 코트의 명암을 나눕니다. 모자와 안대는 없고 갈색 가죽 가방을 멥니다.
+금빛 눈과 짧은 검정 털, 남색 코트의 명암을 나눕니다. 모자와 안대는 없고 갈색 가죽 가방을 멥니다.
 
 ```text
-Mara, a watchful black shorthair harbor smuggler with large dark eyes, fine black whiskers and upright uncovered ears. Midnight navy double-breasted fitted coat with tiny brass buttons, white shirt and dark silk necktie. Narrow worn chestnut leather strap diagonally across the chest leading to a small saddle bag with a gold clasp. No hat or eyepatch. One adult anthropomorphic cat in a full-body standing pose facing straight forward. Slightly enlarged expressive feline head, natural muzzle, deep reflective eyes, separate whiskers and triangular ears, real directional guard hairs over short fine fur. Art-directed game character with tailored woven cloth, clean lapel seams, silk tie and subtle variation in roughness. No human skin, no counter. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
+Mara, a watchful black shorthair harbor smuggler with almond-shaped golden eyes, fine black whiskers and upright uncovered ears. Midnight navy double-breasted fitted coat with tiny brass buttons, white shirt and dark silk necktie. Narrow worn chestnut leather strap diagonally across the chest leading to a small saddle bag with a gold clasp. No hat or eyepatch. One adult anthropomorphic cat in a full-body standing pose facing straight forward. Slightly enlarged expressive feline head, natural muzzle, deep reflective eyes, separate whiskers and triangular ears, real directional guard hairs over short fine fur. Art-directed game character with tailored woven cloth, clean lapel seams, silk tie and subtle variation in roughness. No human skin, no counter. Pawnshop Noir, late 1930s to 1940s crime drama, richly textured PBR game asset. One isolated object, centered, entire silhouette visible, generous margin, neutral mid-grey background, soft white studio key and thin rim light. Square image, no surrounding scene, display plinth, human hands, labels or watermark. Preserve crisp material boundaries, realistic highlights and fine wear.
 ```
 
 ### 12 · 비토 — `vito.glb`

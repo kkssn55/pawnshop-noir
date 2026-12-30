@@ -1,8 +1,17 @@
 import * as T from 'three'
 import { fitBuffer, touchDevice } from '../device.js'
 import { clamp, group, reflectionMap, disposeObject, halo } from './craft.js'
+import { drawOrbit } from './orbit.js'
+import { VisitorLayer } from './visitor-layer.js'
+import { InkLayer } from './ink-layer.js'
+import { waitForGPU } from './preflight.js'
+import { EvidenceWindow } from './evidence-window.js'
+import { SettledLot } from './settled-lot.js'
+import { TurnLayer } from './turn-layer.js'
+import { TurnQuality } from './turn-quality.js'
 import { Venue } from './venue.js'
-import { dressCaller, dressOwner, dressVito } from './wardrobe.js'
+import { counterLightMap } from './exposure.js'
+import { dressOwner, dressVito } from './wardrobe.js'
 import { makeDesk } from './desk.js'
 import { makeLamp } from './lamp.js'
 import { makeCustomer } from './customer.js'
@@ -34,17 +43,25 @@ export class Counter {
     this.renderer.autoClear = false
     this.renderer.setClearColor(0x000000, 0)
     this.background = background
-    this.cache = new Map()
+    this.layer = new VisitorLayer()
+    if (startup?.prerender) this.mat = new EvidenceWindow(this.renderer)
     this.touch = touchDevice()
     const gl = this.renderer.getContext()
     const label = gl.getParameter(gl.RENDERER)
     const debug = label === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info')
     this.economy = /SwiftShader|llvmpipe|software|lavapipe/i.test(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : label)
+    // A slow frame alone is no reason to change the hardware colour path.
+    // Query this alongside the other capabilities, before any work is
+    // queued. Its lazy first use during texture upload is a driver sync.
+    if (startup?.prerender) this.renderer.capabilities.getMaxAnisotropy()
+    this.samples = gl.getParameter(gl.SAMPLES)
+    this.turnQuality = new TurnQuality(this.economy)
+    this.softwareAA = this.economy && !!gl.getContextAttributes()?.antialias
     canvas.addEventListener('webglcontextrestored', () => {
       this.venue?.invalidate()
       this.invalidate()
     })
-    this.env = reflectionMap()
+    this.env = startup ? counterLightMap() : reflectionMap()
     this.camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 60)
     this.camera.position.z = 24
     this.room = new T.Scene()
@@ -81,10 +98,43 @@ export class Counter {
   }
 
   invalidate() {
-    for (const layer of this.cache.values()) layer.width = layer.height = 0
-    this.cache.clear()
+    this.exhibit = null
+    this.inkLayer?.release()
+    this.settled?.release()
+    this.layer.invalidate()
     this.lastFrame = null
-    this.cachedLight = -1
+  }
+
+  warm(guest, lot) {
+    // Queue shader compilation on the title, once the two real materials
+    // are known. No draw, new scene or wait for the compiler on this path.
+    const r = this.renderer
+    if (!lot || this.projecting) return
+    const queue = [this.env]
+    for (const object of [guest,lot]) object?.traverse(node=>{
+      const m = node.material
+      if (m) for (const map of [m.map,m.normalMap,m.metalnessMap]) if (map?.image) queue.push(map)
+    })
+    const version = this.version
+    const gl = r.getContext()
+    const live = () => this.version === version && !this.projecting && !document.hidden &&
+      !gl.isContextLost() && !r.domElement.closest('[inert]')
+    // Give the start button a paint between transfers. A large ImageBitmap
+    // upload can otherwise block on the previous upload or shader link.
+    const prepare = async () => {
+      for (const map of queue) {
+        if (!live()) return
+        await waitForGPU(gl, live)
+        if (!live()) return
+        r.initTexture(map)
+      }
+    }
+    if (r.extensions.has('KHR_parallel_shader_compile')) {
+      if (guest) r.compile(guest,this.camera,this.room)
+      r.compile(lot,this.camera,this.evidence)
+      r.compile(this.shadow,this.camera,this.evidence)
+    }
+    requestAnimationFrame(prepare)
   }
 
   clear() {
@@ -93,6 +143,13 @@ export class Counter {
     this.flight?.finish()
     this.flight = this.receiving = null
     this.quick = this.still = false
+    if (this.photo) {
+      this.photo.presentation?.hide(this.renderer.domElement)
+      this.photo.refresh = null
+    }
+    this.photo = null
+    this.mat?.clear()
+    delete this.renderer.domElement.dataset.actor
     delete this.renderer.domElement.dataset.backdrop
     this.bout?.close()
     this.bout = null
@@ -127,7 +184,7 @@ export class Counter {
   async install(slots, show, backdrop = this.venue?.entrance, upgrade) {
     const version = this.version
     const current = () => version === this.version
-    const flight = this.flight = collect(slots, this.load, backdrop, {
+    const flight = this.flight = collect(slots, slot => slot && this.load(slot), backdrop, {
       // The interactive counter has a shorter deadline than the gallery.
       limit: this.startup ? (slots.length === 2 ? 6000 : 10000) : 30000,
       release: disposeObject,
@@ -183,11 +240,14 @@ export class Counter {
   }
 
   addCustomer(index, model) {
-    if (index < 2) dressCaller(model)
     if (index === 2 && (this.tripo || this.quick)) dressVito(model, this.venue.set.library.coat_rack)
     if (index === 3 && (this.tripo || this.quick)) dressOwner(model,this.venue.set.library.coat_rack)
     if (!model && this.still) return
     this.performer = model
+    // Tip the existing key towards the new eyes under the brim. This
+    // changes neither the light on the lot nor the other visitors.
+    if (model?.userData.calibrated && index < 2) this.key.position.set(4.2,3.9,5.2)
+    else this.key.position.set(5,4,3)
     if (model?.userData.portrait) this.renderer.domElement.dataset.portrait = model.userData.portrait
     if (model) this.visitor.add(model)
     else {
@@ -197,8 +257,13 @@ export class Counter {
     if (index < 3) this.acting = actor(index, this.visitor, model, this.cat)
   }
 
-  showCase(index, current = cases[index]) {
+  showCase(index, current = cases[index], photo = null) {
     this.clear()
+    if (photo && photo.name === current.character) {
+      this.photo = photo
+      this.renderer.domElement.dataset.actor = photo.name
+      photo.refresh = () => { this.exhibit = null }
+    }
     this.venue?.visit(index)
     this.itemScale = ({ dagger: 0.877, mask: 0.934, chalice: 0.973, camera: 0.96 })[current.model] || 1
     this.renderer.domElement.dataset.item = current.model
@@ -214,6 +279,13 @@ export class Counter {
       this.siteSpecs = testimony[current.model].sites
       this.marks = current.clues.map(c => makeMark(this.pivot, model, c, !!item))
       const bottom = model.userData.bounds?.[1] ?? 0
+      const box = model.userData.bounds
+      const spread = box ? Math.hypot(...[0,1,2].map(i=>Math.max(Math.abs(box[i]),Math.abs(box[3+i])))) : 2
+      this.itemRadius = (spread+.1)*1.685*this.itemScale
+      // Only the matching scan and pose have a measured pivot radius.
+      // Replacements keep the general bounds and their own clue anchors.
+      const measured = item && this.photo?.presentation?.radius
+      this.turnRadius = measured > 0 ? measured*1.685*this.itemScale : this.itemRadius
       this.clearance = Math.max(1.1, -bottom, ...this.marks.map(mark => mark.ink.position.length()))
       this.pivot.add(model)
       if (!item && current.model === 'watch') {
@@ -222,7 +294,7 @@ export class Counter {
       }
       this.pivot.rotation.set(...current.pose)
     }
-    return this.install([current.character, current.model], (visitor, item) => {
+    return this.install([this.photo ? null : current.character, current.model], (visitor, item) => {
       this.addCustomer(index, visitor)
       exhibit(item)
     }, this.venue?.entrance, this.startup && ((model, i) => {
@@ -234,7 +306,9 @@ export class Counter {
 
   react(kind, reduced = false) {
     this.reaction = { kind, reduced, time: 0, duration: kind === 'wait' ? 2 : 1.65 }
-    this.lastFrame = null
+    // Photo reactions update the room independently. The framing signature
+    // already tracks a real camera push, including its return to neutral.
+    if (!this.photo) this.lastFrame = null
   }
 
   assayMode(tool, index = -1, result = null) {
@@ -260,7 +334,7 @@ export class Counter {
       this.reaction.time += dt
       if (this.reaction.time >= this.reaction.duration) {
         this.reaction = null
-        this.lastFrame = null
+        if (!this.photo) this.lastFrame = null
       }
     }
     this.reveal = Math.min(1, this.reveal + dt / 1.18)
@@ -268,7 +342,8 @@ export class Counter {
 
   resize() {
     if (this.projecting) return
-    const { clientWidth: width, clientHeight: height } = this.renderer.domElement
+    const canvas = this.renderer.domElement
+    const { clientWidth: width, clientHeight: height } = this.mat ? canvas.parentElement : canvas
     if (!width || !height) return
     this.invalidate()
     this.venue?.invalidate()
@@ -280,9 +355,15 @@ export class Counter {
     const y = compact ? 0.87 : -0.853
     const center = compact ? 0 : 0.018 * w
     const budget = this.startup?.light ? 550000 : this.touch ? 1000000 : 2200000
+    this.canvasWidth = width
+    this.canvasHeight = height
     this.fullRatio = Math.min(2, devicePixelRatio, Math.sqrt(budget / (width * height)))
-    this.motionRatio = Math.min(this.fullRatio, Math.sqrt(364000 / (width * height)))
-    this.setResolution(this.fullRatio)
+    // A sustained run of slow frames can switch profiles without resizing.
+    // Keep the resting camera sharp and select a turn budget at draw time.
+    this.motionRatio = Math.min(this.fullRatio, Math.sqrt(410000 / (width * height)))
+    this.economyRatio = Math.min(this.fullRatio, Math.sqrt(224000 / (width * height)))
+    if (this.mat) this.mat.clear()
+    else this.setResolution(this.fullRatio)
     this.camera.left = -w / 2
     this.camera.right = w / 2
     this.camera.updateProjectionMatrix()
@@ -296,53 +377,27 @@ export class Counter {
   }
 
   fitLedger(top) {
-    const height = this.renderer.domElement.clientHeight
+    const height = this.canvasHeight
     // Map the top of the ledger to the orthographic camera. Leave enough
     // room for the glint at any angle, including the bottom of a long grip.
-    this.ledgerFloor = this.compact && top && height ? 5 - 10 * (top - 14) / height : -Infinity
-    this.lastFrame = null
+    const floor = this.compact && top && height ? 5 - 10 * (top - 14) / height : -Infinity
+    if (floor !== this.ledgerFloor) {
+      this.ledgerFloor = floor
+      this.lastFrame = null
+    }
   }
 
   setResolution(ratio) {
-    const canvas = this.renderer.domElement
-    fitBuffer(this.renderer, canvas.clientWidth, canvas.clientHeight, ratio)
+    fitBuffer(this.renderer, this.canvasWidth, this.canvasHeight, ratio)
   }
 
-  drawVisitor() {
-    // The customer keeps the same silhouette during a drag and at rest.
-    this.renderer.render(this.room, this.visitorCamera)
-  }
-
-  // On software WebGL, keep a real render of each light setting behind
-  // the canvas. Only the manipulated object needs to be drawn while dragging.
-  drawRoom(motion, light) {
-    const key = light + '/' + this.turn + '/' + motion
-    if (this.cachedLight === key) return
-    const canvas = this.renderer.domElement
-    let layer = this.cache.get(key)
-    if (!layer) {
-      const ratio = motion && motion !== 'review' ? this.motionRatio : this.fullRatio
-      if (this.renderer.getPixelRatio() !== ratio) this.setResolution(ratio)
-      this.renderer.clear()
-      this.drawVisitor()
-      layer = document.createElement('canvas')
-      layer.width = canvas.width
-      layer.height = canvas.height
-      layer.getContext('2d').drawImage(canvas, 0, 0)
-      // A reaction is transient. Never retain a screen buffer per pose.
-      if (!motion) this.cache.set(key, layer)
-    }
-    const background = this.background
-    background.width = layer.width
-    background.height = layer.height
-    background.getContext('2d').drawImage(layer, 0, 0)
-    background.hidden = false
-    this.cachedLight = key
+  drawVisitor(compact) {
+    drawOrbit(this.performer,compact,() => this.renderer.render(this.room,this.visitorCamera))
   }
 
   // Re-stage a recorded exhibit in the free space between the two controls.
   // The player's inspection target, orbit, zoom and lamp setting stay intact.
-  review(t, view, region) {
+  review(t, view, region, develop = false) {
     const { clue, test, pose } = view
     const mark = this.marks.find(m => m.id === clue?.id)
     const original = this.pivot.rotation.clone()
@@ -352,34 +407,122 @@ export class Counter {
     } else if (test) this.pivot.rotation.set(0, 0, 0)
     else this.pivot.rotation.set(...pose)
     if (this.kit) this.kit.root.visible = !!test
-    const points = this.render(t, null, false, { ...view, ...region, mark })
-    this.pivot.rotation.copy(original)
-    if (this.kit) this.kit.root.visible = false
-    return points?.[this.marks.indexOf(mark)]
+    try {
+      if (develop) return this.settled.step(this)
+      const points = this.render(t, null, false, { ...view, ...region, mark, exhibit:view })
+      return points?.[this.marks.indexOf(mark)]
+    } finally {
+      this.pivot.rotation.copy(original)
+      if (this.kit) this.kit.root.visible = false
+    }
   }
 
-  render(t, balance, dragging, review = null) {
+  compileMat() {
+    const r = this.renderer
+    const parallel = r.extensions.has('KHR_parallel_shader_compile')
+    // Include hidden ink and both fullscreen resolves. A first draw would
+    // otherwise ask for link diagnostics before the driver has finished.
+    // Poll only programs still owned by this renderer, even after a reset.
+    this.turnLayer ??= new TurnLayer()
+    this.settled ??= new SettledLot()
+    r.compile(this.evidence,this.camera)
+    r.compile(this.mat ? this.turnLayer.probe : this.turnLayer.quad,this.turnLayer.camera)
+    r.compile(this.settled.quad,this.settled.camera)
+    if (parallel) return () => r.info.programs.every(program => program.isReady())
+  }
+
+  materialLocations() {
+    // Resolve idle links before the expensive surface draw. Even a
+    // completed program query can wait for unrelated GL work queued
+    // ahead of it on a different thread. Leave shader error checks on.
+    for (const program of this.renderer.info.programs)
+      if (program.isReady()) program.getUniforms()
+  }
+
+  rehearse(pass) {
+    const { lift,uv,pivot,beam } = this
+    const pose = pivot.rotation.clone()
+    try {
+      this.lift = 1
+      this.uv = Number(pass==='uv')
+      this.beam = null
+      if (this.uv) pivot.rotation.y += Math.PI
+      this.lastFrame = null
+      this.render(0,null,pass==='turn',null,true)
+    } finally {
+      this.lift = lift
+      this.uv = uv
+      this.beam = beam
+      pivot.rotation.copy(pose)
+      this.lastFrame = null
+    }
+  }
+
+  render(t, balance, dragging, review = null, rehearsal = false) {
+    this.exhibit = null
     if (balance && this.bout) return this.bout.present(balance,t,this.reducedMotion,dragging)
     const act = review ? null : this.reaction
     const age = act ? act.time / act.duration : 0
-    const pose = act && this.economy ? age < .58 ? .23 : .81 : age
+    const pose = act && this.economy && !this.photo ? age < .58 ? .23 : .81 : age
     const reveal = this.economy ? Math.floor(this.reveal * 6) / 6 : this.reveal
     // The owner looks down as he puts the scale on the mat. Hold one
     // transient nod on slower GPUs, then restore the normal gaze exactly.
     const nod = reveal < 1 ? (this.economy ? .19 : .27 * Math.sin(Math.PI * reveal)) : 0
-    const motion = review ? 'review' : act ? act.kind + pose : nod ? 'nod' : ''
+    const light = review ? Number(!!review.clue?.uv) : this.uv
+    const closeUp = act?.kind === 'lie' && !act.reduced
+    let push = this.photo && closeUp ? .18*Math.min(1,age*8,(1-age)*3.8) : 0
+    // A change of facial expression is independent of the evidence
+    // pass. Only a camera move can change the player's projection.
+    if (this.photo && !rehearsal) this.venue.block(light,push,review)
+    const active = act && (!this.photo || push)
+    const motion = review ? 'review' : active ? act.kind + (this.photo ? push : pose) : nod ? 'nod' : ''
     const test = review ? review.test : this.assay
-    const moving = dragging || !!act || (!review && !!test?.result) || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
+    const moving = dragging || !!active || (!review && !!test?.result) || reveal < 1 || (balance && Math.abs(balance.speed) > 0.08)
     const reducePan = balance && (this.economy || moving || balance.goods.length > 3)
-    const resolution = moving ? this.motionRatio : this.fullRatio
-    if (this.economy) {
+    const changing = this.uv > 0 && this.uv < 1
+    const placing = this.lift > 0 && this.lift < 1
+    const orbit = !review && !balance && this.startup && (moving || placing || this.inMotion || changing)
+    // A handoff lasts just 450 ms. Keep the backing store at rest size
+    // and reduce only the moving mesh. Reallocating twice during this
+    // short animation stalls WebKit when the detailed lot comes to rest.
+    const turning = this.economy ? this.economyRatio : this.motionRatio
+    const resolution = moving || (orbit && !placing) ? turning : this.fullRatio
+    // Rain and the meter live on separate layers. Even a desktop GPU
+    // can leave a motionless counter intact between pointer events.
+    // Allow the UV shimmer, experiments and reaction cameras to animate.
+    const still = !this.uv && !orbit && !motion && !test && this.enter === 1
+    const reuse = this.photo || this.economy || (this.startup && !balance && !this.cat && (this.touch || still))
+    let relight = false
+    let samePose = false
+    if (reuse) {
       const r = this.pivot.rotation
       const signature = balance
         ? [Math.round(balance.angle * 1000), balance.goods.join(), balance.round, this.turn, resolution, reveal].join('/')
-        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, resolution, motion, test?.progress, this.beam?.x, this.beam?.y].join('/')
-      if (!review && this.lastFrame === signature) return null
+        : [r.x, r.y, r.z, this.uv, this.zoom, this.lift, this.enter, resolution, !!orbit, motion, test?.progress].join('/')
+      // The lamp circle moves on its own CSS layer. A new beam centre
+      // only needs a GL pass when it changes ink on the visible side.
+      const sameBeam = this.lastBeam === this.beam
+      this.lastBeam = this.beam
+      if (!review && this.lastFrame === signature) {
+        if (sameBeam || !this.marks.some(mark => mark.relit(this.beam))) {
+          if (this.settled?.pending) this.settled.step(this)
+          return null
+        }
+        samePose = true
+        // Only a change in ink on an already stationary, fully lit scan.
+        // Initial frames, memory recovery and replacement models stay direct.
+        relight = this.economy && !this.startup?.light && !motion && !balance && !test && !orbit &&
+          this.uv === 1 && this.lift === 1 && this.enter === 1 &&
+          this.subject?.userData.calibrated && !!this.subject.userData.bounds
+      }
       this.lastFrame = signature
-    }
+    } else this.lastFrame = null
+    // The instrument moves over a fixed, front-facing scan. Preserve
+    // the full surface while choosing a site or animating the tool.
+    const fixedTest = this.settled?.valid && this.settled.assay &&
+      test && !review && !motion && !light && this.lift===1
+    if (!samePose && !fixedTest) this.settled?.cancel()
+    if (this.inkLayer && !relight) this.inkLayer.valid = false
     this.visitor.position.copy(this.home)
     if (review && !this.compact) this.visitor.position.x = -.312 * this.w
     this.visitor.position.y -= (1 - this.enter) * 0.48
@@ -387,8 +530,10 @@ export class Counter {
     this.cat?.update(t, this.mood, this.turn)
     // A cached portrait has no skeleton. Keep its reaction camera finite
     // so exposing a lie cannot hide the live lot or its clue markers.
-    const weight = this.acting?.(act?.kind, pose, act?.reduced) ?? 0
-    const push = act?.kind === 'lie' && !act.reduced ? weight * .18 : 0
+    if (!this.photo) {
+      const weight = this.acting?.(act?.kind, pose, act?.reduced) ?? 0
+      if (closeUp) push = weight * .18
+    }
     if (this.camera.zoom !== 1 + push) {
       this.camera.zoom = 1 + push
       this.camera.position.x = this.home.x * push * .63
@@ -400,20 +545,22 @@ export class Counter {
       this.bossHead.rotation.y = this.restAngle + this.turnArc * this.turn
       this.bossHead.rotation.x = this.restPitch + nod
     }
-    if (!this.cat) {
+    if (!this.photo && !this.cat) {
       this.visitor.position.z = -2.58
       this.visitor.rotation.y = Math.sin(t * 0.67) * 0.034 + (this.bossHead ? 0 : 0.079)
       this.visitor.position.y += Math.sin(t * 1.69) * 0.016 + this.mood * 0.048
     } else this.visitor.rotation.y = 0
-    const light = review ? Number(!!review.clue?.uv) : this.uv
+    const guestLight = this.touch ? Number(light>=.5) : light
     const visit = this.tripo || this.quick ? this.venue.index : 0
-    this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, light)
-    this.fill.color.set([0x59deed,0x81c2ff,0x46bace,0x72ded9][visit])
-    this.fill.intensity = visit === 1 ? 3.4 : 2.8
-    this.edge.color.set(visit === 2 ? 0xff2716 : 0xff622f)
-    this.edge.intensity = visit === 2 ? 4.19 : 1.4
-    this.key.intensity = (visit === 2 ? 2.12 : 2.42) - light * 1.36
-    this.visitorCamera = this.tripo || this.quick ? this.venue.block(light,push) : this.camera
+    if (!this.photo) {
+      this.key.color.set([0xffc480,0xffdfb0,0xffaf7c,0xffd99f][visit]).lerp(violet, guestLight)
+      this.fill.color.set([0x59deed,0x81c2ff,0x46bace,0x72ded9][visit])
+      this.fill.intensity = visit === 1 ? 3.4 : 2.8
+      this.edge.color.set(visit === 2 ? 0xff2716 : 0xff622f)
+      this.edge.intensity = visit === 2 ? 4.19 : 1.4
+      this.key.intensity = (visit === 2 ? 2.12 : 2.42) - guestLight * 1.36
+      this.visitorCamera = this.tripo || this.quick ? this.venue.block(light,push) : this.camera
+    }
     if (!this.tripo && !this.quick) {
       this.desk.update(light, this.lift)
       this.lamp.update(t, light)
@@ -471,6 +618,9 @@ export class Counter {
     }
     const marks = this.marks.map(mark => {
       const point = mark.update(this.camera, light, t, review ? null : this.beam)
+      // Upload the less visible side as well, behind the opaque arrival.
+      // The first visible pass recomputes visibility, opacity and sockets.
+      if (rehearsal && mark.uv === !!light) mark.ink.visible = true
       if (review && mark !== review.mark) mark.ink.visible = false
       return point
     })
@@ -478,16 +628,101 @@ export class Counter {
       for (const mark of this.marks) mark.ink.visible = false
       this.sitePoints = this.kit.points(this.sites, this.camera)
     }
-    if (this.economy) {
-      this.drawRoom(motion, light)
-      if (resolution !== this.renderer.getPixelRatio()) this.setResolution(resolution)
+    if (!rehearsal && this.photo?.presentation?.place(this,review,light,test,dragging)) {
+      if (review) this.exhibit = review.exhibit
+      return marks
+    }
+    const cropped = this.mat && this.photo && !this.compact && this.subject?.userData.calibrated
+    const lens = cropped ? this.mat.frame(this,review,test,closeUp) : this.camera
+    if (!cropped && (this.renderer.getPixelRatio() !== resolution ||
+        this.renderer.domElement.width !== Math.floor(this.canvasWidth*resolution) ||
+        this.renderer.domElement.height !== Math.floor(this.canvasHeight*resolution))) {
+      this.mat?.clear()
+      this.setResolution(resolution)
+    }
+    if (fixedTest) {
+      this.settled.show(this)
+      return marks
+    }
+    let previewLot = false
+    if (this.photo) {
       this.renderer.clear()
+      if (!this.focus.visible) return marks
+    } else if (this.economy || (this.startup && (orbit || this.touch))) {
+      const softwareDesktop = this.softwareAA && !this.touch && !!this.startup
+      // The negotiation camera moves the guest further left. It must
+      // never overwrite either of the two inspection poses.
+      const table = review && softwareDesktop && guestLight === 0 && this.performer?.userData.calibrated
+      const settled = (!motion || table) && !balance && !this.cat && this.enter === 1 &&
+        (guestLight === 0 || guestLight === 1)
+      // Other camera setups, replacement rigs and narrow windows keep
+      // the whole view. Only these three idle poses have measured bounds.
+      const crop = this.w >= 14 && (this.tripo || this.quick) && visit < 3 && !!this.performer?.userData.calibrated
+      const index = !settled ? -1 : table ? 2 : guestLight
+      const captured = this.layer.paint(this.renderer, index, () => this.drawVisitor(!!this.startup), crop)
+      // Let a cold UV or negotiation shot present the new camera before
+      // submitting ~200k lot triangles. Keep full display resolution.
+      // Specific clues, tests, mobile and warm lights use one pass.
+      previewLot = captured && softwareDesktop && (index === 1 || (table && !review.clue)) &&
+        !orbit && !test && this.lift === 1
     } else {
       this.renderer.clear()
-      this.drawVisitor()
+      this.drawVisitor(false)
       this.renderer.clearDepth()
     }
-    this.renderer.render(this.evidence, this.camera)
+    // Do not spend the next gesture on one expensive sharp draw. Freeze
+    // only the colour and depth of this pose. The UV ink remains live.
+    const refine = cropped && !this.startup.light && (this.economy || this.touch || this.slow) &&
+      (review || (!orbit && this.lift===1 && !motion))
+    if (refine && !rehearsal) {
+      this.settled ??= new SettledLot()
+      if (this.settled.valid) {
+        this.settled.show(this)
+        return marks
+      }
+      if (!this.settled.pending) this.settled.start(this,lens)
+    }
+    if (refine && rehearsal && !light) {
+      // Prime the original vertex buffers, persistent target and resolve
+      // shader here. No fragment of this warm-up reaches a visible frame.
+      this.settled ??= new SettledLot()
+      this.settled.start(this,lens)
+      if (this.settled.pending) {
+        this.settled.step(this)
+        this.settled.show(this)
+        this.settled.cancel()
+      }
+    }
+    const turn = orbit && !motion && !test && this.lift === 1 && this.subject?.userData.calibrated
+    const liveTurn = cropped && turn && !rehearsal
+    const quality = this.turnQuality
+    if (liveTurn) quality.submitted = true
+    const level = liveTurn ? quality.geometry :
+      orbit || previewLot || (refine && (this.settled?.pending || rehearsal) && 'desk')
+    const paint = compact => {
+      if (previewLot && compact) this.lastFrame = null
+      else if (review) this.exhibit = review.exhibit
+      if (relight && !refine) {
+        this.inkLayer ??= new InkLayer(this.samples)
+        this.inkLayer.draw(this.renderer,this.evidence,lens,this.subject,this.marks,this.shadow)
+      } else if (turn && (cropped ? rehearsal || quality.level === 2 : this.softwareAA)) {
+        this.turnLayer ??= new TurnLayer()
+        if (cropped) this.turnLayer.expose(this,lens,quality.previewScale(turning,this.fullRatio))
+        else this.turnLayer.draw(this.renderer,this.evidence,lens)
+      } else this.renderer.render(this.evidence,lens)
+    }
+    drawOrbit(this.subject,level,(compact,geometry) => {
+      if (!compact) {
+        this.settled?.cancel()
+        return paint(false)
+      }
+      try {
+        for (const mark of this.marks) mark.detail(geometry)
+        paint(true)
+      } finally {
+        for (const mark of this.marks) mark.restore()
+      }
+    })
     return marks
   }
 }

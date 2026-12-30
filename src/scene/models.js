@@ -1,3 +1,8 @@
+import { receive } from './delivery.js'
+import { traffic } from './traffic.js'
+import { preparePackets } from '../live/packets.js'
+import { retakeRevision, matchesRetake } from '../retakes.js'
+import { firstSurface } from './surface.js'
 import * as T from 'three'
 import { touchDevice } from '../device.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -13,8 +18,8 @@ import { calibrate, calibratedProbe, repairTangents, visitorFit } from './tripo.
 import { useAppleTextures, hasScanColors } from './apple-textures.js'
 
 let draco
-function decoder() {
-  if (draco) return draco
+function decoder(privateHeap) {
+  if (draco && !privateHeap) return draco
   const manager = new T.LoadingManager()
   const urls = new Map()
   manager.setURLModifier(path => {
@@ -28,7 +33,7 @@ function decoder() {
   // Safari can revoke blob access during navigation. Avoid starting new
   // decoder workers for a model whose textures have already been cancelled.
   const loader = new DRACOLoader(manager).setWorkerLimit(touchDevice() ? 1 : 2)
-  draco = new Promise((resolve, reject) => {
+  const init = new Promise((resolve, reject) => {
     manager.onLoad = () => {
       for (const url of urls.values()) URL.revokeObjectURL(url)
       urls.clear()
@@ -37,38 +42,33 @@ function decoder() {
     manager.onError = reject
     loader.preload()
   })
-  return draco
+  if (!privateHeap) draco = init
+  return init
 }
 
 // Keep one worker per active transfer and reuse it for the next prop.
 // Starting a fresh worker for every GLB costs 30 script loads at the
 // counter and races WebKit's document teardown on a quick reload.
 const idle = []
-let offlineSlots
-export function requestSlot(slot) {
-  // Two multi-megabyte scans may share a slow cellular connection.
-  // Their transfer can finish during dialogue, independently of the
-  // shorter playable deadline. Also bound file: scripts and suspended rAF.
-  const limit = touchDevice() && !slot.startsWith('hd_') ? 30000 : 15000
-  return bounded(transfer(slot,limit), limit+3000)
+export function requestSlot(slot, directory = 'models') {
+  // A 29 MB scan at 1.5 Mbit/s takes over two minutes. Loading gates a
+  // camera move, never the customer's patience clock.
+  const limit = directory === 'distance' ? 60000 : 210000
+  const pending=transfer(slot,limit,directory)
+  return globalThis.PawnshopModels?.length ? bounded(pending,limit+3000) : pending.catch(()=>null)
 }
 
-async function transfer(slot,limit) {
-  const names = [slot, ...(slots[slot] || [])]
-  if (location.protocol === 'file:') {
-    // Skip the potentially large embedded data on ordinary HTTP hosts.
-    offlineSlots ??= new Promise(resolve => {
-      const script = document.createElement('script')
-      script.src = './assets/offline-models.js'
-      script.onload = () => resolve(globalThis.PawnshopModels)
-      script.onerror = () => resolve([])
-      document.head.append(script)
-    })
-    const embedded = await offlineSlots
-    if (!embedded.includes(slot)) return null
+async function transfer(slot,limit,directory) {
+  const names = directory === 'models' ? [slot, ...(slots[slot] || [])] : [slot]
+  const key = directory === 'models' ? slot : 'distance_' + slot
+  // A tiny deferred index loads before the game. A direct-open ZIP
+  // contains only individual script payloads, even when served on HTTP.
+  const embedded = globalThis.PawnshopModels
+  if (embedded?.length) {
+    if (!embedded.includes(key)) return null
     const encoded = await new Promise(resolve => {
       const script = document.createElement('script')
-      script.src = `./assets/offline/${slot}.js`
+      script.src = `./assets/offline/${key}.js`
       script.onload = script.onerror = () => {
         resolve(script.modelBytes)
         script.remove()
@@ -76,46 +76,50 @@ async function transfer(slot,limit) {
       document.head.append(script)
     })
     if (!encoded) return null
+    if (Uint8Array.fromBase64) {
+      const data=Uint8Array.fromBase64(encoded).buffer
+      traffic?.add(slot,directory,data)
+      return data
+    }
     const decoded = atob(encoded)
     const data = new Uint8Array(decoded.length)
     for (let i = 0; i < decoded.length; i++) data[i] = decoded.charCodeAt(i)
+    traffic?.add(slot,directory,data)
     return data.buffer
   }
   if (!/^https?:$/.test(location.protocol) || !window.Worker) return null
   // A visibility change or a cancelled decode can resolve a pending
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
-  return new Promise(resolve => {
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=4.0.0')
-    const deadline = setTimeout(() => finish(null), limit)
-    function finish(data, reuse = false) {
-      clearTimeout(deadline)
-      worker.onmessage = worker.onmessageerror = worker.onerror = null
-      if (reuse && idle.length < 3) idle.push(worker)
-      else worker.terminate()
-      resolve(data)
-    }
-    worker.onmessage = event => finish(event.data, true)
-    worker.onerror = event => {
-      event.preventDefault()
-      finish(null)
-    }
-    worker.onmessageerror = () => finish(null)
-    worker.postMessage(names)
+  const revision = retakeRevision || '4.3.0'
+  const worker = idle.pop() || new Worker('./assets/model-worker.js?v=' + revision)
+  const data = await receive(worker, {slots:names,directory,revision,measure:!!traffic}, limit, w=>{
+    if (idle.length<3) idle.push(w)
+    else w.terminate()
   })
+  const buffer=data?.glb ?? data
+  traffic?.add(slot,directory,buffer,data?.timing)
+  return buffer
 }
 
-function fit(scene, slot) {
+function fit(scene, slot, live) {
   // Keep the original transforms and node names intact for meshes with rigs.
-  const scan = calibrate(scene, slot)
-  const bounds = new T.Box3().setFromObject(scene, true)
+  const scan = calibrate(scene, slot, live)
+  const bounds = new T.Box3()
+  if (scan?.eyes) {
+    // This calibrated scan is still at its bind pose. Read the six extents
+    // once without applying four bone matrices to each of ~60k vertices.
+    const mesh = scene.children[0]
+    mesh.updateWorldMatrix(true, false)
+    mesh.geometry.computeBoundingBox()
+    bounds.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld)
+  } else bounds.setFromObject(scene, true)
   const size = bounds.getSize(new T.Vector3())
   const center = bounds.getCenter(new T.Vector3())
   let scale
   if (scan?.height) {
     scale = scan.height
-    if (scan.portrait) center.set(0, scan.crop, 0)
-    else center.y = scan.crop
+    center.set(scan.x ?? 0, scan.crop, scan.z ?? 0)
   } else if (['luca', 'mara', 'vito', 'boss'].includes(slot)) {
     const portrait = visitorFit(size)
     scale = portrait.scale
@@ -134,6 +138,10 @@ function fit(scene, slot) {
   root.name = slot
   root.userData.calibrated = !!scan
   if (scan?.portrait) root.userData.portrait = scan.portrait
+  if (scan?.retake) {
+    root.userData.retake = true
+    root.userData.portraitSpan = scan.span
+  }
   if (scan) {
     bounds.translate(center.clone().negate()).applyMatrix4(
       new T.Matrix4().makeScale(scale, scale, scale))
@@ -151,7 +159,7 @@ function fit(scene, slot) {
 // Transferring ownership on take prevents disposed meshes leaking into replays.
 // Ignore stale exports if a proxy or an old partial update serves them
 // under the same filename. Other replacements keep their artist's rig.
-const retired = ['ab313a3b','e97b1002','c1034588','9853e587']
+const retired = ['ab313a3b','e97b1002','c1034588','9853e587','3171517f','f663a18b']
 const upcoming = new Map()
 export function prepareModels(slots) {
   for (const [id, promise] of upcoming) {
@@ -164,10 +172,10 @@ export function prepareModels(slots) {
   return Promise.all(slots.map(id => upcoming.get(id))).then(() => {})
 }
 
-export function loadModel(slot) {
+export function loadModel(slot, options) {
   const pending = upcoming.get(slot)
   upcoming.delete(slot)
-  return pending || readModel(slot)
+  return pending || readModel(slot, undefined, options)
 }
 
 // The title and the scale reveal may temporarily stage the next visitor
@@ -214,34 +222,41 @@ export function panDetail(roots) {
   }
 }
 
-export async function readModel(slot, buffer) {
-  const data = buffer ?? await requestSlot(slot)
+export async function readModel(slot, buffer, {timeout = 90000, gallery = false, live = false, directory = 'models', limit = Infinity, budget} = {}) {
+  const data = buffer ?? await requestSlot(slot, directory)
   if (!data) return null
-  return bounded(unpack(slot, data), 10000, disposeObject)
+  return bounded(unpack(slot, data, gallery, live, limit, budget), timeout, disposeObject)
 }
 
-async function unpack(slot, data) {
+async function unpack(slot, data, gallery, live, limit, budget) {
+  let transient
   try {
     const view = new DataView(data)
     if (data.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
         view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== data.byteLength ||
         view.getUint32(16, true) !== 0x4e4f534a) return null
     const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, view.getUint32(12, true))))
-    if ((slot==='boss' || slot==='vito') &&
+    if (!matchesRetake(slot, meta.nodes)) return null
+    if (['boss','vito','luca','mara'].includes(slot) &&
         retired.some(id=>meta.nodes?.some(n=>n.name?.startsWith('tripo_node_'+id)))) return null
     // Avoid broken sidecar URLs and keep user-provided models self-contained.
     const resources = [...(meta.buffers || []), ...(meta.images || [])]
     if (!meta.meshes?.length || resources.some(r => r.uri && !r.uri.startsWith('data:'))) return null
     if (meta.extensionsRequired?.includes('KHR_texture_basisu')) return null
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    useAppleTextures(loader, slot)
-    if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) loader.setDRACOLoader(await decoder())
+    useAppleTextures(loader, slot, gallery, limit, budget)
+    if (meta.extensionsUsed?.includes('KHR_draco_mesh_compression')) {
+      const large = meta.accessors?.some(a => a.count > 1000000)
+      const draco = await decoder(large)
+      if (large) transient = draco
+      loader.setDRACOLoader(draco)
+    }
     const { scene } = await loader.parseAsync(data, '')
     repairTangents(scene)
     const lights = []
     scene.traverse(child => { if (child.isLight) lights.push(child) })
     lights.forEach(l => l.removeFromParent())
-    if (slot.startsWith('hd_')) {
+    if (slot.startsWith('hd_') || slot === 'cash_bundle') {
       // Set dressing uses the common Tripo metre and bottom pivot. It must
       // not inherit the orbit centre, skeleton or scale of an inspection lot.
       const bounds = new T.Box3().setFromObject(scene)
@@ -255,16 +270,21 @@ async function unpack(slot, data) {
     const extra = scene.children[0]?.userData
     const pan = extra?.noirPan
     if (pan) delete extra.noirPan
-    const root = fit(scene, slot)
+    const root = fit(scene, slot, live)
+    if(root && live && ['luca','mara'].includes(slot)) await preparePackets(root)
     if (root?.userData.calibrated && !hasScanColors(scene.children[0].material)) {
       disposeObject(root)
       return null
     }
-    if (slot === 'scale' || GOODS.includes(slot)) await attachPanDetail(root, pan)
+    // Historical studio exports may carry a second, simplified turn index.
+    // A live counter or gallery must always use the delivered full stream.
+    if (!live && (slot === 'scale' || GOODS.includes(slot))) await attachPanDetail(root, pan)
     if (!root) disposeObject(scene)
     return root
   } catch {
     return null
+  } finally {
+    transient?.dispose()
   }
 }
 
@@ -296,7 +316,7 @@ export function locateClue(model, clue) {
   for (const coefficient of [1, 0.65, 0.25, 0]) {
     const origin = center.clone().addScaledVector(sample, coefficient).addScaledVector(normal, 3)
     ray.set(origin, normal.clone().negate())
-    const hit = ray.intersectObject(model, true)[0]
+    const hit = firstSurface(model, ray)
     if (hit) return {
       point: hit.point.addScaledVector(normal, 0.019), normal, size: probe?.size,
       surface: probe && hit.object.geometry.index ? hit.object : null

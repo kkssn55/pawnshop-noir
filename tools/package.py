@@ -2,28 +2,33 @@
 
 import argparse
 import base64
+import hashlib
 import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from voices import installed
+from retakes import check_delivery
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
 SLOTS = json.loads((ROOT / "src/slots.json").read_text(encoding="utf-8"))
 DRESSING = json.loads((ROOT / "src/dressing.json").read_text(encoding="utf-8"))
 DRESSING.update(json.loads((ROOT / "src/salon.json").read_text(encoding="utf-8")))
 SLOTS.update({slot: [] for slot in DRESSING})
-MOVIES = json.loads((ROOT / "src/movies.json").read_text(encoding="utf-8"))
-MEDIA = [f"assets/video/{slug}{ext}" for slug in MOVIES.values() for ext in (".mp4", "-poster.jpg")]
+# Kept separate from models so a gallery visit or close-up cannot select a
+# background LOD by mistake. The direct-open build indexes the same bytes.
+DISTANCE = sorted((ROOT / "assets/distance").glob("*.glb"))
 ADDITIONS = [
-    *[f"assets/night-{shot}.webp" for shot in ("luca", "mara", "phone", "duel")],
-    *MEDIA, "manifest.webmanifest", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
-    "assets/icons/apple-touch-icon.png", "assets/lobby.webp", "assets/lobby-tall.webp", "assets/counter.webp"
+    "assets/voice.js", "manifest.webmanifest", "assets/icons/icon-192.png",
+    "assets/icons/icon-512.png", "assets/icons/apple-touch-icon.png"
 ]
 FILES = [
     *ADDITIONS,
     "index.html", "style.css", "assets/game.min.js", "assets/model-worker.js",
     "assets/emblem.svg",
-    "assets/Three-LICENSE.txt", "assets/Draco-LICENSE.txt", "assets/Meshoptimizer-LICENSE.txt",
+    "assets/Three-LICENSE.txt", "assets/Draco-LICENSE.txt", "assets/Meshoptimizer-LICENSE.txt", "assets/fflate-LICENSE.txt",
     *[f"assets/fonts/{face}{suffix}" for face in ("Cinzel", "NotoSansKR", "NotoSerifKR")
       for suffix in (".woff2", "-OFL.txt")],
 ]
@@ -33,18 +38,46 @@ def write(archive, name, data):
     entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
     entry.create_system = 3
     entry.external_attr = (0o40755 if name.endswith("/") else 0o100644) << 16
-    archive.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=9)
+    archive.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=5)
 
 
-def package_update():
-    """Web host update with the Tripo set, app manifest and five native films."""
-    DIST.mkdir(exist_ok=True)
-    destination = DIST / "Pawnshop-Noir-v4.1-update.zip"
-    with ZipFile(destination, "w") as archive:
-        models = [f"assets/models/{slot}.glb" for slot in (*DRESSING, "boss", "vito")]
-        for name in ("assets/game.min.js", "assets/model-worker.js", "index.html", "style.css", *ADDITIONS, *models):
-            write(archive, name, (ROOT / name).read_bytes())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, requires web v2.1, v3.0, v3.1, v3.2, v3.3.x or v4.0)")
+def retake_batch():
+    """Return the optional slots and the matching bundle's cache revision."""
+    config = json.loads((ROOT / "tools/retake-slots.json").read_text(encoding="utf-8"))
+    names = [slot for slot, *_ in config["models"].values()]
+    extra = {slot: [] for slot in names if slot not in SLOTS}
+    paths = {slot: ROOT / "assets/models" / f"{slot}.glb" for slot in names}
+    manifest = ROOT / "docs/retakes-manifest.json"
+    if not manifest.exists() and not any(paths[slot].exists() for slot in extra):
+        return {}, VERSION
+    if not manifest.is_file():
+        raise ValueError("Install all five models and docs/retakes-manifest.json together")
+    entries = json.loads(manifest.read_text(encoding="utf-8"))
+    if set(entries) != {path.name for path in paths.values()}:
+        raise ValueError("Expected all five retake entries")
+    js = (ROOT / "assets/game.min.js").read_bytes()
+    revision = "hd-" + hashlib.sha256(manifest.read_bytes()).hexdigest()[:20]
+    if revision.encode() not in js:
+        raise ValueError("Run npm run build:retakes for the installed model batch")
+    for slot, path in paths.items():
+        if not path.is_file() or path.is_symlink():
+            raise ValueError("Missing retake model " + slot)
+        if entries[path.name]["node"].encode() not in js:
+            raise ValueError("Wrong retake bundle for " + slot)
+        web = entries[path.name]["web"]
+        data = path.read_bytes()
+        if web["bytes"] != len(data) or web["sha256"] != hashlib.sha256(data).hexdigest():
+            raise ValueError("Wrong retake model " + slot)
+        check_delivery(path.name, data, entries[path.name])
+    return extra, revision
+
+
+def game_file(name, revision):
+    # The manifest and bundle share a revision with the models they reference.
+    data = (ROOT / name).read_bytes()
+    if revision != VERSION and name in ("index.html", "style.css"):
+        data = data.replace(f"?v={VERSION}".encode(), f"?v={revision}".encode())
+    return data
 
 
 def package_tripo(folder):
@@ -82,31 +115,42 @@ def package_tripo(folder):
     print(f"{destination} ({destination.stat().st_size:,} bytes, {len(images)} PNGs)")
 
 
-def package(http_only=False):
+def package(http_only=False, update=False):
     DIST.mkdir(exist_ok=True)
     suffix = "-web" if http_only else ""
-    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v4.1{suffix}.zip"
+    tracks = installed()
+    destination = DIST / f"Pawnshop-Noir-Chapter-Zero-v{VERSION}{suffix}.zip"
+    if update:
+        destination = DIST / f"Pawnshop-Noir-v{VERSION}-update.zip"
+    extras, revision = retake_batch()
+    slots = {**SLOTS, **extras}
     embedded = []
     with ZipFile(destination, "w") as archive:
-        for name in FILES:
-            write(archive, name, (ROOT / name).read_bytes())
-        write(archive, "assets/models/", b"")
-        for slot, aliases in SLOTS.items():
+        for name in [*FILES, *tracks]:
+            write(archive, name, game_file(name, revision))
+        payload = {}
+        for slot, aliases in slots.items():
             name = next((f"assets/models/{s}.glb" for s in [slot, *aliases]
                          if (ROOT / f"assets/models/{s}.glb").is_file()), None)
             if name is None:
-                continue
-            path = ROOT / name
-            if path.is_symlink():
-                raise ValueError("Model slots must be regular files: " + name)
+                raise ValueError("Missing model " + slot)
+            payload[slot] = ROOT / name
+        for path in DISTANCE:
+            if path.stem not in DRESSING:
+                raise ValueError("Non-scenery model in distance directory: " + path.name)
+            payload["distance_" + path.stem] = path
+        for key, path in payload.items():
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("Expected regular file: " + str(path))
             data = path.read_bytes()
-            write(archive, name, data)
-            if not http_only:
-                # file:// cannot fetch local GLBs on many browsers. Split the
-                # offline payload so unused lots need never be parsed or held.
-                embedded.append(slot)
+            if http_only:
+                write(archive, path.relative_to(ROOT).as_posix(), data)
+            else:
+                # file:// cannot fetch local GLBs. Include each payload once,
+                # as a separate lazy script, including on HTTP mirrors of this ZIP.
+                embedded.append(key)
                 js = b'document.currentScript.modelBytes="' + base64.b64encode(data) + b'"\n'
-                write(archive, f"assets/offline/{slot}.js", js)
+                write(archive, f"assets/offline/{key}.js", js)
         js = "globalThis.PawnshopModels = " + json.dumps(embedded, separators=(",", ":")) + "\n"
         write(archive, "assets/offline-models.js", js)
     with ZipFile(destination) as archive:
@@ -115,18 +159,18 @@ def package(http_only=False):
             raise RuntimeError(f"Invalid game archive: {broken}")
     with ZipFile(destination) as archive:
         count = sum(name.endswith(".glb") for name in archive.namelist())
-    print(f"{destination} ({destination.stat().st_size:,} bytes, {count} GLBs, {len(embedded)} offline copies)")
+    print(f"{destination} ({destination.stat().st_size:,} bytes, {count} GLBs, {len(embedded)} lazy scripts, {len(tracks)} English takes)")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--http-only", action="store_true", help="Omit duplicate offline GLB data for large uploads")
-    mode.add_argument("--update-only", action="store_true", help="Update a web v2.1, v3.0, v3.1, v3.2, v3.3.x or v4.0 distribution to v4.1")
+    mode.add_argument("--http-only", action="store_true", help="Serve regular GLBs from HTTP instead of file:// scripts")
+    mode.add_argument("--update-only", action="store_true", help="Replace an older web distribution with the full live game")
     mode.add_argument("--tripo", type=Path, metavar="DIRECTORY", help="Package a separate Tripo reference book")
     args = parser.parse_args()
     if args.update_only:
-        package_update()
+        package(http_only=True, update=True)
     elif args.tripo:
         package_tripo(args.tripo)
     else:

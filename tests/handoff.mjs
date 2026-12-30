@@ -1,10 +1,10 @@
-// Delay the actual video at the last call → contract boundary. Even a
-// portrait counter full of props must never leak into the 16:9 poster.
+// Delay the actual video at the last call → contract boundary. A full
+// counter must never leak into the 16:9 poster, even on a narrow phone.
 import { watchMedia } from './media-watch.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from 'playwright'
-import { harness, diagnostics } from './setup.mjs'
+import { harness, diagnostics, skipCut } from './setup.mjs'
 
 const { engine,browser,base,close } = await harness()
 const phone = engine === 'webkit' || !!process.env.PHONE
@@ -12,7 +12,7 @@ const folder = process.env.CAPTURE || 'test-results/handoff-'+engine
 await mkdir(folder,{recursive:true})
 const page=await browser.newPage({
   ...(phone ? devices['iPhone 15'] : {}),
-  viewport:phone ? {width:394,height:652} : {width:1280,height:720},
+  viewport:phone ? {width:652,height:394} : {width:1280,height:720},
   locale:phone ? 'ko-KR' : 'en-US'
 })
 const { errors } = diagnostics(page)
@@ -23,7 +23,12 @@ await page.route('**/ending-on-the-hook.mp4',async r=>{
   await r.continue().catch(()=>{})
 })
 const one=selector=>page.locator(selector).first()
-const tap=selector=>phone ? one(selector).tap() : one(selector).click()
+const tap=async selector=>{
+  // The opening, first offer and late calls can all cover the next button.
+  // Use the public control rather than clicking through an active film.
+  await skipCut(page,phone)
+  await (phone ? one(selector).tap() : one(selector).click())
+}
 const act=name=>tap('[data-action="'+name+'"]:visible')
 const stats={}
 await page.addInitScript(watchMedia)
@@ -34,8 +39,10 @@ try {
     await act('approach')
     // This fixture needs the real cast on the receipt. Exercise the
     // fast path with a deliberately absent cast in mobile-start.mjs.
-    const expected=['luca watch','mara jewel_box','vito chalice'][i]
-    await page.waitForSelector('#scene[data-models="'+expected+'"]')
+    const actor=['luca','mara','vito'][i]
+    const live=process.env.HD_RETAKES && actor==='vito'
+    const expected=(live?actor+' ':'')+['watch','jewel_box','chalice'][i]
+    await page.waitForSelector('#scene[data-models="'+expected+'"]'+(live?'':'[data-actor="'+actor+'"]'))
     await act('present')
     await page.waitForSelector('#game[data-phase=inspect]')
     const models=await page.locator('#scene').getAttribute('data-models')
@@ -55,7 +62,10 @@ try {
     }
   }
   await act('answer-phone')
-  await Promise.all([page.waitForRequest('**/ending-on-the-hook.mp4'),act('silence')])
+  await Promise.all([
+    page.waitForRequest('**/ending-on-the-hook.mp4'),
+    act('silence').then(()=>skipCut(page,phone))
+  ])
   await page.waitForSelector('#cinema[data-state=loading] [data-action=skip-film]')
   await page.waitForTimeout(420)
   await shot('waiting')

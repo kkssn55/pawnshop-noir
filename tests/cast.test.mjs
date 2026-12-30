@@ -32,3 +32,15 @@ test('reject a stale cast, a shifted muzzle, broken UVs or a changed normal', ()
     assert.throws(() => verify(square(),web), /no matching source/)
   }
 })
+
+test('a Draco seam split still validates each copied normal, position and UV', () => {
+  const web = square()
+  web.indices[5] = 4
+  web.pos.push(0,0,0)
+  web.normal.push(0,0,1)
+  web.uv.push(0,0)
+  assert.throws(() => verify(square(),web), /Changed pos/)
+  assert.equal(verify(square(),web,{splitSeams:true}).triangles,2)
+  web.uv[8] = .6
+  assert.throws(() => verify(square(),web,{splitSeams:true}), /no matching source/)
+})

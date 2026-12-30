@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
+import { isMovie } from './recording-audit.mjs'
 import test from 'node:test'
 import { serve } from '../tools/serve.mjs'
 
@@ -38,17 +39,16 @@ test('the local server streams the five ending films and supports iOS byte-range
   }
 })
 
-test('distribution launches only the crime story, with four decision stills and no demo assets', async () => {
+test('the playable release uses a live shop for the story, decisions and endings', async () => {
   const game=(await Promise.all(['index.html','style.css','assets/game.min.js'].map(name=>readFile(name,'utf8')))).join('\n')
   assert.doesNotMatch(game,/teaser-scales|swindler\.png|demo=scales|start-balance|Coming to Steam|Scales of the Swindler|사기꾼의 저울/i)
   assert.doesNotMatch(game,/data-projected|film-mode|motion\.js|film-lens|film-drag|#(?:cinema|wire) #scene/)
-  const images=new Set([...game.matchAll(/night-([a-z]+)\.webp/g)].map(match=>match[1]))
-  assert.deepEqual([...images].sort(),['duel','luca','mara','phone'])
-  for (const key of images) {
-    const buffer=await readFile('assets/night-'+key+'.webp')
-    assert.equal(buffer.toString('ascii',8,12),'WEBP')
-    assert.ok(buffer.byteLength<180*1024)
-  }
+  assert.doesNotMatch(game,/assets\/(?:video|plates(-hd)?|actors|cuts|present|detail)\/|night-[a-z]+\.webp|\.(?:mp4|webm)\b|<video\b/)
+  assert.match(game,/id="scope"/)
+  assert.match(game,/id="venue"/)
+  assert.match(game,/id="scene"/)
+  const pack=await readFile('tools/package.py','utf8')
+  assert.doesNotMatch(pack,/assets\/(?:video|plates|actors|cuts|present|detail)\//)
 })
 
 test('every cut has timed bilingual captions and an independent poster', async () => {
@@ -69,5 +69,34 @@ test('every cut has timed bilingual captions and an independent poster', async (
     const poster = await readFile('assets/video/'+slug+'-poster.jpg')
     assert.equal(poster.readUInt16BE(0),0xffd8)
     assert.equal(poster.readUInt16BE(poster.length-2),0xffd9)
+  }
+})
+
+test('the counter serves every insert and still locally without spooling them at the title', async t => {
+  const names = Object.keys(JSON.parse(await readFile('src/direction/footage.json','utf8')))
+  assert.equal(names.length,26)
+  const server = serve().listen(0,'127.0.0.1')
+  t.after(()=>server.close())
+  await once(server,'listening')
+  const base = `http://127.0.0.1:${server.address().port}/assets/cuts/`
+  assert.doesNotMatch(await readFile('index.html','utf8'),/assets\/cuts\//)
+  for (const key of names) {
+    const probe = await fetch(base+key+'.mp4', {headers:{Range:'bytes=0-1'}})
+    assert.equal(probe.status,206,key)
+    assert.equal(probe.headers.get('content-type'),'video/mp4')
+    assert.equal((await probe.arrayBuffer()).byteLength,2)
+    const poster = await fetch(base+key+'.webp')
+    assert.equal(poster.status,200,key)
+    assert.equal(poster.headers.get('content-type'),'image/webp')
+    assert.equal(Buffer.from(await poster.arrayBuffer()).toString('ascii',8,12),'WEBP')
+  }
+})
+
+test('capture audit separates the WebKit install manifest from movie requests', () => {
+  for(const file of ['manifest.webmanifest', 'assets/voice.js?name=ending.mp4', 'assets/movie.webmp']) {
+    assert.equal(isMovie(file), false, file)
+  }
+  for(const file of ['intro.webm', 'clip.MP4?v=2.1', 'assets/ending.mp4#t=2', 'folder/'.repeat(30)+'video.WeBM']) {
+    assert.equal(isMovie(file), true, file)
   }
 })

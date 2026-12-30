@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { resolve } from "node:path"
 import { readFile } from "node:fs/promises"
 import { build } from 'esbuild'
@@ -29,6 +31,38 @@ export const bundle = (options) => build({
   ...options
 })
 
+// A replaced slot uses its live mesh until its photographs are recaptured.
+// Leave the artist workflow and the collection independent of this cache.
+async function matching(path,key) {
+  const records = JSON.parse(await readFile(path))[key]
+  const slots = []
+  for (const [slot,{sha256}] of Object.entries(records)) {
+    const file = 'assets/models/'+slot+'.glb'
+    if (existsSync(file) && createHash('sha256').update(await readFile(file)).digest('hex')===sha256)
+      slots.push(slot)
+  }
+  return JSON.stringify(slots)
+}
+
+export async function plateDefines() {
+  return {
+    PAWNSHOP_ACTORS:await matching('src/scene/actors.json','cast'),
+    PAWNSHOP_PRINTS:await matching('src/scene/present.json','prints')
+  }
+}
+
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
-  await bundle({ entryPoints: ['src/main.js'], outfile: 'assets/game.min.js' })
+  const manifest = 'docs/retakes-manifest.json'
+  let batch = null
+  if (existsSync(manifest)) {
+    const raw = await readFile(manifest)
+    batch = {
+      revision:'hd-'+createHash('sha256').update(raw).digest('hex').slice(0,20),
+      nodes:Object.fromEntries(Object.entries(JSON.parse(raw)).map(([file,entry])=>[file.slice(0,-4),entry.node]))
+    }
+  }
+  await bundle({
+    entryPoints:['src/main.js'], outfile:'assets/game.min.js',
+    define:{PAWNSHOP_HD:JSON.stringify(batch)}
+  })
 }

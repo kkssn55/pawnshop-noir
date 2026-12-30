@@ -1,3 +1,5 @@
+import { retakeRevision } from '../retakes.js'
+
 // These are the same physical lots and set pieces used during play.
 // Keep the labels spoiler-free so the vault can be opened before a shift.
 const shelves = [
@@ -64,6 +66,12 @@ const shelves = [
       'Two rings and a click mean company.'],
     ['hd_cash_register','금전등록기','Cash register','이 가게에서 가장 시끄러운 소리는 돈이 들어올 때 난다.',
       'The loudest sound in this shop is the money coming in.'],
+    ...(retakeRevision ? [
+      ['cash_bundle','현금 묶음','Cash bundle','띠지에 감긴 지폐. 돈을 세다 보면 누구 돈인지 잊게 된다.',
+        'Count the bills often enough and you forget whose money it is.'],
+      ['hd_receipt_paw','영수증을 쥔 앞발','The cashier’s paw','서명은 내 것이지만 종이를 놓는 순간부터 내 손에는 사본만 남는다.',
+        'My signature, my debt. As soon as I let go, all I have left is the carbon copy.']
+    ] : []),
     ['hd_hand_closeup','빚 문서','The debt slip','서명할 때와 돌려받을 때, 같은 종이가 전혀 다른 무게로 느껴진다.',
       'The same slip weighs differently when I get it back.'],
     ['hd_cat_bed','벨벳 받침','Velvet cushion','한때 주인의 자리였다. 이제 루페가 차지하고 있다.',

@@ -11,14 +11,14 @@ await mkdir(capture, { recursive: true })
 const { browser, base, close } = await harness('webkit')
 const page = await browser.newPage({
   ...devices['iPhone 15'], reducedMotion: 'reduce', locale: process.env.LOCALE || 'en-US',
-  viewport: { width: 390, height: 844 }, deviceScaleFactor: 1
+  viewport: { width: 844, height: 390 }, deviceScaleFactor: 1
 })
 await page.addInitScript(() => {
   Object.defineProperty(document, 'fullscreenEnabled', { value: false })
   Object.defineProperty(document, 'webkitFullscreenEnabled', { value: false })
 })
 const { errors, warnings } = diagnostics(page)
-const dimensions = [[390, 844], [394, 652], [320, 568], [652, 394], [844, 390]]
+const dimensions = [[568, 320], [667, 375], [844, 320], [652, 394], [844, 390]]
 const report = [], failures = []
 const tap = action => page.locator(`[data-action="${action}"]:visible`).first().tap()
 const check = async (slot, width, height, mode) => {
@@ -52,7 +52,7 @@ const check = async (slot, width, height, mode) => {
     console.error(key, stats.controls, stats.bad.map(b => b.title + '/' + b.top))
     failures.push(key)
   }
-  if (failed || process.env.ALL_SHOTS || (width === 390 && mode === 'kit')) {
+  if (failed || process.env.ALL_SHOTS || (width === 844 && mode === 'kit')) {
     await page.screenshot({ path: `${capture}/${key}.png`, scale: 'css' })
   }
 }

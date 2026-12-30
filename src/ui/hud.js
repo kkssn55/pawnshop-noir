@@ -37,7 +37,33 @@ export class HUD {
     }
   }
 
+  listen(label) {
+    return this.voice?.available
+      ? `<button class="listen" data-action="listen" aria-label="${label}" title="${label}" aria-pressed="false">${icon('dub')}${icon('skip')}</button>`
+      : ''
+  }
+
+  voiceControl() {
+    const l = this.pick
+    const button = this.modal.querySelector('[data-action=dub-toggle]')
+    const on = this.voice?.enabled
+    if (button) {
+      button.setAttribute('aria-pressed', String(on))
+      button.innerHTML = icon('dub') + l('핵심 장면 영어 더빙', 'English voices · Key scenes') +
+        '<b>' + (on ? l('켜짐', 'On') : l('꺼짐', 'Off')) + '</b>'
+    }
+    const direction = this.modal.querySelector('[data-action=cut-toggle]')
+    if (direction) {
+      const show = this.voice.cut.enabled
+      direction.setAttribute('aria-pressed', String(show))
+      direction.innerHTML = icon('play') + l('시네마틱 장면', 'Cinematic scenes') +
+        '<b>' + (show ? l('켜짐', 'On') : l('꺼짐', 'Off')) + '</b>'
+    }
+    this.game.toggleAttribute('data-dub', !!this.voice?.audible)
+  }
+
   sound(muted, unavailable = false) {
+    this.voiceControl()
     const button = $('sound')
     if (unavailable) button.disabled = true
     muted ||= button.disabled
@@ -55,7 +81,7 @@ export class HUD {
     $('menu').title = l('설정 · 조작법 · 언어', 'Settings · Controls · Language')
     $('menu').setAttribute('aria-label', $('menu').title + ' / Settings')
     this.sound(muted)
-    this.fullscreen(this.screenActive)
+    this.fullscreen(this.game.dataset.screen)
     $('funds').innerHTML = `${icon('coins')}<div><small>${l('보유 자금', 'Cash')}</small><strong>${money(session.cash)}</strong></div>`
     $('rep').innerHTML = `<div><small>${l('평판', 'Reputation')}</small>${stars(session.rep)}</div>`
     const index = session.index
@@ -95,30 +121,63 @@ export class HUD {
     this.prepareMarkers(session)
   }
 
-  fullscreen(active, rotation = this.rotationButton) {
-    this.screenActive = !!active
-    this.rotationButton = rotation
+  fullscreen(mode) {
+    if (this.screenMode === mode && this.screenLanguage === this.lang) return
+    this.screenMode = mode
+    this.screenLanguage = this.lang
+    const active = mode === 'native'
     const button = $('fullscreen')
-    button.title = rotation
-      ? active ? this.pick('세로 보기로 돌아가기', 'Return to portrait') : this.pick('가로 보기', 'Landscape view')
-      : active ? this.pick('전체화면 종료', 'Exit fullscreen') : this.pick('전체화면 · 자동 가로 전환', 'Fullscreen · Auto landscape')
+    button.hidden = mode === 'standalone'
+    button.title = active ? this.pick('전체화면 종료','Exit fullscreen') :
+      mode === 'fit' ? this.pick('전체화면 · 주소창 숨기는 방법','Fullscreen · Hide the address bar') :
+      this.pick('전체화면 · 자동 가로 전환','Fullscreen · Auto landscape')
     button.setAttribute('aria-label', button.title)
     button.setAttribute('aria-pressed', String(!!active))
-    button.innerHTML = icon(rotation ? 'phone' : active ? 'exit' : 'fullscreen')
+    button.innerHTML = icon(active ? 'exit' : 'fullscreen')
   }
 
   openScene() {
     const l = this.pick
     this.opening.innerHTML = `<button class="vault-open" data-action="vault">
       ${icon('rotate')}${l('3D 진열장', '3D collection')}</button>
+      <span class="toolbar-swipe">${l('위로 쓸어 주소창 접기', 'Swipe up to hide the address bar')}</span>
       <div class="title-block">
       <div class="chapter"><span></span><img src="./assets/emblem.svg" alt=""><span></span></div>
       <h1>Pawnshop <strong>Noir</strong></h1>
-      <div class="chapter-name">Chapter Zero</div>
+      <div class="chapter-name">Chapter Zero${this.listen(l('오프닝 듣기 · 영어', 'Listen to the prologue'))}</div>
       <p>${l('자정까지 갚을 빚 <b>$1,500</b>. 금고엔 <b>$1,200</b>.<br>마피아가 훔친 물건이 내 가게로 들어온다.<br>경찰은 번호를 원하고, 조직은 빈 장부를 원한다.<br><b>세 손님. 한밤의 전당포.</b>',
         'I owe <b>$1,500</b> by midnight. There’s <b>$1,200</b> in the till.<br>The mob is bringing stolen goods to my door.<br>The cops want serial numbers. The mob wants blank pages.<br><b>Three customers. One night.</b>')}</p>
       ${primary('start',l('야간 영업을 시작한다','Begin night shift'))}
     </div>`
+  }
+
+  // Keep the outgoing question (including its original height) in place
+  // until it is dark. Switching its contents on click would flash the
+  // answer underneath the first syllable of the new shot.
+  retirePrompt(replace) {
+    this.afterPrompt = replace
+    this.dialogue.inert = true
+    this.game.classList.add('retiring')
+    this.advancePrompt(0)
+  }
+
+  advancePrompt(seconds) {
+    if (!this.afterPrompt) return
+    const u = Math.min(1, Math.max(0, seconds / .36))
+    if (u < 1) {
+      this.game.style.setProperty('--outgoing', String(1 - u*u*(3-2*u)))
+      return
+    }
+    const replace = this.afterPrompt
+    this.clearPrompt()
+    replace()
+  }
+
+  clearPrompt() {
+    this.afterPrompt = null
+    this.dialogue.inert = false
+    this.game.classList.remove('retiring')
+    this.game.style.removeProperty('--outgoing')
   }
 
   speak(s) {
@@ -137,9 +196,10 @@ export class HUD {
             'Turn the item into the light. Tap flaws. Zoom under UV to lift a serial. Use evidence at the table.')}</small></div>`
     }
     const opening = s.phase === 'intro' && s.question !== null ? `<p class="first-offer">${t(c.opening)}</p>` : ''
-    this.dialogue.innerHTML = `<div class="speaker"><h2>${t(c.name)}</h2><i></i><span>${t(c.role)}</span></div>
+    this.dialogue.innerHTML = `<div class="speaker"><h2>${t(c.name)}</h2><i></i><span>${t(c.role)}</span>
+      ${this.voice?.canReplay(s) ? this.listen(l('대사 다시 듣기 · 영어','Replay dialogue')) : ''}</div>
       ${s.phase==='intro' && s.question===null && s.echo ? '<p class="echo">“'+t(s.echo)+'”</p>':''}
-      <p>${t(s.line)}</p>${opening}${actions}`
+      <p class="spoken">${t(s.line)}</p>${opening}${actions}`
     if (this.busy) this.loading(true)
   }
 
@@ -183,6 +243,9 @@ export class HUD {
     this.ledger.innerHTML = `${heading(l('감정 수첩', 'Appraisal'), 'book')}
       <div class="item-name"><h2>${t(c.item)}</h2>
         <div class="quote ask-price"><span>${l('요구가', 'Ask')}</span>
+          <button class="loupe" data-action="macro" aria-pressed="${this.game.hasAttribute('data-macro')}"
+            aria-label="${l('정밀 보기','Macro view')}" title="${l('물건을 가까이 보기', 'Examine up close')} (Z)">
+            ${icon('zoom')}<span>${l('정밀 보기','Macro')}</span><span>${l('감정대로','Back')}</span></button>
           ${s.proof ? `<del>${money(c.ask)}</del>` : ''}<b id="ask-price">${money(s.price)}</b></div>
       </div>
       <div class="patience">
@@ -214,17 +277,22 @@ export class HUD {
       $('incident').hidden = true
       return
     }
-    $('patience-fill').style.transform = `scaleX(${s.patience / s.limit})`
+    // Finer than a pixel on the pressure gauge. Avoid invalidating the
+    // entire HUD every frame while only the model is moving.
+    const fill = `scaleX(${(s.patience / s.limit).toFixed(3)})`
+    const gauge = $('patience-fill')
+    if (gauge.style.transform !== fill) gauge.style.transform = fill
     const combo = $('combo')
-    combo.hidden = !s.streak
+    if (combo.hidden !== !s.streak) combo.hidden = !s.streak
     if (s.streak) {
       const text = s.streak === 1 ? l('정밀', 'Precise') : `×${s.multiplier.toFixed(1)}`
       if (text !== combo.textContent) combo.textContent = text
       combo.style.setProperty('--chain', s.chain / CHAIN_TIME)
       combo.classList.toggle('ready', !!s.comboReward)
     }
-    $('incident').hidden = !s.incident || s.phase !== 'inspect'
-    if (s.incident) $('incident').style.setProperty('--left', s.incident / INCIDENT_TIME)
+    const incident = $('incident'), hide = !s.incident || s.phase !== 'inspect'
+    if (incident.hidden !== hide) incident.hidden = hide
+    if (s.incident) incident.style.setProperty('--left', s.incident / INCIDENT_TIME)
   }
 
   urgent(on) {
@@ -249,7 +317,16 @@ export class HUD {
           ${icon('zoom')}<span class="mouse">${l('휠 확대', 'Scroll to zoom')}</span>
           <span class="touch">${l('두 손가락 확대', 'Pinch to zoom')}</span></button><i></i>
         <button data-action="flip" title="${l('뒤집기', 'Flip')} (F)">${icon('flip')}${l('뒤집기', 'Flip')}</button>
+      </div>
+      <div class="lens-guide">
+        <span class="mouse">${l('드래그 회전　·　Shift + 드래그 이동', 'Drag to rotate　·　Shift + drag to pan')}</span>
+        <span class="touch">${l('한 손가락 회전　·　두 손가락 이동 / 확대','One finger to rotate　·　Two to pan or zoom')}</span>
       </div>`
+  }
+
+  macro(on) {
+    this.game.toggleAttribute('data-macro',on)
+    this.ledger.querySelector('.loupe')?.setAttribute('aria-pressed',String(on))
   }
 
   setLight(uv, tool = null) {
@@ -275,7 +352,7 @@ export class HUD {
     })
   }
 
-  positionMarkers(session, points, zoom, uv) {
+  positionMarkers(session, points, zoom, uv, width, height) {
     const l = this.pick
     let quality = 0, focus = 0, signal = ''
     points.forEach((p, i) => {
@@ -283,7 +360,7 @@ export class HUD {
       if (!b) return
       const c = session.current.clues[i]
       const visible = !!p && session.phase==='inspect' && !session.found.has(c.id) && !!c.uv===uv
-      b.hidden = !visible
+      if (b.hidden === visible) b.hidden = !visible
       if (!visible) return
       const ready = p.facing>=angleFor(c)
       const tiny = c.micro && zoom<ZOOM
@@ -300,8 +377,10 @@ export class HUD {
       b.classList.toggle('inscription',c.id===INK)
       b.classList.toggle('precise', p.facing >= PRECISION)
       b.classList.toggle('tiny', !!session.current.clues[i].micro)
-      b.style.left = p.x * 100 + '%'
-      b.style.top = p.y * 100 + '%'
+      // The next pointer event reads the board rectangle. Move hit
+      // targets without forcing another layout of the counter between
+      // those reads. These are CSS pixels, independent of render scale.
+      b.style.transform = `translate(${p.x * width}px,${p.y * height}px) translate(-50%,-50%)`
     })
     const meter=$('signal')
     if (meter) {
@@ -312,16 +391,26 @@ export class HUD {
         meter.innerHTML=icon(focus===2 ? 'zoom':focus===3 ? 'eye':'rotate')+
           '<span>'+(signal || l('다른 면 또는 조명','Turn or change light'))+'</span><i></i>'
       }
-      meter.style.setProperty('--strength',quality)
+      // Keep the continuously changing fill off the label and icon.
+      const fill = meter.lastElementChild
+      const amount = quality.toFixed(3)
+      if (fill.style.getPropertyValue('--strength') !== amount) fill.style.setProperty('--strength',amount)
     }
   }
 
   notify(text, detail = '', symbol = 'eye') {
     clearTimeout(this.hideTimer)
+    if (this.voice?.current?.target === '#tip p') this.voice.stop()
     this.tip.innerHTML = icon(symbol) + `<div><strong>${text}</strong>${detail ? `<p>${detail}</p>` : ''}</div>
       <button data-action="dismiss-tip" aria-label="${this.pick('닫기', 'Close')}">${icon('close')}</button>`
     this.tip.hidden = false
-    this.hideTimer = setTimeout(() => { this.tip.hidden = true }, detail ? 4200 : 2900)
+    // Some incident narrations outlast the normal tip. Keep the matching
+    // subtitle through the actual MP3 end, including any decoder startup.
+    const hide = () => {
+      if (this.voice?.current?.target === '#tip p') this.hideTimer = setTimeout(hide, 150)
+      else this.tip.hidden = true
+    }
+    this.hideTimer = setTimeout(hide, detail ? 4200 : 2900)
   }
 
 
@@ -346,6 +435,7 @@ export class HUD {
   }
 
   open(kind, html, dismiss = true) {
+    if (!['menu','confirm'].includes(kind)) this.voice?.stop()
     if (!this.active) this.previousFocus = document.activeElement
     this.active = kind
     this.tip.hidden = true
@@ -360,6 +450,7 @@ export class HUD {
   }
 
   close() {
+    if (!['menu','confirm'].includes(this.active)) this.voice?.stop()
     this.active = null
     this.modal.close()
     this.modal.replaceChildren()
@@ -380,6 +471,7 @@ export class HUD {
     this.lastNote = clue
     this.open('note', `${this.title((clue.uv ? 'UV · ' : '') + l('물증', 'Evidence'), t(clue.title))}
       <div class="exhibit"><canvas width="150" height="150" aria-hidden="true"></canvas><p>${t(clue.description)}</p></div>
+      ${clue.id === 'vault' && s.asked.has(clue) ? `<p class="vault-question">${t(clue.question)}</p>` : ''}
       <blockquote><b>${t(s.current.name)}</b>${t(s.asked.has(clue) ? clue.story : clue.reply)}</blockquote>
       ${clue.id === s.file.original.id && s.canBluff ? `<div class="verified">${icon('tick')}<span>${t(s.file.original.proof)} ${l('협상에서 허세를 부릴 수 있습니다.', 'You can now bluff at the table.')}</span></div>` : ''}
       ${s.asked.has(clue) ? '' : primary('probe', t(clue.question), 'bubble')}
@@ -410,7 +502,7 @@ export class HUD {
       ['magnet', l('녹에는 자석, 들뜬 도금에는 시약을 쓰세요. 진품에 쓰면 20초와 물건 가치를 잃습니다.', 'Test rust with the magnet and peeling metal with acid. Touch an original and lose 20s plus its value.')],
       ['warning', l('진품도 가짜라 우겨 싸게 살 수 있습니다. 적발 시 평판과 보스와의 관계가 나빠집니다.', 'Call a real piece fake to buy it cheap. Getting caught costs stars and angers the boss.')],
       ['heart', l('감정 60초. 단서 없이도 협상할 수 있습니다. 수첩을 읽거나 협상하는 동안 시간은 멈춥니다.', 'You have 60 seconds. Negotiate with any evidence, even none. Reading and bargaining pause the clock.')],
-      ['tip', l('방향키 회전 · F 뒤집기 · +/− 확대 · U 자외선 · 3 자석 · 4 시약 · R 초기화 · Esc 메뉴', 'Arrows rotate · F flip · +/− zoom · U UV · 3 magnet · 4 acid · R reset · Esc menu')]
+      ['tip', l('방향키 회전 · F 뒤집기 · Z 정밀 보기 · +/− 확대 · U 자외선 · 3 자석 · 4 시약 · R 초기화 · Esc 메뉴', 'Arrows rotate · F flip · Z macro · +/− zoom · U UV · 3 magnet · 4 acid · R reset · Esc menu')]
     ]
     const opening = this.game.dataset.phase === 'opening'
     this.open('menu', `${this.title('Pawnshop Noir', l('설정 및 조작법', 'Settings & controls'))}
@@ -418,10 +510,13 @@ export class HUD {
         <button aria-pressed="${this.lang === 'ko'}" data-action="ko">한국어</button>
         <button aria-pressed="${this.lang === 'en'}" data-action="en">English</button>
       </div>
+      ${this.voice?.available ? '<button class="dub-switch" data-action="dub-toggle"></button>' : ''}
+      ${this.voice && !this.voice.cut.motion.matches ? '<button class="dub-switch" data-action="cut-toggle"></button>' : ''}
       <div class="instructions">${sections.map(([name, text]) =>
         `<div>${icon(name)}<span>${text}</span></div>`).join('')}</div>
       ${primary('close', opening ? l('돌아가기', 'Back') : l('계속하기', 'Resume'))}
       ${opening ? '' : `<button class="text-btn" data-action="confirm-restart">${icon('retry')}${l('처음부터 다시하기','Restart')}</button>`}`)
+    this.voiceControl()
   }
 
   confirmRestart() {

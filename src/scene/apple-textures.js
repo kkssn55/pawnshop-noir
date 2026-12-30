@@ -1,6 +1,6 @@
-import { DataTexture } from 'three'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter } from 'three'
+import { blockLoader } from '../live/texture.js'
 import { touchDevice } from '../device.js'
-import { GOODS } from '../game/balance.js'
 
 // WebKit can accept an ImageBitmap upload without a GL error and sample black
 // for every channel. A black normal map plus zero roughness looks like chrome.
@@ -8,7 +8,7 @@ import { GOODS } from '../game/balance.js'
 // Keep GLTFLoader in charge of UVs, colour space, filtering and texture reuse.
 let decoded = Promise.resolve()
 
-async function pixels(url, maxSide) {
+async function pixels(url, maxSide, budget) {
   const image = new Image()
   const canvas = document.createElement('canvas')
   try {
@@ -17,7 +17,7 @@ async function pixels(url, maxSide) {
     // but never settles its decode promise. Bound the no-event case too.
     await new Promise((resolve, reject) => {
       let settled = false, grace
-      const timer = setTimeout(() => finish(image.complete), 2400)
+      const timer = setTimeout(() => finish(image.complete), 12000)
       function finish(ok, error) {
         if (settled) return
         settled = true
@@ -35,6 +35,9 @@ async function pixels(url, maxSide) {
       image.src = url
       image.decode?.().then(() => finish(true), error => finish(false, error))
     })
+    // Keep the checked RGBA path on WebKit. A decoded image for the
+    // next visitor can wait before its large synchronous canvas read.
+    if(budget)await budget()
     const factor = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight))
     const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * factor))
     const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * factor))
@@ -43,6 +46,9 @@ async function pixels(url, maxSide) {
     ctx.drawImage(image, 0, 0, width, height)
     const { data } = ctx.getImageData(0, 0, width, height)
     const texture = new DataTexture(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), width, height)
+    texture.generateMipmaps = true
+    texture.magFilter = LinearFilter
+    texture.minFilter = LinearMipmapLinearFilter
     texture.needsUpdate = true
     return texture
   } finally {
@@ -59,9 +65,9 @@ function hasColor(rgba) {
   return false
 }
 
-async function decode(url, maxSide) {
+async function decode(url, maxSide, budget) {
   try {
-    const texture = await pixels(url, maxSide)
+    const texture = await pixels(url, maxSide, budget)
     if (hasColor(texture.image.data)) return texture
     // Retry a blank readback once. Keep a deliberately solid black map
     // on an artist replacement if the second readback is identical.
@@ -73,34 +79,22 @@ async function decode(url, maxSide) {
     if (error.name !== 'EncodingError') throw error
   }
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  return pixels(url, maxSide)
+  return pixels(url, maxSide, budget)
 }
 
-// The shop remains resident across four scenes. Limit its staging textures
-// on touch devices while preserving the original 17 inspection budgets.
-// Keep colour sharpest on the physical objects seen in extreme close-up.
-const foreground = new Set(['hd_counter','hd_ledger','hd_hand_closeup','hd_ashtray_cigar','hd_desk_lamp',
-  'hd_window_rain','hd_key_board','hd_telephone','hd_loupe_tools',
-  'hd_balance_scale','hd_contract_set','hd_treasure_pile'])
-const distant = new Set(['hd_wall_panel','hd_floor','hd_rug','hd_fan','hd_back_shelf',
-  'hd_safe','hd_street_exterior','hd_rain_props'])
+// The device type must not determine scan fidelity. All three material maps
+// retain their encoded dimensions. The distance library is for far décor only.
+export function mobileSide() { return Infinity }
 
-export function mobileSide(slot, albedo = true) {
-  if (slot.startsWith('hd_')) {
-    const size = foreground.has(slot) ? 768 : distant.has(slot) ? 384 : 512
-    return albedo ? size : size/2
-  }
-  return GOODS.includes(slot) ? 512 : ['luca','mara','vito','boss','scale'].includes(slot) ? 1024 : 1536
-}
-
-export function useAppleTextures(loader, slot) {
+export function useAppleTextures(loader, slot, gallery = false, limit = Infinity, budget) {
+  const sample=(url,side)=>decode(url,side,budget)
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   const touch = ios || touchDevice()
-  if (!ios && !navigator.vendor?.startsWith('Apple') && !(touch && slot.startsWith('hd_'))) return
+  const typed=touch||navigator.vendor?.startsWith('Apple')
   const pixelLoader = maxSide => ({
     load(url, done, progress, fail) {
       // The five-model scene can request fifteen JPEG decodes at once.
-      const image = decoded.then(() => decode(url, maxSide))
+      const image = decoded.then(() => sample(url, maxSide))
       image.then(done, fail)
       // Keep a rejected image or an exception in a caller from poisoning
       // the independent queue used by the next customer's textures.
@@ -113,8 +107,9 @@ export function useAppleTextures(loader, slot) {
       const source = parser.json.textures[index].source
       const image = parser.json.images?.[source]
       if (image?.bufferView === undefined || !['image/jpeg', 'image/png'].includes(image.mimeType)) return null
-      const base = parser.json.materials?.some(m => m.pbrMetallicRoughness?.baseColorTexture?.index === index)
-      return parser.loadTextureImage(index, source, pixelLoader(touch ? mobileSide(slot,base) : Infinity))
+      const compact=limit===Infinity && blockLoader(parser,index,typed,sample)
+      if(!compact && !typed && limit===Infinity)return null
+      return parser.loadTextureImage(index, source, compact||pixelLoader(limit))
     }
   }))
 }

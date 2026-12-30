@@ -1,5 +1,29 @@
 import { seeded } from './craft.js'
 
+// Keep the weather canvas on the same CSS pixel grid as the counter.
+// WebKit composites every transparent pixel, even during a turn where
+// neither the glass nor the cigar moves. Leave room for the widest curl
+// of smoke, the stroke and the glow at its foot.
+export function weatherBounds(width, height, weather) {
+  if (!weather || !width || !height) return [0, 0, width, height]
+  const { ember, panes } = weather
+  let left = ember.x * width - height * .1
+  let right = ember.x * width + height * .1
+  let top = (ember.y - .29) * height
+  let bottom = (ember.y + .03) * height
+  for (const p of panes) {
+    left = Math.min(left, p.x * width)
+    right = Math.max(right, (p.x + p.w) * width)
+    top = Math.min(top, p.y * height)
+    bottom = Math.max(bottom, (p.y + p.h) * height)
+  }
+  const x = Math.max(0, Math.floor(left) - 3)
+  const y = Math.max(0, Math.floor(top) - 3)
+  const w = Math.min(width, Math.ceil(right) + 3) - x
+  const h = Math.min(height, Math.ceil(bottom) + 3) - y
+  return w > 0 && h > 0 ? [x, y, w, h] : [0, 0, width, height]
+}
+
 // Short glints on the other side of the glass. The masonry and the shelves
 // mask the rain because this canvas is behind every foreground mesh.
 export class Rain {
@@ -11,22 +35,47 @@ export class Rain {
       x: 0.151 + rng() * 0.678, y: rng(), speed: 0.1 + rng() * 1.1,
       length: 0.004 + rng() * 0.03, fade: 0.043 + rng() * 0.26
     }))
+    // Batch drops of the same tint and approximate transparency. A busy
+    // shop has two panes, but at most 32 strokes instead of 700 per beat.
+    this.bands = Array.from({length:8},(_,i)=>this.drops.filter(
+      d=>Math.min(7,Math.floor((d.fade-.043)*8/.26))===i))
     this.resize()
   }
 
   resize() {
-    this.canvas.width = this.canvas.clientWidth
-    this.canvas.height = this.canvas.clientHeight
+    const board = this.canvas.parentElement
+    this.width = board.clientWidth
+    this.height = board.clientHeight
     this.lastDraw = null
   }
 
+  fit(bounds) {
+    const [x, y, w, h] = bounds
+    const c = this.canvas
+    if (c.width !== w) c.width = w
+    if (c.height !== h) c.height = h
+    c.style.left = x + 'px'
+    c.style.top = y + 'px'
+    c.style.width = w + 'px'
+    c.style.height = h + 'px'
+    this.ctx.setTransform(1, 0, 0, 1, -x, -y)
+  }
+
   draw(seconds, weather) {
-    if (this.lastDraw === seconds && this.weather === weather) return
+    if (this.lastDraw != null && this.weather === weather &&
+        seconds >= this.lastDraw && seconds-this.lastDraw < (weather?.mask ? 1/16 : 1/32)) return
+    if (this.lastDraw == null || this.weather !== weather) {
+      this.fit(weatherBounds(this.width, this.height, weather))
+    }
     this.weather = weather
     this.lastDraw = seconds
-    const { width, height } = this.canvas
+    const { width, height } = this
     const ctx = this.ctx
     ctx.clearRect(0, 0, width, height)
+    this.paint(ctx,width,height,seconds,weather)
+  }
+
+  paint(ctx,width,height,seconds,weather) {
     if (weather) {
       for (const [i,pane] of weather.panes.entries()) {
         const w=pane.w*width, h=pane.h*height
@@ -36,17 +85,31 @@ export class Rain {
         ctx.rect(0,0,w,h)
         ctx.clip()
         ctx.lineWidth = .9
-        for (const d of this.drops) {
-          const f = (d.y+seconds*d.speed*.83)%1
-          const x = (d.x-.151)/.678*w-f*9
-          const y = f*h
-          ctx.globalAlpha = d.fade*(i ? .37 : .88)
-          ctx.strokeStyle = Math.abs(x+pane.x*width-weather.neon.x*width)<height*.093 ? '#ffa477':'#a5eaff'
-          ctx.beginPath()
-          ctx.moveTo(x,y)
-          ctx.lineTo(x-.65,y+d.length*h)
-          ctx.stroke()
+        const neon = (weather.neon.x-pane.x)*width
+        for (const [j,band] of this.bands.entries()) {
+          const blue = new Path2D(), red = new Path2D()
+          for (const d of band) {
+            const f = (d.y+seconds*d.speed*.83)%1
+            const x = (d.x-.151)/.678*w-f*9
+            const y = f*h
+            const path = Math.abs(x-neon)<height*.093 ? red : blue
+            path.moveTo(x,y)
+            path.lineTo(x-.65,y+d.length*h)
+          }
+          ctx.globalAlpha = (.043+(j+.5)*.26/8)*(i ? .37 : .88)
+          ctx.strokeStyle = '#a5eaff'
+          ctx.stroke(blue)
+          ctx.strokeStyle = '#ffa477'
+          ctx.stroke(red)
         }
+        ctx.restore()
+      }
+      if (weather.mask) {
+        // The visitor is already on the counter. Keep rain behind the
+        // silhouette, using the very same pose without reading back pixels.
+        ctx.save()
+        ctx.globalCompositeOperation = 'destination-out'
+        weather.mask(ctx,width,height)
         ctx.restore()
       }
       // Cigar smoke is the only moving foreground part of the counter.

@@ -4,3 +4,6 @@ test-results/
 *.log
 .DS_Store
 __pycache__/
+
+# Local dialogue packs are separate from game source.
+/assets/voice/

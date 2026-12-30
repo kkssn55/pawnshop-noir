@@ -57,10 +57,7 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
 #district, #rain, #play, #room, #scene, #marks, .vignette, .shade, #ending, #unsupported {
   position: absolute; inset: 0; width: 100%; height: 100%
 }
-#district {
-  height: 61%; background: url("./assets/counter.webp") center top / 100% 172% no-repeat;
-  transition: filter .5s;
-}
+
 #rain, #marks, .vignette, .shade { pointer-events: none }
 #play { touch-action: none; cursor: grab }
 #play:active { cursor: grabbing }
@@ -219,7 +216,11 @@ html[lang="en"] { --serif: Georgia, 'Times New Roman', serif; --ui: 'Trebuchet M
   display: flex; padding: 4px; border-radius: 4px;
   background: #0c1416ef; border: 1px solid #bb9460; box-shadow: 0 4px 22px #0008;
 }
-.lights button { min-height: 2.95em; min-width: 0; padding: .38em .9em; border: 1px solid transparent; gap: .54em; border-radius: 2px }
+/* The gradient changes in one frame. Switch the text and icon with it. */
+.lights button {
+  min-height: 2.95em; min-width: 0; padding: .38em .9em; border: 1px solid transparent; gap: .54em; border-radius: 2px;
+  transition-property: border-color, box-shadow, filter;
+}
 .lights .icon { width: 1.42em; height: 1.42em }
 .lights [data-action="lamp"] { color: #efd49a }
 .lights [data-action="lamp"][aria-pressed="true"] {
@@ -455,7 +456,7 @@ dialog .primary + .text-btn, dialog .options + .text-btn { margin-top: .82em }
   .stat small { font-size: .85em }
 }
 @container game (min-aspect-ratio: 11/10) and (max-height: 500px) {
-  #surface { --unit: clamp(10px, min(1.56cqw, 2.89cqh), 14px); --bottom: 1cqh }
+  #surface { --unit: clamp(10px, min(1.56cqw, 2.89cqh), 14px); --bottom: max(1cqh, env(safe-area-inset-bottom)) }
   .top { gap: 1.6cqw }
   #ledger { bottom: 3.28cqh; --pad: 1.11em; font-size: .95em; width: min(26cqw, 19.6em) }
   #ledger .overline { display: none }
@@ -506,31 +507,67 @@ html, body, button { touch-action: manipulation }
 html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
 body { position: fixed; inset: 0 }
 #game { container: game / size; height: 100dvh }
-#game.turned {
-  width: 100vh; width: 100dvh; height: 100vw;
-  transform-origin: 0 0; transform: translateX(100vw) rotate(90deg);
-}
-.turned #surface {
-  --margin: max(var(--edge), env(safe-area-inset-top), env(safe-area-inset-bottom));
-  --bottom: max(1.4cqh, env(safe-area-inset-left));
-}
-.turned .top { top: max(var(--top), env(safe-area-inset-right)) }
 #surface, #board { position: relative; width: 100%; height: 100% }
-#board { overflow: hidden }
-/* The rotated layout is wider than the portrait screen before its transform.
-   Don't let focus or a tap scroll that invisible box sideways. Dialogs still scroll. */
 html, body, #game, #board { overflow: clip }
 .top { z-index: 7 }
+
+/* Keep a physical portrait device outside the focus tree, including films
+   and modal choices. The prompt itself is available before the JS bundle. */
+html:not([data-portrait]) #orientation, html[lang=ko] #orientation [lang=en],
+html[lang=en] #orientation [lang=ko] { display: none }
+html[data-portrait] #game { visibility: hidden; pointer-events: none }
 #orientation {
-  position: absolute; inset: 0; z-index: 29; display: flex; gap: 1.16em; pointer-events: none;
-  flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  background: #080f13ed; padding: 9%; color: #ffdfa3; font-size: 1.23em;
-  font-family: var(--serif); animation: guide 2.08s both;
+  position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column;
+  height: 100%; height: 100dvh; align-items: center; justify-content: center;
+  padding: max(18px,env(safe-area-inset-top)) 5vw max(18px,env(safe-area-inset-bottom));
+  text-align: center; overflow: auto; touch-action: none; user-select: none;
+  color: #ffdfa3; font-family: var(--serif); outline: none;
+  background: linear-gradient(#040b10c9,#040b10a8 36%,#040b10ec 80%),
+    #071011;
 }
-#orientation svg { width: 5.3em }
-#orientation svg g { transform-origin: 50% 50%; animation: phone 1.75s .05s both }
-@keyframes guide { 0%,100% { opacity: 0 } 11%,79% { opacity: 1 } }
-@keyframes phone { 0%,19% { transform: rotate(0) } 67% { transform: rotate(95deg) } 83%,100% { transform: rotate(90deg) } }
+#orientation .rotate-brand {
+  font: 600 clamp(15px,4.8vw,24px) var(--display); letter-spacing: .105em;
+  display: flex; flex-direction: column; align-items: center; gap: .6em;
+}
+#orientation .rotate-brand::after {
+  content: ''; width: 68%; height: 1px; background: linear-gradient(90deg,transparent,#cda76d,transparent)
+}
+#orientation svg { width: min(34vw,19vh,164px); margin: min(8vh,66px) 0 min(5vh,38px) }
+#orientation svg g { transform-origin: 50% 50%; animation: phone 2.65s ease-in-out infinite }
+@keyframes phone { 0%,16% { transform: rotate(0) } 53%,83% { transform: rotate(90deg) } }
+@media (prefers-reduced-motion:reduce) {
+  #orientation svg g { animation: none; transform: rotate(90deg) }
+}
+#orientation h2 { font-size: clamp(18px,5.5vw,30px); text-wrap: balance }
+#orientation p { font: 500 clamp(14px,3.9vw,18px)/1.7 var(--ui); margin-top: .92em; color: #ecdcc5 }
+#rotate-fullscreen { padding: .72em 1.42em; min-height: 46px; margin-top: 1.9em; font: 600 16px var(--serif);
+  background: linear-gradient(145deg,#ffe5b2,#d4ab70); color: #211708; border: 1px solid #f7dfae;
+  border-radius: 4px; box-shadow: 0 8px 28px #02050477 }
+/* Safari needs a real root scroll range to retract its toolbars. The board
+   follows the visible viewport while only the help strip and HUD allow a
+   vertical swipe. The 3D turntable and graphite pad still own their drags. */
+html[data-fit], html[data-fit] body {
+  position: static; height: auto; overflow: visible; overscroll-behavior-y: auto; touch-action: pan-y;
+}
+html[data-fit] body { min-height: calc(100vh + 96px); min-height: calc(100lvh + 96px) }
+html[data-fit] #game { position: sticky; top: 0; height: 100vh; height: 100dvh }
+#screen-help {
+  position: fixed; z-index: 79; left: 50%; transform: translateX(-50%);
+  top: max(8px,env(safe-area-inset-top)); width: min(68vw,520px); padding: 10px 12px 10px 16px;
+  border: 1px solid #c6a16d; border-radius: 5px; background: #0a1618f7; color: var(--cream);
+  box-shadow: 0 7px 28px #06080688; font: 500 clamp(12px,1.7vw,15px)/1.55 var(--ui);
+  display: flex; align-items: center; gap: 12px; touch-action: pan-y;
+}
+#screen-help button { font: 22px var(--ui); min-width: 42px; min-height: 42px; color: var(--gold) }
+.toolbar-swipe { display: none }
+html[data-fit] #screen-help[hidden] ~ #game .toolbar-swipe {
+  position: absolute; top: max(var(--top),env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); display: flex; align-items: center; justify-content: center;
+  width: min(36cqw,280px); min-height: 42px; gap: .6em; touch-action: pan-y;
+  text-align: center; color: #f4d699; text-shadow: 0 1px 4px #000, 0 1px 8px #000;
+  font: 500 clamp(11px,1.6cqw,14px)/1.3 var(--ui); text-wrap: balance;
+}
+.toolbar-swipe::before { content: '↑'; font-size: 1.35em }
 
 /* Title card */
 [data-phase="opening"] :is(.brand,.status,#stage,#district,#play,.vignette,.shade),
@@ -538,7 +575,7 @@ html, body, #game, #board { overflow: clip }
 :is([data-phase="opening"],[data-phase="ending"]) .top { justify-content: flex-end }
 #opening {
   position: absolute; inset: 0; display: flex; align-items: center; isolation: isolate;
-  background: #070f10 url("./assets/lobby.webp?v=4.1.0") 75% center / cover no-repeat;
+  background: transparent;
 }
 #opening::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
@@ -549,15 +586,21 @@ html, body, #game, #board { overflow: clip }
    game download for both Korean typefaces before the title can respond. */
 body:has(#launch) { --ui: system-ui, sans-serif; --serif: system-ui, sans-serif }
 #board:has(#launch) .top, html[lang=ko] #launch [lang=en], html[lang=en] #launch [lang=ko] { display:none }
-#launch p { margin:2em auto .55em; font:500 1.1em var(--serif) }
+/* Keep the brand in place while the first WebGL contexts start.
+   Reserve four lines for the story and one button for the shift. */
+#launch p { display:grid; align-items:center; min-height:7.28em; min-height:4lh }
 #launch a {
-  display:inline-grid; align-items:center; min-height:44px; color:var(--gold);
+  display:inline-grid; align-items:center; color:var(--gold); font-size:.97em;
+  margin-block:min(0px,1.665em - 22px); min-height:max(44px,3.33em);
   animation: launch-retry .25s 8s both
 }
 @keyframes launch-retry { from { visibility:hidden; opacity:0 } to { visibility:visible; opacity:1 } }
 .title-block {
   text-align: center; width: min(43cqw, 71cqh); margin-left: max(6.2cqw, (54cqw - 71cqh)/2);
-  color: #fff2d3; font-size: min(1.37cqw, 2.19cqh); animation: titleEnter .74s ease-out;
+  color: #fff2d3; font-size: min(1.37cqw, 2.19cqh);
+}
+.title-block:not(#launch) :is(p, .primary) {
+  animation: titleEnter .43s ease-out;
 }
 .chapter {
   display: flex; align-items: center; justify-content: center; gap: 1.21em; margin: 0 auto 1.16em; width: 68%;
@@ -599,8 +642,27 @@ body:has(#launch) { --ui: system-ui, sans-serif; --serif: system-ui, sans-serif 
 .title-block .primary:hover .icon { translate: .34em }
 html[lang="en"] .title-block .primary { font-size: .95em; text-transform: uppercase; letter-spacing: .103em }
 @keyframes titleEnter { from { opacity: 0; translate: 0 8px } to { opacity: 1; translate: 0 } }
+/* The type stays put across the script boundary, the font swap and
+   the two languages. The story and CTA can still flow independently. */
+html[lang="en"] .title-block .primary { width:min(18.5em,98%); gap:.98em }
+@container game (aspect-ratio > 11/10) {
+  .title-block { block-size:35.68em }
+}
+@container game (aspect-ratio > 11/10) and (max-height:550px) {
+  .title-block { block-size:30.1em }
+}
+/* Narrow landscape windows crop the sides of the real-time portrait. */
+@container game (11/10 < aspect-ratio < 8/5) {
+  #opening { background-position: 62% center }
+  #opening::before {
+    background: linear-gradient(90deg, #020709b5, #03080a94 39%, transparent 61%),
+      linear-gradient(180deg, #03070a6e, transparent 23%, transparent 80%, #0408088c);
+  }
+  .title-block { margin-left:max(3cqw,env(safe-area-inset-left)) }
+  .title-block h1 { font-size:3.88em }
+}
 @container game (max-aspect-ratio: 11/10) {
-  #opening { align-items: flex-end; background: #070f10 url("./assets/lobby-tall.webp?v=4.1.0") center 32% / cover no-repeat }
+  #opening { align-items: flex-end; background: transparent }
   #opening::before { background: linear-gradient(180deg, #04080966 0%, transparent 17%, #05101206 29%, #070f10 61%, #071011) }
   .title-block {
     font-size: min(3.29cqw, 1.73cqh); width: 100%; padding-bottom: max(6.3cqh, env(safe-area-inset-bottom));
@@ -617,6 +679,7 @@ html[lang="en"] .title-block .primary { font-size: .95em; text-transform: upperc
 @container game (min-aspect-ratio: 11/10) and (max-height: 550px) {
   .title-block { font-size: min(1.82cqw, 2.57cqh); width: 44cqw; margin-left: 4.2cqw }
   .title-block h1 { font-size: 3.32em }
+  #launch a { font-size:1.13em }
   .title-block .chapter { margin-bottom: .65em }
   .chapter img { width: 2.61em; height: 2.61em }
   .title-block p { font-size: 1.2em; line-height: 1.6; margin: 1.32em -2% 1.56em }
@@ -884,7 +947,7 @@ blockquote b { color: var(--gold); margin-right: .87em }
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   object-position: center top; pointer-events: none
 }
-#game[aria-busy="true"] :is(#play,#venue) { visibility: hidden }
+
 #game[aria-busy="true"] .primary:disabled { opacity: .68; cursor: progress }
 #preparing {
   position: absolute; z-index: 4; right: var(--margin); top: 17cqh;
@@ -899,7 +962,23 @@ blockquote b { color: var(--gold); margin-right: .87em }
 #quick { min-height:44px; color:#241914; font-weight:600; background:#ecc583 }
 #quick::after { content: " ›"; padding-left: .4em }
 #quick:is(:hover,:focus-visible) { background:#ffe4b6 }
-#preparing:has(#quick:not([hidden])) #preparing-text { display:none }
+#preparing:not([data-pass]):has(#quick:not([hidden])) #preparing-text { display:none }
+#preparing[data-pass] {
+  --step: .33;
+  left: 6cqw; bottom: max(6cqh,env(safe-area-inset-bottom));
+  top:auto; right:auto; width:min(34cqw,19em); align-items:stretch;
+}
+#preparing[data-pass=lamp] { --step: .67 }
+#preparing[data-pass=uv] { --step: 1 }
+#preparing[data-pass] #preparing-text {
+  position:relative; padding:.8em 1.1em; font-size:max(12px,1em);
+  background:linear-gradient(100deg,#111d1dfc,#0b1314ef);
+  color:var(--gold); letter-spacing:.05em;
+}
+#preparing[data-pass] #preparing-text::after {
+  content:""; position:absolute; inset:auto 0 0; height:2px; background:linear-gradient(90deg,#b3834e,#ffe5aa);
+  transform-origin:left; transform:scaleX(var(--step)); transition:transform .15s ease-out;
+}
 .ultraviolet #arrival { filter: brightness(.71) hue-rotate(-38deg) saturate(.77) }
 #recovery {
   position:absolute; z-index:80; inset:0; padding: 10%; background:#091011ed; color:var(--cream);
@@ -1123,9 +1202,11 @@ dialog.pairing { width: min(92%, 39em) }
 .risk b { color: #aedfc2; font-weight: 600 }
 #tip button { display: none }
 @container game (max-aspect-ratio: 11/10) {
-  /* A reply temporarily covers a statement. A tap dismisses it without
-     also opening the claim underneath. */
   #tip { padding-right: 2em }
+  /* Show the appraisal bonus beside Vito's spoken reply. Leave the
+     time-limited witness action tappable when the two coincide. */
+  #dialogue:has(.statements .speaking) ~ #tip { right: auto; left: 3.3%; width: 43% }
+  #dialogue:has(.statements .speaking) ~ #incident:not([hidden]) + #tip { top: calc(10% + 7.4em) }
   #tip button { position: absolute; inset: 0; display: flex; justify-content: end; align-items: start; padding: .32em .37em; pointer-events: auto }
   #tip button .icon { width: 1.13em; height: 1.13em; margin-top: 0 }
 }
@@ -1143,25 +1224,12 @@ dialog.pairing { width: min(92%, 39em) }
 
 /* A 16:9 projection inside the actual game viewport. Letterbox bars stay
    black, including after a manual quarter turn on a portrait phone. */
-#board { transition: opacity .28s ease-out }
-#game[data-phase="cinema"] #surface { background: black }
-#game[data-phase="cinema"] :is(#board,#effects) { opacity: 0; transition: none }
 #cinema {
   --film-floor: max(var(--top), env(safe-area-inset-bottom));
   --above-controls: calc(var(--film-floor) + max(3.4em, 44px) + 10px);
   position: absolute; inset: 0; z-index: 45; display: grid; place-items: center;
-  overflow: hidden; background: #000; animation: lights-out .28s ease-out;
+  overflow: hidden; background: transparent;
 }
-#cinema[data-state="leaving"] { animation: film-out .36s ease-in-out both }
-@keyframes lights-out { from { opacity: 0 } to { opacity: 1 } }
-@keyframes film-out { from { opacity: 1 } to { opacity: 0 } }
-#cinema :is(video,img,.film-cover) {
-  display: block; position: absolute; width: min(100cqw, 177.77778cqh); height: min(100cqh, 56.25cqw);
-  object-fit: contain; pointer-events: none; background: black;
-}
-#cinema .film-cover { background-position:center; background-size:contain; background-repeat:no-repeat }
-#cinema:not([data-state="loading"]) .film-cover { display:none }
-#cinema[data-state="poster"] video, #cinema:has(img) video { display: none }
 #cinema button {
   position: absolute; right: var(--margin); min-height: 44px; min-width: 44px;
   padding: .61em 1.03em; gap: .65em; font-size: max(13px, .95em);
@@ -1175,8 +1243,6 @@ dialog.pairing { width: min(92%, 39em) }
   position: absolute; left: var(--margin); max-width: 49%; color: var(--cream); text-shadow: 0 1px 5px black;
   font: 600 max(12px, 1em)/1.65 var(--serif); padding-block: .72em;
 }
-.turned #cinema [data-action="film-sound"] { top: max(var(--top), env(safe-area-inset-right)) }
-.turned #cinema { --film-floor: max(var(--top), env(safe-area-inset-left)) }
 #cinema .film-sub {
   position: absolute; left: 50%; width: max-content;
   bottom: max(calc(50cqh - 23cqw), 11cqh, var(--above-controls));
@@ -1366,7 +1432,16 @@ dialog.pairing { width: min(92%, 39em) }
 /* A single perspective set behind the orbit controls. The cover is only
    needed until the first live exposure of the visitor arrives. */
 #venue { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+/* The mobile inspection exposure already contains the weather and
+   vignette. Hit targets stay accessible and show their keyboard focus. */
+#game[aria-busy=false] #board:has(#venue[data-flat]:not([hidden])) :is(#rain,.vignette,.shade) { display:none }
+#game:not([data-tool]) #scene[data-mat] ~ #marks:not(:focus-within) { opacity:0 }
 #board:has(#venue:not([hidden])) #district { display: none }
+#board:has(#venue:not([hidden])) #arrival:not([hidden]) { visibility: hidden }
+#game[aria-busy=true] #board #arrival:not([hidden]) { visibility: visible }
+@media (pointer:coarse) {
+  #rain, #venue { transform: translateZ(0) }
+}
 #board #opening::before {
   background: linear-gradient(90deg,#03080be6,#04090cba 36%,#06090c51 54%,transparent 72%),
     linear-gradient(180deg,#02060a69,transparent 21%,transparent 75%,#020607db);
@@ -1382,7 +1457,6 @@ dialog.pairing { width: min(92%, 39em) }
   left: var(--margin); top: max(var(--top), env(safe-area-inset-top)); right: auto;
   width: 44px; padding: .5em; font-weight: bold;
 }
-.turned #cinema [data-action="captions"] { top: max(var(--top), env(safe-area-inset-right)) }
 #cinema [data-action="captions"][aria-pressed="true"] { color: #201408; background: #f5d7a4 }
 @container game (max-aspect-ratio: 11/10) {
   #cinema .film-sub {
@@ -1537,7 +1611,8 @@ dialog.pairing { width: min(92%, 39em) }
 
 /* Night ledger · make the engraved surface, not a beacon, the clue.
    Padded hit areas and an explicit keyboard focus ring survive in the dark. */
-#marks .marker { cursor: inherit; background:none; width:max(54px,7.5cqh); height:max(54px,7.5cqh) }
+#marks { contain:layout paint }
+#marks .marker { left:0; top:0; cursor: inherit; background:none; width:max(54px,7.5cqh); height:max(54px,7.5cqh) }
 #marks .marker::before, #marks .marker::after, #marks .marker b { display:none; animation:none }
 #marks .marker:focus-visible { outline:1px dashed currentColor; outline-offset:-6px }
 #marks .marker.focused:hover { cursor:crosshair }
@@ -1560,6 +1635,13 @@ dialog.pairing { width: min(92%, 39em) }
 .reader i { flex:1; height:.42em; max-width:7em; background:#a6bdb52e; margin-left:auto }
 .reader i::before { content:""; display:block; height:100%; background:currentColor; transform-origin:left; transform:scaleX(var(--strength)); transition:transform .11s }
 .bulletin,.reader { text-shadow:0 1px 5px #000 }
+/* Only these two small strips change continuously over the WebGL canvas.
+   Keep the price, bulletin and remaining paper outside their repaint. */
+[data-phase=inspect] :is(#signal,.patience) { contain:layout; will-change:transform }
+[data-phase=inspect] #patience-fill, .reader i::before { will-change:transform }
+@media (pointer:coarse) {
+  .reader i::before { transition:none }
+}
 .police-file { color:#32291c; background:repeating-linear-gradient(106deg,#78502006 0 1px,transparent 1px 4px),radial-gradient(ellipse at 47% 39%,#f0e4bc,#c6ac79); padding:1.39em; margin-top:1em; outline:3px double #5b4333; outline-offset:-9px; box-shadow:0 .32em .91em #02030555 }
 .constabulary { display:flex; align-items:center; justify-content:center; gap:.7em; font:600 .84em/1.5 var(--serif); padding-bottom:.58em; border-bottom:1px solid #59412a; letter-spacing:.098em }
 .wanted .police-file h2 { font:600 2.3em/1.28 var(--display); margin:.36em 0 .2em; color:#692e1f; letter-spacing:.3em; text-indent:.3em }
@@ -1633,14 +1715,7 @@ dialog.pairing { width: min(92%, 39em) }
 .offer > .text-btn { display:flex; margin:.3em auto 0 }
 .fine-print { display:block; line-height:1.55; color:var(--muted); font-size:.9em; text-align:center; text-wrap:balance }
 /* Tripo stills keep the decision timer independent of GPU speed. */
-#wire { position:absolute; inset:0; pointer-events:none; z-index:14; background:#071011 }
-#wire::before {
-  content:""; position:absolute; inset:0; background-position:center; background-size:cover; background-repeat:no-repeat
-}
-#wire[data-scene=duel]::before { background-image:url('./assets/night-duel.webp') }
-#wire[data-scene=phone]::before { background-image:url('./assets/night-phone.webp') }
-#wire[data-scene=luca]::before { background-image:url('./assets/night-luca.webp') }
-#wire[data-scene=mara]::before { background-image:url('./assets/night-mara.webp') }
+#wire { position:absolute; inset:0; pointer-events:none; z-index:14; background:transparent }
 #wire[data-decision]::after {
   content:""; position:absolute; inset:0; box-shadow:inset 0 0 18cqw #ffbd555c;
   animation:decision-glow .85s ease-out both
@@ -1804,7 +1879,7 @@ dialog.pairing { width: min(92%, 39em) }
 }
 /* Two decisions after the till closes, with the camera across the desk. */
 #scrim:has(.crossroads[open]) { backdrop-filter:none; background:transparent }
-#surface:has(.crossroads[open],.last-call[open]) #board { visibility:hidden }
+#surface:has(.crossroads[open],.last-call[open]) #board :is(.top,.bottom-ui,#incident,#marks) {visibility:hidden}
 #overlay.crossroads[open] {
   position:absolute; inset:0; width:100%; height:100%; max-width:100%; max-height:100%; padding:0;
   border:0; box-shadow:none; background:linear-gradient(to left,#020709ed,#0611155e 44%,transparent 69%);
@@ -1870,6 +1945,12 @@ dialog.pairing { width: min(92%, 39em) }
   .branch-btn small { margin-top:.12em; line-height:1.33 }
 }
 
+@container game (max-height:340px) and (min-aspect-ratio:11/10) {
+  .fork-card { width: max(51cqw,328px); margin-right:max(2cqw,env(safe-area-inset-right)) }
+  .fork-card blockquote { line-height:1.37; margin:.31em 0 }
+  .fork-card .countdown { margin:.26em 0 }
+}
+
 /* Move the pool of UV light in the same CSS coordinates as the ray hits. */
 #beam {
   position:absolute; top:0; left:0; border-radius:50%; pointer-events:none;
@@ -1913,10 +1994,14 @@ dialog.pairing { width: min(92%, 39em) }
 .last-call:has(.phone-actions) p.call-line { margin-bottom:.53em; line-height:1.49 }
 .phone-actions .countdown { margin:.41em 0 0 }
 .last-call .phone-actions button { margin-top:.44em; padding-block:.62em }
+/* The telephone remains next to both sheets, including during the timer. */
 @container game (min-aspect-ratio:11/10) {
+  #overlay.last-call { width:min(94cqw,max(358px,min(61cqw,34em))); margin-right:max(2.7cqw,env(safe-area-inset-right)) }
+  .last-call button:focus-visible { outline-offset:-3px }
+  .last-call .primary:focus-visible { outline-color:#48301a }
   #overlay.last-call:has(.phone-actions) { font-size:clamp(12px,2.1cqh,21px) }
-  .last-call:has(.phone-actions) .docket-line { padding-block:.45em; min-height:3.25em }
-  .last-call:has(.phone-actions) .slips { margin:.65em 0 }
+  .last-call:has(.phone-actions) .docket-line { padding-block:.45em; min-height:max(40px,3.25em) }
+  .last-call:has(.phone-actions) .slips { margin:.41em 0 }
 }
 @container game (max-aspect-ratio:11/10) and (max-height:620px) {
   .fork-card { max-height:78cqh; padding-block:.53em; background:linear-gradient(#05101200,#04080a 35%) }
@@ -1929,19 +2014,418 @@ dialog.pairing { width: min(92%, 39em) }
 }
 @container game (min-aspect-ratio:11/10) and (max-height:510px) {
   #overlay.last-call:has(.phone-actions) {
-    display:grid; width:min(94cqw,59em); padding:.93em 1.2em; align-items:center; margin:auto max(3cqw,env(safe-area-inset-right)) auto auto;
-    grid-template-columns:1.23fr 1fr; column-gap:1.47em; text-align:center;
+    display:grid; width:min(94cqw,max(392px,min(62cqw,47em))); padding:.9em 1em;
+    align-items:center; margin:auto max(3cqw,env(safe-area-inset-right)) auto auto;
+    grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); column-gap:1em; text-align:center;
   }
   .last-call:has(.phone-actions) h2 { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
   .last-call .phone-actions { grid-column:2; grid-row:2/5; align-self:center }
-  .last-call:has(.phone-actions) .call-head { grid-area:1/1 }
+  .last-call:has(.phone-actions) .call-head { grid-area:1/1; gap:.35em }
   .last-call:has(.phone-actions) .till { grid-area:1/2 }
   .last-call:has(.phone-actions) .slips { grid-area:3/1; margin:0 }
   .last-call:has(.phone-actions) .call-line { grid-area:2/1; margin:.57em 0; line-height:1.38 }
   .last-call:has(.phone-actions) .fine-print { grid-area:4/1; margin-top:.51em }
-  .last-call:has(.phone-actions) .docket-line { font-size:.98em; gap:.203em; padding:.41em .23em; min-height:3.25em }
+  .last-call:has(.phone-actions) .docket-line { font-size:.98em; gap:.203em; padding:.41em .23em; min-height:40px }
   .last-call:has(.phone-actions) .docket-line :is(span:first-child small,svg) { display:none }
+  .last-call:has(.phone-actions) .docket-line span:first-child { flex:.64 }
+  .last-call:has(.phone-actions) .docket-line span:nth-child(2) { flex:1.29 }
   .last-call:has(.phone-actions) .docket-line span:nth-child(2) small { display:block; margin:.19em auto 0 }
-  .last-call .phone-actions button { min-height:3.55em; padding:.59em .63em; line-height:1.42 }
+  .last-call .phone-actions button { min-height:3.55em; padding:.59em .47em; line-height:1.42 }
   .phone-actions .countdown { margin:.33em 0 .69em }
+}
+
+@container game (min-aspect-ratio:11/10) and (max-width:650px) and (max-height:510px) {
+  #overlay.last-call:has(.phone-actions) { width:min(94cqw,max(403px,65cqw)); padding:.68em; column-gap:.72em }
+  .last-call:has(.phone-actions) .docket-line { font-size:.938em }
+  .last-call:has(.phone-actions) .call-line { line-height:1.32 }
+}
+@container game (min-aspect-ratio:11/10) and (max-height:425px) {
+  #overlay.last-call:not(:has(.phone-actions)) {
+    display:grid; grid-template-columns:1fr auto; gap:.31em .8em;
+    width:min(94cqw,max(342px,min(61cqw,41em))); padding:.87em 1.11em; align-items:center;
+  }
+  .last-call:not(:has(.phone-actions)) > * { grid-column:1/-1 }
+  .last-call:not(:has(.phone-actions)) .call-head { grid-area:1/1; max-width:22em }
+  .last-call:not(:has(.phone-actions)) .till { grid-area:1/2 }
+  .last-call:not(:has(.phone-actions)) :is(h2,.call-line,.slips,.warning-line,.primary) { margin:0 }
+  .last-call:not(:has(.phone-actions)) .call-line { font-size:1em; line-height:1.4 }
+  .last-call:not(:has(.phone-actions)) .docket-line { padding:.4em .27em; font-size:.964em; min-height:2.46em }
+  .last-call:not(:has(.phone-actions)) .docket-line span:first-child small { display:none }
+  .last-call:not(:has(.phone-actions)) .docket-line span:first-child { flex:.63 }
+  .last-call:not(:has(.phone-actions)) .docket-line span:nth-child(2) { flex:2.19 }
+  .last-call:not(:has(.phone-actions)) .docket-line span:nth-child(2) small { font-size:1em }
+  .last-call:not(:has(.phone-actions)) .fine-print { line-height:1.33 }
+  .last-call:not(:has(.phone-actions)) .primary { min-height:40px }
+}
+@container game (min-aspect-ratio:11/10) and (max-height:350px) {
+  .last-call:not(:has(.phone-actions)) h2 { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+  #overlay.last-call:has(.phone-actions) { padding-block:.62em }
+  .last-call:has(.phone-actions) .call-line { margin:.27em 0; line-height:1.32 }
+  .last-call:has(.phone-actions) .fine-print { margin-top:.3em; line-height:1.34 }
+}
+
+/* English performance, independently localized dialogue. Keep the title
+   and controls in place when a take begins or a subtitle is replaced. */
+.dub-switch {
+  display: flex; justify-content: center; align-items: center; gap: .8em;
+  margin: -.28em auto 1.2em; padding: .5em 1em; min-height: 44px;
+  color: #e7d4b6; border: 1px solid #ac8c5b88; border-radius: .3em;
+}
+.dub-switch .icon { width: 1.2em; height: 1.2em }
+.dub-switch b { background: #453732; padding: .18em .6em; border-radius: 1em; color: #ecd4bf }
+.dub-switch[aria-pressed="true"] b { color: #101413; background: var(--gold) }
+.listen {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  color: #f4ca84; border-radius: 50%; width: 1.85em; height: 1.85em; flex: 0 0 auto;
+  border: 1px solid #ecc27480; background: #0b1213c9; letter-spacing: normal;
+}
+.listen::before { content: ""; position: absolute; min-width: 44px; min-height: 44px }
+.listen .icon { width: 1.1em; height: 1.1em }
+.listen:hover, .listen[aria-pressed="true"] { color: #161414; background: #f4ce90 }
+.listen[aria-pressed="false"] .icon:last-child, .listen[aria-pressed="true"] .icon:first-child,
+#game:not([data-dub]) .listen { display: none }
+.chapter-name { position: relative }
+.chapter-name .listen { position: absolute; left: calc(50% + 10.5em) }
+#dialogue .speaker:has(.listen)::after { flex: 1 }
+#dialogue .speaker .listen { margin-block: -.35em }
+.speaking { text-shadow: 0 0 .7em #ffbc5247, 0 2px 5px #020403 }
+#dialogue p.speaking, #overlay .speaking, #ending p.speaking, #opening p.speaking { color: #ffe5af }
+#overlay [data-vault-line].speaking {
+  color: #ffd386; text-decoration: underline .07em #e2ac5b9c; text-underline-offset: .21em;
+}
+#voice-sub {
+  position: absolute; z-index: 17; left: 50%; transform: translateX(-50%);
+  top: max(13cqh, calc(env(safe-area-inset-top) + 54px)); pointer-events: none;
+  max-width: min(70cqw, 41em); width: max-content; background: #080f10f0;
+  border-block: 1px solid #ab8758b0; padding: .63em 1.14em; text-align: center;
+  font: 600 clamp(14px, 2.2cqh, 24px)/1.55 var(--serif); color: var(--cream);
+  text-wrap: pretty; box-shadow: 0 .3em 1.6em #0005;
+}
+#voice-sub b { color: var(--gold); margin-right: .76em; white-space: nowrap }
+#voice-sub b::after { content: " ◆"; font-size: .62em; vertical-align: .14em }
+#overlay .origin { display: flex; margin: .45em auto; min-height: 44px }
+@container game (max-aspect-ratio: 11/10) {
+  #voice-sub { max-width: 94cqw; font-size: clamp(13px, 3.65cqw, 21px); top: max(13cqh, 92px) }
+  .chapter-name .listen { left: calc(50% + 10.15em) }
+}
+@container game (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  #voice-sub { font-size: 13px; padding: .36em .7em; max-width: 64cqw }
+}
+
+/* The closed ledger includes optional interview transcripts. */
+.languages button[aria-pressed="true"]:hover { background-color: var(--gold) }
+#overlay.tapes { width: min(94%, 39em); padding: 1.9em 2.05em }
+.tapes .reel-strip, .tapes .tape-actions {
+  display: flex; justify-content: space-between; align-items: center; gap: .25em;
+}
+.tapes .reel-strip button {
+  flex: 1 1 0; font: 600 .97em var(--display); min-height: 44px;
+  border: 1px solid var(--line); color: var(--gold); border-radius: .2em;
+}
+.tapes .reel-strip button[aria-pressed="true"] { background: var(--gold); color: #15130f }
+.tapes .transcript { margin: 1em 0; text-align: left; text-wrap: pretty }
+.tapes .transcript p {
+  padding: .64em .78em; border-left: 2px solid transparent; margin-bottom: .43em;
+  font: 500 1.04em/1.63 var(--serif);
+}
+.tapes .transcript p b { color: var(--gold); display: block; font: 600 .86em/1.5 var(--ui) }
+.tapes .transcript .secondary {
+  width: 100%; text-align: left; justify-content: flex-start; gap: .9em;
+  min-height: 44px; margin-top: .43em; line-height: 1.46; white-space: normal;
+}
+.tapes .transcript .secondary .icon { margin-left: auto }
+.tapes .transcript small { color: #cdbfae }
+.tapes .tape-actions { border-top: 1px solid var(--line); padding-top: .64em; flex-wrap: wrap }
+.tapes .tape-actions button { min-height: 44px }
+@container game (max-width: 550px) {
+  #overlay.tapes { padding: 2.12em 1em 1em }
+  .tapes .transcript .secondary { padding: .73em .8em }
+  .tapes .tape-actions button { font-size: max(.89em, 12px) }
+  .tapes .reel-strip { gap: 2px }
+}
+
+/* The in-engine lens stays visible beneath both caption transports. */
+#cutscene {
+  --scope: min(90cqh, 47.2cqw);
+  --floor: max(0px, (100cqh - var(--scope)) / 4 - 22px, env(safe-area-inset-bottom));
+  position: absolute; inset: 0; z-index: 38; isolation: isolate; overflow: hidden;
+}
+#cutscene .verse {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: max(calc((100cqh - var(--scope)) / 2 + 4cqh), 62px);
+  width: min(81cqw, 36em); text-align: center; text-wrap: balance;
+  font: 600 clamp(18px, min(2.2cqw,3.54cqh),44px)/1.46 var(--serif);
+  color: #fffaef; text-shadow: 0 1px 3px #000, 0 2px 10px #000, 0 0 18px #000d;
+  overflow-wrap: anywhere; pointer-events: none;
+}
+#cutscene .verse b {
+  display: flex; justify-content: center; align-items: center; gap: .89em;
+  font: 600 max(13px,.59em)/1.4 'Cinzel', var(--serif);
+  letter-spacing: .15em; color: #efc384; margin-bottom: .47em;
+}
+#cutscene .verse b:empty { display: none }
+#cutscene .verse b::before, #cutscene .verse b::after {
+  content: ""; height: 1px; width: 2.52em; background: linear-gradient(90deg, transparent, #e7ad6fb5);
+}
+#cutscene .verse b::after { transform: scaleX(-1) }
+#cutscene button {
+  position: absolute; bottom: var(--floor); min-height: 44px; min-width: 44px;
+  color: #d9ccbb; text-shadow: 0 1px 4px #000; opacity: .8;
+  font-size: clamp(13px, 1.89cqh, 22px); padding: 0 .62em; letter-spacing: .035em;
+}
+#cutscene [data-action="skip-cut"] { right: var(--margin) }
+#cutscene [data-action="pause-cut"] { left: var(--margin) }
+#cutscene .advance-cut { left: calc(var(--margin) + 48px) }
+#cutscene button:is(:hover,:focus-visible), #cutscene[data-held] button { opacity: 1; color: var(--gold) }
+
+#cutscene .icon { width: 1.12em; height: 1.12em }
+.speaking mark { background: none; color: #fffdf7; text-shadow: 0 0 .75em #ffb247 }
+@container game (max-aspect-ratio: 11/10) {
+  #cutscene { --scope: min(60cqh, 103cqw); --floor: max(3cqh, env(safe-area-inset-bottom)) }
+
+
+  #cutscene .verse {
+    top: calc(44cqh + var(--scope) / 2 + 1.6cqh); bottom: auto;
+    font-size: clamp(15px, min(4.72cqw, 2.75cqh), 29px); width: 91cqw;
+  }
+
+
+}
+@container game (max-height: 510px) and (min-aspect-ratio: 11/10) {
+  #cutscene .verse { font-size: clamp(14px, 4.32cqh, 20px); bottom: max(calc(var(--floor) + 52px), 11cqh); width: 80cqw }
+  #cutscene .verse b { font-size: 12px; margin-bottom: .19em }
+  #cutscene button { text-shadow: 0 0 3px black }
+}
+
+/* Local, opt-in field measurement. Kept outside the board so orientation
+   and safe-area controls have the same priority as in the game. */
+#frame-check {
+  position: absolute; inset: 0; z-index: 96; display: grid; place-items: center;
+  padding: max(6px,env(safe-area-inset-top)) 12px max(6px,env(safe-area-inset-bottom));
+  background: #020708ad; font-size: clamp(12px,3.4cqh,17px); overflow: auto;
+}
+#frame-check div {
+  width: min(86%,32em); padding: 1.35em; background: #0c1515f7; text-align: center;
+  border-block: 1px solid #d5a567; box-shadow: 0 15px 50px #02090977;
+}
+#frame-check h2 { font: 600 1.3em var(--serif); color: var(--gold) }
+#frame-check p { margin: .8em 0; line-height: 1.7; white-space: pre-line; font-variant-numeric: tabular-nums }
+#frame-check button { min-height: 40px; padding-inline: 1.3em }
+#frame-check.running { display: block; padding-top: max(5px,env(safe-area-inset-top)); background: none }
+#frame-check.running div { width: max-content; margin: auto; padding: .4em 1.1em }
+#frame-check.running p { margin: 0; color: var(--gold) }
+#frame-check.running :is(h2,button) { display: none }
+
+/* The two WebGL canvases remain composited through every transition.
+   The letterbox travels independently of the caption and choice layers. */
+#board { background:#081214 }
+#game #board #opening {
+  background:linear-gradient(90deg,#031013eb 1%,#060b0eb5 32%,transparent 60%);
+  transition:opacity .42s, transform .54s cubic-bezier(.21,.53,.18,1);
+}
+#game #board #opening::before {
+  background:radial-gradient(ellipse at 73% 43%,transparent 21%,#03080b5c 75%,#04070abe);
+}
+#board #venue { pointer-events:none }
+#game:has(#launch) #board,
+#game[data-warming] #board {
+  background:radial-gradient(ellipse at 76% 48%,#193136 0%,#0d1d1e 33%,#050908 81%);
+}
+#game:has(#launch) #opening::after,
+#game[data-warming] #opening::after {
+  content:""; position:absolute; inset:0 0 0 44%; z-index:-1;
+  background: url("./assets/emblem.svg") center / min(21cqh,14cqw) auto no-repeat;
+  opacity:.69; animation:pendant 2.2s ease-in-out alternate infinite;
+}
+@keyframes pendant { to {opacity:.39;transform:translateY(3px)} }
+#game #preparing {
+  top:66%;inset-inline:44% 0; align-items:center;pointer-events:none;
+  font: 500 clamp(12px,1.35cqw,19px) var(--serif); color:#edce9b; letter-spacing:.025em
+}
+#game #preparing-text {
+  padding:.42em .2em; border:0;box-shadow:none;background:none;
+  width:clamp(169px,21cqw,340px);text-align:center;
+}
+#game #preparing-text::before {content:none}
+#preparing-text::after {
+  content:"";display:block;height:2px;margin-top:1.2em;
+  background:linear-gradient(90deg,#d4ac72 var(--loaded),#826d4c55 var(--loaded));
+}
+#scope {
+  position:absolute; inset:0; z-index:36; pointer-events:none;
+  --bar:clamp(5cqh,(100cqh - 44.6cqw)/2,10.4cqh);
+  transition:opacity .44s; opacity:0;
+  background:linear-gradient(transparent 48%,#05080b36 67%,#020508cd 100%),
+    radial-gradient(ellipse at 50% 44%,transparent 40%,#02040560);
+}
+#scope::before,#scope::after {
+  content:""; position:absolute; left:0; right:0; height:var(--bar);
+  background:#040506; transition:transform .58s cubic-bezier(.33,.05,.12,1);
+}
+#scope::before { top:0;transform:translateY(-101%) }
+#scope::after { bottom:0;transform:translateY(101%) }
+:is(.recording,.linking) #scope { opacity:1 }
+:is(.recording,.linking) #scope::before,:is(.recording,.linking) #scope::after { transform:none }
+#surface :is(.top,.bottom-ui,#marks,#scrim,#wire,#ending,#effects,#pulse,#beam,#incident,#tip,.shade) {
+  transition:opacity .36s ease;
+}
+#game:is(.recording,.linking) :is(.top,.bottom-ui,#marks,#scrim,#wire,#ending,#effects,#pulse,#beam,#incident,#tip,.shade) {
+  opacity:0!important; pointer-events:none;
+}
+#game:is(.recording,.linking) #board { pointer-events:none }
+#game:is(.recording,.linking) #board #opening:not([hidden]) {opacity:0;pointer-events:none}
+#game:is(.recording,.linking) #play { visibility:visible }
+#game:is(.recording,.linking) #play #scene { opacity:1 }
+#cutscene,#cinema { background:transparent }
+#cutscene .verse,#cinema .film-sub { text-shadow:0 2px 4px #000,0 0 15px #000e }
+#cutscene button,#cinema button { animation:bar-up .43s .07s both }
+#cutscene .verse span,#cinema .film-sub:not(:empty) { animation:bar-up .154s ease-out }
+@keyframes bar-up { from {transform:translateY(6px);opacity:0} }
+#cutscene[data-held], #cinema[data-held] { background:#02070842 }
+#game[data-phase="cinema"] #board {opacity:1}
+@media (prefers-reduced-motion:reduce) {
+  #scope, #scope::before, #scope::after {transition:none}
+  #game[data-warming] #opening::after {animation:none}
+}
+/* Leave the shop title in the same composition until the first dolly
+   is in motion. The hidden section never accepts focus or pointer input. */
+#game.departing #board #opening[hidden] {
+  display:flex!important;
+  pointer-events:none;
+  animation:title-out .62s cubic-bezier(.32,.03,.39,1) both;
+}
+#game.departing #opening * {pointer-events:none!important}
+/* On the initial frame the HUD's regular fade starts at full opacity.
+   Hold its invisible pieces until the title (and its own gradient) clears. */
+#game.departing .top {justify-content:flex-end}
+#game.departing :is(.brand,.status,#stage,.shade) {visibility:hidden}
+#game[data-phase="opening"] .vignette {opacity:0}
+#game .vignette {transition:opacity .68s ease}
+#game.departing .bottom-ui {visibility:hidden}
+#game.passing #board :is(.bottom-ui,.shade) {pointer-events:none}
+#game.reframing #board :is(.bottom-ui,.shade) {
+  opacity:var(--questions,0)!important;transition:none;pointer-events:none;
+}
+/* Drive both the card and its pool of shadow from the actual camera clock.
+   The introductory panel's filled entrance animation otherwise prevents a
+   CSS opacity transition on the way out. */
+#game.retiring #board :is(#dialogue,.shade) {
+  opacity:var(--outgoing,1)!important;transition:none;animation:none;pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce) {
+  #game .vignette {transition:none}
+}
+@keyframes title-out {to {opacity:0;transform:translateX(-2.5cqw)}}
+@media(prefers-reduced-motion:reduce) {
+  #game.departing #board #opening[hidden] {display:none!important}
+}
+/* The handheld UV pool falls outside the digital negative. The item's
+   shader still controls the inspection light and the projected ink. */
+#play::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 51% 61%,#3716914d,#09062385 64%,#01071555 89%);
+  opacity:0;transition:opacity .34s ease;
+}
+.ultraviolet:not(.recording) #play::before {opacity:1}
+#frame-check a {display:block;color:var(--gold);padding:.8em .3em .1em;text-underline-offset:.24em}
+#frame-check:not(.running) div {max-height:92cqh;overflow:auto;touch-action:pan-y}
+@container game (max-height:440px) {
+  #frame-check div {padding:1em 1.5em}
+  #frame-check p {font-size:12px;line-height:1.45}
+}
+/* The first complete frame can be held while the interior is uploading. */
+#game[data-warming] #board:has(#venue[data-portrait]) #opening::after {display:none}
+#game[data-warming]:has(#venue[data-portrait]) #preparing {
+  clip-path:inset(100%)
+}
+#game[data-warming]:has(#venue[data-portrait]) #opening [data-progress] {
+  position:relative; opacity:1; background:#121713ed; color:transparent; box-shadow:none;
+}
+#game[data-warming]:has(#venue[data-portrait]) #opening [data-progress]::after {
+  content:attr(data-progress);color:#f6d79e;font-size:.93em;font-weight:500;
+  display:grid;place-items:center;position:absolute;inset:0;letter-spacing:.025em;
+  background:linear-gradient(90deg,#f8d997 var(--loaded),#533b27 0) bottom / 100% 3px no-repeat;
+}
+#game[data-warming] #opening [data-progress] .icon {visibility:hidden}
+#game[data-warming] #opening :is(.vault-open,.listen) {
+  visibility:hidden
+}
+@media (prefers-reduced-motion:no-preference) {
+  #game[data-warming] #venue[data-portrait] {animation:unseal .6s ease-out}
+}
+@keyframes unseal {from {opacity:.36}to {opacity:1}}
+
+/* The loupe changes the 3D lens. Keep controls out of the inspection axis. */
+#ledger .loupe {
+  min-height:2em; padding:.15em .64em; gap:.36em; border-radius:2px;
+  color:#eed094; border:1px solid #bd945a88; background:#231e14aa;
+  font-size:.95em; line-height:1.16; white-space:nowrap;
+}
+#ledger .loupe:is(:hover,:focus-visible) { border-color:var(--gold); color:#ffe7b9 }
+#ledger .loupe[aria-pressed=true] { background:#f6d197; color:#1d1b16 }
+#ledger .loupe[aria-pressed=false] span:last-child,
+#ledger .loupe[aria-pressed=true] span:first-of-type { display:none }
+#ledger .loupe .icon { width:1.18em;height:1.18em }
+#game[data-macro] #play::before {
+  opacity:1;
+  background:radial-gradient(ellipse at 50% 50%,#060a1066 0%,#03081099 49%,#070807cf 87%);
+}
+#game[data-macro] :is(#stage,.status) { visibility:hidden }
+.lens-guide { display:none }
+#game[data-macro] .lens-guide {
+  display:block; position:absolute; bottom:0; left:calc(50cqw - var(--margin));
+  transform:translateX(-50%); color:#ede0c2; background:#080d10b8;
+  padding:.4em .8em; border-radius:3px; pointer-events:none;
+  font-size:clamp(10px,1.04cqw,17px); line-height:1.4;
+}
+#game[data-macro] #dialogue {
+  inset:auto auto calc(var(--bottom) + min(12.2em,39cqh)) var(--margin);
+  width:17cqw; padding:0;
+}
+#game[data-macro] #dialogue :is(.speaker,p,.bulletin) { display:none }
+#game[data-macro] #signal { flex-wrap:wrap; gap:.35em }
+#game[data-macro] #signal i { flex-basis:100%; margin:0 }
+#game[data-macro] #ledger {
+  display:block; width:17cqw; min-width:0; padding:clamp(8px,1cqw,18px);
+  bottom:var(--bottom); right:var(--margin); top:auto; left:auto;
+}
+#game[data-macro] #ledger > :not(.item-name,.patience),
+#game[data-macro] .ask-price > :not(.loupe) { display:none }
+#game[data-macro] #ledger h2 {
+  font-size:clamp(12px,1.22cqw,23px);line-height:1.28; margin:0 0 .65em;overflow-wrap:anywhere;
+}
+#game[data-macro] .loupe { width:100%; min-height:clamp(32px,5.2cqh,56px) }
+#game[data-macro] #toolbar {
+  left:var(--margin); bottom:var(--bottom); width:17cqw; max-width:17cqw;
+  transform:none; gap:.48em;
+}
+#game[data-macro] .lights {
+  width:100%; display:grid; grid-template-columns:repeat(2,1fr);
+  padding:3px;
+}
+#game[data-macro] .lights button {
+  min-height:clamp(30px,6.35cqh,62px);
+  padding:.25em .1em; font-size:.88em; gap:.35em;
+}
+#game[data-macro] .gestures {
+  width:100%; gap:0; border:1px solid #9e7c51a1; border-radius:3px; background:#0b1517da;
+}
+#game[data-macro] .gestures button {
+  font-size:0; flex:1; min-height:clamp(30px,5.36cqh,54px); padding:0;
+}
+#game[data-macro] .gestures button .icon { width:clamp(17px,2cqw,32px);height:auto }
+@container game (max-width:960px) {
+  #ledger .loupe { padding:.32em .45em }
+  #game[data-macro] .lights button { flex-direction:column; gap:1px; font-size:11px }
+  #game[data-macro] #ledger .patience span { display:none }
+}
+@container game (max-width:670px) {
+  #ledger .loupe[aria-pressed=false] span { display:none }
+  #ledger .loupe[aria-pressed=false] { min-width:29px; height:27px }
+  #game[data-macro] .lights button { font-size:0;min-height:32px }
+  #game[data-macro] .lights button .icon { width:17px; height:17px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #game[data-macro] :is(#toolbar,#ledger) { animation:focus-tools .28s ease-out }
+  @keyframes focus-tools { from {opacity:.45;translate:0 5px} }
 }

@@ -1,8 +1,8 @@
 # Pawnshop Noir · Tripo 촬영용 에셋 가이드
 
-시작 화면의 **3D 진열장**에서 원본 형태를 살펴보세요. v4.1은 다섯 결말에 MP4를 한 편씩 연결합니다. 현행범과 입막음은 교체 전까지 Tripo 장면을 미리 촬영한 영상입니다. [Flow 촬영 요청서](Flow-Shots.md)에 두 편의 구도와 자막 시각을 정리했습니다. 루카·마라·비토·전화의 선택 장면에는 `node tools/night-camera.mjs`로 촬영한 스틸을 씁니다.
+시작 화면의 **3D 진열장**에서 원본 형태를 살펴보세요. 다섯 결말에 MP4를 한 편씩 연결합니다. 현행범과 입막음은 교체 전까지 Tripo 장면을 미리 촬영한 영상입니다. [Flow 촬영 요청서](Flow-Shots.md)에 두 편의 구도와 자막 시각을 정리했습니다. 루카·마라·비토·전화의 선택 장면에는 `node tools/night-camera.mjs`로 촬영한 스틸을 씁니다.
 
-아래 실시간 3D 카메라와 영상 비교 기능은 별도 제작 도구에서 사용할 수 있습니다. 시각은 초 단위입니다.
+**v4.2.2의 교체 우선순위**는 [비토부터 시작하는 다섯 가지 제작 후보](Release422.md#차기-tripo-제작-후보)에 있습니다. 아래 실시간 3D 카메라와 영상 비교 기능은 별도 제작 도구에서 사용할 수 있습니다. 시각은 초 단위입니다.
 
 ## 장면을 깎는 순서
 
@@ -31,13 +31,13 @@
 
 ### 고양이 네 명의 의상과 인상
 
-아래 영문 문구는 추가 제작용이다. 주인과 비토는 새로 받은 T자 자세의 전신 GLB를 맞춰 쓴다. 네 고양이 모두 얼굴의 UV, 눈, 안경테와 수염을 보존하고 목 아래의 재킷과 어깨를 맞춘다. 옷걸이의 중절모는 이번 비토 전용이다.
+아래 영문 문구는 추가 제작용이다. 루카와 마라는 각각 `hd_gangster_cat.glb`, `hd_black_cat_female.glb`를 사용한다. 주인과 비토는 T자 자세의 전신 GLB를 맞춰 쓴다. 네 고양이 모두 얼굴의 UV, 눈, 안경테와 수염을 보존하고 목 아래의 재킷과 어깨를 맞춘다. 옷걸이의 중절모는 이번 비토 전용이다.
 
 > Vito, a single adult CHARCOAL SHORTHAIR CAT with narrow amber eyes, an angular pale grey whisker pad, a dusky rose nose and strong triangular ears. Match the short dark fur and restrained brow of the reference, with one clearly defined pair of eyes and fine pale whiskers. Broad shoulders in a tailored 1940s coal-coloured worsted wool suit, subtle pinstripes, three brass buttons, ivory shirt, straight burgundy silk tie, folded white pocket square, ecru cuffs. One old brass safe key hanging from the paw on the viewer’s left, the opposite paw relaxed and empty. Front elevation in a clean T-pose, head and both paws fully visible, tail behind the trousers, complete shoes and margin around the figure. Leave the head uncovered for the detachable game fedora. Neutral studio lighting on a grey backdrop. Crisp lapel edges, directional fur, matte cloth, polished brass accents. No labels, lettering, floor or display stand.
 
 ### 루카의 다음 인물 시트
 
-> Luca, an adult grey tabby courier from a 1930s crime drama, slim and tense, standing upright with paws clear of the trouser seams, head facing forward. A small alert feline head in proportion to the lean shoulders. Warm dark amber eyes with narrow vertical pupils, white muzzle, individual short bristles running toward the cheek and a pale scar by one whisker root. Uncovered ear tips above a low charcoal felt fedora with a worn garnet ribbon. Crimson woven silk tie, pressed ivory collar, black pinstriped wool jacket with narrow lapels, chalk-white cuffs, black leather brogues. A slight crease in one lapel from the rain. One full body, centered, all extremities visible, neutral grey studio background and broad neutral lighting. Crisp silhouette, clear material boundaries, no baked shadows, no words or props.
+> Luca, an adult grey tabby courier from a 1930s crime drama, slim and tense, standing upright with paws clear of the trouser seams, head facing forward. A small alert feline head in proportion to the lean shoulders. Deep blue eyes with narrow vertical pupils, white muzzle, individual short bristles running toward the cheek and a pale scar by one whisker root. Uncovered ear tips above a low charcoal felt fedora with a worn garnet ribbon. Crimson woven silk tie, pressed ivory collar, black pinstriped wool jacket with narrow lapels, chalk-white cuffs, black leather brogues. A slight crease in one lapel from the rain. One full body, centered, all extremities visible, neutral grey studio background and broad neutral lighting. Crisp silhouette, clear material boundaries, no baked shadows, no words or props.
 
 ### 마라의 다음 인물 시트
 

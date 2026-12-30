@@ -1,7 +1,7 @@
+import { expose, holdFirstFrame } from './live/priority.js'
+import { waitForGPU } from './scene/preflight.js'
 import { Vault } from './ui/vault.js'
-import { Counter } from './scene/room.js'
-import { prepareModels } from './scene/models.js'
-import { Rain } from './scene/rain.js'
+import { Counter } from './live/counter.js'
 import { HUD } from './ui/hud.js'
 import { Arrival } from './ui/arrival.js'
 import { Graphics } from './ui/graphics.js'
@@ -17,42 +17,70 @@ import { Inspection } from './game/inspection.js'
 import { INK, HINT_COST } from './game/ledger.js'
 import { Bench } from './bench.js'
 import { Sound } from './sound.js'
+import { Dialogue } from './voice/player.js'
+import { tapes } from './ui/tapes.js'
+import { fieldTest } from './ui/frame-check.js'
 
 const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3)
 const now = () => performance.now()
 
 class Game {
-  constructor() {
+  constructor(display) {
+    this.display = display
+    const options = new URLSearchParams(location.search)
+    this.measuring = options.get('fps') === '1'
     this.hud = new HUD(initialLanguage(navigator.language))
-    this.sound = new Sound(preference('muted') === 'true', () => this.hud.sound(true, true))
+    this.sound = new Sound(preference('muted') === 'true', () => {
+      if (this.voice?.cut.active) this.voice.unvoiced()
+      else this.voice?.stop()
+      this.hud.sound(true, true)
+    })
+    this.voice = this.hud.voice = new Dialogue(this.hud, this.sound)
+    this.voice.cut.onClose = () => {
+      this.lastClock = this.lastFrame = now()
+      this.schedule()
+    }
     this.cinema = new Cinema(this.hud, this.sound, muted => this.setMuted(muted))
-    this.display = new Display(() => this.resize())
     this.incoming = new Arrival(this.hud)
     this.rubbing = new Rubbing(this.hud,this.display,this.sound)
     this.finale = new FinalAct(this.hud, this.sound)
     this.graphics = new Graphics(this.hud, this.display.mobile)
+    this.graphics.onLost=()=>{
+      this.voice.hold('graphics',true)
+      this.cinema.visibility?.()
+      this.sound.pause(true)
+    }
+    this.graphics.recover=canvas=>this.counter.recover(canvas)
     this.graphics.onRestore = () => {
+      this.voice.hold('graphics',false)
+      this.cinema.visibility?.()
       this.lastClock = this.lastFrame = now()
       this.counter.resize()
-      this.sound.pause(document.hidden || this.cinema.active)
+      this.sound.pause(this.display.blocked || document.hidden || this.cinema.active || this.voice.holds.has('cut'))
     }
     this.motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.lastClock = this.lastFrame = now()
     this.elapsed = this.slowFrames = this.lastBeat = 0
     this.bind()
     this.restart()
-    this.display.sync()
-    this.display.guide(this.hud.pick('가로로 전환해서 플레이할 시 더 재밌습니다', 'Rotate to landscape for the best experience'))
+    this.resize()
+    if (this.measuring) fieldTest(this)
+    if(options.get('trace')==='live') globalThis.pawnshop=this
   }
 
-  layoutCounter(primary) {
+  layoutCounter() {
     if (this.counter) return
-    const priority = this.display.mobile
-      ? primary.then(() => new Promise(resolve => setTimeout(resolve, 250)))
-      : null
-    this.counter = new Counter($('scene'), $('room'), undefined, $('venue'), {
-      priority, light:this.graphics.light, progress:this.incoming.progress
-    })
+    this.counter = new Counter($('scene'), $('venue'), this.sound)
+    this.voice.cut.director = this.cinema.director = this.counter.director
+    this.counter.director.onMotion = () => this.schedule()
+    this.counter.director.onReframe = (hold,opacity=0) => {
+      const game=this.hud.game
+      game.classList.toggle('reframing',hold)
+      if(hold)game.style.setProperty('--questions',String(opacity))
+      else game.style.removeProperty('--questions')
+    }
+    this.graphics.watch($('scene'))
+    this.graphics.watch($('venue'))
     // A translated clue or another row can raise the notebook while the
     // viewport stays put. Measure it on reflow, never inside the render loop.
     const ledger = this.hud.ledger
@@ -60,24 +88,52 @@ class Game {
       ledger.hidden || ledger.classList.contains('settled') ? null : ledger.offsetTop)
     this.ledgerObserver = new ResizeObserver(this.fitLedger)
     this.ledgerObserver.observe(ledger)
-    this.rain = new Rain($('rain'))
     this.inspection = new Inspection($('play'), this.counter,
-      () => this.session.phase === 'inspect' && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
+      () => !this.display.blocked && this.session.phase === 'inspect' && !this.voice.cut.active && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
+    this.counter.occupied = () => this.inspection.occupied
     this.bench = new Bench(this.counter, this.inspection, this.hud, this.sound)
   }
 
+  viewport(changed) {
+    if (changed) {
+      this.inspection?.pointers.clear()
+      this.rubbing.selected = null
+      if (this.vault) this.vault.pointer = null
+      this.visibility('portrait',this.display.blocked)
+    }
+    if (this.display.blocked) return
+    this.hud.fullscreen(this.display.mode)
+    // Dynamic Safari toolbars emit a chain of one-pixel resizes. The DOM
+    // follows dvh continuously, but allocate GL targets just once at rest.
+    clearTimeout(this.pendingSize)
+    if (this.display.mobile && !changed && this.hud.game.clientWidth === this.counter.canvasWidth &&
+        Math.abs(this.hud.game.clientHeight - this.counter.canvasHeight) < 40) {
+      this.pendingSize = setTimeout(() => {
+        if (!this.display.blocked) this.resize()
+      },100)
+    } else this.resize()
+    if (changed) this.vault?.draw()
+  }
+
+  visibility(reason, paused) {
+    this.voice.hold(reason,paused)
+    const move=this.counter?.director.move
+    if(move)move.last=now()*.001
+    if (this.cinema.active) this.cinema.visibility?.()
+    else this.sound.pause(document.hidden || this.display.blocked || this.voice.holds.has('cut'))
+    this.lastClock = this.lastFrame = now()
+    this.schedule()
+  }
+
   resize() {
-    this.hud.fullscreen(this.display.active, this.display.rotationButton)
-    const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + this.display.turned
+    this.hud.fullscreen(this.display.mode)
+    const size = this.hud.game.clientWidth + '/' + this.hud.game.clientHeight + '/' + devicePixelRatio
     if (size === this.size) return
     this.size = size
     this.inspection?.pointers.clear()
     this.inspection?.centerLamp()
-    this.lastExhibit = null
-    this.counter?.resize()
-    this.incoming?.fit()
+    if(!this.graphics.paused)this.counter?.resize()
     this.fitLedger?.()
-    this.rain?.resize()
   }
 
   bind() {
@@ -85,12 +141,14 @@ class Game {
     // activation at release, and a keyboard or switch may send just a click.
     for (const type of ['pointerdown', 'touchend', 'pointerup', 'keydown', 'click']) {
       document.addEventListener(type, event => {
+        if (this.display.blocked) return
         if (type === 'pointerdown' && event.pointerType !== 'mouse') return
         this.sound.unlock()
       }, { capture: true, passive: true })
     }
     document.addEventListener('click', event => {
-      if (this.cinema.active) return
+      if (this.display.blocked) return
+      if (this.cinema.active || this.voice.cut.active || event.composedPath().includes($('cutscene'))) return
       const button = event.target.closest('[data-action]')
       if (!button || button.disabled) return
       if (this.hud.active && !this.hud.modal.contains(button)) return
@@ -101,11 +159,8 @@ class Game {
     $('scrim').addEventListener('click', e => {
       if (e.target === $('scrim') && this.hud.active!=='pairing') this.dismiss()
     })
-    document.addEventListener('visibilitychange', () => {
-      if (this.cinema.active) this.cinema.visibility?.()
-      else this.sound.pause(document.hidden)
-      this.lastClock = this.lastFrame = now()
-    })
+    window.addEventListener('pagehide', () => this.voice.stop())
+    document.addEventListener('visibilitychange', () => this.visibility('hidden',document.hidden))
   }
 
   dismiss() {
@@ -118,80 +173,145 @@ class Game {
   }
 
   restart() {
+    this.hud.clearPrompt()
+    this.voice.stop()
+    this.voice.prologueSeen=false
+    this.hud.game.classList.remove('departing','linking','reframing','passing')
+    this.voice.hold('settings', false)
     this.bench?.close(this.session)
     this.counter?.clear()
+    this.firstExposure=false
     this.incoming.clear()
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
-    const preset = (new URLSearchParams(location.search).get('lots') || '').split(',')
+    const preset = this.measuring ?
+      [new URLSearchParams(location.search).get('lot')==='camera'?'camera':'watch','jewel_box','chalice'] :
+      (new URLSearchParams(location.search).get('lots') || '').split(',')
     this.session = new Session(drawCases(previous, preset))
-    const primary = this.prepareVisit(0)
-    this.layoutCounter(primary)
-    this.counter.venue.hide()
+    this.layoutCounter()
     this.hud.close()
     this.hud.setLight(false)
     this.hud.tip.hidden = true
     this.uv = false
     this.draw()
+    this.openShop()
   }
 
-  prepareVisit(index) {
-    const c = this.session.lineup[index]
-    if (c) return prepareModels([c.character, c.model])
-  }
-
-  expose() {
-    this.exposure = this.counter.renderer.domElement.dataset.backdrop
-    this.incoming.painted(this.exposure)
-  }
-
-  async loadScene(pending) {
-    const { counter } = this
-    const version = counter.version
-    this.incoming.begin(this.session.index)
+  async openShop() {
+    const c=this.counter, night=this.session
+    this.incoming.begin(0)
     try {
-      await pending
-      // A finished download is not a presented scene. Keep the current
-      // guest in view through GPU upload and the first shader compilation.
-      await new Promise(requestAnimationFrame)
-      if (counter.version !== version) return
-      if (!this.graphics.paused && !this.cinema.active && this.session.phase !== 'ending') {
-        counter.render(0,null,false)
+      await c.prepare(0,night.lineup[0],this.incoming.progress)
+      if(this.session!==night||!c.ready) return
+      if(this.display.blocked) await this.display.visible()
+      if(this.session!==night||!c.ready) return
+      const start=now()
+      c.director.title()
+      await waitForGPU(c.venue.renderer.getContext(),()=>this.session===night)
+      c.director.protect=now()-start>135
+      c.venue.timing.titleDraw=now()-start
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      if(this.session===night) {
+        c.titleAt=now()
+        this.incoming.clear()
       }
-      this.expose()
-      this.lastClock = this.lastFrame = now()
-    } catch (error) {
-      if (counter.version !== version) return
-      this.incoming.clear()
-      this.graphics.problem(false)
-      console.error('Could not stage the counter',error)
+    } catch(error) {
+      if(this.session===night) this.problem(error)
     }
   }
 
-  begin() {
-    const { session, hud } = this
+  problem(error) {
+    this.incoming.clear()
+    this.graphics.problem(false)
+    console.warn('Unable to open the shop',error)
+  }
+
+  prepareVisit(index) {
+    return this.counter.reserve(this.session.lineup[index],index)
+  }
+
+  begin(event) {
+    const { session:s, hud, counter:c } = this
     hud.close()
     hud.tip.hidden = true
-    this.waitShown = false
-    this.uv = false
+    this.waitShown = this.uv = false
     hud.setLight(false)
+    this.inspection.reset(s.current.pose)
+    this.arrival = c.lift = 0
+    c.handling=false
+    const title=event==='start'&&!this.motion.matches
+    if(title)hud.game.classList.add('departing')
     this.draw()
-    this.loadScene(this.counter.showCase(session.index, session.current))
-    this.finale.prepare(session.index<2 ? [session.current.character] : ['phone',...(session.admissions?['duel']:[])])
-    this.inspection.reset(session.current.pose)
-    this.arrival = .63
-    this.counter.enter = 1
-    this.counter.lift = 0
-    this.lastClock = this.lastFrame = now()
+    if(title)setTimeout(()=>hud.game.classList.remove('departing'),650)
+    const greet=()=>{
+      this.incoming.clear()
+      hud.game.classList.remove('linking')
+      this.voice.scene(s,event)
+      if(!this.voice.cut.active) {
+        c.director.entered=true
+        c.director.connect(c.director.rest('intro'),this.motion.matches?0:.51)
+      }
+      this.lastClock=this.lastFrame=now()
+      this.schedule()
+    }
+    if(event==='start' && c.ready && c.index===0) {
+      if(this.voice.prologueSeen&&!c.director.entered&&!this.motion.matches) {
+        // A title-screen preview may have been stopped in the street.
+        // Continue through the doorway before the first customer speaks.
+        hud.game.classList.add('linking')
+        c.director.leave('intro')
+        if(c.director.move) {
+          c.director.move.callback=greet
+          return
+        }
+      }
+      return greet()
+    }
+    hud.loading(true)
+    hud.game.classList.add('linking')
+    const next=s.current
+    const prepared=this.prepareVisit(s.index)
+    c.director.waitFor(prepared,async()=>{
+      if(this.session!==s||s.current!==next) return
+      try {
+        await c.prepare(s.index,next)
+        if(this.session!==s||!c.ready||s.current!==next) return
+        if(this.motion.matches) greet()
+        else c.director.arrive(greet)
+      } catch(error) {
+        if(this.session===s)this.problem(error)
+      }
+    })
+    this.schedule()
+  }
+
+  macro(on) {
+    this.inspection.setMacro(on)
+    this.hud.macro(on)
   }
 
   draw() {
+    if (this.session.phase!=='inspect' && this.inspection?.macro) this.macro(false)
     this.hud.draw(this.session, this.sound.muted, this.uv)
+    if (this.incoming.mode) this.incoming.translate()
     this.schedule()
+  }
+
+  revealTools() {
+    if (!this.hud.game.classList.contains('passing')) return
+    this.hud.game.classList.remove('passing')
+    this.draw()
   }
 
   finishArrival() {
     if (this.session.phase !== 'arrival') return
+    this.revealTools()
+    this.hud.game.classList.remove('linking')
     this.session.arrive()
+    this.counter.handling=false
+    this.counter.phase='inspect'
+    this.inspection.stillFor=null
+    this.counter.lastGesture=now()
+    this.prepareVisit(this.session.index+1)
     this.counter.enter = this.counter.lift = 1
     this.sound.play('wood')
     this.hud.game.dataset.phase = 'inspect'
@@ -200,6 +320,7 @@ class Game {
   }
 
   setMuted(muted) {
+    if (muted) this.voice.stop()
     this.sound.setMuted(muted)
     preference('muted', String(muted))
     this.hud.sound(muted)
@@ -209,6 +330,8 @@ class Game {
     this.bench.close(this.session)
     if (this.uv !== uv) {
       this.sound.play(uv ? 'uv' : 'light')
+      this.counter.lastGesture = now()
+      // The UV beam and the printed mark share the same focal plane.
       this.inspection.centerLamp()
     }
     this.uv = uv
@@ -222,7 +345,7 @@ class Game {
     const clue = s.current.clues[index]
     const marker = hud.markButtons[index]
     if (this.bench.tool || !clue || !marker || marker.hidden || hud.active || s.phase !== 'inspect') return
-    const zoom = this.counter.zoom
+    const zoom = this.counter.effectiveZoom
     if (marker.facing<angleFor(clue)) {
       hud.notify(l('비스듬한 흔적','Oblique trace'),l('빛이 가장 선명할 때까지 천천히 기울이세요.', 'Turn the mark square to the light.'),'rotate')
       return
@@ -263,6 +386,7 @@ class Game {
     marker.hidden = true
     hud.speak(s)
     hud.log(s)
+    this.voice.scene(s, 'discover', clue)
     const title = hud.translate(clue.title)
     if (clue.id===s.file.original.id && s.authentic)
       hud.notify(l('진품 확인','Original part')+' +'+money(s.terms.premium),
@@ -280,6 +404,8 @@ class Game {
     counter.lastFrame=null
     this.draw()
     this.lastClock = this.lastFrame = now()
+    this.voice.scene(s)
+    this.counter.director.settle(s.phase,this.motion.matches)
     const { correct, before, after, bonus } = outcome
     const l = hud.pick
     if (correct) {
@@ -299,6 +425,7 @@ class Game {
 
   expire() {
     const { session: s, hud } = this
+    this.macro(false)
     this.bench.close(s)
     this.sound.play('caught')
     this.inspection.pointers.clear()
@@ -306,14 +433,17 @@ class Game {
     hud.game.dataset.phase = 'expired'
     hud.markers.hidden = true
     hud.expired(s)
+    this.voice.scene(s)
   }
 
   afterChoice() {
     const {session:s,hud}=this
     hud.game.dataset.phase=s.phase
     fork(hud,s)
+    this.voice.scene(s)
     const id=s.history.at(-1).branch.id
     this.finale.react(id)
+    if (id === 'trap' && this.voice.cut.active) return // telephone switch on Vito's double take
     this.sound.play(({shut:'knock',shelter:'wood',wire:'phone',boat:'horn',tape:'uv',betray:'coins',walk:'bell',
       trap:'phone',bribe:'coins',quiet:'clank'})[id])
   }
@@ -322,7 +452,11 @@ class Game {
     this.hud.close()
     this.draw()
     nightCall(this.hud,this.session)
-    this.sound.play('phone')
+    this.voice.scene(this.session)
+    if (!this.voice.cut.active) {
+      this.counter.director.choice('midnight',this.motion.matches)
+      this.sound.play('phone')
+    }
     this.finale.ring()
   }
 
@@ -335,18 +469,38 @@ class Game {
     fileNight(s)
     this.cinema.play(s.ending,()=>{
       if (s.ending==='clean') this.sound.play('ending')
-      this.draw()
+      this.results()
     })
+  }
+
+  results() {
+    this.draw()
+    this.voice.scene(this.session)
   }
 
   // Time-critical decisions share a real clock with input. A late
   // click cannot beat the timer while the last 3D frame is being drawn.
-  tick() {
+  tick(automatic=false) {
     const clock = now()
-    const dt = (clock - this.lastClock) / 1000
+    // On a late display start after the two inspection buffers are ready,
+    // or immediately on the first action. Never forgive a later delay.
+    const dt = this.firstExposure ? 0 : (clock - this.lastClock) / 1000
+    if (this.firstExposure) {
+      if (holdFirstFrame(this.counter,automatic)) {
+        this.lastClock=clock
+        return
+      }
+      this.firstExposure=false
+      this.counter.lastGesture=clock
+      this.inspection.stillFor=null
+    }
     this.lastClock = clock
-    if (this.graphics.paused || this.hud.busy || document.hidden || this.bench?.applying || this.cinema.active) return
+    if (this.display.blocked || this.graphics.paused || this.hud.busy || this.counter?.director.move || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
     const { session:s, hud, sound } = this
+    // With motion off, the longest four admissions still take 16.06 s.
+    // Keep choices clickable while reading, but start their countdown
+    // after the same performance that a viewer of the cut would hear.
+    if ((s.phase==='crossroads' || s.phase==='phone') && this.voice.current) return
     if (s.phase==='crossroads') {
       if (s.hesitate(dt)) return this.afterChoice()
       forkClock(hud,s)
@@ -370,8 +524,10 @@ class Game {
         this.rubbing.clock(s)
         return
       }
+      // Let a close inspection finish before the impatient gesture.
+      // At low patience the warning takes priority even during a drag.
       if (!this.waitShown && hud.tip.hidden && !this.bench.tool && !this.counter.reaction && !s.incident &&
-          (s.idle >= 12 || s.patience <= 28)) {
+          ((s.idle >= 12 && this.inspection.canInterrupt) || s.patience <= 28)) {
         this.waitShown = true
         this.counter.react('wait', this.motion.matches)
         hud.notify(hud.translate(s.voice.wait), '', 'time')
@@ -388,19 +544,41 @@ class Game {
   }
 
   action(action, data = {}) {
+    if (this.display.blocked) return
+    if (action !== 'fullscreen') this.display.hideHelp()
     const { session: s, hud, sound, inspection } = this
     const t = hud.translate, l = hud.pick
     const modal = hud.active
     this.tick()
-    if (this.graphics.paused || this.cinema.active || hud.active!==modal) return
+    if (this.graphics.paused || this.cinema.active || this.voice.cut.active || hud.active!==modal) return
+    if (hud.busy && !['menu','ko','en','fullscreen','sound','close','dub-toggle','cut-toggle'].includes(action)) return
     if (this.bench?.applying && action !== 'sound') return
     if (hud.active === 'vault' && action !== 'close') return this.vault.action(action,data)
+    const v = this.voice
     switch (action) {
+      case 'cut-toggle':
+        if (modal !== 'menu') return
+        v.cut.toggle()
+        hud.voiceControl()
+        return
+      case 'dub-toggle':
+        if (modal !== 'menu' || !v.available) return
+        v.toggle()
+        hud.voiceControl()
+        return
+      case 'listen':
+        if (v.current) v.stop()
+        else if (s.phase === 'ending') this.results()
+        else v.scene(s)
+        return
       case 'replay':
         if (s.phase === 'ending' && data.film === s.ending) {
           // Settlement has already run. Only repaint the existing ledger.
-          this.cinema.play(data.film, () => this.draw())
+          this.cinema.play(data.film, () => this.results())
         }
+        return
+      case 'tape':
+        tapes(hud, s, Number(data.index ?? 0), Number(data.choice ?? -1))
         return
       case 'chart':
         if (s.phase==='ending') chart(hud,s)
@@ -421,34 +599,48 @@ class Game {
         this.vault.open()
         return
       case 'start':
-        if (s.phase !== 'opening') return
+        if (s.phase !== 'opening' || hud.busy || !this.counter.ready) return
         if (this.display.mobile) this.display.enter({ automatic: true })
         s.start()
-        preference('last-lots', s.lineup.map(c => c.model).join(','))
+        if (!this.measuring) preference('last-lots', s.lineup.map(c => c.model).join(','))
         sound.play('bell')
-        this.begin()
+        this.begin('start')
         return
       case 'fullscreen':
-        if (this.display.active) this.display.exit()
+        if (this.display.native) this.display.exit()
+        else if (!this.display.help.hidden) this.display.hideHelp()
         else this.display.enter()
         return
       case 'approach':
+        if (s.phase!=='intro' || s.question!==null) return
         s.approach(Number(data.index))
-        hud.speak(s)
+        if (v.cut.available) {
+          v.scene(s)
+          if (v.cut.active) hud.retirePrompt(()=>hud.speak(s))
+          else hud.speak(s)
+        } else {
+          // Inline captions bind to the new text before playback starts.
+          hud.speak(s)
+          v.scene(s)
+        }
         this.counter.mood = 1
         sound.play('click')
         return
-      case 'quick':
-        if (hud.busy) this.counter.flight?.finish()
-        return
       case 'present':
-        if (hud.busy) return
-        this.counter.receiving = false
+        if (hud.busy || s.phase!=='intro' || s.question===null) return
+        this.counter.director.handoff(this.motion.matches)
+        this.counter.handling=true
         s.present()
         this.arrival = 0
-        this.draw()
+        if(this.motion.matches) this.draw()
+        else {
+          hud.retirePrompt(()=>this.revealTools())
+          hud.game.classList.add('passing','linking')
+        }
+        v.scene(s)
         return
       case 'dismiss-tip':
+        if (v.current?.target === '#tip p') v.stop()
         hud.tip.hidden = true
         return
       case 'sound':
@@ -460,6 +652,7 @@ class Game {
         this.inspection?.centerLamp()
         this.bench?.close(s)
         sound.play('click')
+        v.hold('settings', true)
         hud.menu()
         return
       case 'ko':
@@ -475,6 +668,7 @@ class Game {
         if (['pairing','offer','last-call','expired'].includes(modal)) return
         if (s.rubbing) s.rubbing=null
         hud.close()
+        v.hold('settings', false)
         hud.game.dataset.phase = s.phase
         if (this.counter) this.counter.lastFrame = null
         this.lastClock = this.lastFrame = now()
@@ -484,6 +678,7 @@ class Game {
       case 'farewell':
         s.farewell()
         hud.speak(s)
+        v.scene(s)
         hud.log(s)
         sound.play('click')
         return
@@ -495,6 +690,8 @@ class Game {
         } else if (s.phase==='crossroads') {
           hud.game.dataset.phase=s.phase
           fork(hud,s)
+          v.scene(s)
+          if(!v.cut.active)this.counter.director.choice('crossroads',this.motion.matches)
           this.finale.ring(s.index===2?'duel':s.current.character)
           sound.play(['knock','horn','clank'][s.index])
           this.lastClock=now()
@@ -515,6 +712,7 @@ class Game {
         sound.play('click')
         hud.game.dataset.phase=s.phase
         nightCall(hud,s)
+        v.scene(s)
         this.lastClock=now()
         return
       case 'rescue':
@@ -596,6 +794,8 @@ class Game {
           hud.stamp(label, (net > 0 ? '+' : '') + money(net), net >= 0 ? 'gold' : 'red', true)
         }
         this.draw()
+        v.scene(s)
+        this.counter.director.settle(s.phase,this.motion.matches)
         return
       }
     }
@@ -603,7 +803,10 @@ class Game {
     if (s.phase !== 'inspect') return
     switch (action) {
       case 'magnet':
-      case 'acid': this.bench.pick(s, action, this.uv); return
+      case 'acid':
+        this.macro(false)
+        this.bench.pick(s, action, this.uv)
+        return
       case 'site': this.bench.select(s, Number(data.index)); return
       case 'apply-tool': this.bench.apply(s); return
       case 'put-away': this.bench.close(s); return
@@ -616,13 +819,14 @@ class Game {
       case 'bulletin': bulletin(hud,s); break
       case 'ask':
       case 'probe': {
-        const topic = action === 'probe' ? hud.lastNote : s.topic
+        const topic = action === 'probe' ? hud.lastNote : s.current
         if (!s.ask(topic)) return
         hud.tip.hidden = true
         hud.speak(s)
         if (action === 'probe') {
           const i = s.current.clues.indexOf(topic)
           hud.note(s, i, this.counter.marks[i])
+          v.scene(s, 'probe', topic)
         } else {
           hud.open('story', hud.title(t(s.current.name), t(topic.question)) +
             `<p>${t(topic.story)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
@@ -636,23 +840,30 @@ class Game {
         sound.play('combo')
         hud.log(s)
         hud.notify(t(incidents[s.current.model].title) + '  +$20', t(incidents[s.current.model].result))
+        v.scene(s, 'intercept')
         break
       case 'witness': {
         if (!s.witness) return
         const record = incidents[s.current.model]
         hud.open('story', hud.title(l('사건 기록', 'Incident note'), t(record.title)) +
           `<p>${t(record.result)}</p><button class="primary" data-action="close">${l('감정 계속', 'Continue inspection')}</button>`)
+        v.scene(s, 'witness')
         break
       }
       case 'flip': inspection.flip(); sound.play('click'); break
+      case 'macro':
+        this.macro(!inspection.macro)
+        sound.play('click')
+        break
       case 'zoom':
         if (inspection.magnification > 1.11) inspection.magnification = 1
         else inspection.magnification = this.counter.compact ? 1.29 : 1.4
         break
-      case 'reset-view': inspection.reset(s.current.pose); break
+      case 'reset-view': this.macro(false); inspection.reset(s.current.pose); break
       case 'note': {
         const i = Number(data.index)
         hud.note(s, i, this.counter.marks[i])
+        v.scene(s, 'note', s.current.clues[i])
         break
       }
       case 'hint': {
@@ -667,6 +878,7 @@ class Game {
       case 'discover': this.discover(Number(data.index)); break
       case 'offer':
         if (!s.offer()) return
+        this.macro(false)
         hud.urgent(false)
         sound.play('click')
         hud.game.dataset.phase = s.phase
@@ -676,14 +888,18 @@ class Game {
   }
 
   key(e) {
+    if (this.measuring) return
+    if (this.display.blocked) return
     if (e.ctrlKey || e.altKey || e.metaKey) return
     if (this.cinema.active) return this.cinema.key(e)
+    if (this.voice.cut.active) return this.voice.cut.key(e)
     const key = e.key.toLowerCase()
     if (key === 'escape') {
       e.preventDefault()
       if (this.hud.active) this.dismiss()
       else if (this.bench?.tool) this.action('put-away')
-      else if (this.display.active) this.display.exit()
+      else if (this.inspection?.macro) this.macro(false)
+      else if (this.display.native) this.display.exit()
       else this.action('menu')
       return
     }
@@ -715,6 +931,13 @@ class Game {
       e.preventDefault()
       return
     }
+    if (this.inspection.macro && e.shiftKey && key.startsWith('arrow')) {
+      const dx=Number(key==='arrowright') - Number(key==='arrowleft')
+      const dy=Number(key==='arrowdown') - Number(key==='arrowup')
+      this.inspection.pan(dx*this.counter.canvasWidth*.045,dy*this.counter.canvasHeight*.065)
+      e.preventDefault()
+      return
+    }
     const step = Math.PI / 8
     switch (key) {
       case 'arrowleft': this.inspection.rotate(-step, 0); break
@@ -724,6 +947,7 @@ class Game {
       case '-': this.inspection.zoomBy(0.87); break
       case '=':
       case '+': this.inspection.zoomBy(1.15); break
+      case 'z': if (!e.repeat) this.action('macro'); break
       case 'r': this.action('reset-view'); break
       case 'u': if (!e.repeat) this.setUV(!this.uv); break
       case '1': this.action('lamp'); break
@@ -739,7 +963,8 @@ class Game {
   // Only the counter and timed choices need the game clock. The gallery
   // owns its own loop. A film, title or results card schedules no draws.
   schedule() {
-    if (this.frameId != null || this.cinema.active ||
+    if (this.checkComplete) return
+    if (this.frameId != null || this.display.blocked || document.hidden || this.cinema.active || this.voice.cut.active ||
         this.session.phase === 'opening' || this.session.phase === 'ending') return
     this.frameId = requestAnimationFrame(() => this.frame())
   }
@@ -755,70 +980,76 @@ class Game {
       this.lastClock = this.lastFrame = clock
       return
     }
+    counter.phase=s.phase
+    if (counter.director.go()) {
+      this.lastClock=this.lastFrame=clock
+      return
+    }
+    if (!counter.ready) return
     if (hud.active==='last-call' || hud.active==='rubbing' || hud.active==='crossroads') {
       if (dt < 1/30) return
       this.lastFrame=clock
-      this.tick()
+      this.tick(true)
       return
     }
     if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
       // Inspecting a recorded test must never repeat it or consume patience.
       this.lastClock = clock
-      const reduced = counter.economy || this.motion.matches
-      const changed = this.lastExhibit !== hud.inquiry.preview || counter.lastFrame === null && counter.economy
-      if (!changed && (reduced || dt < 1 / 30)) return
-      this.lastFrame = clock
-      if (changed) {
-        this.lastExhibit = hud.inquiry.preview
+      const view = hud.inquiry.preview
+      if(counter.exhibit!==view) {
+        this.lastFrame=clock
         hud.inquiry.fit()
+        hud.inquiry.point(counter.review(this.elapsed,view,hud.inquiry.region))
       }
-      if (!reduced) this.elapsed += Math.min(dt, .1)
-      this.rain.draw(reduced ? 0 : this.elapsed, counter.venue.weather)
-      hud.inquiry.point(counter.review(reduced ? 0 : this.elapsed, this.lastExhibit, hud.inquiry.region))
       return
     }
-    this.lastExhibit = null
     if (document.hidden || hud.active || hud.busy) {
       this.lastClock = this.lastFrame = clock
       return
     }
-    if (dt < 1 / 62) return
+    // An unconditional 68 Hz cutoff drops a 90 Hz panel to 45 Hz, and
+    // discards early callbacks on 60 Hz devices just as a drag begins.
+    if (dt < 1/68 && !this.inspection.manipulating && !counter.inMotion) return
     this.lastFrame = clock
-    this.slowFrames = dt > 0.09 ? this.slowFrames + 1 : 0
-    if (this.slowFrames >= 6) counter.economy = true
-    const reduced = this.motion.matches || counter.economy
+    const reduced = this.motion.matches
     const speed = reduced ? 1 : 1 - Math.exp(-dt * 13)
     this.elapsed += Math.min(0.12, dt)
-    this.tick()
+    this.tick(true)
     if (this.bench.applying) {
       this.bench.advance(s, dt, this.motion.matches)
       if (!this.bench.applying && s.rushed) this.expire()
     }
-    counter.advanceFX(Math.min(.28, dt))
     const presenting = s.phase === 'arrival'
-    if (s.phase === 'intro') {
-      this.arrival += dt
-      counter.enter = reduced ? 1 : ease(this.arrival / 0.63)
-    } else if (presenting) {
-      this.arrival += dt
-      counter.enter = 1
-      counter.lift = ease(this.arrival / 0.45)
-      if (this.arrival >= 0.45 || reduced) this.finishArrival()
+    if (presenting) {
+      this.arrival += reduced ? dt : Math.min(dt,.085)
+      counter.lift = Math.min(1,this.arrival/counter.director.handTime)
+      hud.advancePrompt(this.arrival)
+      if (counter.lift>=.744) hud.game.classList.remove('linking')
+      if (counter.lift>=1) this.finishArrival()
     }
     counter.mood *= 1 - Math.min(1, dt * 1.03)
-    counter.uv += (Number(this.uv && !this.bench.tool) - counter.uv) * speed
+    const uv = Number(this.uv && !this.bench.tool)
+    // Keep the switch and its visible light transition out of the
+    // idle time used to prepare the next scan.
+    if (counter.uv !== uv) counter.lastGesture = clock
+    counter.uv += (uv - counter.uv) * speed
+    if (Math.abs(uv - counter.uv)<.002) counter.uv = uv
     this.inspection.update(dt, reduced)
+    counter.advanceFX(dt, s.phase === 'inspect' && this.inspection.occupied)
     counter.reducedMotion = this.motion.matches
     this.inspection.illuminate(s.phase==='inspect' && this.uv && !this.bench.tool)
-    const points = counter.render(reduced ? 0 : this.elapsed, null, this.inspection.pointers.size > 0)
+    const points = counter.render(reduced ? 0 : this.elapsed, null, this.inspection.manipulating)
     // Shader compilation on the first visible inspection frame belongs
     // to the entrance, never to the player's sixty seconds.
-    if (presenting && s.phase === 'inspect') this.lastClock = now()
-    if (this.exposure !== counter.renderer.domElement.dataset.backdrop) this.expose()
-    this.rain.draw(this.motion.matches ? 0 : this.elapsed, counter.venue.weather)
+    if (presenting && s.phase === 'inspect') {
+      this.firstExposure = true
+      expose(counter,waitForGPU)
+      this.inspection.stillFor = null
+      this.counter.lastGesture = now()
+    }
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
-      else hud.positionMarkers(s,points,counter.zoom,this.uv)
+      else hud.positionMarkers(s,points,counter.effectiveZoom,this.uv,counter.canvasWidth,counter.canvasHeight)
     }
   }
 }
@@ -828,10 +1059,29 @@ class Game {
 const manifest = $('app-manifest')
 if (manifest && /^https?:$/.test(location.protocol)) manifest.href = manifest.dataset.href
 
-if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
-  alpha: true, antialias: true, powerPreference: 'high-performance'
-})) {
-  new Game()
-} else {
-  $('unsupported').hidden = false
+// The orientation guide is available even before WebGL or audio exists.
+// A device held upright at launch should not decode a shop full of models.
+const display = new Display()
+let game, launchPainted = false
+display.change = changed => {
+  if (game) return game.viewport(changed)
+  if (display.blocked || !launchPainted) return
+  // On touch WebKit the last frame of an unmultisampled canvas can be
+  // deferred until the next draw. A stationary lot must appear immediately.
+  const webkit = navigator.vendor?.startsWith('Apple') || /iPhone|iPad|iPod/.test(navigator.userAgent)
+  if (window.WebGL2RenderingContext && $('scene').getContext('webgl2', {
+    // The near layer can stay stationary through background-only camera work.
+    alpha:true, preserveDrawingBuffer:webkit,
+    antialias:webkit || !display.mobile || devicePixelRatio < 1.5, powerPreference:'high-performance'
+  })) game = new Game(display)
+  else $('unsupported').hidden = false
 }
+display.sync()
+
+// Give the static title a presentation opportunity before either context
+// can block the UI thread. Re-read orientation after the first paint.
+// A resize or pageshow before this point can still show the rotate guide.
+requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  launchPainted = true
+  display.sync()
+}))

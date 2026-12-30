@@ -2,12 +2,22 @@
 // the checked-in scans, including the original UV and skin bind positions.
 // No model, texture or high-detail index in assets/models is rewritten.
 import { writeFile, readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { NodeIO } from '@gltf-transform/core'
 import { KHRDracoMeshCompression } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
+import shots from '../retake-slots.json' with { type:'json' }
 
 const source = new URL('../../assets/models/',import.meta.url)
+const manifest = new URL('../../docs/retakes-manifest.json',import.meta.url)
+const retakes = existsSync(manifest) ? JSON.parse(await readFile(manifest)) : {}
+const retakeNames=Object.values(shots.models).map(([slot])=>slot)
+if (existsSync(manifest) && (Object.keys(retakes).length !== retakeNames.length ||
+    !retakeNames.every(slot=>retakes[slot+'.glb']?.web?.sha256))) {
+  throw Error('Expected the five retake models together')
+}
 const budgets = JSON.parse(await readFile(new URL('../../src/dressing.json',import.meta.url)))
 const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
   'draco3d.decoder': await draco.createDecoderModule()
@@ -23,11 +33,24 @@ const limits = {
   hd_debt_ledger:3730, hd_contract_set:5870, hd_telephone_book:4930,
   hd_ashtray_cigar:1550, hd_ledger:2600, hd_desk_lamp:2360, hd_key_board:2900
 }
+// Only the optional artist preview uses motion.bin. The shooting negatives
+// and the full-resolution resting mesh never pass through this reduction.
+// Do not reuse the small distant-set budgets for the four new close-ups.
+for (const [file,record] of Object.entries(retakes)) {
+  if (file === 'vito.glb') continue
+  limits[file.slice(0,-4)] = Math.ceil(record.triangles * .35)
+}
 const records = {}
 const payload = []
 let offset = 0
 for (const slot of new Set([...Object.keys(limits), ...Object.keys(budgets)])) {
-  const doc = await io.readBinary(await readFile(new URL(slot+'.glb',source)))
+  const name = slot+'.glb'
+  const data = await readFile(new URL(name,source))
+  const retake = retakes[name]
+  if (retake && createHash('sha256').update(data).digest('hex') !== retake.web.sha256) {
+    throw Error('Retake manifest mismatch for '+name)
+  }
+  const doc = await io.readBinary(data)
   const n = doc.getRoot().listNodes().find(n=>n.getMesh())
   const p = n.getMesh().listPrimitives()[0]
   const pos = p.getAttribute('POSITION').getArray()
@@ -46,7 +69,8 @@ for (const slot of new Set([...Object.keys(limits), ...Object.keys(budgets)])) {
     attributes.set([uv[i*2],uv[i*2+1],post ? Math.cos(phase) : 0, post ? Math.sin(phase) : 0],i*4)
   }
   const weights = column ? [.051,.051,.053,.053] : [.051,.051]
-  const [lod, error] = MeshoptSimplifier.simplifyWithAttributes(base,pos,3,attributes,weights.length,weights,null,target*3,.026)
+  const [lod, error] = target*3 >= base.length ? [base,0] :
+    MeshoptSimplifier.simplifyWithAttributes(base,pos,3,attributes,weights.length,weights,null,target*3,retake ? .0015 : .026)
   const encoded = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(lod.buffer),lod.length,4)
   const key = n.getName().slice(0,19)
   if (records[key] || !key.startsWith('tripo_node_') || !lod.length || lod.length%3) throw Error(slot)

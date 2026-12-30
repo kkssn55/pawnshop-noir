@@ -3,7 +3,7 @@ import { WRONG_PRINT } from '../game/ledger.js'
 import { icon } from './icons.js'
 
 // Rub the thin tag across all three numerals. Track coverage on a small
-// grid, independently from device pixel ratio, CSS rotation and frame rate.
+// grid, independently from device pixel ratio and frame rate.
 const width = 540, height = 198, radius = 40
 function readings(code) {
   const n = Number(code)
@@ -29,6 +29,10 @@ export class Rubbing {
         ${icon('lock')}${choice}</button>`).join('')}</div>
       <button class="text-btn" data-action="close">${l('물건으로 돌아가기', 'Return to the item')}</button>`)
     const canvas = this.canvas = hud.modal.querySelector('canvas')
+    // A fast stroke can put the browser into fling suppression even when
+    // the paper itself has touch-action:none. Own only this drawing gesture
+    // so the next tap on a serial still generates a single normal click.
+    canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
     const ctx = this.ctx = canvas.getContext('2d')
     this.selected = null
     this.lines = 0
@@ -66,9 +70,8 @@ export class Rubbing {
     const move = e => {
       if (this.selected !== e.pointerId) return
       const rect = canvas.getBoundingClientRect()
-      const turned = this.display.turned
-      const at = localPoint(e.clientX,e.clientY,rect,turned)
-      this.stroke(s,at.x*width/(turned ? rect.height:rect.width),at.y*height/(turned ? rect.width:rect.height))
+      const at = localPoint(e.clientX,e.clientY,rect)
+      this.stroke(s,at.x*width/rect.width,at.y*height/rect.height)
     }
     canvas.onpointerdown = e => {
       if (e.button!==0 || this.selected!==null) return

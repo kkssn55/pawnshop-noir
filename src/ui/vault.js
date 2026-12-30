@@ -1,15 +1,18 @@
 import * as T from 'three'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { categories, exhibits } from '../game/exhibits.js'
 import { fitBuffer } from '../device.js'
-import { loadModel, preparedModel } from '../scene/models.js'
+import { readModel } from '../scene/models.js'
 import { disposeObject } from '../scene/craft.js'
 import { count } from './markup.js'
 import { icon } from './icons.js'
+import { finishLot, titleDeed, directory } from '../live/finish.js'
+import { detailHardware } from '../live/hardware.js'
+import { installPackets } from '../live/packets.js'
+import { sharpen } from '../live/stage.js'
 
 // Heights in the four delivered scans, centred on their calibrated gaze
 // pivots. The zoom and drag now orbit the muzzle instead of the belt.
-const portraits = { luca:.477, mara:.584, vito:.327, boss:.344 }
+const portraits = { luca:.337, mara:.31, vito:.327, boss:.344 }
 
 // Browse the actual web GLBs in the game's only WebGL context. Ownership
 // matters: scenery and the first customer's reserved lot must survive a visit.
@@ -89,7 +92,7 @@ export class Vault {
       Object.assign(this.pointer,p)
       this.draw()
     })
-    on('lostpointercapture',() => { this.pointer = null })
+    on('lostpointercapture',() => { this.pointer = null; this.draw() })
     on('wheel',e => { e.preventDefault(); this.zoom(Math.sign(-e.deltaY)*.125) })
     this.select(this.index || 0)
   }
@@ -157,33 +160,43 @@ export class Vault {
       if (selected) button.scrollIntoView({ block:'nearest',inline:'nearest' })
     }
     this.canvas.setAttribute('aria-label',l(...name))
-    const scenery = slot.startsWith('hd_')
-    if (scenery) await this.counter.venue.set.prepareSalon()
-    if (this.version !== version) return
-    const reserved = scenery ? this.counter.venue.set.library[slot.slice(3)] : preparedModel(slot)
-    const borrowed = scenery || !!reserved
-    const source = await (borrowed ? reserved : loadModel(slot))
+    // Every shelf item, including distant shop furnishings, opens its own
+    // master. A gallery orbit must never borrow the room's distance tier.
+    const source = await readModel(slot,null,{gallery:true,live:true})
     if (this.version !== version) {
-      if (!borrowed && source) disposeObject(source)
+      if (source) disposeObject(source)
       return
     }
     this.slot = slot
-    this.borrowed = borrowed
+    this.borrowed = false
     this.table.setAttribute('aria-busy','false')
     this.table.dataset.slot = source ? slot : ''
     status.textContent = source ? '' : l('진열품을 불러오지 못했습니다.','Exhibit unavailable.')
     if (!source) return
-    this.current = borrowed ? clone(source) : source
+    this.current = source
+    if (!portraits[slot]) finishLot(source)
+    if (slot === 'hd_contract_set') titleDeed(source)
+    if (slot === 'hd_telephone_book') directory(source)
+    if (slot === 'hd_telephone' || slot === 'hd_safe') detailHardware({ [slot.slice(3)]:source })
+    source.traverse(node => { if (node.isMesh) sharpen(node,this.renderer) })
     this.pivot.rotation.set(0,0,0)
     this.pivot.scale.setScalar(1)
     this.pivot.add(this.current)
     this.pivot.updateMatrixWorld()
-    const bounds = new T.Box3().setFromObject(this.current,true)
+    // fit() already measured the bind pose before adding the gaze socket.
+    // The stock orbit traverses millions of vertices again on the UI thread.
+    const extents = this.current.userData.bounds
+    const bounds = portraits[slot] && extents
+      ? new T.Box3(new T.Vector3().fromArray(extents),new T.Vector3().fromArray(extents,3))
+      : new T.Box3().setFromObject(this.current,true)
     this.center = this.current.position.sub(bounds.getCenter(new T.Vector3())).clone()
     this.size = bounds.getSize(new T.Vector3())
     const socket = this.current.userData.calibrated && portraits[slot] && this.current.getObjectByName('Gaze')
     if (socket) {
+      // Measure the entire scan before hiding off-camera packets. Never
+      // apply the counter's occlusion plane to an isolated exhibit.
       this.face = socket.getWorldPosition(new T.Vector3())
+      installPackets(source,this.renderer)
       this.view.hidden = false
     } else this.closeUp = false
     this.recenter()
@@ -191,7 +204,7 @@ export class Vault {
 
   recenter() {
     this.yaw = this.slot === 'hd_back_shelf' ? -Math.PI/2 : -.245
-    this.pitch = ['hd_ledger','hd_loupe_tools','hd_ashtray_cigar','hd_cat_bed',
+    this.pitch = ['cash_bundle','hd_ledger','hd_loupe_tools','hd_ashtray_cigar','hd_cat_bed',
       'hd_contract_set','hd_debt_ledger','hd_telephone_book','hd_treasure_pile','hd_fake_treasure'].includes(this.slot) ? .86 : .112
     if (this.current) {
       this.current.position.copy(this.center)
@@ -223,18 +236,18 @@ export class Vault {
   // so portrait pixels are never stretched across a landscape turntable.
   paint() {
     this.queued = false
-    if (!this.home || !this.current) return
+    if (!this.home || !this.current || this.hud.game.inert) return
     const { clientWidth:w, clientHeight:h } = this.table
     if (!w || !h) return
     const r = this.renderer
-    const ratio = Math.min(2,devicePixelRatio,Math.sqrt(1300000/(w*h)))
+    const ratio = devicePixelRatio || 1
     if (this.canvas.width !== Math.floor(w*ratio) || this.canvas.height !== Math.floor(h*ratio)) {
       fitBuffer(r,w,h,ratio)
     }
     this.camera.aspect = w/h
     this.camera.updateProjectionMatrix()
     const fit = this.closeUp && this.face
-      ? portraits[this.slot]*this.current.scale.x*Math.max(1,1.04/this.camera.aspect)
+      ? portraits[this.slot]*(this.current.userData.portraitSpan || 1)*this.current.scale.x*Math.max(1,1.04/this.camera.aspect)
       : Math.max(this.size.x/this.camera.aspect,this.size.y,this.size.z*.79)
     this.pivot.scale.setScalar(this.magnification * 1.91 / fit)
     this.pivot.rotation.set(this.pitch,this.yaw,0,'XYZ')

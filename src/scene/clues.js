@@ -3,7 +3,7 @@ import { vec, mesh, painted, unlit, halo, seeded, TAU } from './craft.js'
 import { locateClue } from './models.js'
 import { projectInk } from './decal.js'
 
-function artwork(clue) {
+function artwork(clue, mounted) {
   return painted(512, 512, ctx => {
     const rng = seeded(76)
     const ink = clue.uv ? '#72ffda' : '#2a1006'
@@ -40,6 +40,25 @@ function artwork(clue) {
         break
       }
       case 'seconds':
+        if (mounted) {
+          // Bent tail and counterpoise with a blued pivot, coaxial with
+          // the GLB's hour and minute hands. Keep the original hit area.
+          const stem='M196 390 L252 271 L256 256 L333 148 L374 139 L407 71'
+          stroke(stem,21,'#381306')
+          stroke(stem,14,'#ae321e')
+          stroke('M259 255 L334 150 L375 140 L407 72',4,'#f6bc76')
+          stroke('M157 408 a31 31 0 1 0 62 0 a31 31 0 1 0 -62 0',19,'#502214')
+          stroke('M157 408 a31 31 0 1 0 62 0 a31 31 0 1 0 -62 0',11,'#c04326')
+          for(const [r,shade] of [[48,'#321706'],[42,'#d19a51'],[33,'#061827'],[24,'#265275']]){
+            ctx.fillStyle=shade
+            ctx.beginPath()
+            ctx.arc(256,256,r,0,TAU)
+            ctx.fill()
+          }
+          stroke('M232 243 L274 266',9,'#051620')
+          stroke('M239 255 L267 270',4,'#dbf3fa')
+          break
+        }
         stroke('M66 311L133 174L260 259L396 61 M267 217L339 491', 42, '#fff3bb')
         stroke('M66 311L133 174L260 259L396 61 M267 217L339 491', 27, '#902310')
         ctx.fillStyle='#ba3826'
@@ -188,25 +207,79 @@ function artwork(clue) {
   })
 }
 
-export function makeMark(parent, model, clue, external) {
+function project(model, clue, external) {
   const { point, normal, size = clue.size, surface } = external ? locateClue(model, clue) :
     { point: vec(...clue.p), normal: vec(...clue.n).normalize() }
-  const texture = artwork(clue)
+  const texture = artwork(clue, model.userData?.calibrated && model.name==='watch')
+  const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
+  const projected = surface && projectInk(surface, point, rotation, size)
+  // Remember the unrotated projection, not the live matrix of the hand.
+  const plane = projected && surface.matrixWorld.clone()
+  return { point, normal, size, texture, rotation, projected, plane }
+}
+
+// A ray and a decal each visit the original triangles. Spread that work
+// across idle title/receipt frames instead of blocking the first movie.
+// No GPU resource or extra model is retained if a visit is abandoned.
+const prepared = new WeakMap()
+export function prepareClues(model, clues, pending) {
+  if (!model?.userData.calibrated || prepared.has(model)) return
+  const queue = new Map()
+  prepared.set(model,queue)
+  const step = () => {
+    if (model.parent || !pending() || document.hidden) return
+    const clue = clues[queue.size]
+    queue.set(clue,project(model,clue,true))
+    if (queue.size < clues.length) requestAnimationFrame(step)
+  }
+  if (clues.length) requestAnimationFrame(step)
+}
+
+// Keep picking, ink opacity and redraw decisions on one falloff curve.
+// Both the centre of the beam and the felt outside it have flat regions.
+function inkExposure(x, y, beam) {
+  if (!beam) return 1
+  const distance = Math.hypot(x*beam.w-beam.x, y*beam.h-beam.y) / beam.radius
+  return 1 - .89*T.MathUtils.smoothstep(distance, .48, 1.22)
+}
+
+export function makeMark(parent, model, clue, external) {
+  const queue = prepared.get(model)
+  const { point, normal, size, texture, rotation, projected, plane } = queue?.get(clue) || project(model,clue,external)
+  queue?.delete(clue)
   const mat = unlit(0xffffff, {
     map: texture, transparent: true, depthWrite: false, polygonOffset: true,
     polygonOffsetFactor: -2, polygonOffsetUnits: -1
   })
-  const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
-  const projected = surface && projectInk(surface, point, rotation, size)
   const object = mesh(parent, projected || new T.PlaneGeometry(...size), mat, ...point.toArray())
   object.quaternion.copy(rotation)
   const glow = clue.uv ? halo(object, 0, 0, -0.002, size[0] * 1.85, size[1] * 1.85,
     ['blood', 'sign'].includes(clue.art || clue.id) ? 0xff286c : 0x31ffdf, 0.39, true) : null
   if (glow) glow.renderOrder = 1
 
+  const levels = new WeakMap()
   const outward = new T.Vector3(), position = new T.Vector3()
+  let x, y, exposure, litSide
   return {
-    id: clue.id, normal: normal.toArray(), image: texture.image, ink: object,
+    id: clue.id, uv: !!clue.uv, normal: normal.toArray(), image: texture.image, ink: object,
+    // Ink drawn on a moving LOD has to follow that surface as well.
+    // Keep the anchor, light, normal and pick threshold on the full scan.
+    detail(geometry) {
+      if (!plane) return
+      if (!levels.has(geometry)) {
+        const patch = projectInk({geometry,matrixWorld:plane},point,rotation,size)
+        if (patch) projected.addEventListener('dispose',()=>patch.dispose())
+        levels.set(geometry,patch)
+      }
+      const patch = levels.get(geometry)
+      if (patch) object.geometry = patch
+    },
+    restore() {
+      if (projected) object.geometry = projected
+    },
+    relit(beam) {
+      return litSide && exposure !== inkExposure(x,y,beam)
+    },
     update(camera, uv, time, beam) {
       outward.copy(normal).transformDirection(parent.matrixWorld)
       const facing = outward.z
@@ -215,9 +288,11 @@ export function makeMark(parent, model, clue, external) {
       const light = clue.uv ? uv : 1-uv
       const sharpness = T.MathUtils.smoothstep(facing,.48,clue.micro ? .91 : .80)
       object.getWorldPosition(position).project(camera)
-      const x=(position.x+1)/2, y=(1-position.y)/2
-      const distance=beam && clue.uv ? Math.hypot(x*beam.w-beam.x,y*beam.h-beam.y)/beam.radius : 0
-      const exposure=1-.89*T.MathUtils.smoothstep(distance,.48,1.22)
+      x = (position.x+1)/2
+      y = (1-position.y)/2
+      // Test even a faint oblique mark before it becomes selectable.
+      litSide = clue.uv && light > 0 && facing > .1
+      exposure = clue.uv ? inkExposure(x,y,beam) : 1
       mat.opacity = light*exposure*(.12+.88*sharpness)
       object.visible = facing > .1 && mat.opacity > .02
       if (glow) glow.material.opacity = mat.opacity*(.096 + .022*Math.sin(time*3))

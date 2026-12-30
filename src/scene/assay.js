@@ -1,3 +1,4 @@
+import { firstSurface } from './surface.js'
 import * as T from 'three'
 import { probe } from './props.js'
 import { box, clamp, cylinder, group, halo, lathe, metal, oval, ring, surface, thread, unlit, vec } from './craft.js'
@@ -5,7 +6,7 @@ import { box, clamp, cylinder, group, halo, lathe, metal, oval, ring, surface, t
 // The shipped cases have a wider chain, base trim or glass floor than
 // the generic front elevation. Never apply these offsets to a new export.
 const scanSites = {
-  watch: { acid: [.41, .052], magnet: [.707, .641] },
+  watch: { original: [.4314, .3904], acid: [.41, .052], magnet: [.707, .641] },
   camera: { acid: [.812, .048] },
   perfume: { original: [.49, .068] },
   chalice: { acid: [.296, .972] }
@@ -29,7 +30,7 @@ export function contacts(model, sites) {
       socket.getWorldPosition(start)
       start.z = box.max.z + 1
       ray.set(start, forward)
-      const hit = ray.intersectObject(model, true)[0]
+      const hit = firstSurface(model, ray)
       if (hit) return { position: hit.point.add(vec(0, 0, .025)), surface: true, socket: socket.name }
     }
     const offset = model.userData.calibrated && scanSites[model.name]?.[kind]
@@ -39,7 +40,7 @@ export function contacts(model, sites) {
       start.y = box.min.y + (.5 + (y - .5) * k) * (box.max.y - box.min.y)
       start.z = box.max.z + 1
       ray.set(start, forward)
-      const hit = ray.intersectObject(model, true)[0]
+      const hit = firstSurface(model, ray)
       if (hit) return { position: hit.point.add(vec(0, 0, 0.025)), surface: true }
     }
     return { position: vec(0, 0, box.max.z), surface: false }
@@ -137,7 +138,9 @@ export function instruments(parent, kit) {
     },
     points(sites, camera) {
       return sites.map(({ position }) => {
-        projected.copy(position).applyMatrix4(parent.matrixWorld).project(camera)
+        // The live kit travels with the current lot. Coordinates are in
+        // its local frame, before any animated movement of the probe.
+        projected.copy(position).applyMatrix4(root.parent.matrixWorld).project(camera)
         return { x: (1 + projected.x) / 2, y: (1 - projected.y) / 2 }
       })
     }
