@@ -329,7 +329,10 @@ export function finishLot(model) {
             vec3 plane=normal;
             #include <normal_fragment_maps>
             normal=normalize(mix(plane,normal,.716-.237*leather-.32*optic-.485*cover-.314*collar));
-            normal=normalize(mix(normal,spindle*inversesqrt(max(dot(spindle,spindle),1e-8)),.948*collar));
+            // Leave the back, case and dials bit-identical to the
+            // previous finish. Normalising an already unit-length
+            // vector again can change a bright specular by one level.
+            if(collar>0.) normal=normalize(mix(normal,spindle*inversesqrt(max(dot(spindle,spindle),1e-8)),.948*collar));
           `).replace('#include <opaque_fragment>',`
             vec3 eye=normalize(vViewPosition);
             vec2 q=axis*8. + .42*eye.xy;

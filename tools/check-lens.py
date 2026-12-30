@@ -18,7 +18,7 @@ def read(path):
 def compare(left, right):
     for before, after in zip(read(left), read(right), strict=True):
         name = before['name']
-        for key in ('values', 'name', 'submitted', 'calls', 'triangles', 'maps',
+        for key in ('values', 'name', 'serial', 'submitted', 'calls', 'triangles', 'maps',
                     'projection', 'object', 'size'):
             assert before[key] == after[key], (name, key)
         poses = []
@@ -35,7 +35,7 @@ def compare(left, right):
             assert (change > 20).sum() > 100, name + ' markings not visible'
         if name == 'ultraviolet':
             assert change.max() == 0, name + ' reverse clue changed'
-        yield dict(pose=name, triangles=after['triangles'], calls=after['calls'],
+        yield dict(pose=name, serial=before['serial'], triangles=after['triangles'], calls=after['calls'],
                    submitted=after['submitted'], pixels=visible.sum(),
                    changed_alpha=0, changed_rgb=(change > 0).sum(),
                    over_10=(change > 10).sum(), max_delta=change.max())

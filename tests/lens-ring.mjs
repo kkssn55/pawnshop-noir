@@ -25,6 +25,16 @@ const {errors,warnings}=diagnostics(page)
 page.setDefaultTimeout(360000)
 await mkdir(CAPTURE,{recursive:true})
 try {
+  // A fixed lot still gets a fresh police bulletin each night. Its tiny
+  // UV serial is printed on the top dial and peeks out even in the back
+  // view. Repeat the draw in this isolated page and check the ink too.
+  await page.addInitScript(()=>{
+    let state=431
+    Math.random=()=>{
+      state=(Math.imul(state,1664525)+1013904223)>>>0
+      return state/4294967296
+    }
+  })
   await page.goto(host.base+'?trace=live&lots=camera,jewel_box,chalice')
   await page.waitForFunction(()=>window.pawnshop?.counter.ready && !pawnshop.hud.busy)
   for(const [name,values] of Object.entries(views)) {
@@ -38,11 +48,12 @@ try {
       const mesh=c.subject.children[0].children[0]
       const slots=['map','normalMap','roughnessMap','metalnessMap','dials','engraving']
       const maps=slots.map(key=>[key,mesh.material[key].image.width,mesh.material[key].image.height])
-      return {png:r.domElement.toDataURL().split(',')[1],calls:r.info.render.calls,
+      return {serial:pawnshop.session.current.warrant.ink,png:r.domElement.toDataURL().split(',')[1],calls:r.info.render.calls,
         triangles:mesh.geometry.index.count/3,submitted:r.info.render.triangles,
         geometry:mesh.geometry.uuid,maps,projection:c.camera.projectionMatrix.toArray(),
         object:mesh.matrixWorld.toArray(),size:[r.domElement.width,r.domElement.height]}
     },values)
+    assert.match(shot.serial,/^\d{3}$/)
     assert.equal(shot.triangles,198248)
     assert.deepEqual(shot.size,[1280,720])
     assert.ok(shot.maps.slice(0,4).every(([,w,h])=>w===4096&&h===4096))
