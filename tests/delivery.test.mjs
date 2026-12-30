@@ -69,3 +69,13 @@ for(const event of ['postMessage','onerror','onmessageerror']) {
     assert.deepEqual(a.recycled,[])
   })
 }
+
+test('EOF confirms a chunked body whose final partial count already reached its length',async t=>{
+  const a=run(t)
+  a.send({progress:15})
+  a.send({progress:38})
+  a.send(new ArrayBuffer(38))
+  assert.equal((await a.pending).byteLength,38)
+  assert.deepEqual(a.notices.slice(-2),[['models/luca',38,true],['models/luca',38,false]])
+  assert.equal(a.recycled.length,1)
+})

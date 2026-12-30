@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -10,10 +11,12 @@ import { harness, diagnostics } from './setup.mjs'
 
 const { CAPTURE='test-results/delivery', SLOW_LINK } = process.env
 const scan=await readFile('assets/models/luca.glb')
+const gzip=gzipSync(scan,{level:1})
 const hash=createHash('sha256').update(scan).digest('hex')
 const worker=await readFile('assets/model-worker.js')
 const client=await readFile('src/scene/delivery.js')
 const tag='"test-luca"'
+const paced=mode=>['steady','chunked','gzip'].includes(mode)
 const requests=[]
 const server=createServer(async (req,res)=>{
   const url=new URL(req.url,'http://localhost')
@@ -46,7 +49,9 @@ const server=createServer(async (req,res)=>{
     return res.end(scan.subarray(start))
   }
   if (mode==='invalid') return res.end(scan.subarray(0,scan.length-128))
-  res.setHeader('Content-Length',scan.length)
+  const body=mode==='gzip'?gzip:scan
+  if(mode==='gzip')res.setHeader('Content-Encoding','gzip')
+  if(mode!=='chunked')res.setHeader('Content-Length',body.length)
   if (['resume','wrong-tag','wrong-start','new-version'].includes(mode)) {
     res.write(scan.subarray(0,2245888))
     await delay(420)
@@ -57,7 +62,7 @@ const server=createServer(async (req,res)=>{
     res.write(scan.subarray(0,65536))
     return
   }
-  if (mode==='steady') {
+  if (paced(mode)) {
     // The long run crosses the actual 210 s gate. The short run scales
     // the gate down, keeping several real half-second progress ticks.
     const packets=SLOW_LINK?280:20
@@ -66,8 +71,8 @@ const server=createServer(async (req,res)=>{
     let i=0
     for(let n=1;n<=packets&&!res.destroyed;n++) {
       await delay(Math.max(0,start+duration*n/packets-performance.now()))
-      const next=Math.floor(scan.length*n/packets)
-      res.write(scan.subarray(i,next))
+      const next=Math.floor(body.length*n/packets)
+      res.write(body.subarray(i,next))
       i=next
     }
     return res.end()
@@ -81,9 +86,9 @@ try {
   const diag=diagnostics(page)
   await page.goto('http://127.0.0.1:'+server.address().port+'/')
   const results=[]
-  for (const mode of ['instant','steady','halt','invalid','resume','wrong-start','wrong-tag','new-version']) {
+  for (const mode of ['instant','steady','chunked','gzip','halt','invalid','resume','wrong-start','wrong-tag','new-version']) {
     const errorsBefore=diag.errors.length
-    const limit=mode==='steady'?(SLOW_LINK?210000:1800):mode==='halt'?1120:32000
+    const limit=paced(mode)?(SLOW_LINK?210000:1800):mode==='halt'?1120:32000
     const result=await page.evaluate(async({mode,limit})=>{
       const {receive,observeDelivery}=await import('/delivery.js')
       const w=new Worker('/assets/model-worker.js')
@@ -105,13 +110,15 @@ try {
     },{mode,limit})
     const attempts=requests.filter(r=>r.mode===mode)
     const interruptions=diag.errors.slice(errorsBefore)
-    results.push({mode,limit,...result,attempts,interruptions})
+    results.push({mode,limit,encoded:mode==='gzip'?gzip.length:scan.length,...result,attempts,interruptions})
     console.log(mode,result.ms,'ms',result.bytes||0,'bytes',result.counts.length,'updates',attempts.length,'requests')
     if (['halt','invalid','wrong-tag','wrong-start'].includes(mode)) assert.equal(result.bytes,undefined)
     else {
       assert.equal(result.sha,hash)
       assert.equal(result.bytes,scan.length)
       assert.equal(result.counts.at(-1).count,scan.length)
+      assert.equal(result.counts.at(-1).partial,false)
+      assert.equal(result.counts.filter(x=>!x.partial).length,1)
     }
     assert.equal(result.recycled,mode!=='halt')
     assert.equal(attempts.length,['resume','wrong-tag','wrong-start','new-version'].includes(mode)?2:1)
@@ -130,7 +137,7 @@ try {
       const match=/^bytes=([1-9]\d*)-$/.exec(attempts[1].range)
       assert.ok(match && Number(match[1])<=2245888)
     }
-    if (mode==='steady') {
+    if (paced(mode)) {
       assert.ok(result.ms>limit)
       assert.ok(result.counts.filter(v=>v.partial).length>=3)
     }

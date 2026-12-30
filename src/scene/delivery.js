@@ -17,7 +17,9 @@ export function receive(worker, request, limit, recycle) {
       deadline=setTimeout(()=>finish(null,false),limit)
     }
     function report(count, partial) {
-      if (!(count>loaded)) return
+      // An unsized stream can report its last chunk before EOF.
+      // A complete GLB still owns the single non-partial notification.
+      if (!(count>loaded || (!partial && loaded && count===loaded))) return
       loaded=count
       for (const notify of listeners) notify(key,count,partial)
     }
