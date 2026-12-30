@@ -1,3 +1,5 @@
+// Historical v4.2 exporter. It simplifies surfaces and resizes maps.
+// For current masters, including characters and exhibits, use masters.mjs.
 // Deterministic distribution copies for the Tripo set. Budgets are in triangles
 // and albedo texels. Keep the original files outside the checkout.
 import { createHash } from 'node:crypto'

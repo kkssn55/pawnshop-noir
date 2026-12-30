@@ -225,11 +225,11 @@ BROWSER=webkit IPHONE=1 ROUTE=hook PLAY=1 node tests/night.mjs
 
 ### 원본 대조와 재현
 
-파일을 표준 슬롯명으로 준비하고 별도 디렉터리에서 변환합니다. [변환기](tools/optimize/masters.mjs)는 Draco를 적용한 뒤 다시 디코딩하여 삼각형 수와 이미지 해시를 검사합니다. [검사 도구](tools/model-audit.py)는 기본적으로 Git의 `beece30` 및 현재 체크아웃과 대조합니다. 과거 이력이 없는 작업 폴더에서는 `--base /path/to/old/models`를 사용할 수 있습니다.
+파일을 표준 슬롯명으로 준비하고 별도 디렉터리에서 변환합니다. [변환기](tools/optimize/masters.mjs)는 Draco를 적용한 뒤 다시 디코딩하여 원본의 모든 삼각형과 정점 순서, UV, 법선, 이미지 해시를 대조한 파일만 씁니다. [검사 도구](tools/model-audit.py)는 기본적으로 Git의 `beece30` 및 현재 체크아웃과 대조합니다. 과거 이력이 없는 작업 폴더에서는 `--base /path/to/old/models`를 사용할 수 있습니다.
 
 ```sh
 npm ci --prefix tools/optimize
-node --max-old-space-size=8192 tools/optimize/masters.mjs /path/to/originals /path/to/staging
+npm --prefix tools/optimize run pack-glbs -- /path/to/originals /path/to/staging
 python3 tools/model-audit.py --original /path/to/originals --out comparison.csv
 node tools/optimize/compare-masters.mjs /path/to/originals assets/models > geometry.csv
 ```

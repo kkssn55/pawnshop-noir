@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { Logger, NodeIO } from '@gltf-transform/core'
 import { KHRDracoMeshCompression } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
-import { verifyGeometry } from './geometry-check.mjs'
+import { scanGeometry, verifyGeometry } from './geometry-check.mjs'
 
 const [, , originals, encoded, ...filter] = process.argv
 if (!originals || !encoded) throw Error('Expected a source directory by slot and a directory of delivered models')
@@ -20,17 +20,7 @@ async function load(path, expected) {
   const bytes = await readFile(path)
   if (sha(bytes) !== expected) throw Error('Unrecognized file: '+path)
   const doc = (await io.readBinary(bytes)).getRoot()
-  const primitives = doc.listMeshes().flatMap(m => m.listPrimitives())
-  if (primitives.length !== 1 || primitives[0].getMode() !== 4) throw Error('Expected a single scanned mesh')
-  const mesh = primitives[0]
-  const read = key => {
-    const field = mesh.getAttribute(key)
-    const array = field.getArray()
-    if (field.getNormalized() || !(array instanceof Float32Array)) throw Error('Expected floating-point '+key)
-    return array
-  }
-  return { p:read('POSITION'), uv:read('TEXCOORD_0'), n:read('NORMAL'), tri:mesh.getIndices().getArray(),
-    textures:doc.listTextures().map(t=>sha(t.getImage())).sort() }
+  return scanGeometry(doc,sha)
 }
 
 let first=true

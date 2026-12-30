@@ -1,3 +1,22 @@
+// Keep the conversion path and the independent audit on the same
+// decoded, indexed Tripo representation. Positions, normals and UVs
+// remain distinct even where two UV islands meet on the same vertex.
+export function scanGeometry(doc,sha) {
+  const primitives = doc.listMeshes().flatMap(m => m.listPrimitives())
+  if (primitives.length !== 1 || primitives[0].getMode() !== 4) throw Error('Expected a single scanned mesh')
+  const mesh = primitives[0]
+  const read = key => {
+    const field = mesh.getAttribute(key)
+    if (!field) throw Error('Missing '+key)
+    const array = field.getArray()
+    if (field.getNormalized() || !(array instanceof Float32Array)) throw Error('Expected floating-point '+key)
+    return array
+  }
+  if (!mesh.getIndices()?.getCount()) throw Error('Expected indexed triangles')
+  return { p:read('POSITION'), uv:read('TEXCOORD_0'), n:read('NORMAL'), tri:mesh.getIndices().getArray(),
+    textures:doc.listTextures().map(t=>sha(t.getImage())).sort() }
+}
+
 function span(p, step) {
   let extent=0
   for(let i=0;i<step;i++) {

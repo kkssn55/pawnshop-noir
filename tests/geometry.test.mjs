@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { verifyGeometry } from '../tools/optimize/geometry-check.mjs'
+import { scanGeometry, verifyGeometry } from '../tools/optimize/geometry-check.mjs'
 
 const ref={
   p:[0,0,0, 1,0,0, 1,1,0, 0,1,0],
@@ -35,4 +35,22 @@ test('source audit catches shifted UVs, geometry, flipped normals and lost maps'
   assert.equal(delta({n:[0,0,-1,...ref.n.slice(3)]}).unmatched,2)
   assert.equal(delta({n:[0,0,0,...ref.n.slice(3)]}).undefined_normal_corners,2)
   assert.throws(()=>delta({textures:['albedo']}),/Image/)
+})
+
+test('the studio packing command keeps the full scan and checks all oriented faces',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const tool=file=>readFile(new URL('../tools/optimize/'+file,import.meta.url),'utf8')
+  const command=JSON.parse(await tool('package.json')).scripts['pack-glbs']
+  assert.match(command,/\bmasters\.mjs$/)
+  const float=values=>({getNormalized:()=>false,getArray:()=>new Float32Array(values)})
+  const fields={POSITION:float(ref.p),NORMAL:float(ref.n),TEXCOORD_0:float(ref.uv)}
+  const mesh={getMode:()=>4,getIndices:()=>({getCount:()=>6,getArray:()=>ref.tri}),getAttribute:k=>fields[k]}
+  const doc={listMeshes:()=>[{listPrimitives:()=>[mesh]}],listTextures:()=>ref.textures.map(k=>({getImage:()=>k}))}
+  const read=()=>scanGeometry(doc,x=>x)
+  const original=read()
+  assert.equal(verifyGeometry(original,read()).matched_oriented_triangles,2)
+  fields.TEXCOORD_0=float([.004,...ref.uv.slice(1)])
+  assert.equal(verifyGeometry(original,read()).unmatched,2)
+  delete fields.NORMAL
+  assert.throws(read,/Missing NORMAL/)
 })

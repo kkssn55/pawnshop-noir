@@ -1,3 +1,5 @@
+// Historical v4.2 exporter. It simplifies surfaces and resizes maps.
+// For current masters, including characters and exhibits, use masters.mjs.
 // Offline conversion for the 17 Tripo scans. Never rewrite the artist's originals.
 // Rebuild into a separate directory and compare manifest.json before deployment.
 import { callers, reduceCaller, fitCornea } from './callers.mjs'
