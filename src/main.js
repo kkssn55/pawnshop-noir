@@ -173,6 +173,7 @@ class Game {
   }
 
   restart() {
+    this.hud.clearPrompt()
     this.voice.stop()
     this.voice.prologueSeen=false
     this.hud.game.classList.remove('departing','linking','reframing','passing')
@@ -607,20 +608,31 @@ class Game {
         else this.display.enter()
         return
       case 'approach':
+        if (s.phase!=='intro' || s.question!==null) return
         s.approach(Number(data.index))
-        hud.speak(s)
-        v.scene(s)
+        if (v.cut.available) {
+          v.scene(s)
+          if (v.cut.active) hud.retirePrompt(()=>hud.speak(s))
+          else hud.speak(s)
+        } else {
+          // Inline captions bind to the new text before playback starts.
+          hud.speak(s)
+          v.scene(s)
+        }
         this.counter.mood = 1
         sound.play('click')
         return
       case 'present':
-        if (hud.busy) return
+        if (hud.busy || s.phase!=='intro' || s.question===null) return
         this.counter.director.handoff(this.motion.matches)
         this.counter.handling=true
         s.present()
         this.arrival = 0
         if(this.motion.matches) this.draw()
-        else hud.game.classList.add('passing','linking')
+        else {
+          hud.retirePrompt(()=>this.revealTools())
+          hud.game.classList.add('passing','linking')
+        }
         v.scene(s)
         return
       case 'dismiss-tip':
@@ -1006,7 +1018,7 @@ class Game {
     if (presenting) {
       this.arrival += reduced ? dt : Math.min(dt,.085)
       counter.lift = Math.min(1,this.arrival/counter.director.handTime)
-      if (counter.lift>=.15) this.revealTools()
+      hud.advancePrompt(this.arrival)
       if (counter.lift>=.744) hud.game.classList.remove('linking')
       if (counter.lift>=1) this.finishArrival()
     }

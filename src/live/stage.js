@@ -6,7 +6,7 @@ import { disposeObject } from '../scene/craft.js'
 import { counterLightMap } from '../scene/exposure.js'
 import { payment, latchKey } from '../scene/props.js'
 import { cashBundle } from '../scene/settlement.js'
-import { dressVito } from '../scene/wardrobe.js'
+import { fitCollector } from '../scene/wardrobe.js'
 import { actor, drops } from '../scene/acting.js'
 import { detailHardware } from './hardware.js'
 import { letterpress, titleDeed } from './finish.js'
@@ -19,6 +19,7 @@ import { rememberScan, mapBytes } from './residency.js'
 import { primeTextures } from './preload.js'
 import { studioLight } from './lighting.js'
 import { Visibility } from './visibility.js'
+import { followFace } from './reaction.js'
 import dressing from '../dressing.json' with { type:'json' }
 
 // The gallery never borrows a distant scan. No actor, inspection lot,
@@ -262,8 +263,22 @@ export class Stage {
     return file
   }
 
-  tailor(index,model) {
-    if (index===2) dressVito(model,this.set.library.coat_rack)
+  async prepareHat(visitor,budget) {
+    // A retake already wears its own hat. Only the original tabby
+    // collector uses the matching felt from the Tripo coat stand.
+    if (visitor.userData.retake || visitor.userData.portrait!=='hd_vito')return
+    const stock=await readModel('hd_coat_rack',undefined,{directory:'models',budget})
+    if (!stock)throw Error('Missing full-resolution felt')
+    try {
+      rememberScan(stock,'hd_coat_rack')
+      const hat=fitCollector(visitor,stock)
+      if (!hat)throw Error('Cannot fit the original felt')
+      this.stageLog.fedora=dimensions(hat)
+      this.stageLog.fedora.source=hat.userData.sourceTriangles
+    } finally {disposeObject(stock)}
+  }
+
+  tailor(model) {
     model.traverse(o=>{ if(o.isMesh)sharpen(o,this.renderer) })
     installPackets(model,this.renderer,true)
   }
@@ -282,6 +297,7 @@ export class Stage {
     this.cast.scale.setScalar([.17164,.1592,.27][index])
     this.head=lookAtVisitor(model,index)
     this.act=actor(index,this.cast,model,undefined,this.beads)
+    this.follow=followFace(model,this.head,this.beads)
     this.body=model.getObjectByName('Jacket')
     this.stride=model.children[0]?.children[0]?.stride
     this.actorLog=dimensions(model)
@@ -294,7 +310,7 @@ export class Stage {
   clear() {
     this.cast.remove(...this.beads)
     if(this.cast.children.length)disposeObjectChildren(this.cast)
-    this.head=this.body=this.subject=this.act=this.stride=null
+    this.head=this.body=this.subject=this.act=this.follow=this.stride=null
     this.invalidate()
   }
   resize() {
@@ -334,6 +350,7 @@ export class Stage {
       if(this.body)this.body.rotation.y=sway
       if(this.head)this.head.rotation.y-=sway*.77
     }
+    if(act)this.follow?.()
     const v=state.view, c=this.camera
     const widen=Math.max(1,1.59/this.aspect)
     const fov=2*Math.atan(Math.tan(v[6]*Math.PI/360)*widen)*180/Math.PI

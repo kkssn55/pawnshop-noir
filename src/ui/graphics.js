@@ -1,3 +1,4 @@
+import { watchLifetime } from '../live/context.js'
 import { $ } from './markup.js'
 
 // iOS can discard a WebContent process under memory pressure. It may then
@@ -29,6 +30,7 @@ export class Graphics {
   }
 
   watch(canvas) {
+    watchLifetime(canvas)
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault()
       this.lostContexts.add(canvas)

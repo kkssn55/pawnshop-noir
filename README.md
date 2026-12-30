@@ -8,7 +8,7 @@
 
 비 오는 밤, 마피아가 찾는 목격자가 금붙이를 맡기러 왔다. 그가 거짓말을 했다는 걸 입증하면 값을 깎을 수 있다. 그런데 그 이야기를 끝까지 듣고도 아침에 문을 열 수 있을까?
 
-[실시간 연출과 검수 기록](docs/Release430.md) · [51개 모델 비교표](docs/Models430.csv)
+[실시간 연출과 검수 기록](docs/Release430.md) · [51개 모델 비교표](docs/Models430.csv) · [교체 후보와 근접 검수 기준](docs/Retakes430.csv)
 
 ## 열기
 
@@ -105,9 +105,18 @@ The prologue, three visits, handoffs and five endings use the same real-time Web
 - 큰 모델을 HTTP로 받을 때 파일 크기가 확인되면 전송량을 표시합니다. 수신이 이어지는 동안에는 총 210초를 넘겨도 전송을 계속합니다. 서버가 강한 ETag와 바이트 범위를 지원하면 연결이 끊어진 파일의 남은 부분을 한 번 요청합니다. 다른 버전의 앞뒤를 섞지 않습니다.
 - 시작 화면에서 이어지는 [카메라 경로](src/live/rail.js)는 루카를 따라 문을 지나 전화기와 장부를 훑습니다. [연출 제어](src/live/director.js)가 대사와 물건을 건네는 동작을 연결합니다. 결말 다섯 편도 같은 가게에서 렌더합니다.
 - 손님과 물건에는 원본 삼각형을 그대로 사용합니다. [가게 원경](src/live/composite.js)은 가로와 세로를 절반으로 렌더링합니다. 문틀과 계산대가 가리는 범위는 기기 해상도에서 원래 모델의 깊이로 계산합니다. 얼굴과 감정품은 기기 픽셀 비율로 그립니다. 멈춘 시점에서 물건만 돌리면 마지막으로 그린 실내를 그대로 유지합니다.
+- [전경에서 사용하는 부위](docs/Inserts430.csv)도 원본과 비교했습니다. 비토가 쓰는 모자는 손님을 맞기 전에 원본 옷걸이에서 분리합니다. 가게 뒤에는 원경용 옷걸이를 둡니다. 지폐의 그림은 가상의 도안입니다.
 - [다음 손님 준비](src/live/counter.js)는 이번 감정이 시작될 때 진행합니다. 빠르게 넘긴 경우 새 손님이 준비될 때까지 현재 손님에게 시선을 두고, 지폐를 내려다보는 사이 인물을 교대합니다.
 - WebKit에서는 RGBA 색을 확인합니다. 지원하는 그래픽 장치에서는 원본 크기의 텍스처를 ASTC 또는 BC7으로 올립니다. 기기에서 그래픽 컨텍스트를 잃으면 게임 시계를 멈추고 모델을 다시 준비합니다.
 - 제목, 대사 장면, 감정과 결말은 동영상이나 배경 스틸을 요청하지 않습니다. 구 버전의 촬영 파일은 과거 빌드 기록으로만 보관됩니다.
+
+두 브라우저에서 같은 각도로 그림을 확인하는 방법입니다. `CAPTURE`를 지정하면 PNG와 수치 기록을 그 폴더에 남깁니다. 그래픽 장치 초기화는 이 검사용 브라우저의 탭 안에서만 일어납니다.
+
+```bash
+LOSS=1 REVISIT=1 node tests/instruments.mjs
+BROWSER=webkit TOUCH=1 LOSS=1 node tests/wardrobe.mjs
+node tests/till.mjs
+```
 
 ## Tripo 모델 51종
 
@@ -192,7 +201,9 @@ python3 tests/archives.py
 
 - [회전·UV 성능](http://localhost:3000/?fps=1)에서 측정 시작을 누르면 회전 중 제출한 프레임의 평균 FPS, 가장 긴 프레임의 환산 FPS, P95 소요 시간을 표시합니다.
 - [카메라와 도입부 전체](http://localhost:3000/?fps=1&tour=1&lot=camera)는 프롤로그를 생략하지 않습니다. 측정 중 세로로 돌리거나 앱을 바꾸면 중단합니다. 결과 JSON은 이 기기에만 저장됩니다.
+- 같은 기기에서 [배경 1배](http://localhost:3000/?fps=1&room=full)와 [게임 설정 0.5배](http://localhost:3000/?fps=1)를 비교할 수 있습니다. 측정 뒤 JSON을 저장하고 아래 링크로 배경 크기만 바꿔 재실행하세요. 두 번째 측정은 브라우저 캐시가 따뜻해질 수 있으므로 첫 로딩을 비교할 때는 새 브라우저 프로필을 쓰고 실행 순서도 바꿔 봅니다. `room=full`은 `fps=1`로 연 측정 화면에서만 동작합니다.
 - [진열장 검사](tests/vault.mjs)는 3D 모델을 하나씩 열어 화면에 보이는지 확인합니다. `MASTERS=1`을 지정하면 화면 버퍼 크기와 [원본 삼각형 수](docs/masters.json)도 대조합니다. `ALL_SHOTS=1`은 모델별 화면을 저장합니다.
+- [진열장 원본 대조](tests/master-views.mjs)는 `ORIGINAL`에 슬롯 이름으로 모은 원본 폴더를 지정하고 실행합니다. `python3 tools/check-views.py test-results/masters`로 [64개 구도의 실루엣과 색 차이](docs/Views430.csv)를 다시 잴 수 있습니다. 이 검사는 실제 조명과 재질을 양쪽에 똑같이 적용합니다.
 - [정밀 보기 검사](tests/macro.mjs)는 같은 물건을 확대하고 UV로 뒷면의 시각을 발견해 한 가지 협상 증거만 열리는지 확인합니다. `BROWSER=chromium TOUCH=1`로 실행하면 두 손가락 이동도 검사합니다. [전체 녹화](tests/record.mjs)에 `ORBIT=1`을 지정하면 물건을 360도 돌리면서 시각, 회전각, 버퍼 해상도와 남은 시간을 기록합니다.
 - [배경 비교](tests/room-ab.mjs)에 `EDGES=1 LOOPS=3`을 지정하면 속도 측정이 끝난 뒤 배경의 깊이를 유지한 채 색을 흑백으로 바꿔 검사합니다. `python3 tools/check-edges.py test-results/room-ab`로 외곽의 색과 가림 범위를 비교합니다. 전경 내부나 안쪽 외곽선의 RGB, 또는 가림 범위가 바뀌면 실패합니다. `COST=1 LOOPS=4`는 같은 렌더러에서 이전의 원경 깊이 확대 방식과 기기 해상도 깊이 방식을 교대로 측정합니다.
 - [GPU 텍스처 비교](tools/optimize/surface/compare-mips.py)는 이전 인코더와 새 인코더를 같은 RGBA 입력에 적용합니다. `git show fa9521e:src/live/blocks.bin > reference.wasm` 실행 후 `python3 tools/optimize/surface/compare-mips.py reference.wasm > mips.csv`로 모든 축소 단계의 바이트를 대조합니다. Python에 Pillow, NumPy, texture2ddecoder 1.0.6이 필요합니다.

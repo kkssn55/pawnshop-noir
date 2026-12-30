@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { liftFaces } from './props.js'
 import { sleeveAxis } from './silhouette.js'
 import { stylePortrait } from './portrait.js'
 
@@ -150,8 +151,7 @@ function feltHat(head,rack) {
     }
   }
   if (selected.length < 120) return false
-  const geo = source.clone()
-  geo.setIndex(selected)
+  const geo = liftFaces(source,selected)
   geo.translate(.012,-.87,.012)
   const normal = new T.Vector3(-.1046,1,.196).normalize()
   geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(normal,new T.Vector3(0,1,0)))
@@ -176,7 +176,6 @@ function feltHat(head,rack) {
   geo.computeVertexNormals()
   const felt = stock.material.clone()
   felt.color.set(0xb3b6c6)
-  felt.roughnessMap = felt.metalnessMap = null
   felt.roughness = 1
   felt.metalness = 0
   felt.customProgramCacheKey = () => 'hat'
@@ -187,7 +186,10 @@ function feltHat(head,rack) {
       shell=position;
       radial=normalMatrix*vec3(position.x,.013+.039*smoothstep(.089,.114,position.y),.87*position.z);
       `)
-    shader.fragmentShader=shell+shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.fragmentShader=shell+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=max(.74,roughnessFactor);
+    `).replace('#include <opaque_fragment>', `
       float tall=smoothstep(.008,.022,shell.y);
       vec3 surface=normalize(mix(normal,normalize(radial),.781*tall));
       float rim=pow(1.-clamp(dot(surface,normalize(vViewPosition)),.0,1.),2.);
@@ -215,6 +217,7 @@ function feltHat(head,rack) {
   felt.userData.sharedMaps = true
   const hat = new T.Mesh(geo,felt)
   hat.name = stock.name + '_fedora'
+  hat.userData.sourceTriangles=source.index.count/3
   hat.position.set(0,.215,.022)
   hat.rotation.set(.102,-.078,.106)
   hat.scale.set(1.05,1,1.084)
@@ -237,6 +240,23 @@ function fitPortrait(root,rack) {
 export function dressVito(vito,rack) {
   if (vito?.userData.retake) return true
   return !!vito?.userData.portrait && fitPortrait(vito,rack)
+}
+
+// A costume borrows the felt from a dedicated full-resolution scan, never
+// the stand at the far wall. Transfer its maps before retiring that source.
+// Stock dressing elsewhere can still share maps with its retained parent.
+export function fitCollector(vito,rack) {
+  if (!dressVito(vito,rack)) return null
+  const stock=rack.children[0]
+  const hat=vito.getObjectByName(stock.name+'_fedora')
+  if (!hat) return null
+  for (const field of ['map','normalMap','metalnessMap','roughnessMap']) {
+    if (hat.material[field]!==stock.material[field]) throw Error('Different hat atlas')
+  }
+  stock.material.userData.sharedMaps=true
+  hat.material.userData.sharedMaps=false
+  vito.userData.fittedBrim=true
+  return hat
 }
 
 export function dressOwner(root,rack) {

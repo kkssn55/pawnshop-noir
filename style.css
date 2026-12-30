@@ -2251,6 +2251,12 @@ dialog.pairing { width: min(92%, 39em) }
 #game.reframing #board :is(.bottom-ui,.shade) {
   opacity:var(--questions,0)!important;transition:none;pointer-events:none;
 }
+/* Drive both the card and its pool of shadow from the actual camera clock.
+   The introductory panel's filled entrance animation otherwise prevents a
+   CSS opacity transition on the way out. */
+#game.retiring #board :is(#dialogue,.shade) {
+  opacity:var(--outgoing,1)!important;transition:none;animation:none;pointer-events:none;
+}
 @media (prefers-reduced-motion:reduce) {
   #game .vignette {transition:none}
 }

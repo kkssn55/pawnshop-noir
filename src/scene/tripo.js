@@ -2,14 +2,35 @@ import * as T from 'three'
 import { rigScan } from '../live/rig.js'
 import { fittings, bindPortrait } from './silhouette.js'
 
-// Some exports include a non-standard 3-vector TANGENT with NaNs. Let
-// Three derive a tangent frame from the UVs while keeping the normal map.
+// The non-standard VEC3 TANGENT in some Tripo exports can include NaNs.
+// After parsing one, r180 has *already* chosen its normal-map convention.
+// Match GLTFParser.assignFinalMaterial for derivative tangents, as when
+// the offline packer discards the invalid channel before loading the GLB.
+// Preserve valid meshes sharing the original material, and fix every
+// instance of a shared geometry exactly once, including clearcoat.
 export function repairTangents(scene) {
-  scene.traverse(node => {
-    const attr = node.geometry?.getAttribute('tangent')
-    if (attr && (attr.itemSize !== 4 || !attr.array.every(Number.isFinite))) {
-      node.geometry.deleteAttribute('tangent')
+  const changed = new Set()
+  const repaired = new Map()
+  function derivative(source) {
+    if (!source?.normalScale && !source?.clearcoatNormalScale) return source
+    if (!repaired.has(source)) {
+      const material = source.clone()
+      if (material.normalScale) material.normalScale.y *= -1
+      if (material.clearcoatNormalScale) material.clearcoatNormalScale.y *= -1
+      repaired.set(source, material)
     }
+    return repaired.get(source)
+  }
+  scene.traverse(node => {
+    const geometry = node.geometry
+    const attr = geometry?.getAttribute('tangent')
+    if (attr && (attr.itemSize !== 4 || !attr.array.every(Number.isFinite))) {
+      geometry.deleteAttribute('tangent')
+      changed.add(geometry)
+    }
+    if (!changed.has(geometry)) return
+    const material = node.material
+    node.material = Array.isArray(material) ? material.map(derivative) : derivative(material)
   })
 }
 

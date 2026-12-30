@@ -12,14 +12,24 @@ export function fieldTest(game) {
   const {hud,display,inspection,counter} = game
   const pick = hud.pick
   const ready = () => counter.ready && counter.itemLog?.triangles>0 && counter.venue.actorLog?.triangles>0
-  const tour=new URLSearchParams(location.search).get('tour')==='1'
-  const result={passes:[],transitions:[]}
+  // This entry point only runs in the opt-in ?fps=1 lab. Set the size
+  // before the first model arrives so initialisation is part of the test.
+  const compare=new URL(location.href)
+  const tour=compare.searchParams.get('tour')==='1'
+  const reference=compare.searchParams.get('room')==='full'
+  const room=counter.venue.composite
+  if(reference) {
+    room.reference=true
+    room.resize()
+    compare.searchParams.delete('room')
+  } else compare.searchParams.set('room','full')
+  const result={roomScale:reference?1:.5,passes:[],transitions:[]}
   const panel = document.createElement('section')
   panel.id = 'frame-check'
   const url = new URL(location.href)
-  for (const key of ['fps','tour','lot'])url.searchParams.delete(key)
+  for (const key of ['fps','tour','lot','room'])url.searchParams.delete(key)
   const title = pick('기기 프레임 측정','Device frame check')
-  panel.innerHTML = `<div><h2>${title}</h2>
+  panel.innerHTML = `<div><h2>${title} · ${pick('배경','Room')} ${result.roomScale}×</h2>
     <p>${pick('장면 준비 후 일반 조명과 UV에서 감정 물건을 자동 회전합니다. 가로 화면을 유지하세요.',
       'Keep the device landscape while the shop loads and the lot spins under the lamp and UV.')}</p>
     <button class="primary">${pick('측정 시작','Start measurement')}</button>
@@ -41,8 +51,13 @@ export function fieldTest(game) {
       const link=document.createElement('a')
       link.textContent=pick('측정 기록 저장','Save measurements')
       link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}))
-      link.download='pawnshop-webgl.json'
-      panel.firstElementChild.append(link)
+      link.download=reference?'pawnshop-webgl-1x.json':'pawnshop-webgl.json'
+      const other=document.createElement('a')
+      other.href=compare.href
+      other.dataset.compare='room'
+      other.textContent=reference?pick('배경 0.5배로 측정','Test at 0.5× room size'):
+        pick('배경 1배로 측정','Test at 1× room size')
+      panel.firstElementChild.append(link,other)
     }
     panel.dataset.complete = 'true'
   }
@@ -78,17 +93,27 @@ export function fieldTest(game) {
         viewport:[innerWidth,innerHeight],mode:display.mode,tour,initialTransfers:traffic?.summary()})
       const begin=performance.now()
       let previous=begin,max=0,priorFrames=counter.venue.meter.frames,priorPaint=begin
+      // During handoff the room arrives first. Count a frame when the
+      // visible lot alone moves too. Rendering both surfaces on one tick
+      // is still just one sample. Keep counts separate in the export.
+      let priorNear=counter.renderer.info.render.frame
       click('start')
       while (game.session.phase !== 'inspect' || game.voice.cut.active) {
         const stamp = await step()
         max = Math.max(max,stamp-previous)
         previous = stamp
         const frames=counter.venue.meter.frames
-        if(frames!==priorFrames){
+        const near=counter.renderer.info.render.frame
+        const nearDraws=counter.focus.visible?near-priorNear:0
+        priorNear=near
+        if(frames!==priorFrames || nearDraws>0){
           const d=counter.director
           result.transitions.push({time:round(stamp-begin),delta:round(stamp-priorPaint),
-            shot:counter.handling?'handoff':d.name,take:d.running?d.line:null,
-            draws:frames-priorFrames,triangles:counter.venue.meter.triangles,
+            shot:counter.handling||(!d.running && game.session.phase==='inspect')?'handoff':d.name,take:d.running?d.line:null,
+            draws:frames-priorFrames,nearDraws,
+            triangles:frames!==priorFrames?counter.venue.meter.triangles:0,
+            lotTriangles:nearDraws?counter.renderer.info.render.triangles:0,
+            lift:round(counter.lift*1000)/1000,
             view:d.state.view.map(n=>Number(n.toFixed(5))),
             visitor:d.state.guest.map(n=>Number(n.toFixed(5))),
             door:d.state.door,exposure:counter.venue.renderer.toneMappingExposure,
@@ -111,7 +136,11 @@ export function fieldTest(game) {
       if(scene.length) {
         const elapsed=scene.at(-1).time
         const worst=Math.max(...scene.map(f=>f.delta))
-        result.entrance={frames:scene.length,elapsed,average:round(scene.length*1000/elapsed),
+        result.entrance={frames:scene.length,elapsed,
+          roomFrames:scene.filter(f=>f.draws>0).length,
+          nearFrames:scene.filter(f=>f.nearDraws>0).length,
+          nearOnly:scene.filter(f=>!f.draws).length,
+          average:round(scene.length*1000/elapsed),
           low:round(1000/worst),over100:scene.filter(f=>f.delta>100).length}
       }
       const sweep = async label => {

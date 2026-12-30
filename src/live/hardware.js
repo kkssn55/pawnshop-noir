@@ -69,6 +69,21 @@ function scale() {
       if(major) c.fillText(String(i),0,-426)
       c.rotate(Math.PI/50)
     }
+    c.setTransform(1,0,0,1,512,512)
+    // The centre of the same die projects only onto the front boss.
+    // A small compass rose cut into dark enamel.
+    outline(c,0,0,178,8,old,'#261909')
+    outline(c,0,0,164,6,gold,'#0f1719')
+    outline(c,0,0,141,3,old)
+    for(let i=0;i<8;i++) {
+      const length=i%2?91:136
+      c.fillStyle=i%2?gold:old
+      c.beginPath()
+      c.moveTo(0,-length);c.lineTo(32,-32);c.lineTo(0,0)
+      c.fill()
+      c.rotate(Math.PI/4)
+    }
+    outline(c,0,0,25,5,old,'#684925')
   })
 }
 
@@ -91,20 +106,44 @@ const safe=`
   float dist=length(delta);
   float back=smoothstep(.355,.369,local.z)*(1.-smoothstep(.371,.377,local.z));
   vec4 etch=texture2D(die,delta/.558+.5);
-  float fall=1.-smoothstep(.16,.32,dist);
-  float gold=smoothstep(.379,.419,local.z)*smoothstep(.076,.25,diffuseColor.r);
-  float turn=1.-smoothstep(.0,.4,abs(dot(normal,normalize(vViewPosition))));
   vec3 reflected=reflect(-normalize(vViewPosition),normal);
-  float polish=smoothstep(.38,.98,reflected.x)*.68+.8*smoothstep(.54,1.,reflected.y);
-  vec3 walnut=vec3(.099,.047,.018)*max(.24,.526+.311*normal.y+.801*polish);
-  vec3 edgeColor=mix(vec3(.053,.158,.199),vec3(.634,.335,.116),smoothstep(-.65,.63,normal.x));
   vec2 grainCoord=vec2(dist*1707.,local.y*475.);
   float grain=fract(41.337*fract(dot(floor(grainCoord),vec2(.06711056,.00583715))));
-  float brush=1.+.29*(grain-.5)*(1.-smoothstep(.89,4.42,fwidth(dist)*1707.));
-  vec3 oldBrass=walnut*brush+.216*turn*edgeColor+outgoingLight*vec3(.412,.459,.578);
-  outgoingLight=mix(outgoingLight,oldBrass,gold);
-  outgoingLight+=back*(.62+fall)*vec3(.007,.012,.014);
-  outgoingLight+=etch.rgb*etch.a*back*(.093+.19*smoothstep(-.26,.19,delta.y));`
+  // Restrict the turned finish to the casting in front of the fixed
+  // chapter ring. Sample the large warm lamp and the narrow blue window
+  // on opposite sides of the real, normal-mapped bronze.
+  float casting=smoothstep(.373,.389,local.z)*(1.-smoothstep(.249,.269,dist));
+  vec3 viewEdge=normalize(vViewPosition);
+  float contour=1.-clamp(dot(viewEdge,normal),0.,1.);
+  float softbox=smoothstep(.44,.92,reflected.y+.23*reflected.z);
+  float jamb=1.-smoothstep(.061,.225,abs(reflected.x+.56+reflected.y*.135));
+  float wire=1.-smoothstep(.011,.043,abs(reflected.x+.528+reflected.y*.135));
+  float streetGlow=(jamb-.37*wire)*smoothstep(.014,.59,reflected.z);
+  vec3 warmGlow=vec3(.28,.166,.081)*softbox;
+  vec3 streetColour=vec3(.11,.166,.183)*streetGlow;
+  float bodyLuma=dot(outgoingLight,vec3(.26,.67,.07));
+  vec3 tinted=vec3(1.32,.85,.46)*bodyLuma;
+  vec3 swivel=mix(tinted,outgoingLight,.36)*(.88+.09*normal.y);
+  float turned=1.+.26*(grain-.5)*(1.-smoothstep(.83,2.8,fwidth(dist)*1707.));
+  vec3 glimmer=warmGlow+streetColour+vec3(.066,.044,.017)*contour;
+  float cavities=.54+.46*smoothstep(.004,.12,bodyLuma);
+  outgoingLight=mix(outgoingLight,(.81*swivel+.897*glimmer*cavities)*turned,casting);
+
+  // The knob is centred on the measured boss, above the four-o'clock pull.
+  vec2 centre=delta-vec2(.003,.008);
+  vec4 inset=texture2D(die,centre/.154+.5);
+  float cap=1.-smoothstep(.028,.030,length(centre));
+  float badge=cap*smoothstep(.459,.471,local.z)*inset.a;
+  outgoingLight=mix(outgoingLight,inset.rgb*(.229+.062*normal.y)+.126*outgoingLight,badge);
+  float plateMark=1.-smoothstep(.002,.0035,abs(dist-.078));
+  float seam=1.-smoothstep(.0006,.002,abs(dist-.082));
+  float fillet=1.-smoothstep(.0003,.0016,abs(dist-.135));
+  outgoingLight*=1.+casting*(.27*seam-.38*plateMark-.18*fillet);
+  float patina=fract(41.337*fract(dot(floor(local.xy*917.),vec2(.06711056,.00583715))))-.5;
+  float field=1.-smoothstep(.37,.39,local.z);
+  float finish=1.-smoothstep(.98,2.8,length(fwidth(local.xy*917.)));
+  outgoingLight+=field*vec3(.006,.013,.018)*(.72+.39*normal.y+.32*delta.y+patina*finish*.31)*.374;
+  outgoingLight+=etch.rgb*etch.a*back*smoothstep(.14,.163,dist)*(.126+.19*smoothstep(-.26,.19,delta.y));`
 
 export function detailHardware(nodes) {
   for(const key of ['telephone','safe']){

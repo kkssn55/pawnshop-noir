@@ -8,8 +8,8 @@ const attributes=geometry=>[geometry.index,...Object.values(geometry.attributes)
 
 export function rememberScan(model,slot) {
   // The test kit is also used by the near camera, in another WebGL context.
-  // Coat-rack material is borrowed when tailoring the third visitor.
-  if (slot==='hd_loupe_tools'||slot==='hd_coat_rack'||!model)return
+  // The collector's full-size hat now owns its maps in this context.
+  if (slot==='hd_loupe_tools'||!model)return
   let source
   model.traverse(n=>{
     if(!n.isMesh||source)return
@@ -61,6 +61,25 @@ function releasePixels(tex) {
   }
 }
 
+// The stationary kit and its two working instruments share the very same
+// maps. Keep their pixels until BOTH contexts acknowledge this version.
+// On a driver reset, the lost context can recover from the original GLB
+// without invalidating the texture already in the other renderer.
+export function handOverTools(model,stage,counter) {
+  const mesh=model?.children[0]
+  if(!mesh?.name.startsWith('tripo_node_6bd6e316'))return
+  for(const key of channels) {
+    const tex=mesh.material[key]
+    if (!tex || catalog.has(tex) || !tex.version ||
+        !(tex.isCompressedTexture || tex.isDataTexture || tex.image?.close))continue
+    if([stage,counter].some(r=>r.getContext().isContextLost() ||
+       r.properties.get(tex).__version!==tex.version))continue
+    catalog.set(tex,{slot:'hd_loupe_tools',node:mesh.name,key,shared:true})
+    const bytes=tex.isCompressedTexture?mapBytes(tex):tex.image.width*tex.image.height*4
+    if(take(stage,tex,bytes) && take(counter,tex,bytes))releasePixels(tex)
+  }
+}
+
 export function upload(renderer,tex) {
   renderer.initTexture(tex)
   if(!catalog.has(tex)||renderer.getContext().isContextLost())return
@@ -87,9 +106,16 @@ export function retainPerformer(renderer,object) {
   })
 }
 
-export function stagingBytes(renderer) {
+export function stagingBytes(...renderers) {
+  const counted=new Set()
   let sum=0
-  for(const {bytes} of byRenderer.get(renderer)?.values()||[])sum+=bytes
+  for(const renderer of renderers) {
+    for(const [resource,{bytes}] of byRenderer.get(renderer)||[]) {
+      if(counted.has(resource))continue
+      counted.add(resource)
+      sum+=bytes
+    }
+  }
   return sum
 }
 
@@ -109,7 +135,7 @@ export async function restoreScans(renderer,read,dispose) {
     const root=await read(slot,undefined,{live:true})
     if(!root)throw Error('Could not reload '+slot)
     try {
-      for(const [target,{node,key}] of group) {
+      for(const [target,{node,key,shared}] of group) {
         if(!entries.has(target))continue
         const source=root.getObjectByName(node)
         if(!source)throw Error('Artist file changed: '+slot)
@@ -119,7 +145,9 @@ export async function restoreScans(renderer,read,dispose) {
             fresh.image.height!==target.image.height)throw Error('Changed surface: '+slot)
           target.image=fresh.image
           target.mipmaps=fresh.mipmaps
-          target.needsUpdate=true
+          // A restored renderer has fresh properties. Incrementing the
+          // shared version would ask the *other* context for released pixels.
+          if(!shared)target.needsUpdate=true
           renderer.initTexture(target)
           if(renderer.properties.get(target).__version!==target.version)throw Error('Could not upload '+slot)
           releasePixels(target)

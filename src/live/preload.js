@@ -71,7 +71,6 @@ export function drawOnce(renderer,room,camera) {
   finally {for(let i=restore.length-1;i>=0;i--)restore[i]()}
 }
 
-const warmed=new WeakSet()
 export async function primeTextures(renderer,room,valid=()=>true,onBudget) {
   const all=new Set()
   room.traverseVisible(o=>{
@@ -81,11 +80,12 @@ export async function primeTextures(renderer,room,valid=()=>true,onBudget) {
   if(room.environment)all.add(room.environment)
   let start=performance.now()
   for(const tex of all) {
-    if(warmed.has(tex))continue
+    // The desk and the probe use one atlas but two WebGL contexts.
+    // Check the acknowledgement on this renderer, also after context loss.
+    if(tex.version>0 && renderer.properties.get(tex).__version===tex.version)continue
     if(onBudget)await onBudget()
     if(!valid())return
     upload(renderer,tex)
-    warmed.add(tex)
     if(performance.now()-start>3||tex.image?.width>1500){
       await nextPaint()
       start=performance.now()

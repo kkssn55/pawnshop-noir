@@ -85,6 +85,7 @@ export class Cutscene {
   }
 
   at(time, running, captionTime=time) {
+    this.hud.advancePrompt(time)
     const { captions, cuts } = this.print
     const cut = activeAt(cuts, time) || cuts.at(-1)
     const part = activeAt(captions, captionTime)
@@ -120,6 +121,7 @@ export class Cutscene {
 
   close() {
     if (!this.active) return
+    this.hud.advancePrompt(Infinity)
     this.director?.leave(this.hud.game.dataset.phase)
     this.hud.game.classList.remove('recording')
     if (this.dialogue.holds.delete('cut')) this.dialogue.sound.pause(document.hidden)

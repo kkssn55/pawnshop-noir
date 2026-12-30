@@ -51,6 +51,7 @@ export function actor(index, parent, scan, fallback, beads = drops(parent)) {
   if (head && scan?.userData.calibrated && index < 2) {
     head.rotation.set(index === 0 ? -.354 : -.217, index === 0 ? .233 : .197, index === 0 ? -.018 : .031)
   }
+  const fittedBrim = index === 2 && scan?.userData.fittedBrim
   const headRest = head?.rotation.clone()
   const jacketRest = jacket?.rotation.clone()
   const restX = eyes?.position.x
@@ -71,7 +72,11 @@ export function actor(index, parent, scan, fallback, beads = drops(parent)) {
     if (head) {
       if (!fallback) head.rotation.copy(headRest)
       head.rotation.y += yaw * (pose + recoil * 0.42)
-      head.rotation.x += pitch * pose - Math.abs(tilt) * recoil * 0.61
+      // Let the shoulders carry the lunge. With this particular brim,
+      // pitching the skull as well would bury both eyes for most of the
+      // threat. Leave the turn, recoil, and an artist's own hat untouched.
+      const lift = fittedBrim ? (kind === 'caught' ? .43 : kind === 'wait' ? .19 : 0) : 0
+      head.rotation.x += (pitch - lift) * pose - Math.abs(tilt) * recoil * 0.61
       head.rotation.z += tilt * (pose + recoil * 0.73)
       // A scan has no movable iris. Lead with a quick turn, followed by
       // the larger recoil. Keep artist-supplied gaze rigs independent.
@@ -84,6 +89,7 @@ export function actor(index, parent, scan, fallback, beads = drops(parent)) {
     if (fallback) fallback.eyes.forEach(eye => { eye.children[0].position.x = gaze * 0.043 * glance })
     beads.forEach((drop, i) => {
       const life = clamp((t - i * 0.115) / 0.74, 0, 1)
+      drop.userData.age = life
       drop.visible = i < count && life > 0 && life < 1
       if (!drop.visible) return
       const x = (fallback ? 1.08 : spec.temple) + 0.075 * i

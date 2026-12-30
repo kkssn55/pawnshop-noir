@@ -58,7 +58,10 @@ export class RoomPass {
 
   resize() {
     const {width,height,dataset}=this.renderer.domElement
-    const w=Math.ceil(width*.5), h=Math.ceil(height*.5)
+    // A full-sized control is selected only by the local frame check,
+    // before the assets arrive. No second render target is kept alive.
+    const scale=this.reference ? 1 : .5
+    const w=Math.ceil(width*scale), h=Math.ceil(height*scale)
     this.target.setSize(w,h)
     this.uniforms.pixel.value.set(1/w,1/h)
     dataset.background=w+'x'+h

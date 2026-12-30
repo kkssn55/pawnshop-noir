@@ -17,8 +17,9 @@ export function probe(kit, parent, magnetic) {
     if (d > lo && d < hi) selected.push(id, indices[i+1], indices[i+2])
   }
   if (selected.length < 90) return null
-  const geo = source.clone()
-  geo.setIndex(selected)
+  // Copy the vertices that the existing index stream actually references.
+  // Preserve each corner (including split UVs), face order and winding.
+  const geo = liftFaces(source,selected)
   const tip = new T.Vector3(...(magnetic ? [.2738,.045,-.252] : [.2806,.039,-.084]))
   const axis = new T.Vector3(-1,0,1).normalize()
   geo.translate(-tip.x,-tip.y,-tip.z)
@@ -157,7 +158,7 @@ export function liftFrom(scan, signature, keep) {
   return {geo,mat,name:parent.name}
 }
 
-function liftFaces(source,faces) {
+export function liftFaces(source,faces) {
   const remap = new Map()
   const geo = new T.BufferGeometry()
   geo.setIndex(faces.map(i=>{

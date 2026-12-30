@@ -8,7 +8,7 @@ import { contacts, instruments } from '../scene/assay.js'
 import { testimony } from '../game/testimony.js'
 import { postpone, reactionStep } from './priority.js'
 import { readyForLens, nextPaint } from './preload.js'
-import { rememberScan,restoreScans,stagingBytes } from './residency.js'
+import { rememberScan,restoreScans,stagingBytes,handOverTools } from './residency.js'
 import { finishLot } from './finish.js'
 import { Stage, dimensions, sharpen } from './stage.js'
 import { Director } from './director.js'
@@ -102,6 +102,10 @@ export class Counter {
 
   drop() {
     this.ready=false
+    if(this.tools) {
+      this.tools.root.visible=false
+      this.tools.root.removeFromParent()
+    }
     if(this.pivot) disposeObject(this.pivot)
     this.pivot=group(this.focus)
     this.venue.clear()
@@ -183,11 +187,13 @@ export class Counter {
     // Cast in the original local coordinates, before moving to the desk.
     pivot.remove(item)
     if(index===2){
+      await this.venue.prepareHat(visitor,background)
+      if(!valid())return
       const deed=await this.venue.prepareDeed()
       if(deed)await readyForLens(this.venue.renderer,this.venue.set.scene,this.venue.camera,valid,deed,background)
     }
     if(!job.lead) {
-      this.venue.tailor(index,visitor)
+      this.venue.tailor(visitor)
       rememberScan(visitor,current.character)
     }
     rememberScan(item,current.model)
@@ -235,7 +241,7 @@ export class Counter {
         const visitor=await lead
         if(!visitor||!valid()||version!==this.version)return
         const v=this.venue
-        v.tailor(index,visitor)
+        v.tailor(visitor)
         rememberScan(visitor,current.character)
         await readyForLens(v.renderer,v.set.scene,v.camera,valid,visitor)
         if(!valid()||version!==this.version)return
@@ -254,8 +260,28 @@ export class Counter {
         const v=this.venue
         v.cast.add(...v.beads)
         for(const drop of v.beads)drop.visible=true
-        try {await readyForLens(v.renderer,v.set.scene,v.camera,valid)}
-        finally {for(const drop of v.beads)drop.visible=false}
+        // While the room's programs link, preflight both probes at the near
+        // counter. Touch devices get the same passes in series to avoid two
+        // simultaneous working sets. Wait for both before moving the kit.
+        const kit=v.set.library.loupe_tools
+        const tools=kit?.children[0]?.name.startsWith('tripo_node_6bd6e316')?
+          instruments(new T.Group(),kit):null
+        try {
+          const work=[readyForLens(v.renderer,v.set.scene,v.camera,valid)]
+          if(tools && this.touch)await work[0]
+          if(tools && valid())work.push(readyForLens(this.renderer,this.evidence,this.camera,valid,tools.root))
+          const result=await Promise.allSettled(work)
+          const failed=result.find(x=>x.status==='rejected')
+          if(failed)throw failed.reason
+          if(tools&&valid()){
+            tools.root.visible=false
+            this.tools=tools
+            handOverTools(kit,v.renderer,this.renderer)
+          }
+        } finally {
+          if(tools&&tools!==this.tools)disposeObject(tools.root)
+          for(const drop of v.beads)drop.visible=false
+        }
       })
       this.library.catch(()=>{this.library=null})
     }
@@ -284,7 +310,7 @@ export class Counter {
     Object.assign(this.renderer.domElement.dataset,{item:current.model,actor:current.character,
       backdrop:'live',models:current.character+' '+current.model,
       triangles:this.itemLog.triangles,textures:this.itemLog.textures.join('/')})
-    this.staging=stagingBytes(this.renderer)+stagingBytes(this.venue.renderer)
+    this.staging=stagingBytes(this.renderer,this.venue.renderer)
     this.ready=true
   }
 
@@ -316,7 +342,10 @@ export class Counter {
       this.sites=contacts(this.subject,this.siteSpecs)
       this.pivot.add(this.subject)
     }
-    this.kit??=instruments(this.pivot,this.venue.set.library.loupe_tools)
+    if(!this.kit) {
+      this.kit=this.tools??instruments(this.pivot,this.venue.set.library.loupe_tools)
+      if(this.kit.root.parent!==this.pivot)this.pivot.add(this.kit.root)
+    }
     this.kit.root.visible=index>=0
   }
 

@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { painted, seeded } from '../scene/craft.js'
+import { painted } from '../scene/craft.js'
+import { printScrip } from './letterpress.js'
 
 // The lens is a cast part of the Tripo body. Use its measured axis and
 // enamel lip for type, grooves and glass response, independent of the ink
@@ -34,6 +35,27 @@ function engraving() {
       ctx.arc(0,0,r,0,Math.PI*2)
       ctx.stroke()
     }
+    // The centre of the ring atlas is unused by the annular lip. Lay
+    // two strips there at the measured angles of the silver mount. Leave
+    // the button, notch and screw heads between the strips exposed.
+    ctx.save()
+    ctx.scale(1.26,1.26)
+    ctx.translate(-1224,-191)
+    ctx.font='bold 29px serif'
+    ctx.fillText('NR  ∙  50 mm',1055,98)
+    const ticks=(start,step,row,labels)=>{
+      ctx.font='bold 24px serif'
+      for(const [i,mark] of labels.entries()){
+        const x=start+step*i
+        ctx.fillText(mark,x,row)
+        ctx.fillRect(x-1.5,row+16,3,16)
+        if(i)ctx.fillRect(x-1-step*.5,row+23,2,9)
+      }
+    }
+    ticks(1221,44,90,['2','2.8','4','5.6','8','11','16'])
+    ctx.translate(-563,190)
+    ticks(1637,49,90,['m','1.2','1.5','2','3','5','10','∞'])
+    ctx.restore()
   },false)
 }
 
@@ -249,9 +271,9 @@ export function finishLot(model) {
       m.onBeforeCompile = s=>{
         s.uniforms.dialInk={value:scale}
         s.uniforms.barrelInk={value:optics}
-        s.vertexShader='varying vec3 part;\n'+s.vertexShader.replace(
-          '#include <begin_vertex>','#include <begin_vertex>\npart=position;')
-        s.fragmentShader='uniform sampler2D barrelInk,dialInk; varying vec3 part;\n'+s.fragmentShader
+        s.vertexShader='varying vec3 part,spindle;\n'+s.vertexShader.replace(
+          '#include <begin_vertex>','#include <begin_vertex>\npart=position;spindle=normalMatrix*vec3(part.xy-vec2(.081,.257),0.);')
+        s.fragmentShader='uniform sampler2D barrelInk,dialInk; varying vec3 part,spindle;\n'+s.fragmentShader
           .replace('#include <map_fragment>',`
             #include <map_fragment>
             vec2 axis=part.xy-vec2(.081,.257);
@@ -259,7 +281,22 @@ export function finishLot(model) {
             float barrel=smoothstep(.204,.238,part.z);
             float optic=(1.-smoothstep(.098,.107,rad))*smoothstep(.164,.217,part.z);
             float rim=barrel*smoothstep(.114,.126,rad)*(1.-smoothstep(.162,.17,rad));
-            float ink=texture2D(barrelInk,axis/.379+.5).a*barrel;
+            float ink=texture2D(barrelInk,axis/.379+.5).a*barrel*smoothstep(.104,.114,rad);
+            // Index the silver collar by angle and axial distance. Treat
+            // the lettering as dark engraved metal under the real lights.
+            float arc=atan(axis.x,axis.y+.00001)*325.9493+1024.;
+            float side=step(1553.,arc);
+            float along=(part.z-.024)*1638.4;
+            float letters=1.-smoothstep(95.,130.,abs(arc-1042.));
+            float aperture=1.-smoothstep(144.,167.,abs(arc-1353.));
+            float distanceBand=1.-smoothstep(190.,204.,abs(arc-1810.));
+            float collar=(letters+aperture+distanceBand)*smoothstep(.185,.196,rad)*
+              (1.-smoothstep(.211,.221,rad))*smoothstep(32.,64.,along)*(1.-smoothstep(133.,158.,along));
+            vec2 paper=vec2(arc-1224.-563.*side,191.-along-190.*side);
+            float etch=texture2D(barrelInk,vec2(.5)+paper*(1.26/1536.)).a*collar;
+            vec3 satin=vec3(.458,.455,.45)*(1. + .067*diffuseColor.g);
+            diffuseColor.rgb=mix(diffuseColor.rgb,satin,collar);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.005,.007,.01),etch);
             float dialId=step(-.24,part.x)+step(.151,part.x);
             vec2 flange=part.xz-(dialId<.5?vec2(-.339,-.133):
               dialId<1.5?vec2(-.135,-.103):vec2(.365,-.121));
@@ -281,15 +318,18 @@ export function finishLot(model) {
             roughnessFactor=mix(max(roughnessFactor,.241),.738,leather);
             roughnessFactor=mix(roughnessFactor,.117,optic);
             roughnessFactor=mix(roughnessFactor,.368,cover);
+            roughnessFactor=mix(roughnessFactor,.327+.008*sin(along*.88),collar)+.172*etch;
           `).replace('#include <metalnessmap_fragment>',`
             #include <metalnessmap_fragment>
             metalnessFactor*=1.-.91*leather;
             metalnessFactor=mix(metalnessFactor,.31,optic);
             metalnessFactor=mix(metalnessFactor,.509,cover);
+            metalnessFactor=mix(metalnessFactor,.881,collar)*(1.-.91*etch);
           `).replace('#include <normal_fragment_maps>',`
             vec3 plane=normal;
             #include <normal_fragment_maps>
-            normal=normalize(mix(plane,normal,.716-.237*leather-.32*optic-.485*cover));
+            normal=normalize(mix(plane,normal,.716-.237*leather-.32*optic-.485*cover-.314*collar));
+            normal=normalize(mix(normal,spindle*inversesqrt(max(dot(spindle,spindle),1e-8)),.948*collar));
           `).replace('#include <opaque_fragment>',`
             vec3 eye=normalize(vViewPosition);
             vec2 q=axis*8. + .42*eye.xy;
@@ -323,62 +363,35 @@ export function letterpress(bundle) {
   bundle.computeBoundingBox()
   bundle.computeBoundingSphere()
   const m=bundle.material
-  const print=painted(2048,1024,(c,w,h)=>{
-    const random=seeded(1927)
-    c.fillStyle='#e2d2aa'; c.fillRect(0,0,w,h)
-    c.lineWidth=2
-    c.strokeStyle='#7c977b'
-    for (let i=0;i<220;i++) {
-      c.beginPath()
-      for(let x=0;x<=w;x+=3) {
-        const y=i*5+17*Math.sin(x*.072+i*.171)+26*Math.cos(x*.019+i*.32)
-        c.lineTo(x,y)
-      }
-      c.stroke()
-    }
-    c.strokeStyle=c.fillStyle='#1a4036'
-    for(const [n,d] of [[39,6],[48,2],[63,13],[90,2],[100,2]]) {
-      c.lineWidth=d; c.strokeRect(n,n,w-2*n,h-2*n)
-    }
-    c.textAlign='center'; c.textBaseline='middle'
-    for (const i of [-1,1]){
-      const x=w*.5+i*578
-      for(let j=0;j<73;j++){
-        c.save(); c.translate(x,512); c.rotate(j*Math.PI/73)
-        c.beginPath(); c.ellipse(0,0,223,167,0,0,Math.PI*2);c.stroke(); c.restore()
-      }
-      c.fillStyle='#1b403a'
-      c.beginPath();c.arc(x,512,158,0,Math.PI*2);c.fill()
-      c.fillStyle='#eddcb4';c.font='bold 151px serif';c.fillText('100',x,518)
-      c.fillStyle='#18332e'; c.font='bold 58px serif'
-      c.fillText('HARBOR   •   NOTE',x,199)
-      c.font='bold 49px monospace';c.fillText('C  00 1 5 0 0  A',x,836)
-      for (const y of [162,866]) {
-        c.font='bold 69px serif'; c.fillText('✦',x+283*i,y)
-      }
-    }
-    c.fillStyle='#36220731'
-    for(let i=0;i<79000;i++) c.fillRect(random()*w,random()*h,random()*3,1.6)
-    c.fillStyle='#2413116b';c.fillRect(755,0,544,h)
-    c.fillStyle='#ce9b59';c.fillRect(804,0,441,h)
-    c.fillStyle='#633319'
-    for (const x of [824,832,1211,1219]) c.fillRect(x,0,3,h)
-    c.translate(1024,512);c.rotate(-Math.PI/2)
-    c.font='bold 49px serif';c.fillText('COUNTER   ·   09',0,-88)
-    c.font='bold 122px serif';c.fillText('1,500',0,34)
-  })
+  const print=painted(2048,1024,printScrip)
   m.letterpress=print
   m.customProgramCacheKey=()=> 'noir-note-43'
   m.onBeforeCompile = s=>{
+    // Anchor the print on the wrap to the top sheet, independent of the
+    // splay and rotation of the other fourteen slips. Keep the original
+    // positions and the free corners of each instance.
     s.uniforms.voucher={value:print}
-    s.vertexShader='varying vec2 note; varying float top;\n'+s.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nnote=position.xz;top=1.-step(.5,float(gl_InstanceID));')
+    s.uniforms.wrapFrame={value:layers[0].clone().invert()}
+    s.vertexShader='uniform mat4 wrapFrame; varying vec2 note; varying float top;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 aligned=(wrapFrame*instanceMatrix*vec4(position,1.)).xz;
+        note=mix(aligned,position.xz,smoothstep(.069,.116,abs(aligned.y)));
+        top=1.-step(.5,float(gl_InstanceID));
+      `)
     s.fragmentShader='uniform sampler2D voucher; varying vec2 note; varying float top;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         vec2 sheet=vec2(-note.y,-note.x)*vec2(1.89,3.33)+.5;
+        // Follow the cut of the long edge. The scan narrows at the far
+        // corner, enough to crop a numeral on a rectangular projection.
+        float shortEdge=.025+.036*smoothstep(.05,.82,sheet.y);
+        sheet=vec2((sheet.x-shortEdge)/(.975-shortEdge),
+                   (sheet.y-.056+.015*sheet.x)/(.928+.008*sheet.x));
         vec3 ink=texture2D(voucher,sheet).rgb;
-        diffuseColor.rgb=ink*(.83+.21*diffuseColor.g)*mix(.47,1.,top);
+        float ribbon=1.-smoothstep(.091,.098,abs(sheet.x-.5));
+        vec3 folded=mix(ink,vec3(.684,.526,.291),.35-.27*ribbon);
+        diffuseColor.rgb=mix(folded*(.47+.16*ribbon),ink,top)*(.83+.21*diffuseColor.g);
       `)
   }
 }

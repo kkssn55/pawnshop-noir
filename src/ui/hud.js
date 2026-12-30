@@ -151,6 +151,35 @@ export class HUD {
     </div>`
   }
 
+  // Keep the outgoing question (including its original height) in place
+  // until it is dark. Switching its contents on click would flash the
+  // answer underneath the first syllable of the new shot.
+  retirePrompt(replace) {
+    this.afterPrompt = replace
+    this.dialogue.inert = true
+    this.game.classList.add('retiring')
+    this.advancePrompt(0)
+  }
+
+  advancePrompt(seconds) {
+    if (!this.afterPrompt) return
+    const u = Math.min(1, Math.max(0, seconds / .36))
+    if (u < 1) {
+      this.game.style.setProperty('--outgoing', String(1 - u*u*(3-2*u)))
+      return
+    }
+    const replace = this.afterPrompt
+    this.clearPrompt()
+    replace()
+  }
+
+  clearPrompt() {
+    this.afterPrompt = null
+    this.dialogue.inert = false
+    this.game.classList.remove('retiring')
+    this.game.style.removeProperty('--outgoing')
+  }
+
   speak(s) {
     const l = this.pick, t = this.translate
     const c = s.current

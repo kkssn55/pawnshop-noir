@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sharedPortraitLayout, portraitUV } from './scan-uv.js'
 
 // The two large scans are solid objects above the chin. Two rigid matrices
 // and an analytic collar weight replace four indices and four weights per
@@ -29,8 +30,10 @@ export function rigScan(mesh, profile) {
     ub.value.multiplyMatrices(jacket.matrix,head.matrix).multiply(b)
   }
   const mara = profile.portrait === 'hd_black_cat_female'
-  m.customProgramCacheKey = () => profile.portrait
+  const shareUV = sharedPortraitLayout(m)
+  m.customProgramCacheKey = () => profile.portrait + (shareUV ? '/uv' : '')
   m.onBeforeCompile = shader => {
+    if (shareUV) portraitUV(shader)
     shader.uniforms.walkPhase = step
     shader.uniforms.noirBody = ua
     shader.uniforms.noirHead = ub
@@ -65,13 +68,16 @@ export function rigScan(mesh, profile) {
         h+=dot(h,h.yzx+33.33);
         return fract((h.x+h.y)*h.z);
       }
+      ${mara ? '' : fibreFilter}
     ` + shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
       ${mara ? '' : lucaIslands}
       float iris=${mara ?
         'cornea(vMapUv,vec2(.875,.298),vec2(.0157,.0086),1.66)+cornea(vMapUv,vec2(.516,.8916),vec2(.015,.0073),.96);' :
         'cornea(vMapUv,vec2(.6452,.8397),vec2(.012,.0031),.265)+cornea(vMapUv,vec2(.0521,.6938),vec2(.0084,.003),1.02);'}
-      roughnessFactor=mix(max(roughnessFactor,.38),.17,iris);
+      float glossFloor=${mara ? '.38' :
+        'mix(.38,.42,smoothstep(.78,.82,rest.y)*(1.-smoothstep(.867,.881,rest.y)))'};
+      roughnessFactor=mix(max(roughnessFactor,glossFloor),.17,iris);
     `).replace('#include <opaque_fragment>', `
       vec3 V=normalize(vViewPosition);
       float grazing=1.-max(0.,dot(normal,V));
@@ -104,25 +110,52 @@ const lucaIslands = `
   vec2 irisUV=vMapUv.x>.4?mat2(.96509,-.26191,.26191,.96509)*emL/vec2(.0118,.0038):mat2(.52337,-.85211,.85211,.52337)*emR/vec2(.0084,.0032);
 `
 
+const fibreFilter = `
+  // Smooth both ends and let each filament taper into the surrounding
+  // albedo when a pixel covers several hairs.
+  float furrow(vec2 p) {
+    float bandwidth=length(fwidth(p));
+    vec2 at=floor(p);
+    vec2 v=fract(p);
+    v=v*v*(3.-2.*v);
+    float edge=mix(fuzz(at),fuzz(at+vec2(1.,0.)),v.x);
+    float line=mix(fuzz(at+vec2(0.,1.)),fuzz(at+vec2(1.)),v.x);
+    return (mix(edge,line,v.y)-.5)*(1.-smoothstep(.78,1.57,bandwidth));
+  }
+`
+
 const tabby = `
-  // Microfibres in the coat follow the direction of the underlying
-  // scanned cheek. Fade them before they fall below one display pixel.
-  float cheek=smoothstep(.766,.792,rest.y)*(1.-smoothstep(.877,.900,rest.y))*(1.-iris);
+  // Filter the grain on the original, undeformed surface, in the direction
+  // of the coarser tufts above the eyelids and across the two whisker pads.
+  vec3 p=rest-vec3(-.014,.839,.146);
+  float jaw=abs(p.x);
+  float nose=1.-smoothstep(.72,1.1,length((p.xy+vec2(0.,.0117))/vec2(.0143,.0093)));
+  float hair=smoothstep(.777,.795,rest.y)*(1.-smoothstep(.872,.882,rest.y));
+  float cheek=hair*(1.-iris)*(1.-nose)*(.95+.05*smoothstep(.04,.145,rest.z));
   float gauge=length(fwidth(rest));
-  float fibre=1.-smoothstep(.00049,.00147,gauge);
-  float jaw=abs(rest.x+.014);
-  float forehead=smoothstep(.845,.895,rest.y);
-  vec2 flow=vec2(jaw+.477*rest.z+.193*rest.y,rest.y-.344*jaw-.197*rest.z);
-  vec2 crown=vec2(rest.y,rest.x-3.08*(rest.y-.786)*(rest.x+.014));
-  vec2 strand=mix(flow,crown,forehead)*vec2(287.,1540.);
-  float stretch=length(fwidth(strand));
-  float width=1.-smoothstep(.97,2.05,stretch);
-  float tip=fuzz(floor(strand));
-  float slant=fuzz(floor(strand*.7+vec2(.5)));
-  float pelt=(.55*tip+.45*slant-.5)*width;
+  float fibre=1.-smoothstep(.00054,.00159,gauge);
+  float forehead=smoothstep(.851,.872,rest.y-.214*jaw);
+  float bridge=1.-smoothstep(.008,.021,jaw);
+  float crest=max(forehead,bridge*smoothstep(.83,.857,rest.y));
+  crest=max(crest,1.-smoothstep(.791,.814,rest.y+.28*jaw));
+  float fan=jaw+.637*(.162-rest.z);
+  vec2 side=vec2(fan+.115*p.y,p.y-.344*jaw-.202*p.z-1.98*fan*p.y);
+  vec2 top=vec2(p.y-.512*p.z,p.x*(1.-6.87*p.y));
+  vec2 pitch=vec2(277.,2246.);
+  float wind=furrow(side*vec2(98.,286.));
+  side.y+=.00056*wind+.000064*sin(side.x*222.-98.*side.y);
+  top.y+=.00056*wind;
+  float shortHair=furrow(side*pitch);
+  float tall=furrow(top*pitch*vec2(1.69,1.082));
+  float flakes=mix(shortHair,tall*.62,crest);
+  float wide=furrow(vec2(side.x*.72,side.y*.58+side.x*.022)*pitch);
+  float pelt=(flakes+.37*wide*(1.-crest))*(1.-.38*grazing);
+  pelt*=.93+.77*wind;
   float felt=fuzz(floor(rest.xy*1937.))-.5;
-  outgoingLight*=1.+fibre*(.52*cheek*pelt+.121*(1.-iris)*felt);
-  outgoingLight+=vec3(.025,.037,.045)*grazing*fibre*cheek*(.5+pelt);
+  outgoingLight*=1.+fibre*((.84*pelt-.01)*cheek+.121*(1.-iris)*felt);
+  outgoingLight+=vec3(.027,.038,.046)*grazing*fibre*cheek*(.51+.8*pelt);
+  outgoingLight+=mix(vec3(.52,.74,.91),vec3(1.,.794,.628),smoothstep(-.62,.52,normal.x))*
+    (.023*fibre*cheek*max(0.,pelt-.21)*(.24+grazing));
 `
 
 const glints = `

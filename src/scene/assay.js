@@ -138,7 +138,9 @@ export function instruments(parent, kit) {
     },
     points(sites, camera) {
       return sites.map(({ position }) => {
-        projected.copy(position).applyMatrix4(parent.matrixWorld).project(camera)
+        // The live kit travels with the current lot. Coordinates are in
+        // its local frame, before any animated movement of the probe.
+        projected.copy(position).applyMatrix4(root.parent.matrixWorld).project(camera)
         return { x: (1 + projected.x) / 2, y: (1 - projected.y) / 2 }
       })
     }

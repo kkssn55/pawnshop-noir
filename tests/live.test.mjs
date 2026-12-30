@@ -5,6 +5,7 @@ import { fixedPackets, partition, installPackets } from '../src/live/packets.js'
 import { portal } from '../src/live/visibility.js'
 import { studioLight } from '../src/live/lighting.js'
 import { Director } from '../src/live/director.js'
+import { HUD } from '../src/ui/hud.js'
 import { seat, opening, lens, endings } from '../src/live/rail.js'
 import { passObjects, drawOnce, stageAttribute } from '../src/live/preload.js'
 import { postpone, reactionStep, expose, holdFirstFrame } from '../src/live/priority.js'
@@ -105,6 +106,69 @@ test('all English takes preserve their first pose and keep finite focal lengths 
   }
 })
 
+test('the previous card stays intact until the answer or inspection controls can replace it',()=>{
+  const hud=Object.create(HUD.prototype)
+  const style=new Map()
+  hud.dialogue={}
+  hud.game={classList:{add(){},remove(){}},style:{
+    setProperty:(k,v)=>style.set(k,Number(v)),removeProperty:k=>style.delete(k)}}
+  let updates=0
+  const advance=()=>++updates
+  hud.retirePrompt(advance)
+  assert.equal(hud.dialogue.inert,true)
+  assert.equal(style.get('--outgoing'),1)
+  for(const seconds of [.085,.17,.255,.34]) {
+    const before=style.get('--outgoing')
+    hud.advancePrompt(seconds)
+    const after=style.get('--outgoing')
+    assert.ok(before>after && before-after<=.35 && after>0)
+    assert.equal(updates,0)
+  }
+  hud.advancePrompt(.36)
+  assert.equal(hud.dialogue.inert,false)
+  assert.equal(style.size,0)
+  hud.advancePrompt(1)
+  assert.equal(updates,1)
+  hud.retirePrompt(advance)
+  hud.advancePrompt(Infinity)
+  assert.equal(updates,2)
+  hud.retirePrompt(advance)
+  hud.clearPrompt()
+  hud.advancePrompt(Infinity)
+  assert.equal(updates,2)
+})
+
+test('the lens lands before the item, keeping the near layer in continuous motion',()=>{
+  for(const rate of [24,30,60,90,120]) {
+    const d=make()
+    d.entered=true
+    d.state=d.rest('intro')
+    d.handoff(false)
+    const last=d.rest('inspect')
+    let prev=d.hand(0), still=0
+    same(prev,d.state)
+    for(let i=1;i<=Math.ceil(rate*d.handTime);i++){
+      const u=Math.min(1,i/rate/d.handTime)
+      const p=d.hand(u)
+      assert.ok(forward(prev.view).angleTo(forward(p.view))*180/Math.PI<17/rate)
+      assert.ok(Math.abs(prev.view[6]-p.view[6])<4/rate)
+      if(u>=.8){
+        assert.deepEqual(p.view,last.view)
+        assert.deepEqual(p.guest,last.guest)
+        assert.ok(p.lift>prev.lift || p.turn!==prev.turn || p.hero!==prev.hero)
+        if(!gap(p.view,prev.view))still++
+      }
+      prev=p
+    }
+    assert.ok(still>=Math.floor(rate*.5),'moving for at least half a second at '+rate+' Hz')
+    same(prev,last)
+    d.handoff(true)
+    assert.ok(d.handTime<=.2)
+    same(d.hand(0),d.state)
+    same(d.hand(1),last)
+  }
+})
+
 test('ticket, handoff, zoom and all five ending tracks start from the exact previous camera',()=>{
   const d=make()
   d.entered=true
@@ -150,6 +214,22 @@ test('a pending visitor cannot replace the visible actor before the desk covers 
   assert.ok(gap(d.state.view,first.view)<1e-8)
   assert.equal(first.door,0)
   same(arrival.path(3.45),d.rest('crossroads'))
+})
+
+test('the frame check reuses a single target in its native room control',()=>{
+  const canvas={width:1621,height:927,dataset:{}}
+  const pass=new RoomPass({domElement:canvas,extensions:{has(){return true}}})
+  const target=pass.target
+  for(const full of [false,true,false]){
+    pass.reference=full
+    pass.key='previous sample'
+    pass.resize()
+    assert.equal(pass.target,target)
+    assert.equal(pass.key,null)
+    assert.deepEqual(canvas.dataset,{background:full?'1621x927':'811x464',foreground:'1621x927'})
+    assert.equal(pass.uniforms.pixel.value.x,1/target.width)
+    assert.equal(pass.uniforms.pixel.value.y,1/target.height)
+  }
 })
 
 test('only the room uses half resolution, and priming does not reparent a mesh',()=>{

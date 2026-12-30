@@ -109,3 +109,58 @@ test('solid tiles and single-channel exceptions match the original BC7 and ASTC 
     assert.equal(h.digest('hex'),reference[gamma])
   }
 })
+
+// The vector path projects four pixels at a time. Include colour ramps,
+// isolated highlights and cold metal where a change in floating-point
+// operation order can move a sample across a weight boundary.
+test('texture blocks preserve the original mixed-colour stream in every lane',async()=>{
+  const {createHash}=await import('node:crypto')
+  const {readFile}=await import('node:fs/promises')
+  const {instance:{exports:p}}=await WebAssembly.instantiate(await readFile('src/live/blocks.bin'))
+  const start=Number(p.__heap_base)
+  p.memory.grow(6)
+  const data=new Uint8Array(p.memory.buffer)
+  const edge=256,target=start+edge*edge*4
+  const input=new Uint8Array(edge*edge*4)
+  for(let y=0;y<edge;y++)for(let x=0;x<edge;x++) {
+    // High-contrast 4x4 blocks, then a near-flat region with one strong edge.
+    const i=(y*edge+x)*4
+    input[i]=(x*197+y*31+x*y)%256
+    input[i+1]=(x*x+y*129)%256
+    input[i+2]=y<128?(x^y):(x%11?127+(y&1):0)
+    input[i+3]=255
+  }
+  const sums=[]
+  for(const gamma of [0,1]){
+    const hash=createHash('sha256')
+    let src=input
+    data.set(input,start)
+    for(let width=edge; width; width>>=1){
+      for(const astc of [0,1]){
+        p.pack(target,start,width,width,astc)
+        hash.update(data.subarray(target,target+Math.max(16,width*width)))
+      }
+      if(width===1)break
+      p.next(start,width,gamma)
+      // A scalar oracle checks each output pixel, including the short 4
+      // and 2-pixel tails. The source of the next mip is this result.
+      const n=width>>1
+      const expected=new Uint8Array(n*n*4)
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(let k=0;k<4;k++){
+        const a=(y*2*width+x*2)*4+k,b=a+width*4
+        const u=src[a],v=src[a+4],r=src[b],s=src[b+4]
+        expected[4*(y*n+x)+k]=Math.round(gamma?
+          Math.sqrt((u*u+v*v+r*r+s*s)*.25):(u+v+r+s)*.25)
+      }
+      assert.deepEqual(data.subarray(start,start+expected.length),expected)
+      src=expected
+    }
+    sums.push(hash.digest('hex'))
+  }
+  // Both BC7 and ASTC, at every mip level of each map. Recorded from
+  // the scalar projection path in 327a73a, before changing the encoder.
+  assert.deepEqual(sums,[
+    '851c24d7ebf96f3f33aa4e5d98a1b88cbe323b6d0f861f7b99657d2668d38c6b',
+    'b66d9a9ce8659da43ed6e8984583d215be8bd19e77841a0cbe502b61765c4f4d'
+  ])
+})

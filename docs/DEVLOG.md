@@ -31,6 +31,12 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 | 2026-12-30 | Measured the handoff from the live counter to inspection. Split large transfers for the next customer so the browser can handle input between uploads. Fixed a late decoder event that could silence the rest of a line while the camera caught up. Checked the camera path, lighting, subtitle beats and audio against captured browser frames. The Linux measurements use software rendering. Device sign-off is pending. | [Frame checks](Release430.md) |
 | 2026-12-30 | Added a macro view that lets the player follow a scratch from the handoff into a negotiation. Checked both sides of all nine lots. Adjusted the shop entrance and Luca’s wet hat and eye reflections on his own UVs. A stalled model download can resume once if the server confirms the same version. | [Inspection](../tests/macro.mjs) · [Loading](../tests/delivery.mjs) |
 | 2026-12-30 | Kept native depth at the doorway while shading the distant room at half width and height. Compared the foreground against a full-size reference. Skipped fitting identical 4×4 tiles only after matching every compressed mip level. | [Coverage test](../tools/check-edges.py), [GPU blocks](../tools/optimize/surface/compare-mips.py) |
+| 2026-12-30 | Compared 64 gallery views of the 51 original scans with the same views of the web files. Matched the normal map orientation when a Tripo export supplies a nonstandard tangent. Set the aperture and distance scales into the original lens collar. | [Matched views](Views430.csv) · [Lens test](../tests/lens-ring.mjs) |
+| 2026-12-30 | Registered Vito’s pinstripes on the jacket in its fitted pose. Separated the lapel from the silk tie. Kept the original head geometry and the moving catchlights on the eyes. | [Originals to review](Retakes430.csv) · [Coverage test](../tests/vito-fabric.mjs) |
+| 2026-12-30 | Processed four adjacent pixels per pass when preparing texture blocks. Compared all 4,210 BC7 and ASTC mip levels with the previous encoder and timed six cold launches on Linux WebKit. | [Encoder](../tools/optimize/surface/blocks.c) · [Output check](../tools/optimize/surface/compare-mips.py) |
+| 2026-12-30 | Followed Vito’s hat back to the Tripo coat stand. Loaded the full scan for his close-ups and tested his eyeline through the entire reaction. Adjusted Luca’s fur under the shop lights. |
+| 2026-12-30 | Drew a fictional lighthouse on the notes at the till. Reused the Tripo paper mesh. Prepared the magnet and acid bottle before inspection, then checked for stale graphics resources when changing customers after a reset. |
+| 2026-12-30 | Compared the lighting on the safe from the same lens. Matched the brass to the desk lamp and window. For Luca and Mara, reused matching texture coordinates in the shader while preserving each original map. Timed both startup orders in Chromium and WebKit. |
 
 ## Reuse, tools and credits
 
@@ -67,3 +73,15 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 같은 날 감정 수첩에 정밀 보기를 넣었습니다. 처음 손에 받은 물건의 흠집을 확대해서 확인하고 협상에서 꺼낼 수 있습니다. 아홉 물건을 각각 뒤집어 UV로 뒷면까지 확인했습니다. 출입문 주변 벽돌과 젖은 바닥을 손보고 루카의 눈과 중절모에 원래 표면을 따라 반사가 맺히도록 바꿨습니다. 전송 중 끊어진 모델은 서버에서 같은 버전임을 확인하면 한 번 이어받습니다.
 
 문턱에서 루카의 어깨와 문틀이 만나는 부분을 확인했습니다. 원경의 색만 절반 크기로 그리고, 가리는 범위는 전경과 같은 해상도에서 계산합니다. 텍스처는 4×4 픽셀이 모두 같은 곳에서만 색 계산을 줄이고, 원래 구현과 모든 축소 단계의 출력 바이트를 대조했습니다.
+
+원본 51종과 웹용 파일을 같은 진열장에서 64가지 구도로 촬영했습니다. 원본에서 잘못된 접선 속성을 제거한 뒤에도 표면 굴곡의 방향이 배포본과 다르던 문제를 바로잡았습니다. 카메라 경통에는 원래 단추와 나사를 남기고 초점거리와 조리개, 거리 눈금을 넣었습니다. [구도별 비교](Views430.csv)에서 실루엣과 색 차이를 확인할 수 있습니다.
+
+기존 비토는 팔을 내리면 어깨에서 정장 줄무늬가 지그재그로 꺾였습니다. 입힌 옷 위에 줄무늬를 맞추고, 옷깃과 넥타이에 각각 다른 반사를 적용했습니다. 얼굴은 형태를 바꾸지 않고 볼의 털결과 눈의 반사를 조절했습니다. 5종의 HD 교체본은 아직 별도로 검수해야 합니다.
+
+12월 30일에는 네 픽셀의 처리 순서를 바꿔 텍스처 압축 준비 시간을 줄였습니다. 기존 방식과 BC7·ASTC 출력 4,210개를 대조해 모든 바이트가 같은지 확인했습니다. 리눅스 WebKit에서 두 방식을 세 번씩 새로 열어 비교했습니다.
+
+12월 30일에는 가게 안을 따로 돌아다니는 부품에도 원경용 모델이 쓰였는지 확인했습니다. 비토의 모자는 옷걸이 원본에서 가져오도록 고쳤습니다. 모자챙이 눈을 가리는 동작을 찾아 고개를 드는 각도를 조정했습니다. 루카의 볼과 이마에 비치는 빛을 다듬었습니다.
+
+지폐는 Tripo로 만든 종이 모양을 유지하고, 그 위에 가상의 항구와 등대를 새겼습니다. 자석과 시약병은 감정 전에 미리 준비합니다. 그래픽 장치를 초기화한 뒤 다음 손님으로 넘어갈 때 브라우저가 폐기한 버퍼를 다시 지우던 문제도 수정했습니다.
+
+12월 30일에는 창빛과 스탠드가 금고의 황동에 비치는 모양을 같은 시점에서 비교했습니다. 루카와 마라의 색상, 노멀, 거칠기와 금속 맵은 좌표가 일치할 때만 좌표 계산을 공유하도록 했습니다. 시작 화면에서 가게와 검사 도구를 준비하는 순서를 바꿔 양쪽 브라우저에서 네 번씩 측정했습니다.

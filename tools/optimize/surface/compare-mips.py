@@ -4,6 +4,7 @@ Run from the root with the dependencies of audit.py installed.
 
     git show fa9521e:src/live/blocks.bin > reference.wasm
     python3 tools/optimize/surface/compare-mips.py reference.wasm > mips.csv
+    python3 tools/optimize/surface/compare-mips.py reference.wasm candidate.wasm > trial.csv
 
 This checks CPU-encoded mip bytes, not the source-to-GPU error or device speed.
 """
@@ -30,8 +31,10 @@ def compare(image, role, order, reference, candidate):
 
 def main():
     src = Path(__file__).resolve().parents[3]
+    if len(sys.argv) not in (2, 3):
+        raise SystemExit("compare-mips.py REFERENCE [CANDIDATE]")
     reference = Path(sys.argv[1])
-    candidate = src / 'src/live/blocks.bin'
+    candidate = Path(sys.argv[2]) if len(sys.argv) == 3 else src / 'src/live/blocks.bin'
     sys.stdout.reconfigure(encoding='utf-8-sig', newline='')
     writer = csv.writer(sys.stdout, lineterminator='\n')
     fields = ['levels', 'bytes', 'chain_sha256', 'before_ms', 'after_ms']

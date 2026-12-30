@@ -314,10 +314,14 @@ export class Director {
     this.handTime=reduced?.18:2.62
     this.hand=u=>{
       const p=pose(u*2.62)
-      // Lift the whole native mesh into the light and follow it back
-      // to the player's hands. No cut, scale swap or camera-plane crossfade.
+      // Land the lens on the mat before the object settles into the
+      // player's hands. The rail has zero velocity at either end. The
+      // last 0.52 s stay in motion at native resolution on the near
+      // surface while the two drawing queues catch up. No timer, image
+      // or second mesh is needed when control passes to the player.
+      const view=reduced?p.slice(0,7):u<.8?pose(u*2.62/.8).slice(0,7):ready.view
       const hero=reduced?0:between(u,.13,.566)*between(u,1,.663)
-      return {...cross(from,ready,between(u,0,.38)),view:p.slice(0,7),lift:p[7],turn:p[8],hero}
+      return {...cross(from,ready,between(u,0,.38)),view,lift:p[7],turn:p[8],hero}
     }
     this.move=null
   }
