@@ -79,6 +79,9 @@ export class Inspection {
     const last = this.counter.beam
     if (last && Math.abs(x-last.x)<3 && Math.abs(y-last.y)<3 && w===last.w && h===last.h) return
     this.stillFor = null
+    // A mouse can trace the ink without a button down. Only a new
+    // projected spot earns the same staging grace as a turn or pinch.
+    this.counter.lastGesture=performance.now()
     this.counter.beam={x,y,w,h,radius}
     this.spot.hidden=false
     this.spot.style.cssText=`width:${2*radius}px;height:${2*radius}px;transform:translate3d(${x-radius}px,${y-radius}px,0)`
@@ -240,6 +243,9 @@ export class Inspection {
   // Pointer events can arrive between two animation callbacks. A staging
   // task must also respect the first down, wheel tick and lens change.
   get occupied() {
+    const {beam}=this.counter
+    if (beam && this.aim && (Math.abs(Math.round(this.aim.x)-beam.x)>=3 ||
+        Math.abs(Math.round(this.aim.y)-beam.y)>=3)) return true
     return !!this.pointers.size || this.counter.inMotion ||
       this.counter.macro !== Number(this.macro) || this.counter.zoom !== this.magnification ||
       this.angles.some((a,i)=>a !== this.target[i])

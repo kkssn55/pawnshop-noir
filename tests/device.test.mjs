@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fitBuffer } from '../src/device.js'
+import { entranceTimedOut } from '../src/ui/frame-check.js'
+
+test('a slow full tour keeps late samples and still terminates a stalled measurement',()=>{
+  assert.equal(entranceTimedOut(true, 420010, 4106),false)
+  assert.equal(entranceTimedOut(true, 740007, 0),false)
+  assert.equal(entranceTimedOut(true, 199999, 45001),true)
+  assert.equal(entranceTimedOut(true, 900001, 0),true)
+  assert.equal(entranceTimedOut(false,420001,0),true)
+})
 
 test('light mode, rotations, drag and collection cover every backing pixel after a render target switch', () => {
   const renderer = {

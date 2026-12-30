@@ -284,6 +284,17 @@ export class Dialogue {
   startClock() {
     cancelAnimationFrame(this.clock)
     let previous = performance.now()
+    // A segment can start in a media event just before a paint callback.
+    // Put each protected entrance pose on its own animation frame. Carry
+    // the last view of a breath into the decoder change, including the
+    // door frame, before the next "playing" event can advance the rail.
+    const entrance = !!(this.segment && this.cut.active &&
+      this.cut.director?.welcome && this.cut.director.protect)
+    const present = director => {
+      const last=director?.time
+      this.showFrame()
+      if (director && director.time!==last) director.submitted?.()
+    }
     const advance = () => {
       if (!this.current || this.paused) return
       const now = performance.now()
@@ -313,21 +324,19 @@ export class Dialogue {
         if(p.done && this.seconds>=limit) {
           const next=continuation(this.parts,p.i,limit)
           if(!next)return this.next()
+          if (entrance) present(director)
           return this.playPart(next.i,next.from)
         }
       } else {
         this.seconds = this.player.currentTime
       }
       previous = now
-      if (this.cut.active) {
-        const last=director?.time
-        this.showFrame()
-        if (director && director.time!==last) director.submitted?.()
-      }
+      if (this.cut.active) present(director)
       else this.readAlong(activeAt(this.print.captions, this.seconds))
       this.clock = requestAnimationFrame(advance)
     }
-    advance()
+    if (entrance) this.clock=requestAnimationFrame(advance)
+    else advance()
   }
 
   showFrame() {

@@ -586,15 +586,21 @@ html[data-fit] #screen-help[hidden] ~ #game .toolbar-swipe {
    game download for both Korean typefaces before the title can respond. */
 body:has(#launch) { --ui: system-ui, sans-serif; --serif: system-ui, sans-serif }
 #board:has(#launch) .top, html[lang=ko] #launch [lang=en], html[lang=en] #launch [lang=ko] { display:none }
-#launch p { margin:2em auto .55em; font:500 1.1em var(--serif) }
+/* Keep the brand in place while the first WebGL contexts start.
+   Reserve four lines for the story and one button for the shift. */
+#launch p { display:grid; align-items:center; min-height:7.28em; min-height:4lh }
 #launch a {
-  display:inline-grid; align-items:center; min-height:44px; color:var(--gold);
+  display:inline-grid; align-items:center; color:var(--gold); font-size:.97em;
+  margin-block:min(0px,1.665em - 22px); min-height:max(44px,3.33em);
   animation: launch-retry .25s 8s both
 }
 @keyframes launch-retry { from { visibility:hidden; opacity:0 } to { visibility:visible; opacity:1 } }
 .title-block {
   text-align: center; width: min(43cqw, 71cqh); margin-left: max(6.2cqw, (54cqw - 71cqh)/2);
-  color: #fff2d3; font-size: min(1.37cqw, 2.19cqh); animation: titleEnter .74s ease-out;
+  color: #fff2d3; font-size: min(1.37cqw, 2.19cqh);
+}
+.title-block:not(#launch) :is(p, .primary) {
+  animation: titleEnter .43s ease-out;
 }
 .chapter {
   display: flex; align-items: center; justify-content: center; gap: 1.21em; margin: 0 auto 1.16em; width: 68%;
@@ -636,7 +642,16 @@ body:has(#launch) { --ui: system-ui, sans-serif; --serif: system-ui, sans-serif 
 .title-block .primary:hover .icon { translate: .34em }
 html[lang="en"] .title-block .primary { font-size: .95em; text-transform: uppercase; letter-spacing: .103em }
 @keyframes titleEnter { from { opacity: 0; translate: 0 8px } to { opacity: 1; translate: 0 } }
-/* Narrow landscape windows crop the sides of the title photograph. */
+/* The type stays put across the script boundary, the font swap and
+   the two languages. The story and CTA can still flow independently. */
+html[lang="en"] .title-block .primary { width:min(18.5em,98%); gap:.98em }
+@container game (aspect-ratio > 11/10) {
+  .title-block { block-size:35.68em }
+}
+@container game (aspect-ratio > 11/10) and (max-height:550px) {
+  .title-block { block-size:30.1em }
+}
+/* Narrow landscape windows crop the sides of the real-time portrait. */
 @container game (11/10 < aspect-ratio < 8/5) {
   #opening { background-position: 62% center }
   #opening::before {
@@ -664,6 +679,7 @@ html[lang="en"] .title-block .primary { font-size: .95em; text-transform: upperc
 @container game (min-aspect-ratio: 11/10) and (max-height: 550px) {
   .title-block { font-size: min(1.82cqw, 2.57cqh); width: 44cqw; margin-left: 4.2cqw }
   .title-block h1 { font-size: 3.32em }
+  #launch a { font-size:1.13em }
   .title-block .chapter { margin-bottom: .65em }
   .chapter img { width: 2.61em; height: 2.61em }
   .title-block p { font-size: 1.2em; line-height: 1.6; margin: 1.32em -2% 1.56em }
@@ -2174,9 +2190,11 @@ dialog.pairing { width: min(92%, 39em) }
   background:radial-gradient(ellipse at 73% 43%,transparent 21%,#03080b5c 75%,#04070abe);
 }
 #board #venue { pointer-events:none }
+#game:has(#launch) #board,
 #game[data-warming] #board {
   background:radial-gradient(ellipse at 76% 48%,#193136 0%,#0d1d1e 33%,#050908 81%);
 }
+#game:has(#launch) #opening::after,
 #game[data-warming] #opening::after {
   content:""; position:absolute; inset:0 0 0 44%; z-index:-1;
   background: url("./assets/emblem.svg") center / min(21cqh,14cqw) auto no-repeat;

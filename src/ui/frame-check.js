@@ -8,6 +8,14 @@ const round = n => Math.round(n*10)/10
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(()=>resolve(performance.now())))
 const click = key => document.querySelector('[data-action="'+key+'"]:not([hidden])')?.click()
 
+// A full tour includes every voice cue and the walk across the shop. On a
+// software driver this can take longer than the short inspection run. A
+// live submission is progress, even if the frame itself was late. Preserve
+// its entire duration in the report. Still bound a genuinely stuck run.
+export function entranceTimedOut(tour, elapsed, idle) {
+  return tour ? idle > 45000 || elapsed > 900000 : elapsed > 420000
+}
+
 export function fieldTest(game) {
   const {hud,display,inspection,counter} = game
   const pick = hud.pick
@@ -97,8 +105,10 @@ export function fieldTest(game) {
       // visible lot alone moves too. Rendering both surfaces on one tick
       // is still just one sample. Keep counts separate in the export.
       let priorNear=counter.renderer.info.render.frame
+      note.textContent=pick('도입부 측정','Measuring entrance')
+      const arrived=()=>game.session.phase==='inspect' && !game.voice.cut.active
       click('start')
-      while (game.session.phase !== 'inspect' || game.voice.cut.active) {
+      while (!arrived()) {
         const stamp = await step()
         max = Math.max(max,stamp-previous)
         previous = stamp
@@ -122,7 +132,9 @@ export function fieldTest(game) {
           priorFrames=frames
           priorPaint=stamp
         }
-        if (stamp-begin>420000)throw Error(pick('시작 장면 시간 초과','Entrance timed out.'))
+        if (arrived()) break
+        if (entranceTimedOut(tour,stamp-begin,stamp-priorPaint))
+          throw Error(pick('시작 장면 시간 초과','Entrance timed out.'))
         if (game.voice.cut.active) {
           if(!tour)click('skip-cut')
         } else if (!hud.busy && !counter.director.move && game.session.phase==='intro') {

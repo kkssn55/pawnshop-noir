@@ -277,3 +277,31 @@ test('optical zoom follows a point off-centre and resets for a different visit',
   view.pan(20,20)
   assert.equal(view.counter.panX,0)
 })
+
+test('a hover sweep protects the next UV sample but a still mouse releases the loader',()=>{
+  const {view}=counter()
+  view.counter.canvasHeight=390
+  view.counter.zoom=1
+  view.counter.pivot={rotation:{set(){}}}
+  view.update(.25,true)
+  view.spot={style:{}}
+  view.aim={x:100,y:112}
+  view.illuminate(true)
+  assert.equal(view.occupied,false)
+  const moved=x=>view.move({pointerType:'mouse',pointerId:1,clientX:x+31,clientY:135})
+  view.counter.lastGesture=71
+  moved(102.49)
+  view.illuminate(true)
+  assert.equal(view.counter.lastGesture,71)
+  assert.equal(view.occupied,false)
+  moved(102.55)
+  assert.equal(view.occupied,true)
+  view.illuminate(true)
+  assert.equal(view.counter.beam.x,103)
+  assert.notEqual(view.counter.lastGesture,71)
+  assert.equal(view.occupied,false)
+  moved(89)
+  assert.equal(view.occupied,true)
+  view.illuminate(false)
+  assert.equal(view.occupied,false)
+})

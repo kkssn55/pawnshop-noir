@@ -37,6 +37,8 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 | 2026-12-30 | Followed Vito’s hat back to the Tripo coat stand. Loaded the full scan for his close-ups and tested his eyeline through the entire reaction. Adjusted Luca’s fur under the shop lights. |
 | 2026-12-30 | Drew a fictional lighthouse on the notes at the till. Reused the Tripo paper mesh. Prepared the magnet and acid bottle before inspection, then checked for stale graphics resources when changing customers after a reset. |
 | 2026-12-30 | Compared the lighting on the safe from the same lens. Matched the brass to the desk lamp and window. For Luca and Mara, reused matching texture coordinates in the shader while preserving each original map. Timed both startup orders in Chromium and WebKit. |
+| 2026-12-30 | Rebuilt 51 Tripo exports with the studio command. Checked each decoded triangle against its source, including winding, UV seams and normals. All 151 original texture images survived and all 51 new files matched the game files byte for byte. |
+| 2026-12-30 | Replayed the first pause in the narration. Luca had turned his back before the pose at the door reached the screen. Gave that pose its own display callback. Traced UV movement without a mouse button and postponed Mara’s uploads until the lamp stopped. |
 
 ## Reuse, tools and credits
 
@@ -85,3 +87,7 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 지폐는 Tripo로 만든 종이 모양을 유지하고, 그 위에 가상의 항구와 등대를 새겼습니다. 자석과 시약병은 감정 전에 미리 준비합니다. 그래픽 장치를 초기화한 뒤 다음 손님으로 넘어갈 때 브라우저가 폐기한 버퍼를 다시 지우던 문제도 수정했습니다.
 
 12월 30일에는 창빛과 스탠드가 금고의 황동에 비치는 모양을 같은 시점에서 비교했습니다. 루카와 마라의 색상, 노멀, 거칠기와 금속 맵은 좌표가 일치할 때만 좌표 계산을 공유하도록 했습니다. 시작 화면에서 가게와 검사 도구를 준비하는 순서를 바꿔 양쪽 브라우저에서 네 번씩 측정했습니다.
+
+12월 30일에는 HD 변환기로 51개 원본을 다시 압축했습니다. 삼각형 방향과 UV 경계, 법선을 대조하고, 텍스처 이미지 151개가 그대로인지 확인했습니다. 새로 만든 GLB 51개는 게임 파일과 모두 바이트 단위로 일치했습니다.
+
+도입부에서 첫 대사가 끊길 때 루카가 문을 바라보는 자세 하나가 녹화에서 빠졌습니다. 앞 구절의 마지막 자세를 먼저 화면에 그리도록 고치고, 같은 좌표로 다시 그린 모습과 녹화를 대조했습니다. 마우스 버튼을 누르지 않고 UV를 움직이는 동안에도 다음 손님을 준비하는 작업을 미뤘습니다.

@@ -56,6 +56,34 @@ try {
  }
  await page.mouse.up()
  log('released')
+ let sweep=null
+ if(process.env.TRACE_INK) {
+   await page.evaluate(()=>{
+     let last
+     const readings=window.spots=[]
+     const {counter:c}=pawnshop
+     const read=()=>{
+       const b=c.beam
+       if(b && b!==last){
+         readings.push({x:b.x,y:b.y,at:performance.now(),last:c.lastGesture,
+           room:c.venue.meter.frames,frame:c.renderer.info.render.frame,pointers:pawnshop.inspection.pointers.size})
+         last=b
+       }
+       if(pawnshop.session.phase==='inspect' && !c.next?.warmedAt)requestAnimationFrame(read)
+     }
+     requestAnimationFrame(read)
+   })
+   await click('uv')
+   await page.waitForFunction(()=>!!pawnshop.counter.beam)
+   for(let i=0;i<29;i++){
+     await page.mouse.move(588+Math.round(94*Math.cos(.367*i)),317+Math.round(48*Math.sin(.418*i)))
+     await page.waitForTimeout(127)
+   }
+   const data=await page.evaluate(()=>({samples:spots,screen:pawnshop.session.phase}))
+   sweep={...data,from:data.samples[0]?.at,to:data.samples.at(-1)?.at}
+   log('UV sweep',sweep.screen,sweep.samples.length,sweep.to-sweep.from)
+   await page.screenshot({path:out+'/sweep.jpg',quality:97})
+ }
  await page.waitForFunction(()=>!!pawnshop.counter.next?.warmedAt || !!pawnshop.counter.next?.error)
  const state=await page.evaluate(()=>{
    const {counter:c}=pawnshop
@@ -72,9 +100,26 @@ try {
  const during=state.upload.filter(e=>e.time>a&&e.time<b)
  const big=state.upload.filter(e=>e.kind==='bufferData' && e.bytes>1e7)
  const timing=big.map(e=>[Math.round(e.time-b),e.bytes,e.ms])
- Object.assign(state,{errors,warnings:[...warnings],a,b,during,timing})
+ if(sweep) {
+   sweep.during=state.upload.filter(t=>t.time>sweep.from&&t.time<sweep.to)
+   sweep.recent=sweep.samples.filter(x=>x.at-x.last<=1550).length
+   sweep.venueDraws=sweep.samples.at(-1).room-sweep.samples[0].room
+   log('recent',sweep.recent,'during',sweep.during.length,'venue',sweep.venueDraws)
+ }
+ Object.assign(state,{sweep,errors,warnings:[...warnings],a,b,during,timing})
  await writeFile(out+'/turn.json',JSON.stringify(state,null,2))
  log(state.current,state.lot,state.mara,'frames',turns.length,'drag',b-a,'uploads',during.length,timing,'warnings',state.warnings.length,'errors',errors)
+ if(sweep){
+    assert.equal(sweep.screen,'inspect')
+    assert.ok(sweep.samples.length>=8)
+    assert.ok(new Set(sweep.samples.map(p=>p.x)).size>=6)
+    assert.ok(sweep.samples.every(p=>p.pointers===0))
+    if(!process.env.UV_REFERENCE){
+      assert.deepEqual(sweep.during,[])
+      assert.ok(sweep.samples.every((p,i)=>!i||p.last>sweep.samples[i-1].last))
+      assert.equal(sweep.venueDraws,0)
+    }
+ }
  assert.equal(state.error,undefined)
  assert.equal(state.mara,4995940)
  assert.equal(state.lot,'jewel_box')

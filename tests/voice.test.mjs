@@ -355,3 +355,58 @@ test('a delayed wait at the end of one breath cannot mute the rest of the narrat
   for(let i=0;i<6;i++)t.mock.timers.tick(1000)
   assert.equal(dropped,1,'a different, genuinely stalled fragment can still fall back')
 })
+
+test('the entrance shows both sides of a recorded breath on separate paint callbacks',t=>{
+  const pending=new Map()
+  let id=0
+  const api=globalThis
+  const {requestAnimationFrame:request,cancelAnimationFrame:cancel}=api
+  t.after(()=>{
+    if(request)api.requestAnimationFrame=request
+    else delete api.requestAnimationFrame
+    if(cancel)api.cancelAnimationFrame=cancel
+    else delete api.cancelAnimationFrame
+  })
+  api.requestAnimationFrame=f=>{pending.set(++id,f);return id}
+  api.cancelAnimationFrame=i=>pending.delete(i)
+  const step=()=>{
+    const callbacks=[...pending.values()]
+    pending.clear()
+    assert.equal(callbacks.length,1)
+    callbacks[0]()
+  }
+  // Reproduce the two protected decoder events at Luca's door. Pretend
+  // "playing" for the next phrase is ready immediately in the same task.
+  const time=3.179, boundary=3.398
+  const parts=[{i:0,from:0,end:3.14,to:boundary,done:true},
+               {i:1,from:boundary,end:5.9,to:6.1,tail:true}]
+  const rendered=[],submitted=[]
+  const director={welcome:true,protect:true,time,submitted(){submitted.push(this.time)}}
+  const voice=Object.create(Dialogue.prototype,{paused:{value:false}})
+  Object.assign(voice,{parts,player:{currentTime:boundary,paused:false},url:'blob:part',
+    current:{id:'pn0626'},print:{duration:6.1},seconds:time,segment:parts[0],
+    cut:{active:true,director,at(seconds){rendered.push(seconds);director.time=seconds}},
+    playPart(i,at) {
+      assert.equal(i,1)
+      assert.equal(at,boundary)
+      this.segment=parts[1]
+      this.player.currentTime=5
+      this.startClock()
+    }
+  })
+  voice.startClock()
+  assert.equal(rendered.length,0)
+  step()
+  assert.deepEqual(rendered,[boundary])
+  assert.deepEqual(submitted,rendered)
+  step()
+  assert.equal(rendered.length,2)
+  assert.equal(rendered[1],boundary+.38)
+  assert.deepEqual(submitted,rendered)
+  // Normal playback has no extra scheduling delay.
+  director.protect=false
+  voice.segment=null
+  voice.startClock()
+  assert.equal(rendered.at(-1),5)
+  assert.equal(pending.size,1)
+})

@@ -330,6 +330,7 @@ class Game {
     this.bench.close(this.session)
     if (this.uv !== uv) {
       this.sound.play(uv ? 'uv' : 'light')
+      this.counter.lastGesture = now()
       // The UV beam and the printed mark share the same focal plane.
       this.inspection.centerLamp()
     }
@@ -1024,6 +1025,9 @@ class Game {
     }
     counter.mood *= 1 - Math.min(1, dt * 1.03)
     const uv = Number(this.uv && !this.bench.tool)
+    // Keep the switch and its visible light transition out of the
+    // idle time used to prepare the next scan.
+    if (counter.uv !== uv) counter.lastGesture = clock
     counter.uv += (uv - counter.uv) * speed
     if (Math.abs(uv - counter.uv)<.002) counter.uv = uv
     this.inspection.update(dt, reduced)
@@ -1054,10 +1058,10 @@ if (manifest && /^https?:$/.test(location.protocol)) manifest.href = manifest.da
 // The orientation guide is available even before WebGL or audio exists.
 // A device held upright at launch should not decode a shop full of models.
 const display = new Display()
-let game
+let game, launchPainted = false
 display.change = changed => {
   if (game) return game.viewport(changed)
-  if (display.blocked) return
+  if (display.blocked || !launchPainted) return
   // On touch WebKit the last frame of an unmultisampled canvas can be
   // deferred until the next draw. A stationary lot must appear immediately.
   const webkit = navigator.vendor?.startsWith('Apple') || /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -1069,3 +1073,11 @@ display.change = changed => {
   else $('unsupported').hidden = false
 }
 display.sync()
+
+// Give the static title a presentation opportunity before either context
+// can block the UI thread. Re-read orientation after the first paint.
+// A resize or pageshow before this point can still show the rotate guide.
+requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  launchPainted = true
+  display.sync()
+}))
