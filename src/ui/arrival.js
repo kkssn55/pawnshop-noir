@@ -1,3 +1,4 @@
+import { observeDelivery } from '../scene/delivery.js'
 import { $ } from './markup.js'
 
 // The seal is shown only while opening the shop. The button becomes active
@@ -9,6 +10,18 @@ export class Arrival {
     this.label=$('preparing-text')
   }
   begin(index) {
+    this.unwatch?.()
+    const sizes=new Map()
+    this.received=0
+    this.streaming=false
+    this.unwatch=observeDelivery((key,bytes,partial)=>{
+      this.received+=bytes-(sizes.get(key)||0)
+      sizes.set(key,bytes)
+      if (partial && this.mode) {
+        this.streaming=true
+        this.translate()
+      }
+    })
     this.index=index
     this.hud.loading(true)
     this.mode=true
@@ -28,7 +41,9 @@ export class Arrival {
     if(button) button.disabled=!!this.mode
     const label=this.step==='upload'?l('감정대 준비 중','Setting the counter'):
       this.step==='shaders'?l('조명을 켜는 중','Focusing the lamp'):
-      l('영업 준비 중','Opening the shop')+'  ·  '+this.done+' / '+this.total
+      this.streaming && this.done<this.total
+        ? l('원본 수신 중','Loading HD')+'  ·  '+(this.received/1e6).toFixed(1)+' MB'
+        : l('영업 준비 중','Opening the shop')+'  ·  '+this.done+' / '+this.total
     this.label.textContent=label
     const loaded=(this.step==='upload'?98:this.step==='shaders'?94:this.done/this.total*88)+'%'
     this.badge.style.setProperty('--loaded',loaded)
@@ -39,6 +54,8 @@ export class Arrival {
     for(const n of this.hud.opening.querySelectorAll('.vault-open,.listen'))n.disabled=!!this.mode
   }
   clear() {
+    this.unwatch?.()
+    this.unwatch=null
     this.mode=false
     this.hud.loading(false)
     this.badge.hidden=true

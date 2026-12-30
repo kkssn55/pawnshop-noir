@@ -1,3 +1,4 @@
+import { receive } from './delivery.js'
 import { traffic } from './traffic.js'
 import { preparePackets } from '../live/packets.js'
 import { retakeRevision, matchesRetake } from '../retakes.js'
@@ -53,7 +54,8 @@ export function requestSlot(slot, directory = 'models') {
   // A 29 MB scan at 1.5 Mbit/s takes over two minutes. Loading gates a
   // camera move, never the customer's patience clock.
   const limit = directory === 'distance' ? 60000 : 210000
-  return bounded(transfer(slot,limit,directory), limit + 3000)
+  const pending=transfer(slot,limit,directory)
+  return globalThis.PawnshopModels?.length ? bounded(pending,limit+3000) : pending.catch(()=>null)
 }
 
 async function transfer(slot,limit,directory) {
@@ -89,29 +91,15 @@ async function transfer(slot,limit,directory) {
   // A visibility change or a cancelled decode can resolve a pending
   // Promise before pagehide. Only advance the queue on a living page.
   if (idle.length || document.hidden) await new Promise(requestAnimationFrame)
-  return new Promise(resolve => {
-    const revision = retakeRevision || '4.3.0'
-    const worker = idle.pop() || new Worker('./assets/model-worker.js?v=' + revision)
-    const deadline = setTimeout(() => finish(null), limit)
-    function finish(data, reuse = false) {
-      clearTimeout(deadline)
-      worker.onmessage = worker.onmessageerror = worker.onerror = null
-      if (reuse && idle.length < 3) idle.push(worker)
-      else worker.terminate()
-      resolve(data)
-    }
-    worker.onmessage = ({data}) => {
-      const buffer=data?.glb ?? data
-      traffic?.add(slot,directory,buffer,data?.timing)
-      finish(buffer,true)
-    }
-    worker.onerror = event => {
-      event.preventDefault()
-      finish(null)
-    }
-    worker.onmessageerror = () => finish(null)
-    worker.postMessage({slots: names, directory, revision, measure:!!traffic})
+  const revision = retakeRevision || '4.3.0'
+  const worker = idle.pop() || new Worker('./assets/model-worker.js?v=' + revision)
+  const data = await receive(worker, {slots:names,directory,revision,measure:!!traffic}, limit, w=>{
+    if (idle.length<3) idle.push(w)
+    else w.terminate()
   })
+  const buffer=data?.glb ?? data
+  traffic?.add(slot,directory,buffer,data?.timing)
+  return buffer
 }
 
 function fit(scene, slot, live) {

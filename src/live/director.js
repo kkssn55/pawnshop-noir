@@ -76,6 +76,7 @@ export class Director {
     this.reset()
   }
   reset() {
+    this.releaseFrame()
     this.state=opening(0)
     this.entered=false
     this.running=false
@@ -102,6 +103,7 @@ export class Director {
     this.set(this.state,'title',0,'title')
   }
   begin(cue,print,phase) {
+    this.releaseFrame()
     this.move=null
     this.onReframe?.(false)
     this.chapter=phase
@@ -168,7 +170,31 @@ export class Director {
     this.sampleTime=time
     this.set(state,name,this.sampleTime)
   }
+  // On a slow renderer two callbacks can submit consecutive poses before
+  // the driver has finished the first. Keep at most one protected opening
+  // draw in flight. This is a non-blocking poll. Input, captions, audio and
+  // the standard media clock on a responsive display never wait on it.
+  submitted() {
+    if (!this.protect || !this.welcome || this.ticket) return
+    const gl=this.counter.venue?.renderer.getContext()
+    const sync=gl?.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+    if(sync) this.ticket={gl,sync,until:performance.now()+850}
+  }
+  available(now) {
+    if (!this.ticket) return true
+    const {gl,sync,until}=this.ticket
+    if (now<until && !gl.isContextLost() && gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED) return false
+    this.releaseFrame()
+    return true
+  }
+  releaseFrame() {
+    if(!this.ticket) return
+    const {gl,sync}=this.ticket
+    this.ticket=null
+    if(!gl.isContextLost())gl.deleteSync(sync)
+  }
   seek(seconds) {
+    this.releaseFrame()
     this.snap={at:seconds,start:this.state,from:this.sampleTime??this.time}
   }
 
@@ -213,6 +239,7 @@ export class Director {
     this.connect(aim,.78)
   }
   leave(phase) {
+    this.releaseFrame()
     if(!this.counter.ready) return
     const aim=this.rest(phase)
     this.running=false

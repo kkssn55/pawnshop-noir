@@ -287,6 +287,13 @@ export class Dialogue {
     const advance = () => {
       if (!this.current || this.paused) return
       const now = performance.now()
+      const director=this.cut.active && this.cut.director
+      if (director && director.available?.(now)===false) {
+        // The image stays on its last mark. A new syllable can still start.
+        if (this.segment) this.showFrame()
+        this.clock=requestAnimationFrame(advance)
+        return
+      }
       if (this.virtual) {
         const target=this.seconds+(now-previous)/1000
         this.seconds=this.cut.active ? trackTime(this.seconds,target,this.current.id==='pn0626') : target
@@ -313,16 +320,23 @@ export class Dialogue {
       }
       previous = now
       if (this.cut.active) {
-        // Audio can finish a line during a single driver stall. Its caption
-        // belongs to the audible syllable. Once inside the breath, retain
-        // the last caption only until the lens has finished catching up.
-        const running=this.virtual || (!this.buffering && !this.player.paused)
-        this.cut.at(this.seconds,running,this.segment ? cueTime(this.seconds,this.player.currentTime,this.segment) : this.seconds)
+        const last=director?.time
+        this.showFrame()
+        if (director && director.time!==last) director.submitted?.()
       }
       else this.readAlong(activeAt(this.print.captions, this.seconds))
       this.clock = requestAnimationFrame(advance)
     }
     advance()
+  }
+
+  showFrame() {
+    // A line can finish during one driver stall. Its caption belongs to
+    // the audible syllable. During a breath, retain the last subtitle
+    // only until the camera catches up.
+    const running=this.virtual || (!this.buffering && !this.player.paused)
+    const cue=this.segment ? cueTime(this.seconds,this.player.currentTime,this.segment) : this.seconds
+    this.cut.at(this.seconds,running,cue)
   }
 
   // Reduced motion and the opt-out retain the full, interactive transcript.

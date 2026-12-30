@@ -416,6 +416,7 @@ test('live visitors share resident reaction meshes without sharing poses',()=>{
 
 test('a stalled opening follows the same rail with a bounded turn at each presentation',()=>{
   const end=timeline(cue('pn0626'))
+  const crossing=[]
   let samples=0,t=0
   const within=(a,b)=>{
     assert.ok(forward(a.view).angleTo(forward(b.view))<=7*Math.PI/180+1e-7,'view heading')
@@ -427,10 +428,19 @@ test('a stalled opening follows the same rail with a bounded turn at each presen
   for(const phrase of breaths(end))while(t<phrase.to){
     const next=trackTime(t,phrase.to,true)
     within(opening(t),opening(next))
-    assert.ok(++samples<=82,'hold count increased')
+    // Keep a separate allowance for the near-counter sweep. In the
+    // recorded slow case the compositor combined up to three submissions.
+    if(t>=11.38 && t<16.25) crossing.push(opening(t))
+    assert.ok(++samples<=96,'unbounded camera catch-up')
     t=next
   }
   assert.equal(t,end.duration)
+  assert.ok(samples-crossing.length<=68)
+  assert.ok(crossing.length>=4)
+  for (let i=3;i<crossing.length;i++) {
+    const yaw=forward(crossing[i-3].view).angleTo(forward(crossing[i].view))
+    assert.ok(yaw<=7*Math.PI/180,'phone to ledger skipped the bills')
+  }
   // Smooth playback still follows the recorded syllable at its exact time.
   for(let s=0;s<end.duration;s+=1/60) {
     for(const rate of [60,30,24,12])assert.equal(trackTime(s,s+1/rate,true),s+1/rate)
@@ -447,4 +457,48 @@ test('a warning holds the pose during play and releases promptly even on a delay
   assert.equal(reactionStep(act,2,true),0)
   assert.equal(reactionStep(act,2,false),2)
   assert.equal(reactionStep({kind:'lie',time:0},3,true),.28)
+})
+
+test('only the slow opening limits queued frames and a lost fence cannot stall the camera',()=>{
+  const d=make()
+  let signal=false,lost=false,disposed=[],next=0
+  const gl={
+    TIMEOUT_EXPIRED:1,
+    isContextLost:()=>lost,
+    fenceSync:()=>++next,
+    clientWaitSync(_handle,flags,nanos) {
+      assert.equal(flags,0)
+      assert.equal(nanos,0)
+      return signal?0:1
+    },
+    deleteSync(id){ disposed.push(id) }
+  }
+  d.counter.venue={renderer:{getContext:()=>gl}}
+  d.welcome=true
+  d.submitted()
+  assert.equal(next,0)
+  d.protect=true
+  d.submitted()
+  d.submitted()
+  assert.equal(next,1)
+  assert.equal(d.available(performance.now()),false)
+  signal=true
+  assert.equal(d.available(performance.now()),true)
+  signal=false
+  d.submitted()
+  assert.equal(d.available(performance.now()+900),true)
+  d.submitted()
+  d.seek(2)
+  d.submitted()
+  d.reset()
+  assert.deepEqual(disposed,[1,2,3,4])
+  d.welcome=false
+  d.submitted()
+  assert.equal(next,4)
+  d.welcome=true
+  d.submitted()
+  lost=true
+  assert.equal(d.available(performance.now()),true)
+  assert.equal(d.ticket,null)
+  assert.deepEqual(disposed,[1,2,3,4])
 })

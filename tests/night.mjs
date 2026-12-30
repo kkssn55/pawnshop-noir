@@ -288,6 +288,62 @@ async function endScene(stage,act) {
   if(stage===3) assert.equal(await el('#wire').getAttribute('data-scene'),'phone')
 }
 
+const displayCases=[]
+async function showcase(model,stage) {
+  const ready=(distance,uv)=>page.waitForFunction(([lens,light])=>{
+    const c=pawnshop.counter
+    return pawnshop.session.phase==='inspect' && !c.inMotion && c.macro===lens && c.uv===light
+  },[distance,uv],{timeout:16500})
+  const read=()=>page.evaluate(()=>{
+    const {counter:c,session:s}=pawnshop
+    const lot=c.subject
+    const {width,height}=c.renderer.domElement
+    const meshes=[]
+    lot.traverse(o=>{
+      if(!o.isMesh) return
+      const m=o.material
+      meshes.push([o.geometry.uuid,m.map?.uuid,m.normalMap?.uuid,m.metalnessMap?.uuid,m.roughnessMap?.uuid])
+    })
+    return {id:lot.uuid,model:c.current.model,source:c.itemLog,seconds:s.patience,
+      viewport:[width,height],optics:c.camera.zoom,zoom:c.zoom,rotation:c.pivot.rotation.toArray().slice(0,3),
+      meshes}
+  })
+  const save=pose=>page.screenshot({path:out+'/'+stage+'-'+model+'-'+pose+'.png',timeout:16000})
+  await ready(0,0)
+  const desk=await read()
+  await hit('macro')
+  await ready(1,0)
+  const front=await read()
+  assert.deepEqual(desk.rotation,front.rotation)
+  await save('macro')
+  await hit('flip')
+  await hit('uv')
+  await ready(1,1)
+  const rear=await read()
+  await save('reverse')
+  assert.ok(Math.abs(front.rotation[1]-rear.rotation[1])>1)
+  await hit('lamp')
+  await hit('macro')
+  await ready(0,0)
+  const exit=await read()
+  assert.equal(exit.optics,1)
+  assert.deepEqual(exit.rotation,rear.rotation)
+  assert.equal(desk.zoom,exit.zoom)
+  assert.equal(front.optics,model==='camera'?2.38:model==='dagger'?1.62:1.91)
+  for(const sample of [front,rear,exit]){
+    assert.equal(sample.id,desk.id)
+    assert.equal(sample.model,model)
+    assert.deepEqual(sample.viewport,desk.viewport)
+    assert.deepEqual(sample.source,desk.source)
+    assert.ok(desk.meshes.some(([,map])=>map))
+    assert.deepEqual(sample.meshes,desk.meshes)
+  }
+  displayCases.push({desk,front,rear,exit})
+  await writeFile(out+'/lenses.json',JSON.stringify(displayCases,null,2))
+  log('lens',model,front.source.triangles,front.optics,exit.seconds)
+  await hit('reset-view')
+}
+
 const wanted=[],codes=[]
 async function visit(lot,i) {
   const stage=i+1, model=lot.model
@@ -318,6 +374,7 @@ async function visit(lot,i) {
   await phase('inspect')
   await quiet()
   await flash(stage+'-inspect')
+  if(env.SHOWCASE) await showcase(model,stage)
   const beforeInspection=voices.length
   if(route==='expiry') {
     await page.waitForSelector('#game[data-phase=expired]',{timeout:74000})

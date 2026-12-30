@@ -1,15 +1,18 @@
 // The canonical filename wins. Legacy v1 names are tried only when needed.
-self.onmessage = async ({ data: {slots, directory, revision, measure} }) => {
+self.onmessage = async ({ data: {slots, directory, revision, measure, stream} }) => {
   for (const slot of slots) {
     if (!/^[a-z][a-z_0-9]*$/.test(slot)) continue
     try {
       const path = directory === 'distance' ? 'distance' : 'models'
-      const response = await fetch('./' + path + '/' + slot + '.glb?v=' + encodeURIComponent(revision))
+      const url = './' + path + '/' + slot + '.glb?v=' + encodeURIComponent(revision)
+      const response = await fetch(url)
       if (response.ok && response.status !== 204) {
-        const data = await response.arrayBuffer()
-        if (data.byteLength >= 20 && new DataView(data).getUint32(0, true) === 0x46546c67) {
+        const {data, resumed} = await transfer(response, url, stream)
+        const header = new DataView(data)
+        if (data.byteLength >= 20 && header.getUint32(0, true) === 0x46546c67 &&
+            header.getUint32(4, true) === 2 && header.getUint32(8, true) === data.byteLength) {
           let result=data
-          if(measure) {
+          if(measure && !resumed) {
             const entry=performance.getEntriesByName?.(response.url,'resource')?.at(-1)
             if(entry)result={glb:data,timing:{transferSize:entry.transferSize,encodedBodySize:entry.encodedBodySize}}
           }
@@ -22,4 +25,54 @@ self.onmessage = async ({ data: {slots, directory, revision, measure} }) => {
     }
   }
   self.postMessage(null)
+}
+
+// Keep one destination for the whole scan. The page only receives byte
+// counters until the complete GLB is available. Leave compressed, tiny and
+// unusually large responses on the browser's native arrayBuffer path.
+async function transfer(response, url, stream) {
+  const size = Number(response.headers.get('Content-Length'))
+  const coding = response.headers.get('Content-Encoding')
+  if (!stream || !response.body?.getReader || (coding && coding !== 'identity') ||
+      !Number.isSafeInteger(size) || size < 262144 || size > 64*1024*1024) {
+    return {data:await response.arrayBuffer()}
+  }
+  const bytes = new Uint8Array(size)
+  const tag = response.headers.get('ETag')
+  let offset = 0, last = performance.now()
+  async function append(part) {
+    const reader = part.body.getReader()
+    try {
+      while (true) {
+        const {value,done} = await reader.read()
+        if (done) break
+        bytes.set(value,offset)
+        offset += value.length
+        const now = performance.now()
+        if (now-last >= 500 && offset<size) {
+          self.postMessage({progress:offset})
+          last = now
+        }
+      }
+      if (offset !== size) throw Error('Incomplete model')
+    } finally { reader.releaseLock() }
+  }
+  try {
+    await append(response)
+    return {data:bytes.buffer}
+  } catch (error) {
+    // Recover once, and only append bytes of the same representation.
+    // A new version at this URL must never inherit an old scan's prefix.
+    if (!offset || offset >= size || !tag?.startsWith('"') ||
+        response.headers.get('Accept-Ranges') !== 'bytes') throw error
+    const next = await fetch(url, {headers:{Range:'bytes='+offset+'-', 'If-Range':tag}})
+    if (next.status===200) return {data:await next.arrayBuffer(),resumed:true}
+    if (next.status!==206 || next.headers.get('ETag')!==tag ||
+        next.headers.get('Content-Range')!=='bytes '+offset+'-'+(size-1)+'/'+size) {
+      await next.body?.cancel()
+      throw error
+    }
+    await append(next)
+    return {data:bytes.buffer,resumed:true}
+  }
 }
