@@ -14,17 +14,42 @@ try {
   page.setDefaultTimeout(350000)
   const {errors,warnings}=diagnostics(page)
   await page.addInitScript(()=>{
-    const data=window.mapTrace={pixels:{},packets:0,starts:0,rgba:0,blocks:0}
+    const data=window.mapTrace={pixels:{},packets:0,starts:0,rgba:0,blocks:0,timeline:[]}
+    const tick=()=>performance.now()
+    // Worker and decode intervals may overlap one another and main-thread
+    // work. Preserve timestamps and measure their union offline.
+    const log=(kind,width,begin)=>data.timeline.push({kind,width,begin,end:tick()})
+    const image=HTMLImageElement.prototype, decode=image.decode
+    if(decode)image.decode=function(){
+      const start=tick()
+      const task=decode.call(this)
+      task.then(()=>log('decode',this.naturalWidth,start),()=>{})
+      return task
+    }
     const c=CanvasRenderingContext2D.prototype, read=c.getImageData
+    const draw=c.drawImage
+    c.drawImage=function(...args){
+      const start=tick()
+      const out=draw.apply(this,args)
+      if (this.canvas.width>=256&&this.canvas.height===this.canvas.width)log('drawImage',this.canvas.width,start)
+      return out
+    }
     c.getImageData=function(x,y,w,h,...args){
+      const start=tick()
       const out=read.call(this,x,y,w,h,...args)
-      if(w>=256&&w===h&&w===this.canvas.width&&h===this.canvas.height)
+      if(w>=256&&w===h&&w===this.canvas.width&&h===this.canvas.height) {
+        log('read',w,start)
         data.pixels[w]=(data.pixels[w]||0)+1
+      }
       return out
     }
     const w=Worker.prototype, post=w.postMessage
     w.postMessage=function(job,...args){
-      if(job?.pixels && job?.width)data.packets++
+      if(job?.pixels && job?.width){
+        data.packets++
+        const begin=tick(),width=job.width
+        this.addEventListener('message',e=>log(e.data?'worker':'retry',width,begin),{once:true})
+      }
       if(job?.program)data.starts++
       return post.call(this,job,...args)
     }
@@ -32,8 +57,12 @@ try {
     for(const [name,key] of [['texSubImage2D','rgba'],['compressedTexSubImage2D','blocks']]) {
       const fn=gl[name]
       gl[name]=function(...args){
-        if(!args[1] && args[4]>=256 && args[5]===args[4])data[key]++
-        return fn.apply(this,args)
+        const width=args[4]
+        if(!args[1] && width>=256 && args[5]===width)data[key]++
+        const start=tick()
+        const out=fn.apply(this,args)
+        if(typeof width==='number')log(key,width,start)
+        return out
       }
     }
   })
@@ -42,7 +71,8 @@ try {
   const info=await page.evaluate(()=>{
     const c=pawnshop.counter, v=c.venue
     return {...window.mapTrace,title:c.titleAt,portrait:v.timing.portrait,format:v.canvas.dataset.format,
-      ready:performance.now(),foreground:v.canvas.dataset.foreground,background:v.canvas.dataset.background,
+      ready:performance.now(),studio:v.timing,visit:c.timings?.[0],
+      foreground:v.canvas.dataset.foreground,background:v.canvas.dataset.background,
       actor:v.actorLog,item:c.current.model}
   })
   info.reads=Object.values(info.pixels).reduce((a,b)=>a+b,0)

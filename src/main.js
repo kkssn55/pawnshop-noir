@@ -1,3 +1,4 @@
+import { expose, holdFirstFrame } from './live/priority.js'
 import { waitForGPU } from './scene/preflight.js'
 import { Vault } from './ui/vault.js'
 import { Counter } from './live/counter.js'
@@ -178,6 +179,7 @@ class Game {
     this.voice.hold('settings', false)
     this.bench?.close(this.session)
     this.counter?.clear()
+    this.firstExposure=false
     this.incoming.clear()
     const previous = this.session?.lineup.map(c => c.model) || (preference('last-lots') || '').split(',')
     const preset = this.measuring ?
@@ -473,12 +475,20 @@ class Game {
 
   // Time-critical decisions share a real clock with input. A late
   // click cannot beat the timer while the last 3D frame is being drawn.
-  tick() {
+  tick(automatic=false) {
     const clock = now()
-    // Start on the callback *after* submission, or the first real action
-    // if that arrives sooner. All subsequent delays count against the minute.
+    // On a late display start after the two inspection buffers are ready,
+    // or immediately on the first action. Never forgive a later delay.
     const dt = this.firstExposure ? 0 : (clock - this.lastClock) / 1000
-    this.firstExposure = false
+    if (this.firstExposure) {
+      if (holdFirstFrame(this.counter,automatic)) {
+        this.lastClock=clock
+        return
+      }
+      this.firstExposure=false
+      this.counter.lastGesture=clock
+      this.inspection.stillFor=null
+    }
     this.lastClock = clock
     if (this.display.blocked || this.graphics.paused || this.hud.busy || this.counter?.director.move || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
     const { session:s, hud, sound } = this
@@ -962,7 +972,7 @@ class Game {
     if (hud.active==='last-call' || hud.active==='rubbing' || hud.active==='crossroads') {
       if (dt < 1/30) return
       this.lastFrame=clock
-      this.tick()
+      this.tick(true)
       return
     }
     if (hud.active === 'pairing' && !document.hidden && !hud.busy) {
@@ -987,7 +997,7 @@ class Game {
     const reduced = this.motion.matches
     const speed = reduced ? 1 : 1 - Math.exp(-dt * 13)
     this.elapsed += Math.min(0.12, dt)
-    this.tick()
+    this.tick(true)
     if (this.bench.applying) {
       this.bench.advance(s, dt, this.motion.matches)
       if (!this.bench.applying && s.rushed) this.expire()
@@ -1013,6 +1023,7 @@ class Game {
     // to the entrance, never to the player's sixty seconds.
     if (presenting && s.phase === 'inspect') {
       this.firstExposure = true
+      expose(counter,waitForGPU)
       this.inspection.stillFor = null
       this.counter.lastGesture = now()
     }

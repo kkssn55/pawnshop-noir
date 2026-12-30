@@ -75,3 +75,37 @@ test('WebKit returns the first verified RGBA image when a block job cannot encod
     else delete globalThis.matchMedia
   }
 })
+
+test('solid tiles and single-channel exceptions match the original BC7 and ASTC mip chains',async()=>{
+  const {createHash}=await import('node:crypto')
+  const {readFile}=await import('node:fs/promises')
+  // Full fit (fa9521e) on an opaque data map and on an sRGB map.
+  const reference=['e4c194a1e8865fca45e1f692a00263de3dea09cc6e158f598d006388ca3a2a72',
+    '2dfbda25bfa9cc94707d2355e6c8f135743a399ce721eb4c3353ca6082c5bf62']
+  const {instance:{exports:p}}=await WebAssembly.instantiate(await readFile('src/live/blocks.bin'))
+  const dest=Number(p.__heap_base)+4*64*64
+  const heap=new Uint8Array(p.memory.buffer)
+  const start=Number(p.__heap_base)
+  for(const gamma of [0,1]){
+    const h=createHash('sha256')
+    for (const change of [0,1]) {
+      // 256 different constant fills. One channel changes by one in every
+      // other run. Spread the exceptional texel through all possible lanes.
+      for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+        const block=(y>>2)*16+(x>>2)
+        const modify=change && ((y&3)*4+(x&3))===(block&15)
+        const c=[block,(block*117+70)&255,(block*37+7)&255,255]
+        if(modify)c[(block>>4)%3]^=1
+        heap.set(c,start+(y*64+x)*4)
+      }
+      for(let n=64;n>=1;n>>=1){
+        for (const astc of [0,1]){
+          p.pack(dest,start,n,n,astc)
+          h.update(heap.subarray(dest,dest+Math.max(16,n*n)))
+        }
+        if(n>1)p.next(start,n,gamma)
+      }
+    }
+    assert.equal(h.digest('hex'),reference[gamma])
+  }
+})

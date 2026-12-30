@@ -54,7 +54,7 @@ def encode(image):
     return 'blocks', *bc, *astc
 
 
-def audit(file):
+def sources(file):
     with file.open('rb') as stream:
         start = stream.read(20)
         assert start[:4] == b'glTF' and start[16:20] == b'JSON'
@@ -79,8 +79,13 @@ def audit(file):
             with Image.open(io.BytesIO(data)) as image:
                 key = [file.name, index, labels.get(index, 'other'), *image.size,
                        hashlib.sha256(data).hexdigest()]
-                metrics = encode(image) if opaque and single else None
-                yield [*key, *(metrics or ['RGBA', '', '', '', '', '', ''])]
+                yield key, image, opaque and single
+
+
+def audit(file):
+    for key, image, supported in sources(file):
+        metrics = encode(image) if supported else None
+        yield [*key, *(metrics or ['RGBA', '', '', '', '', '', ''])]
 
 
 def main(names):

@@ -101,9 +101,10 @@ The prologue, three visits, handoffs and five endings use the same real-time Web
 
 ### 장면과 로딩
 
-- 영업 준비 중에는 외관과 루카부터 불러옵니다. 첫 손님과 감정품, 실내, 그림자와 조명 재질을 준비한 뒤 시작 버튼이 켜집니다. 준비 시간은 60초 감정 시계에서 빠집니다.
+- 영업 준비 중에는 외관과 루카부터 불러옵니다. 첫 손님과 감정품, 실내, 그림자와 조명 재질을 준비한 뒤 시작 버튼이 켜집니다. 준비가 끝나고 처음 조작할 수 있을 때부터 감정 시간 60초를 셉니다.
+- 큰 모델을 HTTP로 받을 때 파일 크기가 확인되면 전송량을 표시합니다. 수신이 이어지는 동안에는 총 210초를 넘겨도 전송을 계속합니다. 서버가 강한 ETag와 바이트 범위를 지원하면 연결이 끊어진 파일의 남은 부분을 한 번 요청합니다. 다른 버전의 앞뒤를 섞지 않습니다.
 - 시작 화면에서 이어지는 [카메라 경로](src/live/rail.js)는 루카를 따라 문을 지나 전화기와 장부를 훑습니다. [연출 제어](src/live/director.js)가 대사와 물건을 건네는 동작을 연결합니다. 결말 다섯 편도 같은 가게에서 렌더합니다.
-- 손님과 물건에는 원본 삼각형을 그대로 사용합니다. [가게 원경](src/live/composite.js)은 프레임버퍼 가로와 세로의 절반 크기로 그린 뒤 깊이를 함께 합성합니다. 얼굴과 감정품은 기기 픽셀 비율로 그립니다. 멈춘 시점에서 물건만 돌리면 마지막으로 그린 실내를 그대로 유지합니다.
+- 손님과 물건에는 원본 삼각형을 그대로 사용합니다. [가게 원경](src/live/composite.js)은 가로와 세로를 절반으로 렌더링합니다. 문틀과 계산대가 가리는 범위는 기기 해상도에서 원래 모델의 깊이로 계산합니다. 얼굴과 감정품은 기기 픽셀 비율로 그립니다. 멈춘 시점에서 물건만 돌리면 마지막으로 그린 실내를 그대로 유지합니다.
 - [다음 손님 준비](src/live/counter.js)는 이번 감정이 시작될 때 진행합니다. 빠르게 넘긴 경우 새 손님이 준비될 때까지 현재 손님에게 시선을 두고, 지폐를 내려다보는 사이 인물을 교대합니다.
 - WebKit에서는 RGBA 색을 확인합니다. 지원하는 그래픽 장치에서는 원본 크기의 텍스처를 ASTC 또는 BC7으로 올립니다. 기기에서 그래픽 컨텍스트를 잃으면 게임 시계를 멈추고 모델을 다시 준비합니다.
 - 제목, 대사 장면, 감정과 결말은 동영상이나 배경 스틸을 요청하지 않습니다. 구 버전의 촬영 파일은 과거 빌드 기록으로만 보관됩니다.
@@ -193,8 +194,12 @@ python3 tests/archives.py
 - [카메라와 도입부 전체](http://localhost:3000/?fps=1&tour=1&lot=camera)는 프롤로그를 생략하지 않습니다. 측정 중 세로로 돌리거나 앱을 바꾸면 중단합니다. 결과 JSON은 이 기기에만 저장됩니다.
 - [진열장 검사](tests/vault.mjs)는 3D 모델을 하나씩 열어 화면에 보이는지 확인합니다. `MASTERS=1`을 지정하면 화면 버퍼 크기와 [원본 삼각형 수](docs/masters.json)도 대조합니다. `ALL_SHOTS=1`은 모델별 화면을 저장합니다.
 - [정밀 보기 검사](tests/macro.mjs)는 같은 물건을 확대하고 UV로 뒷면의 시각을 발견해 한 가지 협상 증거만 열리는지 확인합니다. `BROWSER=chromium TOUCH=1`로 실행하면 두 손가락 이동도 검사합니다. [전체 녹화](tests/record.mjs)에 `ORBIT=1`을 지정하면 물건을 360도 돌리면서 시각, 회전각, 버퍼 해상도와 남은 시간을 기록합니다.
+- [배경 비교](tests/room-ab.mjs)에 `EDGES=1 LOOPS=3`을 지정하면 속도 측정이 끝난 뒤 배경의 깊이를 유지한 채 색을 흑백으로 바꿔 검사합니다. `python3 tools/check-edges.py test-results/room-ab`로 외곽의 색과 가림 범위를 비교합니다. 전경 내부나 안쪽 외곽선의 RGB, 또는 가림 범위가 바뀌면 실패합니다. `COST=1 LOOPS=4`는 같은 렌더러에서 이전의 원경 깊이 확대 방식과 기기 해상도 깊이 방식을 교대로 측정합니다.
+- [GPU 텍스처 비교](tools/optimize/surface/compare-mips.py)는 이전 인코더와 새 인코더를 같은 RGBA 입력에 적용합니다. `git show fa9521e:src/live/blocks.bin > reference.wasm` 실행 후 `python3 tools/optimize/surface/compare-mips.py reference.wasm > mips.csv`로 모든 축소 단계의 바이트를 대조합니다. Python에 Pillow, NumPy, texture2ddecoder 1.0.6이 필요합니다.
+- [실시간 도입 장면](tests/record.mjs)의 시각 대조와 별도로 [각 시점의 화면](tests/opening-references.mjs)을 그려 [녹화와 대조](tools/register-opening.py)할 수 있습니다. [검수 방법과 한계](docs/Release430.md)를 참조하세요.
+- [모델 재개 시험](tests/delivery.mjs)은 의도적으로 로컬 HTTP 연결을 끊습니다. `SLOW_LINK=1`을 지정하면 224초에 걸쳐 루카 모델을 보냅니다. 이 과정에서 WebKit의 연결 중단 로그가 나옵니다.
 - [회전 중 전송 검사](tests/priority.mjs)는 첫 손님의 카메라를 드래그하고 다음 손님이 준비될 때까지 WebGL 호출과 조작 시각을 기록합니다.
-- [완주 스크립트](tests/night.mjs)는 실제 조작으로 감정과 협상, 결말을 확인합니다. `GAME_ROOT`로 웹 ZIP을 푼 폴더를 지정할 수 있습니다. WebKit 테스트에는 Playwright의 Linux 의존성이 필요합니다.
+- [완주 스크립트](tests/night.mjs)는 실제 조작으로 감정과 협상, 결말을 확인합니다. `SHOWCASE=1`과 `VARIANT=0`, `1`, `2`를 조합해 세 번 실행하면 아홉 물건을 확대하고 UV로 돌려봅니다. `GAME_ROOT`로 웹 ZIP을 푼 폴더를 지정할 수 있습니다. WebKit 테스트에는 Playwright의 Linux 의존성이 필요합니다.
 
 ```sh
 npx playwright install chromium webkit

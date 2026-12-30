@@ -2,12 +2,12 @@
 // driver is allowed to miss a warm-up, never to hold the handoff hostage.
 const frame = () => new Promise(resolve=>requestAnimationFrame(resolve))
 
-export async function waitForGPU(gl,live) {
+export async function waitForGPU(gl,live,timeout=850) {
   const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
   if (!sync) return frame()
   try {
     gl.flush()
-    const end = performance.now()+850
+    const end = performance.now()+timeout
     do {
       await frame()
       if (!live() || gl.isContextLost()) break

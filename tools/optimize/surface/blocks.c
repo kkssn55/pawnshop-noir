@@ -49,6 +49,22 @@ static inline void writeASTC(Bits* block,Word a,Word b,Bits weights) {
 }
 
 static inline void tile(Bits* dest, const Byte* p, Word stride, int astc) {
+  // The common constant tiles outside UV islands, and on flat data maps,
+  // have zero covariance and zero weights. Prove all sixteen RGBA words
+  // identical before skipping the fit. Never threshold a colour difference.
+  v128_t row=wasm_v128_load(p);
+  v128_t ref=wasm_i32x4_shuffle(row,row,0,0,0,0);
+  if(!wasm_v128_any_true(wasm_v128_xor(row,ref))) {
+    v128_t u=wasm_v128_xor(wasm_v128_load(p+stride),ref);
+    v128_t v=wasm_v128_xor(wasm_v128_load(p+2*stride),ref);
+    v128_t w=wasm_v128_xor(wasm_v128_load(p+3*stride),ref);
+    if(!wasm_v128_any_true(wasm_v128_or(wasm_v128_or(u,v),w))) {
+      Word c=wasm_u32x4_extract_lane(row,0);
+      if(astc) writeASTC(dest,c,c,0);
+      else writeBC7(dest,c,c,0);
+      return;
+    }
+  }
  Color px[16], mean=grey(0), diag=grey(0), off=grey(0);
  for(int i=0;i<16;i++) {
   Color c=get(p+(i>>2)*stride+(i&3)*4);

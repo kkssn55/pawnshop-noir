@@ -2,9 +2,9 @@ import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 // Only the architecture and background furniture use the circle of confusion.
-// Resolve their depth along with colour so a real door jamb can occlude a
-// shoulder. The edges of hair, paper and inscriptions are rasterized *after*
-// this resolve, on the display framebuffer, without alpha-keying or a mask.
+// The small depth buffer determines optical blur only. Native occlusion
+// at the door and at the counter needs the real sample positions. The
+// depth pass has no map, environment, lights, animation or colour writes.
 export const DISTANT = 1
 export class RoomPass {
   constructor(renderer) {
@@ -18,8 +18,20 @@ export class RoomPass {
       room:{value:this.target.texture}, range:{value:this.target.depthTexture},
       pixel:{value:new T.Vector2()}, lens:{value:new T.Vector3()}
     }
+    // All distance-layer draws, including multi-draw index spans, use
+    // the mesh transform. Bind position only. Match project_vertex's
+    // two multiplies instead of a pre-multiplied projection-view matrix.
+    this.occluders=new T.ShaderMaterial({
+      colorWrite:false,
+      vertexShader:`
+        void main() {
+          vec4 eye = modelViewMatrix * vec4(position,1.);
+          gl_Position = projectionMatrix * eye;
+        }`,
+      fragmentShader:'void main(){gl_FragColor=vec4(0.);}'
+    })
     this.pass = new FullScreenQuad(new T.ShaderMaterial({
-      uniforms, depthTest:true, depthWrite:true, depthFunc:T.AlwaysDepth,
+      uniforms, depthTest:false, depthWrite:false,
       vertexShader:`
         varying vec2 at;
         void main() { at=uv; gl_Position=vec4(position.xy,0.,1.); }`,
@@ -37,7 +49,6 @@ export class RoomPass {
           c+=texture2D(room,at-vec2(p.x,p.y*.41)).rgb;
           c+=texture2D(room,at+vec2(p.x*.41,-p.y)).rgb;
           c+=texture2D(room,at-vec2(p.x*.41,-p.y)).rgb;
-          gl_FragDepth=d;
           gl_FragColor=vec4(c/6.,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -60,6 +71,7 @@ export class RoomPass {
     const background=scene.background
     const mask=camera.layers.mask
     const target=r.getRenderTarget()
+    const material=scene.overrideMaterial
     try {
       if (!key || key!==this.key) {
         camera.layers.set(DISTANT)
@@ -74,8 +86,14 @@ export class RoomPass {
       r.clear()
       this.pass.render(r)
       scene.background=null
+      camera.layers.set(DISTANT)
+      scene.overrideMaterial=this.occluders
+      r.render(scene,camera)
+      scene.overrideMaterial=material
+      camera.layers.set(0)
       r.render(scene,camera)
     } finally {
+      scene.overrideMaterial=material
       scene.background=background
       camera.layers.mask=mask
       r.setRenderTarget(target)

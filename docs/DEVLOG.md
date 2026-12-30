@@ -29,6 +29,8 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 | 2026-12-29 | Tested photographed reactions and progressively redrawn turns in an intermediate build. The close-ups lost detail during movement. We replaced that approach in the current build. | [Prior build](https://github.com/kkssn55/pawnshop-noir/tree/a9e1585d635aa039b92ed81d467a4f7d93408317) |
 | 2026-12-29 | Rebuilt the 51 scanned slots with the full source triangle counts and original image files. Separated the distant furniture from the native-resolution actors and evidence. Followed Luca from the street through a hinged door, around the telephone and ledger, into the first appraisal. Tied the moving lens, bilingual captions, room tone and five real-time endings to the existing performances. Recorded the limits of the available hardware and the missing replacement sources. | [Source audit](Models430.csv) · [Director](../src/live/director.js) · [Verification](Release430.md) |
 | 2026-12-30 | Measured the handoff from the live counter to inspection. Split large transfers for the next customer so the browser can handle input between uploads. Fixed a late decoder event that could silence the rest of a line while the camera caught up. Checked the camera path, lighting, subtitle beats and audio against captured browser frames. The Linux measurements use software rendering. Device sign-off is pending. | [Frame checks](Release430.md) |
+| 2026-12-30 | Added a macro view that lets the player follow a scratch from the handoff into a negotiation. Checked both sides of all nine lots. Adjusted the shop entrance and Luca’s wet hat and eye reflections on his own UVs. A stalled model download can resume once if the server confirms the same version. | [Inspection](../tests/macro.mjs) · [Loading](../tests/delivery.mjs) |
+| 2026-12-30 | Kept native depth at the doorway while shading the distant room at half width and height. Compared the foreground against a full-size reference. Skipped fitting identical 4×4 tiles only after matching every compressed mip level. | [Coverage test](../tools/check-edges.py), [GPU blocks](../tools/optimize/surface/compare-mips.py) |
 
 ## Reuse, tools and credits
 
@@ -61,3 +63,7 @@ The **27 December voice pass** began at **v4.1, `feat/chapter-zero` / `f0bc6fe`*
 같은 날 원본 51종의 삼각형 수와 이미지 파일을 복구하고, 가게 원경만 별도로 그리도록 바꿨습니다. 문이 열리면 카메라가 루카의 어깨를 지나 전화와 장부를 훑고, 손님이 내민 감정품을 따라갑니다. 손에 넘겨받은 물건에는 같은 메시와 재질을 사용합니다. Muse의 핵심 장면 녹음 94개와 한영 자막에 맞춰 시선, 실내외 빗소리와 조명을 연결했습니다. 다섯 결말까지 같은 가게에서 실시간으로 그립니다. [원본 대조표](Models430.csv)와 [실행 환경 및 검수 한계](Release430.md)를 따로 기록했습니다.
 
 2026년 12월 30일 실시간 컷신에서 직접 물건을 돌리기까지의 전환을 녹화했습니다. 다음 손님의 큰 모델을 전송하는 사이에 지금 감정하는 물건의 회전 입력을 받도록 조정했습니다. 카메라가 느려질 때 이미 끝난 구절의 타이머가 다음 내레이션까지 끄던 문제도 수정했습니다. [카메라와 조명, 자막 및 음성 검수](Release430.md)에 Linux 소프트웨어 렌더링 측정값을 기록했습니다. 휴대폰 실측은 남아 있습니다.
+
+같은 날 감정 수첩에 정밀 보기를 넣었습니다. 처음 손에 받은 물건의 흠집을 확대해서 확인하고 협상에서 꺼낼 수 있습니다. 아홉 물건을 각각 뒤집어 UV로 뒷면까지 확인했습니다. 출입문 주변 벽돌과 젖은 바닥을 손보고 루카의 눈과 중절모에 원래 표면을 따라 반사가 맺히도록 바꿨습니다. 전송 중 끊어진 모델은 서버에서 같은 버전임을 확인하면 한 번 이어받습니다.
+
+문턱에서 루카의 어깨와 문틀이 만나는 부분을 확인했습니다. 원경의 색만 절반 크기로 그리고, 가리는 범위는 전경과 같은 해상도에서 계산합니다. 텍스처는 4×4 픽셀이 모두 같은 곳에서만 색 계산을 줄이고, 원래 구현과 모든 축소 단계의 출력 바이트를 대조했습니다.

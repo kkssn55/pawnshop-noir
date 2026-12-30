@@ -254,7 +254,10 @@ export class Inspection {
   // The gesture and its last sharp frame belong to the player. Give
   // them a moment to read a mark before an idle pose moves the guest.
   get canInterrupt() {
-    return !this.pointers.size && !this.counter.settled?.pending && this.stillFor !== null && this.stillFor >= 1.5
+    // A pinch and the following turn are one inspection. On slow GPUs,
+    // leave room to lift the second finger and grab the case again.
+    const pause=this.counter.director?.protect?3:1.5
+    return !this.pointers.size && !this.counter.settled?.pending && this.stillFor !== null && this.stillFor >= pause
   }
 
   update(dt, reduced) {

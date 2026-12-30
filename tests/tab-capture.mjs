@@ -4,6 +4,9 @@ import {writeFile,mkdir} from 'node:fs/promises'
 export function observeTakes() {
   const {counter:c,voice}=pawnshop, v=c.venue,d=c.director
   window.filmTrace={initial:{w:v.canvas.width,h:v.canvas.height,far:v.canvas.dataset.background,actor:v.actorLog,lot:c.itemLog,boot:c.titleAt,guard:d.protect,studio:v.timing},audio:[],frames:[]}
+  const gl=v.renderer.getContext()
+  const ext=gl.getExtension('WEBGL_debug_renderer_info')
+  filmTrace.initial.renderer=gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)
   filmTrace.initial.voiced=voice.audible
   filmTrace.fallbacks=[]
   const unvoiced=voice.unvoiced
@@ -40,7 +43,9 @@ export function observeTakes() {
      filmTrace.frames.push({n:filmTrace.frames.length,ms:performance.now(),audioTime:window.mixClock?.currentTime,phase,cut:voice.cut.active,take:voice.current?.id||null,
        shot:d.name,time:d.time,index:pawnshop.session.index,actor:c.venue.subject?.id,lot:c.subject?.id,loaded:c.venue.visit,motion:d.move?.time,questions:pawnshop.hud.game.style.getPropertyValue("--questions")||undefined,beat:voice.cut.part?.i,subtitle:voice.cut.line?.lastElementChild?.textContent,
        view:s.view,guest:s.guest,door:s.door,hero:s.hero||0,light:s.uv||0,zoom:c.zoom,turn:c.pivot.rotation.toArray().slice(0,3),
+       lens:{outside:s.outside,stride:s.stride||0,dusk:s.dusk||0,nod:s.nod||0,lift:s.lift,turn:s.turn||0,pulse:s.pulse||0,weather:v.weather||0},
        handling:phase==='inspect'?{down:pawnshop.inspection.pointers.size,occupied:pawnshop.inspection.occupied,
+         first:!!pawnshop.firstExposure,waitingForSurface:!!c.exposing,
          time:pawnshop.session.patience,wait:c.reaction?.kind,age:c.reaction?.time,macro:c.macro}:undefined,
        venue:stamp[1],item:stamp[2],live:c.ready,prepared:c.warmedAt,tri:v.meter.triangles,
        visible:c.focus.visible,cast:v.cast.visible,exposure:v.renderer.toneMappingExposure,

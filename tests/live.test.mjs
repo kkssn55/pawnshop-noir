@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { fixedPackets, partition } from '../src/live/packets.js'
+import { fixedPackets, partition, installPackets } from '../src/live/packets.js'
 import { portal } from '../src/live/visibility.js'
 import { studioLight } from '../src/live/lighting.js'
 import { Director } from '../src/live/director.js'
 import { seat, opening, lens, endings } from '../src/live/rail.js'
 import { passObjects, drawOnce, stageAttribute } from '../src/live/preload.js'
-import { postpone, reactionStep } from '../src/live/priority.js'
+import { postpone, reactionStep, expose, holdFirstFrame } from '../src/live/priority.js'
 import { actor,drops } from '../src/scene/acting.js'
 import { DISTANT, RoomPass } from '../src/live/composite.js'
 import { breaths,cueTime,trackTime } from '../src/direction/cadence.js'
@@ -237,6 +237,32 @@ test('a wall keeps its exact index stream, and every block inside the moving len
     }
   }
   assert.deepEqual(original,geometry.index.array)
+  // Instrument the volume test, not the list, to detect a duplicated pass.
+  const intersects=T.Frustum.prototype.intersectsBox
+  let tests=0
+  try {
+    T.Frustum.prototype.intersectsBox=function(...args) {
+      tests++
+      return intersects.apply(this,args)
+    }
+    wall.onBeforeRender(null,null,camera)
+    assert.equal(tests,0)
+    wall.position.x=11
+    wall.updateMatrixWorld()
+    wall.onBeforeRender(null,null,camera)
+    const checks=tests
+    assert.ok(checks>0 && wall._multiDrawCount>0)
+    const spans=wall._multiDrawStarts.slice(0,wall._multiDrawCount)
+    wall.onBeforeRender(null,null,camera)
+    assert.equal(checks,tests)
+    assert.deepEqual(spans,wall._multiDrawStarts.slice(0,wall._multiDrawCount))
+    camera.zoom=2
+    camera.updateProjectionMatrix()
+    wall.onBeforeRender(null,null,camera)
+    assert.equal(tests,checks*2)
+  } finally {
+    T.Frustum.prototype.intersectsBox=intersects
+  }
 })
 
 test('only identical metalness and roughness textures share a lookup',()=>{
@@ -501,4 +527,157 @@ test('only the slow opening limits queued frames and a lost fence cannot stall t
   assert.equal(d.available(performance.now()),true)
   assert.equal(d.ticket,null)
   assert.deepEqual(disposed,[1,2,3,4])
+})
+
+test('a slow handoff protects the minute until both GL surfaces have reached it',async()=>{
+  const venue={renderer:{getContext:()=>0}}, renderer={getContext:()=>1}
+  const job={index:1,timing:{begin:100}}
+  const counter={venue,renderer,director:{protect:true},next:job,phase:'inspect',index:0}
+  const fences=[]
+  function signal(gl,alive,limit) {
+    assert.equal(limit,12000)
+    return new Promise(done=>fences[gl]={alive,done})
+  }
+  const task=expose(counter,signal)
+  assert.equal(postpone(counter,job,2000),true)
+  assert.ok(fences.every(a=>a.alive()))
+  assert.equal(holdFirstFrame(counter,true),true)
+  fences[1].done()
+  await Promise.resolve()
+  assert.equal(holdFirstFrame(counter,true),true)
+  fences[0].done()
+  await task
+  assert.equal(holdFirstFrame(counter,true),false)
+  counter.lastGesture=2100
+  assert.equal(postpone(counter,job,3649),true)
+  assert.equal(postpone(counter,job,3650),false)
+  counter.director.protect=false
+  assert.equal(expose(counter,()=>assert.fail('a fast canvas must stay on its own clock')),undefined)
+})
+
+test('real input always starts the clock, and a late signal cannot restart a new visit',async()=>{
+  const renderer={getContext:()=>({})}
+  const counter={venue:{renderer},renderer,director:{protect:true}}
+  const first=[],second=[]
+  function pending(bank) {
+    return (_gl,alive)=>new Promise(done=>bank.push({alive,done}))
+  }
+  const a=expose(counter,pending(first))
+  assert.equal(holdFirstFrame(counter,false),false)
+  const b=expose(counter,pending(second))
+  first.forEach(f=>{ assert.equal(f.alive(),false); f.done() })
+  await a
+  assert.equal(holdFirstFrame(counter,true),true)
+  counter.occupied=()=>true
+  assert.equal(holdFirstFrame(counter,true),false)
+  second.forEach(f=>{ assert.equal(f.alive(),false); f.done() })
+  await b
+  await expose(counter,()=>{throw Error('context was lost')})
+  assert.equal(counter.exposing,null)
+})
+
+test('half colour is cached, door and cast depth always use native sample positions',()=>{
+  const moves=[],screen={name:'screen'}
+  const set=new T.Scene(),bg=set.background=new T.Color(0x231910)
+  const camera=new T.PerspectiveCamera()
+  camera.layers.enable(3)
+  const mask=camera.layers.mask
+  let surface=screen,fail=false
+  const gl={
+    domElement:{width:1351,height:697,dataset:{}},extensions:{has:()=>false},
+    getRenderTarget:()=>surface,setRenderTarget:f=>{surface=f},clear(){},
+    render(stage,lens) {
+      if(stage!==set) {
+        assert.equal(surface,screen)
+        moves.push('resolve')
+        return
+      }
+      if(surface!==screen) {
+        assert.equal(lens.layers.mask,1<<DISTANT)
+        assert.equal(stage.background,bg)
+        assert.equal(stage.overrideMaterial,null)
+        moves.push('colour')
+        return
+      }
+      assert.equal(stage.background,null)
+      if(stage.overrideMaterial) {
+        assert.equal(stage.overrideMaterial,pass.occluders)
+        assert.equal(lens.layers.mask,1<<DISTANT)
+        moves.push('depth')
+        if(fail)throw Error('lost')
+        return
+      }
+      assert.equal(lens.layers.mask,1)
+      moves.push('cast')
+    }
+  }
+  const pass=new RoomPass(gl)
+  pass.resize()
+  assert.deepEqual([pass.target.width,pass.target.height],[676,349])
+  assert.ok(!pass.pass.material.depthWrite&&!pass.pass.material.depthTest)
+  assert.ok(!pass.occluders.colorWrite&&pass.occluders.depthWrite)
+  pass.draw(set,camera,3,'still')
+  pass.draw(set,camera,2,'still')
+  assert.deepEqual(moves,['colour','resolve','depth','cast','resolve','depth','cast'])
+  assert.equal(pass.uniforms.lens.value.z,2)
+  fail=true
+  assert.throws(()=>pass.draw(set,camera,2,'travel'),/lost/)
+  assert.equal(camera.layers.mask,mask)
+  assert.equal(surface,screen)
+  assert.equal(set.overrideMaterial,null)
+  assert.equal(set.background,bg)
+})
+
+test('broad actor bounds select exactly the individual packets at the portal, desk and on a stride',()=>{
+  const profile={x:-.014,z:.058,neck:.764,chin:.785,shoulder:.548}
+  const body=new T.Matrix4(),face=new T.Matrix4(),stride={value:0}
+  const camera=new T.PerspectiveCamera(31,1.84,.05,20)
+  const count=36*9+13
+  const data=new Float32Array(count*12)
+  for (let i=0;i<count;i++) {
+    // Cover solid volumes in door space and straddle all skin transitions.
+    const row=Math.floor(i/36)
+    const x=(i%12-6)*.022+(row===0?-1.8:row===1?1.8:0)
+    const y=[.82,.48,.25,.31,.48,.564,.62,.76,.89,.412][row]+(i%7-3)*.006
+    const z=.072*Math.cos(i*1.33)
+    data.set([x,y,z,.012,.008,.02,0,0,i%2?-1:1,.22,.031,(i+1)*3],12*i)
+  }
+  function actorPackets(from,n) {
+    const geometry=new T.BufferGeometry().setIndex(new T.BufferAttribute(new Uint32Array(n*3),1))
+    const model=new T.Mesh(geometry,new T.MeshBasicMaterial())
+    model.visibility=data.slice(from*12,(from+n)*12)
+    model.visibility[11]=3
+    model.rig={face,body,profile}
+    model.stride=stride
+    model.scale.setScalar(2.3)
+    model.position.set(-1.04,-1.225,-1.53)
+    model.updateMatrixWorld()
+    installPackets({children:[{children:[model]}]},{extensions:{has:()=>true}},true)
+    return model
+  }
+  const all=actorPackets(0,count)
+  const individual=Array.from({length:count},(_,i)=>actorPackets(i,1))
+  let hit=0,missing=0
+  for(const z of [-6.3,-2.89,1.54,3.37])for(const x of [-1.24,.08,1.48])
+  for (const step of [-1,-.318,0,.417,.998]){
+    camera.position.set(x,.787,z)
+    camera.lookAt(-1,.36,-1.3)
+    camera.updateMatrixWorld()
+    body.makeRotationY(step*.139)
+    face.makeRotationX(step*.11)
+    stride.value=step
+    all.onBeforeRender(null,null,camera)
+    const selected=new Uint8Array(count)
+    for(let k=0;k<all._multiDrawCount;k++) {
+      const first=all._multiDrawStarts[k]/12
+      selected.fill(1,first,first+all._multiDrawCounts[k]/3)
+    }
+    individual.forEach((model,i)=>{
+      model.onBeforeRender(null,null,camera)
+      assert.equal(selected[i],model._multiDrawCount)
+      if (selected[i])hit++
+      else missing++
+    })
+  }
+  assert.ok(hit&&missing)
 })

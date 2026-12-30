@@ -114,6 +114,7 @@ export class Counter {
     this.marks=[]
   }
   clear() {
+    this.exposing=null
     this.version++
     this.drop()
     this.cancelVisit()

@@ -45,10 +45,13 @@ async function orbit(touch) {
  })
  const samples=[await pose()]
  const first=samples[0]
+ // Preserve the time spent waiting for the browser to accept a new
+ // grip after a wheel / pinch. A fast turn can hide a long input stall.
  const delta=2*Math.min(360,Math.max(150,.24*first.width))
  const x=Math.round(width*.43),y=Math.round(height*.469)
  if(touch) await touch('touchStart',[[x,y]])
  else {await page.mouse.move(x,y);await page.mouse.down()}
+ const grip=await pose()
  for(let i=1;i<=12;i++){
    const next=x+delta*i/12
    if(touch) await touch('touchMove',[[next,y]])
@@ -62,7 +65,7 @@ async function orbit(touch) {
    first.yaw+Math.PI*2,{timeout:12000})
  samples.push(await pose())
  const degrees=samples.map(s=>(s.yaw-first.yaw)*180/Math.PI)
- const info={input:touch?'touch':'mouse',delta,degrees,samples}
+ const info={input:touch?'touch':'mouse',delta,degrees,samples,grip,gripMs:grip.at-first.at}
  await writeFile(out+'/orbit.json',JSON.stringify(info,null,2))
  assert.ok(Math.abs(degrees.at(-1)-360)<1.5)
  assert.ok(degrees.slice(1).every((x,i)=>x>=degrees[i]-.01))

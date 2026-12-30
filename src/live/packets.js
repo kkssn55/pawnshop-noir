@@ -265,10 +265,19 @@ export function fixedPackets(mesh,renderer) {
   const {starts,counts,width}=spans(mesh,boxes.length)
   const previous=mesh.onBeforeRender
   const space=new T.Matrix4(), frustum=new T.Frustum()
+  const projected=new T.Matrix4()
+  let fresh=true
   mesh.onBeforeRender=function(r,s,camera,...args) {
     previous.call(this,r,s,camera,...args)
     space.multiplyMatrices(camera.matrixWorldInverse,this.matrixWorld)
-    frustum.setFromProjectionMatrix(space.premultiply(camera.projectionMatrix))
+    space.premultiply(camera.projectionMatrix)
+    // The colour target and native depth draw share the exact same
+    // clipping planes. A stationary room may also stay behind a moving
+    // guest. Reuse the packet list, never the depth samples themselves.
+    if(!fresh && space.equals(projected))return
+    fresh=false
+    projected.copy(space)
+    frustum.setFromProjectionMatrix(space)
     let start=-1, count=0
     for(let i=0;i<boxes.length;i++) {
       if(frustum.intersectsBox(boxes[i])) {
@@ -287,10 +296,33 @@ export function fixedPackets(mesh,renderer) {
   }
 }
 
+// Two levels share the same index buffer. A broad bound only skips
+// tests for consecutive, invisible packets. It never accepts a face or
+// changes a cone. Bound every child including the original rounding pad.
+function enclose(boxes,stride) {
+  const outer=new Float64Array(Math.ceil(boxes.length/stride)*12)
+  for(let j=0,p=0;j<boxes.length;j+=stride,p+=12){
+    const stop=Math.min(boxes.length,j+stride)
+    for(let axis=0;axis<3;axis++) {
+      let min=Infinity,max=-Infinity
+      for(let i=j+axis;i<stop;i+=12) {
+        min=Math.min(min,boxes[i]-boxes[i+3])
+        max=Math.max(max,boxes[i]+boxes[i+3])
+      }
+      outer[p+axis]=(min+max)*.5
+      outer[p+axis+3]=(max-min)*.5+.000004
+    }
+    outer[p+9]=2
+  }
+  return outer
+}
+
 export function installPackets(root,renderer,shop=false) {
   const mesh=root.children[0]?.children[0]
   if(!mesh?.visibility || mesh.isBatchedMesh) return
   const boxes=mesh.visibility
+  const span=36*12
+  const outside=boxes.length>span ? enclose(boxes,span) : null
   const {starts,counts,width}=spans(mesh,boxes.length/12)
   const multiple=renderer.extensions.has('WEBGL_multi_draw')
   const unite=multiple?0:192*3*8
@@ -321,17 +353,27 @@ export function installPackets(root,renderer,shop=false) {
     const right=stride&&rightFoot(camera,mesh.matrixWorld,stride,profile.z)
     const single=mat.side===T.FrontSide
     let count=0,start=0,tail=-Infinity
-    for(let k=0;k<boxes.length;k+=12) {
-      const end=boxes[k+11]
-      if(visible(boxes,k,bind,jacket,head,stride,profile,single,left,right)) {
-        if(start-tail>unite) {
-          starts[count]=start*width
-          counts[count]=end-start
-          count++
-        } else counts[count-1]+=end-tail
-        tail=end
+    for(let base=0,h=0;base<boxes.length;base+=span,h+=12) {
+      const stop=Math.min(boxes.length,base+span)
+      // Opposite feet move in opposite directions. In a walking pose
+      // keep each leg's individual swept bound right up to the waist.
+      if(outside && (!stride || outside[h+1]-outside[h+4]>.57) &&
+         !visible(outside,h,bind,jacket,head,stride,profile,false,left,right)) {
+        start=boxes[stop-1]
+        continue
       }
-      start=end
+      for(let k=base;k<stop;k+=12) {
+        const end=boxes[k+11]
+        if(visible(boxes,k,bind,jacket,head,stride,profile,single,left,right)) {
+          if(start-tail>unite) {
+            starts[count]=start*width
+            counts[count]=end-start
+            count++
+          } else counts[count-1]+=end-tail
+          tail=end
+        }
+        start=end
+      }
     }
     mesh._multiDrawCount=count
   }
