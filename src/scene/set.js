@@ -370,7 +370,17 @@ const finish = {
         vec2 rim=abs(bank)-vec2(.25,.143);
         float mark=length(max(rim,0.));
         ao+=.457*exp(-mark*mark*894.)+.18*spot(q,vec2(-.372,.646),vec2(.47,.286));
-        ao+=.56*spot(q,latch.xz,vec2(.153,.036));
+        #ifdef WALNUT_KEY
+          vec2 shadow=q-latch.xz;
+          if (dot(shadow,shadow)<.0196) {
+            mat2 turn=mat2(keyAxis,vec2(-keyAxis.y,keyAxis.x));
+            float direct=texture2D(keyFace,turn*(shadow+vec2(.0015,-.0006))+.5).r;
+            float soft=texture2D(keyFace,turn*(shadow+vec2(.0076,-.0021))+.5).g;
+            ao+=.424*direct+.24*soft+.067*spot(shadow,vec2(0.),vec2(.108,.083));
+          }
+        #else
+          ao+=.56*spot(q,latch.xz,vec2(.153,.036));
+        #endif
       }
       if (foot.z>.001) ao += 1.48*spot(q,foot.xy,vec2(foot.z,foot.z*.79));
       if (wrists.x > .0) {
@@ -413,7 +423,7 @@ function lightSurface(root, id, bulb, nodes) {
     if (!node.isMesh) return
     const m = node.material = node.material.clone()
     if (id === 'streetGlass') m.transparent = true
-    m.customProgramCacheKey = () => 'pawnshop_' + id
+    m.customProgramCacheKey = () => 'pawnshop_' + id + (id==='counter' && nodes.imprint ? '/contact':'')
     m.onBeforeCompile = shader => {
       shader.uniforms.bulb = bulb
       if (id === 'hand_closeup' || id === 'duplicate') shader.uniforms.slip = nodes.slip
@@ -431,6 +441,11 @@ function lightSurface(root, id, bulb, nodes) {
         shader.uniforms.foot = nodes.foot
         shader.uniforms.wrists = nodes.wrists
         shader.uniforms.latch = nodes.latch
+        if (nodes.imprint) {
+          shader.uniforms.keyFace = nodes.imprint.print
+          shader.uniforms.keyAxis = nodes.imprint.axis
+          shader.defines = {...shader.defines, WALNUT_KEY:1}
+        }
         for (const key of ['ledger','ashtray_cigar','desk_lamp','uv_lamp','telephone']) {
           shader.uniforms[key] = { value: nodes[key].position }
         }
@@ -455,6 +470,10 @@ function lightSurface(root, id, bulb, nodes) {
         uniform sampler2D slip, pawn, gilding, scriptTube;
         uniform float lettering, rainTime;
         uniform vec4 wrists;
+        #ifdef WALNUT_KEY
+        uniform sampler2D keyFace;
+        uniform vec2 keyAxis;
+        #endif
         uniform vec3 ledger, ashtray_cigar, desk_lamp, uv_lamp, telephone, foot, latch;
         float spot(vec2 p, vec2 c, vec2 size) {
           vec2 d = (p-c)/size;

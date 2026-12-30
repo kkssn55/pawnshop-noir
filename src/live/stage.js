@@ -8,6 +8,7 @@ import { payment, latchKey } from '../scene/props.js'
 import { cashBundle } from '../scene/settlement.js'
 import { fitCollector } from '../scene/wardrobe.js'
 import { actor, drops } from '../scene/acting.js'
+import { burnish, contact, moveKey, onWalnut, placeCash } from './ward.js'
 import { detailHardware } from './hardware.js'
 import { letterpress, titleDeed } from './finish.js'
 import { atmosphere } from './air.js'
@@ -210,18 +211,19 @@ export class Stage {
     n.behind=cabinet
     set.interiors.add(cabinet)
     detailHardware(n)
+    const calibrated=onWalnut(n.counter)
     const cash=this.cash=set.library.cash_bundle?cashBundle(set.library.cash_bundle):payment(set.library.hand_closeup)
     if (cash) {
       if (cash.isInstancedMesh) letterpress(cash)
-      cash.position.set(-.308,.016,.67)
-      cash.rotation.y=1.34+Math.PI
+      placeCash(cash,calibrated)
       set.props.add(cash)
     }
     const key=this.latch=latchKey(set.library.key_board)
     if (key) {
       key.scale.setScalar(1.13)
-      key.position.set(.334,.021,.489)
-      key.rotation.y=.771
+      burnish(key)
+      if(calibrated)set.nodes.imprint=contact(key.geometry)
+      moveKey(key,set.nodes.imprint,0)
       set.nodes.latch.value=key.position
       set.props.add(key)
     }
@@ -371,11 +373,7 @@ export class Stage {
       this.deed.rotation.y=.187-u*.272
       set.nodes.foot.value.set(this.deed.position.x,this.deed.position.z,.312)
     } else set.nodes.foot.value.z=0
-    if(this.latch) {
-      const progress=state.collect||0
-      this.latch.position.set(.334-.272*progress,.021,.489+.364*progress)
-      this.latch.rotation.y=.771-.796*progress
-    }
+    if(this.latch)moveKey(this.latch,set.nodes.imprint,state.collect||0)
     set.scene.fog.density=.046+.035*outside
     set.scene.background.setHex(0x0a1a1e)
     set.scene.fog.color.setHex(0x12323b).lerp(color.setHex(0x08151e),outside)

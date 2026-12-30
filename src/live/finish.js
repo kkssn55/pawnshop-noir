@@ -351,7 +351,7 @@ export function finishLot(model) {
 
 // Letterpress artwork on the paper lifted from hd_hand_closeup. No bank,
 // state, denomination or security design reproduces real currency.
-export function letterpress(bundle) {
+export function arrangeSlips(bundle) {
   // The teller sees the pile from above for the entire continuous move.
   // Draw the uppermost original sheet first so the depth buffer rejects
   // occluded ink. Keep all fifteen irregular edges, tuck the slips together.
@@ -365,6 +365,11 @@ export function letterpress(bundle) {
   bundle.instanceMatrix.needsUpdate=true
   bundle.computeBoundingBox()
   bundle.computeBoundingSphere()
+  return layers
+}
+
+export function letterpress(bundle) {
+  const layers=arrangeSlips(bundle)
   const m=bundle.material
   const print=painted(2048,1024,printScrip)
   m.letterpress=print
