@@ -2293,3 +2293,78 @@ dialog.pairing { width: min(92%, 39em) }
   #game[data-warming] #venue[data-portrait] {animation:unseal .6s ease-out}
 }
 @keyframes unseal {from {opacity:.36}to {opacity:1}}
+
+/* The loupe changes the 3D lens. Keep controls out of the inspection axis. */
+#ledger .loupe {
+  min-height:2em; padding:.15em .64em; gap:.36em; border-radius:2px;
+  color:#eed094; border:1px solid #bd945a88; background:#231e14aa;
+  font-size:.95em; line-height:1.16; white-space:nowrap;
+}
+#ledger .loupe:is(:hover,:focus-visible) { border-color:var(--gold); color:#ffe7b9 }
+#ledger .loupe[aria-pressed=true] { background:#f6d197; color:#1d1b16 }
+#ledger .loupe[aria-pressed=false] span:last-child,
+#ledger .loupe[aria-pressed=true] span:first-of-type { display:none }
+#ledger .loupe .icon { width:1.18em;height:1.18em }
+#game[data-macro] #play::before {
+  opacity:1;
+  background:radial-gradient(ellipse at 50% 50%,#060a1066 0%,#03081099 49%,#070807cf 87%);
+}
+#game[data-macro] :is(#stage,.status) { visibility:hidden }
+.lens-guide { display:none }
+#game[data-macro] .lens-guide {
+  display:block; position:absolute; bottom:0; left:calc(50cqw - var(--margin));
+  transform:translateX(-50%); color:#ede0c2; background:#080d10b8;
+  padding:.4em .8em; border-radius:3px; pointer-events:none;
+  font-size:clamp(10px,1.04cqw,17px); line-height:1.4;
+}
+#game[data-macro] #dialogue {
+  inset:auto auto calc(var(--bottom) + min(12.2em,39cqh)) var(--margin);
+  width:17cqw; padding:0;
+}
+#game[data-macro] #dialogue :is(.speaker,p,.bulletin) { display:none }
+#game[data-macro] #signal { flex-wrap:wrap; gap:.35em }
+#game[data-macro] #signal i { flex-basis:100%; margin:0 }
+#game[data-macro] #ledger {
+  display:block; width:17cqw; min-width:0; padding:clamp(8px,1cqw,18px);
+  bottom:var(--bottom); right:var(--margin); top:auto; left:auto;
+}
+#game[data-macro] #ledger > :not(.item-name,.patience),
+#game[data-macro] .ask-price > :not(.loupe) { display:none }
+#game[data-macro] #ledger h2 {
+  font-size:clamp(12px,1.22cqw,23px);line-height:1.28; margin:0 0 .65em;overflow-wrap:anywhere;
+}
+#game[data-macro] .loupe { width:100%; min-height:clamp(32px,5.2cqh,56px) }
+#game[data-macro] #toolbar {
+  left:var(--margin); bottom:var(--bottom); width:17cqw; max-width:17cqw;
+  transform:none; gap:.48em;
+}
+#game[data-macro] .lights {
+  width:100%; display:grid; grid-template-columns:repeat(2,1fr);
+  padding:3px;
+}
+#game[data-macro] .lights button {
+  min-height:clamp(30px,6.35cqh,62px);
+  padding:.25em .1em; font-size:.88em; gap:.35em;
+}
+#game[data-macro] .gestures {
+  width:100%; gap:0; border:1px solid #9e7c51a1; border-radius:3px; background:#0b1517da;
+}
+#game[data-macro] .gestures button {
+  font-size:0; flex:1; min-height:clamp(30px,5.36cqh,54px); padding:0;
+}
+#game[data-macro] .gestures button .icon { width:clamp(17px,2cqw,32px);height:auto }
+@container game (max-width:960px) {
+  #ledger .loupe { padding:.32em .45em }
+  #game[data-macro] .lights button { flex-direction:column; gap:1px; font-size:11px }
+  #game[data-macro] #ledger .patience span { display:none }
+}
+@container game (max-width:670px) {
+  #ledger .loupe[aria-pressed=false] span { display:none }
+  #ledger .loupe[aria-pressed=false] { min-width:29px; height:27px }
+  #game[data-macro] .lights button { font-size:0;min-height:32px }
+  #game[data-macro] .lights button .icon { width:17px; height:17px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #game[data-macro] :is(#toolbar,#ledger) { animation:focus-tools .28s ease-out }
+  @keyframes focus-tools { from {opacity:.45;translate:0 5px} }
+}

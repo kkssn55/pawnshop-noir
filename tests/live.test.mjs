@@ -7,7 +7,7 @@ import { studioLight } from '../src/live/lighting.js'
 import { Director } from '../src/live/director.js'
 import { seat, opening, lens, endings } from '../src/live/rail.js'
 import { passObjects, drawOnce, stageAttribute } from '../src/live/preload.js'
-import { postpone } from '../src/live/priority.js'
+import { postpone, reactionStep } from '../src/live/priority.js'
 import { actor,drops } from '../src/scene/acting.js'
 import { DISTANT, RoomPass } from '../src/live/composite.js'
 import { breaths,cueTime,trackTime } from '../src/direction/cadence.js'
@@ -343,7 +343,7 @@ test('the private warm-up draws one original triangle even for empty or contiguo
   geometry.dispose()
 })
 
-test('only speculative work can wait on a player, with a fixed upper bound',()=>{
+test('only speculative work waits, including a turn during the last second',()=>{
   const job={index:1,timing:{begin:5000}}
   const c={phase:'inspect',index:0,next:job,inMotion:false}
   const waits=t=>postpone(c,job,job.timing.begin+t)
@@ -354,7 +354,13 @@ test('only speculative work can wait on a player, with a fixed upper bound',()=>
   assert.equal(waits(1095),false)
   c.inMotion=true
   assert.equal(waits(29999),true)
-  assert.equal(waits(30000),false)
+  assert.equal(waits(30000),true)
+  c.inMotion=false
+  c.occupied=()=>true
+  assert.equal(waits(59000),true)
+  c.occupied=()=>false
+  assert.equal(waits(59000),false)
+  c.inMotion=true
   job.urgent=true
   assert.equal(waits(30),false)
   job.urgent=false
@@ -431,4 +437,14 @@ test('a stalled opening follows the same rail with a bounded turn at each presen
     const late=trackTime(s,s+3,true)
     within(opening(s),opening(late))
   }
+})
+
+test('a warning holds the pose during play and releases promptly even on a delayed frame',()=>{
+  const act={kind:'wait',time:0}
+  assert.equal(reactionStep(act,2,true),0)
+  act.time=reactionStep(act,2,false)
+  assert.equal(act.time,.28)
+  assert.equal(reactionStep(act,2,true),0)
+  assert.equal(reactionStep(act,2,false),2)
+  assert.equal(reactionStep({kind:'lie',time:0},3,true),.28)
 })

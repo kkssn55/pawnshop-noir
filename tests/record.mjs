@@ -32,6 +32,44 @@ const snap=async k=>{
  log(k)
 }
 const wait=t=>page.waitForTimeout(t)
+// Exercise a real pointer capture across the right-hand offer UI. Keep
+// both endpoints and the unwrapped yaw, since a full turn ends where it
+// began and two matching stills alone cannot establish rotation.
+async function orbit(touch) {
+ const pose=()=>page.evaluate(()=>{
+   const c=pawnshop.counter,{zoom,canvasWidth,renderer:r,pivot,itemLog}=c
+   return {at:performance.now(),room:c.venue.meter.frames,remaining:pawnshop.session.patience,
+     yaw:pivot.rotation.y,pitch:pivot.rotation.x,zoom,
+     width:canvasWidth,lot:c.current.model,triangles:itemLog.triangles,
+     pixels:[r.domElement.width,r.domElement.height],model:c.subject.uuid}
+ })
+ const samples=[await pose()]
+ const first=samples[0]
+ const delta=2*Math.min(360,Math.max(150,.24*first.width))
+ const x=Math.round(width*.43),y=Math.round(height*.469)
+ if(touch) await touch('touchStart',[[x,y]])
+ else {await page.mouse.move(x,y);await page.mouse.down()}
+ for(let i=1;i<=12;i++){
+   const next=x+delta*i/12
+   if(touch) await touch('touchMove',[[next,y]])
+   else await page.mouse.move(next,y)
+   await wait(93)
+   if(i%2===0) samples.push(await pose())
+ }
+ if(touch) await touch('touchEnd',[])
+ else await page.mouse.up()
+ await page.waitForFunction(a=>Math.abs(pawnshop.counter.pivot.rotation.y-a)<.027,
+   first.yaw+Math.PI*2,{timeout:12000})
+ samples.push(await pose())
+ const degrees=samples.map(s=>(s.yaw-first.yaw)*180/Math.PI)
+ const info={input:touch?'touch':'mouse',delta,degrees,samples}
+ await writeFile(out+'/orbit.json',JSON.stringify(info,null,2))
+ assert.ok(Math.abs(degrees.at(-1)-360)<1.5)
+ assert.ok(degrees.slice(1).every((x,i)=>x>=degrees[i]-.01))
+ assert.ok(samples.every(s=>s.triangles===first.triangles && s.model===first.model))
+ for (const s of samples) assert.deepEqual(s.pixels,first.pixels)
+ log(info.input,'orbit',degrees.at(-1),first.zoom,'seconds left',samples.at(-1).remaining)
+}
 async function clear(){
  await page.waitForFunction(()=> !pawnshop.voice.cut.active && !pawnshop.counter.director.move && !pawnshop.hud.busy && !pawnshop.counter.handling)
 }
@@ -53,6 +91,7 @@ try {
  await press('present')
  await page.waitForFunction(()=>pawnshop.session.phase==='inspect'&&!pawnshop.voice.cut.active)
  log('inspecting')
+ page.setDefaultTimeout(26000)
  await wait(550)
  await snap('b-ready')
  const x=Math.round(width*.51),y=Math.round(height*.467)
@@ -61,13 +100,17 @@ try {
   await page.mouse.wheel(0,-425)
   await wait(1100)
   await snap('c-inspect')
-  await page.mouse.down()
-  for(const [dx,dy] of [[.014,.019],[.032,.06],[.049,.069],[.081,.104],[.09,.123],[.065,.086],[.036,.05],[.014,.014],[0,0]]){
-   await page.mouse.move(x+dx*width,y+dy*height)
-   await wait(156)
+  if (process.env.ORBIT) {
+   await orbit()
+  } else {
+   await page.mouse.down()
+   for(const [dx,dy] of [[.014,.019],[.032,.06],[.049,.069],[.081,.104],[.09,.123],[.065,.086],[.036,.05],[.014,.014],[0,0]]){
+    await page.mouse.move(x+dx*width,y+dy*height)
+    await wait(156)
+   }
+   await page.mouse.up()
+   await wait(600)
   }
-  await page.mouse.up()
-  await wait(600)
  } else {
   const cd=await page.context().newCDPSession(page)
   const touch=(type,points)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
@@ -77,12 +120,15 @@ try {
   await touch('touchEnd',[])
   await wait(1200)
   await snap('c-inspect')
-  await touch('touchStart',[[x,y]])
-  for(const [dx,dy] of [[10,12],[20,22],[38,36],[68,47],[51,29],[27,14],[6,3],[0,0]]){
-   await touch('touchMove',[[x+dx,y+dy]])
-   await wait(170)
+  if (process.env.ORBIT) await orbit(touch)
+  else {
+   await touch('touchStart',[[x,y]])
+   for(const [dx,dy] of [[10,12],[20,22],[38,36],[68,47],[51,29],[27,14],[6,3],[0,0]]){
+    await touch('touchMove',[[x+dx,y+dy]])
+    await wait(170)
+   }
+   await touch('touchEnd',[])
   }
-  await touch('touchEnd',[])
  }
  await press('flip')
  await wait(1550)

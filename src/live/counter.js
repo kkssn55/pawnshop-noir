@@ -6,7 +6,7 @@ import { counterLightMap } from '../scene/exposure.js'
 import { makeMark } from '../scene/clues.js'
 import { contacts, instruments } from '../scene/assay.js'
 import { testimony } from '../game/testimony.js'
-import { postpone } from './priority.js'
+import { postpone, reactionStep } from './priority.js'
 import { readyForLens, nextPaint } from './preload.js'
 import { rememberScan,restoreScans,stagingBytes } from './residency.js'
 import { finishLot } from './finish.js'
@@ -52,6 +52,7 @@ export class Counter {
     this.enter=1
     this.lift=this.mood=this.uv=0
     this.zoom=1
+    this.macro=0
     this.ledgerFloor=-Infinity
     this.resize()
   }
@@ -76,12 +77,21 @@ export class Counter {
     if (this.ready) this.paint(this.director.state,this.director.time)
   }
 
-  lens(fov) {
+  get effectiveZoom() {
+    return this.zoom*this.camera.zoom
+  }
+
+  lens(fov,optics=1,panX=0,panY=0) {
     const c=this.camera
+    c.zoom=optics
     c.fov=fov
     // One framing unit is 10% of view height on the focal plane.
     c.position.z=5/Math.tan(fov*Math.PI/360)
-    c.updateProjectionMatrix()
+    if (panX || panY) {
+      const w=this.canvasWidth, h=this.canvasHeight
+      c.setViewOffset(w,h,-panX*w,-panY*h,w,h)
+    } else if (c.view?.enabled) c.clearViewOffset()
+    else c.updateProjectionMatrix()
     c.updateMatrixWorld()
   }
 
@@ -99,6 +109,7 @@ export class Counter {
     this.assay=this.reaction=null
     this.uv=this.mood=this.lift=0
     this.zoom=1
+    this.macro=0
     this.lastFrame=null
     this.marks=[]
   }
@@ -287,9 +298,9 @@ export class Counter {
     this.reaction={kind,reduced,time:0,duration:kind==='wait'?2:1.65}
     this.lastFrame=null
   }
-  advanceFX(dt) {
+  advanceFX(dt,occupied) {
     if(!this.reaction) return
-    this.reaction.time+=dt
+    this.reaction.time+=reactionStep(this.reaction,dt,occupied)
     if(this.reaction.time>=this.reaction.duration) this.reaction=null
   }
   assayMode(tool,index=-1,result=null) {
@@ -332,7 +343,7 @@ export class Counter {
     const d=this.director
     if (d.running || d.move) return
     const light=review?Number(!!review.clue?.uv):this.uv
-    const act=review?null:this.reaction
+    const act=review||!this.reaction?.time?null:this.reaction
     const age=act?act.time/act.duration:0
     let pose=this.handling?d.hand(this.lift):d.rest(this.phase)
     if(review) pose=d.rest('inspect')
@@ -352,6 +363,8 @@ export class Counter {
     this.exhibit=review?.exhibit
     if(this.projecting||!this.subject) return
     this.venue.draw(state,t,key)
+    // Idle gestures move the visitor only. Keep the inspection surface.
+    if(!key && state.reaction?.kind==='wait' && !this.handling)key=state.view
     const r=this.renderer
     const light=state.uv||0
     const lift=state.lift
@@ -359,7 +372,9 @@ export class Counter {
     const turn=state.turn||0
     const test=review?review.test:this.assay
     const v=this.pivot.rotation
-    const signature=[v.x,v.y,v.z,light,this.zoom,lift,turn,hero,this.venue.camera.fov,test?.progress].join('/')
+    const macro=lift===1&&!review&&!test?this.macro:0
+    const px=macro*(this.panX||0), py=macro*(this.panY||0)
+    const signature=[v.x,v.y,v.z,light,this.zoom,macro,px,py,lift,turn,hero,this.venue.camera.fov,test?.progress].join('/')
     if(this.lastFrame===signature && key && !review && (this.lastBeam===this.beam||
         !this.marks.some(mark=>mark.relit(this.beam))) && this.lastView===key) return
     this.lastFrame=review?null:signature
@@ -371,7 +386,10 @@ export class Counter {
       return
     }
     this.focus.visible=true
-    this.lens(this.venue.camera.fov)
+    // A longer lens inside the existing native framebuffer. Project both
+    // UV ink and picking through that lens, without another draw or blit.
+    const optics=this.current.model==='camera'?2.38:this.current.model==='dagger'?1.62:1.91
+    this.lens(this.venue.camera.fov,mix(1,optics,macro),px,py)
     const u=between(lift,0,1)
     const a=between(lift,-1,0)
     const view=this.venue.camera
@@ -387,6 +405,7 @@ export class Counter {
     this.focus.rotation.set(-.208*(1-u),turn,-.052*(1-u))
     this.focus.scale.setScalar(mix(factor,this.baseSize*this.zoom,u)*this.itemScale*(1+hero*.652))
     if (lift===1) this.focus.position.y=Math.max(y,this.ledgerFloor+this.clearance*this.focus.scale.y)
+    if(macro) this.focus.position.multiplyScalar(1-macro)
     if(review) {
       let size=review.size*this.itemScale
       let offset=0

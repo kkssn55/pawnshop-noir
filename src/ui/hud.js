@@ -214,6 +214,9 @@ export class HUD {
     this.ledger.innerHTML = `${heading(l('감정 수첩', 'Appraisal'), 'book')}
       <div class="item-name"><h2>${t(c.item)}</h2>
         <div class="quote ask-price"><span>${l('요구가', 'Ask')}</span>
+          <button class="loupe" data-action="macro" aria-pressed="${this.game.hasAttribute('data-macro')}"
+            aria-label="${l('정밀 보기','Macro view')}" title="${l('물건을 가까이 보기', 'Examine up close')} (Z)">
+            ${icon('zoom')}<span>${l('정밀 보기','Macro')}</span><span>${l('감정대로','Back')}</span></button>
           ${s.proof ? `<del>${money(c.ask)}</del>` : ''}<b id="ask-price">${money(s.price)}</b></div>
       </div>
       <div class="patience">
@@ -285,7 +288,16 @@ export class HUD {
           ${icon('zoom')}<span class="mouse">${l('휠 확대', 'Scroll to zoom')}</span>
           <span class="touch">${l('두 손가락 확대', 'Pinch to zoom')}</span></button><i></i>
         <button data-action="flip" title="${l('뒤집기', 'Flip')} (F)">${icon('flip')}${l('뒤집기', 'Flip')}</button>
+      </div>
+      <div class="lens-guide">
+        <span class="mouse">${l('드래그 회전　·　Shift + 드래그 이동', 'Drag to rotate　·　Shift + drag to pan')}</span>
+        <span class="touch">${l('한 손가락 회전　·　두 손가락 이동 / 확대','One finger to rotate　·　Two to pan or zoom')}</span>
       </div>`
+  }
+
+  macro(on) {
+    this.game.toggleAttribute('data-macro',on)
+    this.ledger.querySelector('.loupe')?.setAttribute('aria-pressed',String(on))
   }
 
   setLight(uv, tool = null) {
@@ -461,7 +473,7 @@ export class HUD {
       ['magnet', l('녹에는 자석, 들뜬 도금에는 시약을 쓰세요. 진품에 쓰면 20초와 물건 가치를 잃습니다.', 'Test rust with the magnet and peeling metal with acid. Touch an original and lose 20s plus its value.')],
       ['warning', l('진품도 가짜라 우겨 싸게 살 수 있습니다. 적발 시 평판과 보스와의 관계가 나빠집니다.', 'Call a real piece fake to buy it cheap. Getting caught costs stars and angers the boss.')],
       ['heart', l('감정 60초. 단서 없이도 협상할 수 있습니다. 수첩을 읽거나 협상하는 동안 시간은 멈춥니다.', 'You have 60 seconds. Negotiate with any evidence, even none. Reading and bargaining pause the clock.')],
-      ['tip', l('방향키 회전 · F 뒤집기 · +/− 확대 · U 자외선 · 3 자석 · 4 시약 · R 초기화 · Esc 메뉴', 'Arrows rotate · F flip · +/− zoom · U UV · 3 magnet · 4 acid · R reset · Esc menu')]
+      ['tip', l('방향키 회전 · F 뒤집기 · Z 정밀 보기 · +/− 확대 · U 자외선 · 3 자석 · 4 시약 · R 초기화 · Esc 메뉴', 'Arrows rotate · F flip · Z macro · +/− zoom · U UV · 3 magnet · 4 acid · R reset · Esc menu')]
     ]
     const opening = this.game.dataset.phase === 'opening'
     this.open('menu', `${this.title('Pawnshop Noir', l('설정 및 조작법', 'Settings & controls'))}

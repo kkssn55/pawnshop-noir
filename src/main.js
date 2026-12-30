@@ -89,6 +89,7 @@ class Game {
     this.ledgerObserver.observe(ledger)
     this.inspection = new Inspection($('play'), this.counter,
       () => !this.display.blocked && this.session.phase === 'inspect' && !this.voice.cut.active && !this.hud.active && !this.bench.tool, index => this.discover(index), this.display.point)
+    this.counter.occupied = () => this.inspection.occupied
     this.bench = new Bench(this.counter, this.inspection, this.hud, this.sound)
   }
 
@@ -280,7 +281,13 @@ class Game {
     this.schedule()
   }
 
+  macro(on) {
+    this.inspection.setMacro(on)
+    this.hud.macro(on)
+  }
+
   draw() {
+    if (this.session.phase!=='inspect' && this.inspection?.macro) this.macro(false)
     this.hud.draw(this.session, this.sound.muted, this.uv)
     if (this.incoming.mode) this.incoming.translate()
     this.schedule()
@@ -299,6 +306,8 @@ class Game {
     this.session.arrive()
     this.counter.handling=false
     this.counter.phase='inspect'
+    this.inspection.stillFor=null
+    this.counter.lastGesture=now()
     this.prepareVisit(this.session.index+1)
     this.counter.enter = this.counter.lift = 1
     this.sound.play('wood')
@@ -332,7 +341,7 @@ class Game {
     const clue = s.current.clues[index]
     const marker = hud.markButtons[index]
     if (this.bench.tool || !clue || !marker || marker.hidden || hud.active || s.phase !== 'inspect') return
-    const zoom = this.counter.zoom
+    const zoom = this.counter.effectiveZoom
     if (marker.facing<angleFor(clue)) {
       hud.notify(l('비스듬한 흔적','Oblique trace'),l('빛이 가장 선명할 때까지 천천히 기울이세요.', 'Turn the mark square to the light.'),'rotate')
       return
@@ -412,6 +421,7 @@ class Game {
 
   expire() {
     const { session: s, hud } = this
+    this.macro(false)
     this.bench.close(s)
     this.sound.play('caught')
     this.inspection.pointers.clear()
@@ -465,7 +475,10 @@ class Game {
   // click cannot beat the timer while the last 3D frame is being drawn.
   tick() {
     const clock = now()
-    const dt = (clock - this.lastClock) / 1000
+    // Start on the callback *after* submission, or the first real action
+    // if that arrives sooner. All subsequent delays count against the minute.
+    const dt = this.firstExposure ? 0 : (clock - this.lastClock) / 1000
+    this.firstExposure = false
     this.lastClock = clock
     if (this.display.blocked || this.graphics.paused || this.hud.busy || this.counter?.director.move || document.hidden || this.bench?.applying || this.cinema.active || this.voice.cut.active) return
     const { session:s, hud, sound } = this
@@ -763,7 +776,10 @@ class Game {
     if (s.phase !== 'inspect') return
     switch (action) {
       case 'magnet':
-      case 'acid': this.bench.pick(s, action, this.uv); return
+      case 'acid':
+        this.macro(false)
+        this.bench.pick(s, action, this.uv)
+        return
       case 'site': this.bench.select(s, Number(data.index)); return
       case 'apply-tool': this.bench.apply(s); return
       case 'put-away': this.bench.close(s); return
@@ -808,11 +824,15 @@ class Game {
         break
       }
       case 'flip': inspection.flip(); sound.play('click'); break
+      case 'macro':
+        this.macro(!inspection.macro)
+        sound.play('click')
+        break
       case 'zoom':
         if (inspection.magnification > 1.11) inspection.magnification = 1
         else inspection.magnification = this.counter.compact ? 1.29 : 1.4
         break
-      case 'reset-view': inspection.reset(s.current.pose); break
+      case 'reset-view': this.macro(false); inspection.reset(s.current.pose); break
       case 'note': {
         const i = Number(data.index)
         hud.note(s, i, this.counter.marks[i])
@@ -831,6 +851,7 @@ class Game {
       case 'discover': this.discover(Number(data.index)); break
       case 'offer':
         if (!s.offer()) return
+        this.macro(false)
         hud.urgent(false)
         sound.play('click')
         hud.game.dataset.phase = s.phase
@@ -850,6 +871,7 @@ class Game {
       e.preventDefault()
       if (this.hud.active) this.dismiss()
       else if (this.bench?.tool) this.action('put-away')
+      else if (this.inspection?.macro) this.macro(false)
       else if (this.display.native) this.display.exit()
       else this.action('menu')
       return
@@ -882,6 +904,13 @@ class Game {
       e.preventDefault()
       return
     }
+    if (this.inspection.macro && e.shiftKey && key.startsWith('arrow')) {
+      const dx=Number(key==='arrowright') - Number(key==='arrowleft')
+      const dy=Number(key==='arrowdown') - Number(key==='arrowup')
+      this.inspection.pan(dx*this.counter.canvasWidth*.045,dy*this.counter.canvasHeight*.065)
+      e.preventDefault()
+      return
+    }
     const step = Math.PI / 8
     switch (key) {
       case 'arrowleft': this.inspection.rotate(-step, 0); break
@@ -891,6 +920,7 @@ class Game {
       case '-': this.inspection.zoomBy(0.87); break
       case '=':
       case '+': this.inspection.zoomBy(1.15); break
+      case 'z': if (!e.repeat) this.action('macro'); break
       case 'r': this.action('reset-view'); break
       case 'u': if (!e.repeat) this.setUV(!this.uv); break
       case '1': this.action('lamp'); break
@@ -962,7 +992,6 @@ class Game {
       this.bench.advance(s, dt, this.motion.matches)
       if (!this.bench.applying && s.rushed) this.expire()
     }
-    counter.advanceFX(Math.min(.28, dt))
     const presenting = s.phase === 'arrival'
     if (presenting) {
       this.arrival += reduced ? dt : Math.min(dt,.085)
@@ -976,15 +1005,20 @@ class Game {
     counter.uv += (uv - counter.uv) * speed
     if (Math.abs(uv - counter.uv)<.002) counter.uv = uv
     this.inspection.update(dt, reduced)
+    counter.advanceFX(dt, s.phase === 'inspect' && this.inspection.occupied)
     counter.reducedMotion = this.motion.matches
     this.inspection.illuminate(s.phase==='inspect' && this.uv && !this.bench.tool)
     const points = counter.render(reduced ? 0 : this.elapsed, null, this.inspection.manipulating)
     // Shader compilation on the first visible inspection frame belongs
     // to the entrance, never to the player's sixty seconds.
-    if (presenting && s.phase === 'inspect') this.lastClock = now()
+    if (presenting && s.phase === 'inspect') {
+      this.firstExposure = true
+      this.inspection.stillFor = null
+      this.counter.lastGesture = now()
+    }
     if (s.phase === 'inspect' && points) {
       if (this.bench.tool) hud.inquiry.position(counter.sitePoints)
-      else hud.positionMarkers(s,points,counter.zoom,this.uv,counter.canvasWidth,counter.canvasHeight)
+      else hud.positionMarkers(s,points,counter.effectiveZoom,this.uv,counter.canvasWidth,counter.canvasHeight)
     }
   }
 }

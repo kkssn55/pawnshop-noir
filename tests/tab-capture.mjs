@@ -40,6 +40,8 @@ export function observeTakes() {
      filmTrace.frames.push({n:filmTrace.frames.length,ms:performance.now(),audioTime:window.mixClock?.currentTime,phase,cut:voice.cut.active,take:voice.current?.id||null,
        shot:d.name,time:d.time,index:pawnshop.session.index,actor:c.venue.subject?.id,lot:c.subject?.id,loaded:c.venue.visit,motion:d.move?.time,questions:pawnshop.hud.game.style.getPropertyValue("--questions")||undefined,beat:voice.cut.part?.i,subtitle:voice.cut.line?.lastElementChild?.textContent,
        view:s.view,guest:s.guest,door:s.door,hero:s.hero||0,light:s.uv||0,zoom:c.zoom,turn:c.pivot.rotation.toArray().slice(0,3),
+       handling:phase==='inspect'?{down:pawnshop.inspection.pointers.size,occupied:pawnshop.inspection.occupied,
+         time:pawnshop.session.patience,wait:c.reaction?.kind,age:c.reaction?.time,macro:c.macro}:undefined,
        venue:stamp[1],item:stamp[2],live:c.ready,prepared:c.warmedAt,tri:v.meter.triangles,
        visible:c.focus.visible,cast:v.cast.visible,exposure:v.renderer.toneMappingExposure,
        assets:[v.renderer.info.memory.textures,c.renderer.info.memory.textures,v.renderer.info.programs.length,c.renderer.info.programs.length]})

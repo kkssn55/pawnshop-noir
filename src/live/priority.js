@@ -4,10 +4,17 @@
 export function postpone(counter, job, now) {
   if(job.urgent || counter.next!==job || job.index<=counter.index ||
      counter.phase!=='inspect')return false
-  const age=now-job.timing.begin
-  // Even a continuous examination leaves the second half of the
-  // customer's minute for the incoming visitor. A deal bypasses the gate.
-  if(age>=30000)return false
-  if(age<750)return true
-  return counter.inMotion || now-(counter.lastGesture??-Infinity)<320
+  // A finger down is a hard barrier, even at the end of the minute.
+  // The next deal can still promote the job to urgent at any time.
+  return counter.inMotion || !!counter.occupied?.() ||
+    now-job.timing.begin<750 || now-(counter.lastGesture??-Infinity)<320
+}
+
+// Warn immediately via the HUD. Keep the visitor in the last displayed
+// pose while the hand moves, and don't stretch two seconds of impatience
+// over eight slow draws on a saturated GPU.
+export function reactionStep(act, dt, occupied) {
+  if (act.kind !== 'wait') return Math.min(.28, dt)
+  if (occupied) return 0
+  return act.time ? dt : Math.min(.28, dt)
 }
