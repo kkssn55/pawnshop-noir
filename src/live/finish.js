@@ -126,13 +126,38 @@ function glaze(material,flask) {
   }
 }
 
+// Bind ink to the scanned paper in its original object coordinates. The
+// resulting letters follow the curled edge, lighting and viewing angle.
+function imprint(m,key,heading,project) {
+  m.print=heading
+  m.customProgramCacheKey=()=>key
+  m.onBeforeCompile=s=>{
+    s.uniforms.letterhead={value:heading}
+    s.vertexShader='varying vec3 part;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\npart=position;')
+    s.fragmentShader='uniform sampler2D letterhead; varying vec3 part;\n'+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        #include <map_fragment>
+        ${project}
+        vec4 ink=texture2D(letterhead,paper);
+        stamp*=ink.a*(1.-smoothstep(.494,.50,max(abs(paper.x-.5),abs(paper.y-.5))));
+        diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb*(.917+.14*diffuseColor.g),stamp);
+      `)
+      .replace('#include <normal_fragment_maps>',`
+        vec3 baseNormal=normal;
+        #include <normal_fragment_maps>
+        normal=normalize(mix(normal,baseNormal,stamp*.849));
+      `)
+  }
+}
+
 // Correct the misspelt heading baked into the 93c9c445 paper scan with
 // letterpress ink on its curled surface. Never relabel an unrelated retake.
 export function titleDeed(file) {
   file.traverse(o=>{
     if(!o.isMesh||!o.name.startsWith('tripo_node_93c9c445'))return
     const m=o.material
-    const heading=m.print=painted(1536,384,(c,w,h)=>{
+    const heading=painted(1536,384,(c,w,h)=>{
       c.fillStyle='#211712'
       c.fillRect(12,57,w-24,270)
       c.strokeStyle='#211712'
@@ -146,27 +171,63 @@ export function titleDeed(file) {
       c.font='bold 84px serif'
       for(const side of [-1,1])c.fillText('✦',w/2+side*599,h/2)
     })
-    m.customProgramCacheKey=()=> 'pledge-43'
-    m.onBeforeCompile=s=>{
-      s.uniforms.letterhead={value:heading}
-      s.vertexShader='varying vec3 part;\n'+s.vertexShader.replace(
-        '#include <begin_vertex>','#include <begin_vertex>\npart=position;')
-      s.fragmentShader='uniform sampler2D letterhead; varying vec3 part;\n'+s.fragmentShader
-        .replace('#include <map_fragment>',`
-          #include <map_fragment>
-          vec2 p=part.xz-vec2(.047,-.299);
-          vec2 paper=vec2(p.x+.13*p.y,.131*p.x-p.y)/vec2(.411,.124)+.5;
-          vec4 ink=texture2D(letterhead,paper);
-          ink.a*=1.-smoothstep(.494,.50,abs(paper.x-.5));
-          float stamp=step(.142,part.y)*step(part.y,.186)*ink.a;
-          diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb*(.917+.14*diffuseColor.g),stamp);
-        `)
-        .replace('#include <normal_fragment_maps>',`
-          vec3 baseNormal=normal;
-          #include <normal_fragment_maps>
-          normal=normalize(mix(normal,baseNormal,stamp*.849));
-        `)
-    }
+    imprint(m,'pledge-43',heading,`
+      vec2 p=part.xz-vec2(.047,-.299);
+      vec2 paper=vec2(p.x+.13*p.y,.131*p.x-p.y)/vec2(.411,.124)+.5;
+      float stamp=step(.142,part.y)*step(part.y,.186);`)
+  })
+}
+
+// The gallery directory had an unreadable generated heading and rows.
+export function directory(file) {
+  file.traverse(o=>{
+    if(!o.isMesh||!o.name.startsWith('tripo_node_fbd1784a'))return
+    const ink=painted(800,1024,(c,w,h)=>{
+      const sepia='#3c2316',red='#842617'
+      const stock=c.createLinearGradient(0,0,w*.92,h)
+      stock.addColorStop(0,'#ba873f')
+      stock.addColorStop(.29,'#f6de9d')
+      stock.addColorStop(.71,'#dfbb76')
+      stock.addColorStop(1,'#ce9952')
+      c.fillStyle=stock
+      c.fillRect(0,0,w,h)
+      c.fillStyle=c.strokeStyle=sepia
+      c.lineWidth=6
+      c.strokeRect(14,13,w-28,h-26)
+      c.fillRect(24,24,w-48,151)
+      c.fillStyle='#ead291'
+      c.textAlign='center'
+      c.font='bold 93px serif'
+      c.fillText('DIRECTORY',w/2,117)
+      c.font='bold 31px serif'
+      c.fillText('P A W N    ·    C E N T R A L',w/2,158)
+      const lines=[
+        ['Night desk','09 · 15'],['Precinct','32 · 98'],['Det. Han','32 · 14'],
+        ['Station','17 · 27'],['Pier 9','78 · 79'],['Freight','78 · 62'],
+        ['Vito’s office','22 · 10'],['Back room','22 · 19']
+      ]
+      lines.forEach(([name,number],i)=>{
+        const y=264+96*i
+        c.fillStyle=i===6?red:sepia
+        c.textAlign='left'
+        c.font='italic bold 55px serif'
+        c.fillText(name,60,y)
+        c.textAlign='right'
+        c.font='bold 52px monospace'
+        c.fillText(number,w-60,y)
+        c.fillRect(46,y+21,w-92,2)
+        if(i===6) {
+          c.strokeStyle=red
+          c.lineWidth=5
+          c.beginPath()
+          c.ellipse(630,y-16,138,45,-.086,0,Math.PI*2)
+          c.stroke()
+        }
+      })
+    })
+    imprint(o.material,'directory-43',ink,`
+      vec2 paper=(part.xz-vec2(.349,-.012))*vec2(1.,-1.)/vec2(.22,.279)+.5;
+      float stamp=step(.084,part.y)*step(part.y,.108);`)
   })
 }
 

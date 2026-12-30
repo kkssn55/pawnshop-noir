@@ -39,20 +39,23 @@ try {
       const caption = document.querySelector('.vault-caption').getBoundingClientRect()
       const current=pawnshop.vault.current
       const canvas=pawnshop.vault.canvas
-      let triangles=0
-      const maps=new Set()
+      let triangles=0,sourceTriangles=0
+      const maps=new Set(),markings=new Set()
       current.traverse(n=>{
         if(!n.isMesh)return
         const g=n.geometry
-        triangles+=(g.index?.count??g.attributes.position.count)/3
+        const count=(g.index?.count??g.attributes.position.count)/3
+        triangles+=count
+        sourceTriangles+=g.userData.sourceTriangles??count
         for(const m of [n.material].flat()){
+          for(const name of ['die','print','dials','engraving']) if(m[name]?.isTexture) markings.add(name)
           for(const name of ['map','normalMap','roughnessMap','metalnessMap']){
             const img=m[name]?.image
             if(img)maps.add(name+' '+img.width+'x'+img.height)
           }
         }
       })
-      return {triangles,maps:[...maps],raster:[canvas.width,canvas.height],
+      return {triangles,sourceTriangles,maps:[...maps],markings:[...markings],raster:[canvas.width,canvas.height],
         expected:[canvas.clientWidth,canvas.clientHeight].map(size=>Math.floor(size*devicePixelRatio)),
         top:a.y,bottom:a.bottom,caption:caption.y,width:a.width,height:a.height,
         selected:document.querySelector('[data-action=exhibit][aria-pressed=true]')?.textContent,
@@ -84,13 +87,60 @@ try {
       await page.waitForSelector('.turntable[data-view=portrait] #scene[data-exhibit="'+slot+'"]')
       assert.equal(await page.locator('.vault-portrait').textContent(), mobile ? '전신 보기' : 'Full figure')
       await shot('portrait-'+slot)
+      if (masters && (slot==='luca' || slot==='mara')) {
+        const proof=await page.evaluate(()=>{
+          const v=pawnshop.vault,r=v.renderer,gl=r.getContext()
+          const actor=v.current.children[0].children[0]
+          if (!actor.isBatchedMesh) throw Error('missing full-detail visibility packets')
+          const {width,height}=v.canvas
+          function render() {
+            v.paint()
+            const pixels=new Uint8Array(width*height*4)
+            gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+            return pixels
+          }
+          const pixels=render()
+          const {onBeforeRender,_multiDrawCount:n,_multiDrawStarts:starts,_multiDrawCounts:counts}=actor
+          const source=actor.geometry.index.count
+          const visible=counts.subarray(0,n).reduce((a,b)=>a+b,0)
+          let difference=0
+          try {
+            actor.onBeforeRender=function(...args){
+              onBeforeRender.apply(this,args)
+              actor._multiDrawCount=1
+              actor._multiDrawStarts=new Int32Array([0])
+              actor._multiDrawCounts=new Int32Array([source])
+            }
+            const full=render()
+            for (let i=0;i<full.length;i+=4) {
+              if(pixels[i]!==full[i]||pixels[i+1]!==full[i+1]||pixels[i+2]!==full[i+2]) difference++
+            }
+          } finally {
+            Object.assign(actor,{onBeforeRender,_multiDrawCount:n,_multiDrawStarts:starts,_multiDrawCounts:counts})
+          }
+          return {source:source/3,submitted:visible/3,width,height,difference}
+        })
+        check.portrait=proof
+        assert.equal(proof.difference,0,slot+' gallery lost visible pixels')
+        assert.ok(proof.submitted>0 && proof.submitted<proof.source)
+      }
       await action('portrait')
       await page.waitForSelector('.turntable[data-view=full]')
     } else assert.ok(await page.locator('.vault-portrait').isHidden())
     report.push({slot,variation,...check})
     if(masters) {
       assert.deepEqual(check.raster,check.expected,slot+' is not native-resolution')
-      assert.equal(check.triangles,masters[slot+'.glb'].geometry.triangles,slot+' is not the full master')
+      const original=masters[slot+'.glb'].geometry.triangles
+      assert.equal(check.sourceTriangles,original,slot+' is not the full master')
+      // Only these two original scans have their below-neck edges split
+      // for the sleeve deformation in bindPortrait(). New takes bypass it.
+      // With 0/1/2/3 vertices below y=.726, a triangle produces 1/1/2/4
+      // triangles. Keep the two counts separate in the gallery report.
+      const posed=slot==='vito' && original===4812 ? 14642 :
+        slot==='boss' && original===4338 ? 12696 : original
+      assert.equal(check.triangles,posed,slot+' changed geometry after the rig')
+      const ink={hd_telephone:['die'],hd_safe:['die'],hd_contract_set:['print'],hd_telephone_book:['print'],camera:['dials','engraving']}
+      if(ink[slot] && !process.env.HD_RETAKES) assert.deepEqual(check.markings,ink[slot],slot+' finish')
     }
     if (i%10===0) console.log(engine,slot,i+1)
     if (process.env.ROTATE_ONLY || (i === 3 && process.env.CAST_ONLY)) break

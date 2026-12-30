@@ -407,3 +407,28 @@ test('live visitors share resident reaction meshes without sharing poses',()=>{
     assert.deepEqual(beads.map(b=>b.getObjectByName('Sweat').geometry.uuid),ids)
   }
 })
+
+test('a stalled opening follows the same rail with a bounded turn at each presentation',()=>{
+  const end=timeline(cue('pn0626'))
+  let samples=0,t=0
+  const within=(a,b)=>{
+    assert.ok(forward(a.view).angleTo(forward(b.view))<=7*Math.PI/180+1e-7,'view heading')
+    assert.ok(point(a.view).distanceTo(point(b.view))<=.47,'lens travel')
+    assert.ok(point(a.guest).distanceTo(point(b.guest))<=.34,'guest stride')
+    assert.ok(Math.abs(a.door-b.door)<=.29,'door movement')
+    assert.ok(Math.abs(a.outside-b.outside)<=.15,'window exposure')
+  }
+  for(const phrase of breaths(end))while(t<phrase.to){
+    const next=trackTime(t,phrase.to,true)
+    within(opening(t),opening(next))
+    assert.ok(++samples<=82,'hold count increased')
+    t=next
+  }
+  assert.equal(t,end.duration)
+  // Smooth playback still follows the recorded syllable at its exact time.
+  for(let s=0;s<end.duration;s+=1/60) {
+    for(const rate of [60,30,24,12])assert.equal(trackTime(s,s+1/rate,true),s+1/rate)
+    const late=trackTime(s,s+3,true)
+    within(opening(s),opening(late))
+  }
+})

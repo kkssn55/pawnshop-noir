@@ -5,7 +5,10 @@ import { readModel } from '../scene/models.js'
 import { disposeObject } from '../scene/craft.js'
 import { count } from './markup.js'
 import { icon } from './icons.js'
-import { finishLot } from '../live/finish.js'
+import { finishLot, titleDeed, directory } from '../live/finish.js'
+import { detailHardware } from '../live/hardware.js'
+import { installPackets } from '../live/packets.js'
+import { sharpen } from '../live/stage.js'
 
 // Heights in the four delivered scans, centred on their calibrated gaze
 // pivots. The zoom and drag now orbit the muzzle instead of the belt.
@@ -171,17 +174,29 @@ export class Vault {
     status.textContent = source ? '' : l('진열품을 불러오지 못했습니다.','Exhibit unavailable.')
     if (!source) return
     this.current = source
-    if(!portraits[slot]) finishLot(source)
+    if (!portraits[slot]) finishLot(source)
+    if (slot === 'hd_contract_set') titleDeed(source)
+    if (slot === 'hd_telephone_book') directory(source)
+    if (slot === 'hd_telephone' || slot === 'hd_safe') detailHardware({ [slot.slice(3)]:source })
+    source.traverse(node => { if (node.isMesh) sharpen(node,this.renderer) })
     this.pivot.rotation.set(0,0,0)
     this.pivot.scale.setScalar(1)
     this.pivot.add(this.current)
     this.pivot.updateMatrixWorld()
-    const bounds = new T.Box3().setFromObject(this.current,true)
+    // fit() already measured the bind pose before adding the gaze socket.
+    // The stock orbit traverses millions of vertices again on the UI thread.
+    const extents = this.current.userData.bounds
+    const bounds = portraits[slot] && extents
+      ? new T.Box3(new T.Vector3().fromArray(extents),new T.Vector3().fromArray(extents,3))
+      : new T.Box3().setFromObject(this.current,true)
     this.center = this.current.position.sub(bounds.getCenter(new T.Vector3())).clone()
     this.size = bounds.getSize(new T.Vector3())
     const socket = this.current.userData.calibrated && portraits[slot] && this.current.getObjectByName('Gaze')
     if (socket) {
+      // Measure the entire scan before hiding off-camera packets. Never
+      // apply the counter's occlusion plane to an isolated exhibit.
       this.face = socket.getWorldPosition(new T.Vector3())
+      installPackets(source,this.renderer)
       this.view.hidden = false
     } else this.closeUp = false
     this.recenter()

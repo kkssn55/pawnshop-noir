@@ -47,3 +47,31 @@ test('the optional block encoder emits complete native mip levels including 1x1'
     if(width>1)p.next(heap,width,0)
   }
 })
+
+test('WebKit returns the first verified RGBA image when a block job cannot encode its dimensions',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const {selectFormat,blockLoader}=await import('../src/live/texture.js?rgba')
+  const priorWorker=globalThis.Worker,priorMedia=globalThis.matchMedia
+  let borrowed=0
+  globalThis.Worker=class { constructor(){borrowed++;throw Error('should not launch')} }
+  globalThis.matchMedia=()=>({matches:true})
+  try {
+    const renderer={extensions:{has:key=>key==='WEBGL_compressed_texture_astc'},
+      getContext:()=>({getExtension:()=>null})}
+    assert.ok(selectFormat(renderer,await readFile('src/live/blocks.bin')))
+    const parser={json:{nodes:[{name:'tripo_node_demo'}],materials:[{}]}}
+    const sizes=[[384,384],[768,768],[256,256],[1024,512],[8192,8192]]
+    let calls=0
+    const examples=sizes.map(([w,h])=>new DataTexture(new Uint8Array([77,41,49,255]),w,h))
+    const loader=blockLoader(parser,0,true,async k=>{calls++;return examples[k]})
+    const received=await Promise.all(examples.map((_,i)=>new Promise((ok,fail)=>loader.load(i,ok,null,fail))))
+    for(const [i,texture] of received.entries())assert.equal(texture,examples[i])
+    assert.equal(calls,sizes.length)
+    assert.equal(borrowed,0)
+  } finally {
+    if(priorWorker)globalThis.Worker=priorWorker
+    else delete globalThis.Worker
+    if(priorMedia)globalThis.matchMedia=priorMedia
+    else delete globalThis.matchMedia
+  }
+})

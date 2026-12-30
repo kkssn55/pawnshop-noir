@@ -5,7 +5,10 @@ import { touchDevice } from '../device.js'
 // The image in each GLB is the artist's original file. The same embedded
 // bytes work on ordinary RGBA-only WebGL, without a second download.
 // No encoded video, separate atlas server or external worker on file://.
-function blocks() {
+function supported(w,h) {
+  return w===h && w>=512 && w<=4096 && (w & (w-1))===0
+}
+function blocks(fits) {
   let module
   self.onmessage=async ({data:job})=>{
     if(job.program) {
@@ -27,7 +30,7 @@ function blocks() {
         bitmap=null
         scratch.width=scratch.height=0
       }
-      if(w!==h || w>4096 || w<512 || (w&(w-1))) throw Error('ordinary upload')
+      if(!fits(w,h)) throw Error('ordinary upload')
       let nonzero=false
       for(let i=0;i<pixels.length;i+=1028) {
         if(pixels[i+3]!==255) throw Error('alpha')
@@ -88,7 +91,7 @@ async function borrow() {
   working++
   const worker=idle.pop()
   if(worker){clearTimeout(worker.idle);return worker}
-  source??=URL.createObjectURL(new Blob(['('+blocks.toString()+')()'],{type:'text/javascript'}))
+  source??=URL.createObjectURL(new Blob(['('+blocks.toString()+')('+supported.toString()+')'],{type:'text/javascript'}))
   const task=new Worker(source)
   task.postMessage({program:encoder})
   return task
@@ -108,6 +111,17 @@ function schedulePixels(task) {
 async function processImage(task,typed) {
   let w
   const next=typed?schedulePixels(task):null
+  // The typed loader has already checked Safari's RGBA readback. Keep
+  // that same texture when its dimensions require an ordinary upload.
+  // Sending the array to the worker would detach the only copy. Wait for
+  // this decision before borrowing a worker or decrementing its pool.
+  if(next) {
+    const ready=await next.image
+    if(!ready || ready.isDataTexture) {
+      next.release()
+      return ready
+    }
+  }
   try {
     w=await borrow()
     const image=await (next?.image||task())
@@ -148,17 +162,20 @@ export function blockLoader(parser,index,typed,decode) {
   const colour=json.materials.some(m=>m.pbrMetallicRoughness?.baseColorTexture?.index===index)
   return {
     load(url,done,progress,fail) {
+      const rgba=typed || !globalThis.OffscreenCanvas || !globalThis.createImageBitmap
       const encode=async()=>{
         // Safari's known black ImageBitmap case always passes through the
         // same checked 8-bit RGBA path as its uncompressed texture.
-        if(typed || !globalThis.OffscreenCanvas || !globalThis.createImageBitmap) {
+        if(rgba) {
           const map=await decode(url,Infinity)
-          return {pixels:map.image.data,width:map.image.width,height:map.image.height,colour}
+          const {width,height,data}=map.image
+          if(!supported(width,height))return map
+          return {pixels:data,width,height,colour}
         }
         const blob=await (await fetch(url)).blob()
         return {blob,colour}
       }
-      processImage(encode,typed).then(image=>image||decode(url,Infinity)).then(done,fail)
+      processImage(encode,rgba).then(image=>image||decode(url,Infinity)).then(done,fail)
     }
   }
 }

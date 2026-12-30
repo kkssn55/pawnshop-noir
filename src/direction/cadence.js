@@ -1,3 +1,5 @@
+import { opening } from '../live/rail.js'
+
 // A recorded breath can absorb a GPU stall. A syllable cannot.
 // Keep a single ordinary MP3 on a responsive display. When a complete
 // second rendering of the title is slow, build media fragments on the
@@ -15,18 +17,36 @@ export function breaths(print) {
   })
 }
 
-// Even a multi-second stall must not jump past the door or the phone.
-// Allow a gentler catch-up on almost stationary shots. This is an upper
-// limit on distance per frame, never a fixed delay or FPS override.
+// Use the same path and optical axis as the 3D stage. A long render at
+// the sharp turn around the receiver must not cost a whole pan. In a
+// straighter stretch, use the extra travel to catch the recorded breath.
+// These limits apply to a *late* presentation only, never a fixed rate.
+const cone=Math.cos(7*Math.PI/180)
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+function near(a,b) {
+  if(distance(a.view,b.view)>.47 || distance(a.guest,b.guest)>.34 ||
+     Math.abs(a.door-b.door)>.29 || Math.abs(a.outside-b.outside)>.15 ||
+     Math.abs(a.view[6]-b.view[6])>.93 ||
+     Math.abs(a.guest[3]+a.guest[4]-b.guest[3]-b.guest[4])>.21)return false
+  const p=a.view, q=b.view
+  const x=p[3]-p[0], y=p[4]-p[1], z=p[5]-p[2]
+  const u=q[3]-q[0], v=q[4]-q[1], w=q[5]-q[2]
+  return x*u+y*v+z*w >= cone*Math.hypot(x,y,z)*Math.hypot(u,v,w)
+}
+
 export function trackTime(current,target,entrance) {
   if(target<=current)return current
-  const step=!entrance?.38:
-    current<.96?.34:
-    current<3.67?.21:
-    current<5.15?.32:
-    current<10.94?.225:
-    current<15.6?.37:.294
-  return Math.min(target,current+step)
+  let hi=Math.min(target,current+.38)
+  if(!entrance || hi-current<=.09)return hi
+  const last=opening(current)
+  if(near(last,opening(hi)))return hi
+  let lo=current
+  for(let i=0;i<6;i++) {
+    const mid=(lo+hi)*.5
+    if(near(last,opening(mid)))lo=mid
+    else hi=mid
+  }
+  return lo
 }
 
 export function cueTime(seconds,media,part) {

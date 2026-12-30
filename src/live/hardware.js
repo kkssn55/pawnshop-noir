@@ -118,6 +118,13 @@ export function detailHardware(nodes) {
       m.customProgramCacheKey=()=>id+'/brass'
       m.onBeforeCompile=function(s,r) {
         paint.call(this,s,r)
+        // The counter's lighting already provides this varying. The same
+        // scan in the collection has no scenery shader to provide it.
+        if (!s.vertexShader.includes('varying vec3 local;')) {
+          s.vertexShader='varying vec3 local;\n'+s.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\nlocal=position;')
+          s.fragmentShader='varying vec3 local;\n'+s.fragmentShader
+        }
         s.uniforms.die={value:ink}
         s.fragmentShader='uniform sampler2D die;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',isPhone ?
           '#include <roughnessmap_fragment>' :
