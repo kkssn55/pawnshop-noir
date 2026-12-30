@@ -410,3 +410,50 @@ test('the entrance shows both sides of a recorded breath on separate paint callb
   assert.equal(rendered.at(-1),5)
   assert.equal(pending.size,1)
 })
+
+test('an unstarted private WAV can be opened again once with the identical cue boundaries',()=>{
+  const v=Object.create(Dialogue.prototype)
+  const opened=[]
+  let silent=0
+  Object.assign(v,{current:{id:'pn0626'},url:'blob:old',samples:{},
+    player:{currentTime:0,readyState:0},segment:{i:4,from:12.741,to:15.9},
+    playPart(i,from,retried){opened.push([i,from,retried]);this.segment.retried=retried},
+    unvoiced(){silent++}})
+  v.openFailed({code:4})
+  assert.deepEqual(opened,[[4,12.741,true]])
+  assert.equal(silent,0)
+  v.openFailed({code:4})
+  assert.equal(silent,1)
+  assert.equal(opened.length,1)
+  v.segment.retried=false
+  v.openFailed({name:'NotAllowedError'})
+  v.segment.started=true
+  v.openFailed({code:4})
+  v.segment.started=false
+  v.player.currentTime=12.9
+  v.openFailed({name:'NotSupportedError'})
+  v.player.currentTime=0
+  v.player.readyState=2
+  v.openFailed({code:4})
+  assert.equal(silent,5)
+  v.player.readyState=0
+  v.segment.done=true
+  v.openFailed({code:4})
+  v.current=null
+  v.openFailed({code:4})
+  assert.equal(silent,5)
+  assert.equal(opened.length,1)
+})
+
+test('a late rejection cannot reopen a phrase after the next gesture has replaced it',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const deferred=Promise.withResolvers()
+  const v=Object.create(Dialogue.prototype,{paused:{value:false},audible:{value:true}})
+  let failed=0
+  Object.assign(v,{attempt:3,current:{id:'pn0626'},player:{play:()=>deferred.promise},openFailed(){failed++}})
+  v.resume()
+  ++v.attempt
+  deferred.reject(new DOMException('No source','NotSupportedError'))
+  await Promise.resolve()
+  assert.equal(failed,0)
+})

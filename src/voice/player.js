@@ -57,7 +57,7 @@ export class Dialogue {
       }
     }
     this.player.onerror = () => {
-      if (this.current && this.player.error && !this.virtual) this.unvoiced()
+      if (this.player.error) this.openFailed(this.player.error)
     }
   }
 
@@ -148,16 +148,42 @@ export class Dialogue {
     }
   }
 
+  // On WebKit an otherwise valid WAV sometimes fails source selection
+  // before the first media sample (MEDIA_ERR_SRC_NOT_SUPPORTED). Only
+  // reopen a private, decoded segment. Preserve the exact time bounds,
+  // never re-fetch the recording or repeat a word already in progress.
+  openFailed(error) {
+    const part=this.segment
+    if(!this.current || this.virtual || part?.done)return
+    if(this.samples && this.url && part && !part.started && !part.retried &&
+        this.player.readyState===0 && this.player.currentTime<=part.from &&
+        (error?.code===4 || error?.name==='NotSupportedError')) {
+      return this.playPart(part.i,part.from,true)
+    }
+    this.unvoiced()
+  }
+
+  releasePrevious() {
+    if(this.previousURL)URL.revokeObjectURL(this.previousURL)
+    this.previousURL=null
+  }
+
   forgetPart() {
+    this.releasePrevious()
     if(this.url)URL.revokeObjectURL(this.url)
     this.url=null
     this.loadingParts?.abort()
     this.loadingParts=null
   }
 
-  playPart(i,start=this.parts[i].from) {
+  playPart(i,start=this.parts[i].from,retried=false) {
+    // Keep the outgoing blob valid until the same element has opened
+    // its successor. Skip and stop still free both handles immediately.
+    const previous=this.url
+    this.url=null
     this.forgetPart()
-    const part=this.segment={...this.parts[i],i,from:start}
+    this.previousURL=previous
+    const part=this.segment={...this.parts[i],i,from:start,retried}
     ++this.attempt
     cancelAnimationFrame(this.clock)
     this.clock=null
@@ -176,6 +202,7 @@ export class Dialogue {
 
   identify() {
     if (!this.matches() || this.player.readyState < 1) return
+    this.releasePrevious()
     this.player.dataset.take = this.current.id
     this.player.dataset.actor = this.current.speaker
   }
@@ -241,17 +268,18 @@ export class Dialogue {
     const request = ++this.attempt
     this.watch()
     try {
-      this.player.play()?.catch(() => {
-        if (request === this.attempt && !this.segment?.done) this.unvoiced()
+      this.player.play()?.catch(error => {
+        if (request === this.attempt) this.openFailed(error)
       })
-    } catch {
-      if (request === this.attempt && !this.segment?.done) this.unvoiced()
+    } catch (error) {
+      if (request === this.attempt) this.openFailed(error)
     }
   }
 
   playing() {
     if (!this.matches() || this.paused || this.player.paused || this.player.readyState < 2) return
     this.identify()
+    if(this.segment)this.segment.started=true
     clearTimeout(this.timeout)
     this.buffering = false
     if(this.segment && this.player.currentTime<this.segment.from-.03) {
