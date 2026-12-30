@@ -183,10 +183,12 @@ async function checkView(step) {
   assert.equal(await page.locator('html').getAttribute('lang'),ko?'ko':'en')
   assert.deepEqual(errors,[])
 }
+const hands=env.HANDS ? await (await import('./hands.mjs')).openHands(page,{width,height,mobile,engine}) : null
 const axisBox=new Box3(new Vector3(),new Vector3(1,1,1))
 async function face(c) {
   await finishCut()
   const n=calibratedProbe({userData:{calibrated:true}},c.anchor||c.id,axisBox)?.n || c.n
+  if(hands)return hands.turn(c,n,hit)
   const [x,y,z]=n
   await key('r')
   await key('f')
@@ -209,7 +211,8 @@ async function recordPrint(label) {
   await canvas.waitFor()
   const rect=await canvas.boundingBox()
   assert.equal(await page.locator('.readings button:disabled').count(),3)
-  if (env.KEYS) {
+  if(hands)await hands.rub(rect)
+  else if (env.KEYS) {
     await key('Space')
     await key('Space')
   } else {
@@ -249,7 +252,7 @@ async function collect(lot,clue,idx,stage) {
     const box=await mark.boundingBox()
     return [box.x+box.width/2,box.y+box.height/2]
   }
-  if(clue.uv)await page.mouse.move(...await center())
+  if(clue.uv && !(hands && mobile))await page.mouse.move(...await center())
   if(paced || env.ALL_SHOTS) await pause(355)
   if (env.ALL_SHOTS || clue.id==='registry') await flash(label)
   await touch(...await center())
@@ -794,6 +797,18 @@ async function play() {
     assert.deepEqual(audioErrors,[])
     if(env.PLAY)assert.ok(heard.length,'Expected a playing sample in the private voice build')
   }
+  if (hands && full && !noPrint) {
+    const log=await hands.save()
+    const labels=cast.flatMap(lot=>lot.clues.map(c=>lot.model+'/'+c.id))
+    assert.deepEqual(log.lot.map(c=>c.model+'/'+c.clue),labels)
+    assert.equal(log.rubbings,cast.length)
+    assert.deepEqual(log.scale.map(c=>c.model),cast.map(lot=>lot.model))
+    assert.ok(log.lot.every(c=>c.reachable && (!c.micro || c.zoom>=1.14)))
+    assert.ok(log.events[(mobile?'touch':'mouse')+'pointermove']>=log.turns.length)
+    assert.equal(log.other,0,'Unexpected synthetic player event')
+    assert.equal(log.events.keydown||0,0,'Unexpected keyboard assistance')
+    assert.equal(log.events.wheel||0,mobile?0:cast.length)
+  }
   const arrivals=await page.evaluate(()=>window.nextCustomer)
   for(const visit of arrivals) assert.ok(visit.resident<=visit.passage,'An arrival moved before its scan was resident')
   const result={media,engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,arrivals,
@@ -814,6 +829,7 @@ try {
   console.error('failure',...state,errors.slice(0,2))
   throw error
 } finally {
+  if(hands)await writeFile(out+'/gestures.json',JSON.stringify(await hands.save(),null,2))
   if (env.ALLOCATIONS) await writeFile(out+'/allocations.json',JSON.stringify(await page.evaluate(()=>window.allocationReport()),null,2))
   if (logAudio) await writeFile(out+'/play.json',JSON.stringify(await evidence(page),null,2))
   await close()
