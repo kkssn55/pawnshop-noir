@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from retakes import SLOTS, add_marks, intake  # noqa: E402
+from retakes import SLOTS, add_marks, check_delivery, intake  # noqa: E402
 from retake_media import DURATIONS, check_report, pictures, verify_pictures  # noqa: E402
 
 
@@ -57,8 +57,32 @@ class RetakeTests(TestCase):
         for key, expected in self.scans.items():
             self.assertEqual((self.dest / key).read_bytes(), expected)
             self.assertEqual(rows[key]["sha256"], hashlib.sha256(expected).hexdigest())
+            header, binary = split(expected)
+            hashes = []
+            for image in header["images"]:
+                view = header["bufferViews"][image["bufferView"]]
+                start = 8 + view.get("byteOffset", 0)
+                hashes.append(hashlib.sha256(binary[start:start + view["byteLength"]]).hexdigest())
+            self.assertEqual(sorted(rows[key]["imageDigests"]), sorted(hashes))
         with self.assertRaises(FileExistsError):
             self.run_import()
+
+    def test_delivery_rejects_a_smaller_mesh_or_a_changed_image(self):
+        rows = self.run_import()
+        name = "hd_safe.glb"
+        data = self.scans[name]
+        item = rows[name]
+        count = item["triangles"]
+        report = {**item, "sourceTriangles": count, "draco": {"triangles": count}, "error": 0}
+        check_delivery(name, data, report)
+        with self.assertRaisesRegex(ValueError, "faces"):
+            check_delivery(name, data, {**report, "sourceTriangles": count+1})
+        header, binary = split(data)
+        at = 8 + header["bufferViews"][header["images"][0]["bufferView"]].get("byteOffset", 0)
+        changed = bytearray(binary)
+        changed[at] ^= 1
+        with self.assertRaisesRegex(ValueError, "textures"):
+            check_delivery(name, store(header, changed), report)
 
     def test_missing_duplicate_traversal_and_repeated_node(self):
         for name in ("missing", "duplicate", "path", "same"):

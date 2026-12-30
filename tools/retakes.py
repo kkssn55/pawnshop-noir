@@ -36,6 +36,29 @@ def stock_nodes():
     return ids
 
 
+def check_delivery(name, data, report):
+    """Check the actual web PBR channels and index count against the intake."""
+    length = struct.unpack_from("<I", data, 12)[0]
+    meta = json.loads(data[20:20 + length])
+    base = 28 + length
+    p = meta["meshes"][0]["primitives"][0]
+    material = meta["materials"][p["material"]]
+    pbr = material["pbrMetallicRoughness"]
+    hashes = []
+    for channel in (pbr["baseColorTexture"], material["normalTexture"], pbr["metallicRoughnessTexture"]):
+        image = meta["images"][meta["textures"][channel["index"]]["source"]]
+        view = meta["bufferViews"][image["bufferView"]]
+        start = base + view.get("byteOffset", 0)
+        hashes.append(hashlib.sha256(memoryview(data)[start:start + view["byteLength"]]).hexdigest())
+    if hashes != report.get("imageDigests"):
+        raise ValueError(f"Retake changed source textures in {name}")
+    count = meta["accessors"][p["indices"]]["count"]
+    if (count != 3 * report["sourceTriangles"] or report["error"] != 0
+            or report["sourceTriangles"] != report["triangles"]
+            or report["sourceTriangles"] != report["draco"]["triangles"]):
+        raise ValueError(f"Retake lost source faces in {name}")
+
+
 def describe(path):
     total = path.stat().st_size
     with path.open("rb") as source:
@@ -60,6 +83,8 @@ def describe(path):
         if len(meta["meshes"]) != 1 or len(meta["meshes"][0]["primitives"]) != 1 or len(meta["materials"]) != 1:
             raise ValueError(f"{path.name} needs a single Tripo mesh and PBR material")
         triangles = 0
+        maps = []
+        base = source.tell()
         for mesh in meta["meshes"]:
             for p in mesh["primitives"]:
                 indices = meta["accessors"][p["indices"]]["count"]
@@ -75,13 +100,16 @@ def describe(path):
                     view = meta["bufferViews"][image["bufferView"]]
                     if not 0 < view["byteLength"] <= binary - view.get("byteOffset", 0):
                         raise ValueError(f"{path.name} has missing embedded PBR data")
+                    source.seek(base + view.get("byteOffset", 0))
+                    maps.append(hashlib.sha256(source.read(view["byteLength"])).hexdigest())
         source.seek(0)
         checksum = hashlib.sha256()
         for block in iter(lambda: source.read(1024 * 1024), b""):
             checksum.update(block)
         digest = checksum.hexdigest()
     slot, shots = SLOTS[path.name]
-    return dict(node=names[0], slot=slot, shots=shots, triangles=triangles, bytes=total, sha256=digest)
+    return dict(node=names[0], slot=slot, shots=shots, triangles=triangles, bytes=total,
+                sha256=digest, imageDigests=maps)
 
 
 def intake(source, destination):

@@ -70,52 +70,24 @@ export async function importFiles(input){
   if(missing.length)throw Error('Missing · '+missing.join(', '))
   return found
 }
-async function rgb({pixels,size,i,preserveAlpha}) {
-  let encoded=''
-  for(let j=0;j<pixels.length;j+=24576)encoded+=btoa(String.fromCharCode(...pixels.subarray(j,j+24576)))
-  const source=new Image()
-  source.src='data:image/'+(pixels[0]===137?'png':'jpeg')+';base64,'+encoded
-  await source.decode()
-  const k=Math.min(1,size/Math.max(source.width,source.height))
-  if(k===1) return {data:pixels,width:source.width}
-  const canvas=document.createElement('canvas')
-  canvas.width=Math.round(k*source.width)
-  canvas.height=Math.round(k*source.height)
-  const c=canvas.getContext('2d')
-  c.imageSmoothingQuality='high'
-  c.drawImage(source,0,0,canvas.width,canvas.height)
-  const url=canvas.toDataURL(preserveAlpha?'image/png':'image/jpeg',i===0?.957:.985)
-  const bytes=Uint8Array.from(atob(url.split(',')[1]),t=>t.charCodeAt(0))
-  const width=canvas.width
-  canvas.width=canvas.height=1
-  return {data:bytes,width}
-}
 export function workerRun(script,detail,data){
   return new Promise((ok,fail)=>{
     const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'})), worker=new Worker(url)
     const end=()=>{worker.terminate(); URL.revokeObjectURL(url)}
-    worker.onmessage=async event=>{
+    worker.onmessage=event=>{
       const r=event.data
-      if(r.pixels){
-        try{
-          const result=await rgb(r)
-          worker.postMessage({decoded:true,result},[result.data.buffer])
-        }catch(e){worker.postMessage({decoded:true,error:e.message})}
-        return
-      }
       if(r.detail){detail(r.detail);return}
       end()
       if(r.error)fail(Error(r.error))
       else ok(r)
     }
     worker.onerror=e=>{end();fail(Error(e.message||'Worker unavailable'))}
-    data.mainPixels = navigator.vendor?.startsWith('Apple') || !globalThis.OffscreenCanvas
     worker.postMessage(data,[data.raw])
   })
 }
 
-// A full-resolution take needs the same shoulder marks as its gameplay
-// proxy. Replace JSON only. Copy the artist's BIN (including maps) verbatim.
+// A full-resolution take needs the same shoulder marks as the in-game
+// scan. Replace JSON only. Copy the artist's BIN (including maps) verbatim.
 export function markNegative(bytes, marks) {
   if (!marks) return new Uint8Array(bytes)
   const oldLen = new DataView(bytes).getUint32(12,true)

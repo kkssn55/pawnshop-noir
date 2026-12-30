@@ -42,7 +42,7 @@ test('HD builds expose both extra slots in the bilingual catalog, with no duplic
 })
 
 if (hd) test('all five HD models match their source, web manifest and verified topology', async () => {
-  assert.deepEqual(Object.keys(retakes).sort(),Object.keys(config.web).map(slot=>slot+'.glb').sort())
+  assert.deepEqual(Object.keys(retakes).sort(),Object.values(config.models).map(([slot])=>slot+'.glb').sort())
   const nodes=new Set(),hashes=new Set()
   for (const [file,[slot]] of Object.entries(config.models)) {
     const name=slot+'.glb'

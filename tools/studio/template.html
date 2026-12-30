@@ -35,8 +35,6 @@ button:disabled{cursor:wait;opacity:.55}button:enabled:hover{background:#473822;
 button:focus-visible,input:focus-visible{outline:2px solid #efc17d;outline-offset:3px}
 .primary{background:#ebc188;color:#221812;border-color:#fad59d;font-weight:700}
 .primary:enabled:hover{background:#ffdfac;color:#1c1711}
-#quality{padding:13px 0 0;font-size:12px;color:#eee1c9;cursor:pointer}
-#quality input{accent-color:var(--fg);vertical-align:middle}
 #start{padding:15px 28px;min-width:226px}
 #select small{color:#b7ada0;margin-top:19px;font-size:11px}
 #screen{width:100%;height:100%;overflow:hidden;position:relative}canvas{display:block;width:100%!important;height:100%!important;object-fit:contain;position:absolute;inset:0}
@@ -82,10 +80,9 @@ footer{gap:16px;color:#9c9d93;border-top:1px solid var(--line);padding:18px 0;ma
 <h2 data-en="Bring the new cast to the counter">새 모델로 컷신 촬영하기</h2>
 <p data-en="Drop pawnshop-tripo-5.zip or all five GLB files here.">pawnshop-tripo-5.zip 또는 GLB 5개를 여기에 놓아 주세요.</p>
 <button id="start" class="primary" data-en="Choose ZIP or GLBs">ZIP · GLB 선택</button>
-<label id="quality"><input type="checkbox" id="limited"> <span data-en="Use a close-up LOD for filming on low-memory devices">메모리가 부족할 때만 촬영용 LOD 사용</span></label>
 <input id="pick" type="file" accept=".zip,.glb" multiple hidden>
 </div>
-<div id="prep" hidden><b></b><em>TRIPO HD</em><h2 data-en="Preparing the five models">촬영 준비 중</h2><p data-en="Checking meshes and making lighter copies for the web. Keep this tab visible.">원본을 검사하고 웹용 모델을 만드는 중입니다. 이 탭을 열어 두세요.</p></div>
+<div id="prep" hidden><b></b><em>TRIPO HD</em><h2 data-en="Preparing the five models">촬영 준비 중</h2><p data-en="Compressing geometry and checking every face and original texture. Keep this tab visible.">형상을 압축하고 삼각형과 원본 텍스처를 대조하는 중입니다. 이 탭을 열어 두세요.</p></div>
 <div id="screen" hidden></div>
 </div>
 <div id="controls" hidden><em id="shot"></em><span id="label"></span><input id="scrub" type="range" min="0" max="1" step=".001" value=".3" aria-label="Time" class="need-idle"><span id="time">00:00:00:00</span></div>

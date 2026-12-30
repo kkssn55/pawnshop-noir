@@ -6,10 +6,8 @@ import { join } from 'node:path'
 import { NodeIO } from '@gltf-transform/core'
 import { KHRDracoMeshCompression as Draco } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
-import sharp from 'sharp'
 import { markVito } from './mark-vito.mjs'
-import { verify } from './verify-cast.mjs'
-import { geometry } from './retake-lod.mjs'
+import { geometry,preserveScan } from './retake-geometry.mjs'
 
 const [, , source, output] = process.argv
 if (!source || !output) throw Error('Usage: node tools/optimize/retakes.mjs ORIGINALS NEW_WEB_DIRECTORY')
@@ -19,9 +17,6 @@ const io = new NodeIO().registerExtensions([Draco]).registerDependencies({
   'draco3d.encoder': await draco.createEncoderModule(),
   'draco3d.decoder': await draco.createDecoderModule()
 })
-sharp.concurrency(2)
-sharp.cache(false)
-
 async function encode(file, entry) {
   const {slot,node,sha256,bytes,triangles} = entry
   const input = await readFile(join(source,file))
@@ -34,35 +29,11 @@ async function encode(file, entry) {
     const n = doc.getRoot().listNodes().find(n=>n.getMesh())
     n.setExtras({...n.getExtras(),noirVito:marks})
   }
-  const primitive = doc.getRoot().listMeshes()[0].listPrimitives()[0]
-  const tangent = primitive.getAttribute('TANGENT')
-  if (tangent && (tangent.getType() !== 'VEC4' || !tangent.getArray().every(Number.isFinite))) {
-    primitive.setAttribute('TANGENT',null)
-    tangent.dispose()
-  }
-  const mat = doc.getRoot().listMaterials()[0]
-  const textures = [mat.getBaseColorTexture(),mat.getNormalTexture(),mat.getMetallicRoughnessTexture()]
-  const mapWidths = await Promise.all(textures.map(async tex => (await sharp(tex.getImage()).metadata()).width))
-  const imageDigests = textures.map(t=>hash(t.getImage()))
-  const compression = doc.createExtension(Draco).setRequired(true)
-  const reference = geometry(doc)
-  for (const method of [Draco.EncoderMethod.EDGEBREAKER,Draco.EncoderMethod.SEQUENTIAL]) {
-    compression.setEncoderOptions({method,encodeSpeed:4,decodeSpeed:5,
-      quantizationBits:{POSITION:18,NORMAL:14,TEX_COORD:16}})
-    const packed = await io.writeBinary(doc)
-    const check = await io.readBinary(packed)
-    const actual = geometry(check)
-    if (actual.indices.length !== reference.indices.length) continue
-    const stats = verify(reference,actual,{splitSeams:true})
-    const material = check.getRoot().listMaterials()[0]
-    const after = [material.getBaseColorTexture(),material.getNormalTexture(),material.getMetallicRoughnessTexture()]
-    if (actual.pos.length < reference.pos.length || after.some((tex,i)=>hash(tex.getImage())!==imageDigests[i]))
-      throw Error('Geometry or PBR mismatch '+file)
-    await writeFile(join(output,slot+'.glb'),packed,{flag:'wx'})
-    return {original:{file,sha256,bytes},web:{bytes:packed.length,sha256:hash(packed)},
-      node,marks,sourceTriangles:triangles,triangles:stats.triangles,mapWidths,imageDigests,error:0,draco:stats}
-  }
-  throw Error('Draco changed topology in '+file)
+  const {data,web,proof,mapWidths,imageDigests,error}=await preserveScan(doc,io,Draco,hash)
+  if (imageDigests.some((id,i)=>id!==entry.imageDigests[i]))throw Error('Source maps changed in '+file)
+  await writeFile(join(output,slot+'.glb'),data,{flag:'wx'})
+  return {original:{file,sha256,bytes},web,node,marks,sourceTriangles:triangles,
+    triangles:proof.triangles,mapWidths,imageDigests,error,draco:proof}
 }
 
 const slots = Object.values(table).map(r=>r.slot)

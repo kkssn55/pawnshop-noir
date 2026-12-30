@@ -9,7 +9,7 @@ import re
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from retakes import ROOT, SLOTS, intake
+from retakes import ROOT, SLOTS, check_delivery, intake
 
 DURATIONS = json.loads((ROOT / "src/direction/footage.json").read_text(encoding="utf-8"))
 EXTRA = {
@@ -111,13 +111,20 @@ def unpack_edition(archive, root, scans, report):
         mesh = next(n for n in meta["nodes"] if "mesh" in n)
         if mesh["name"] != row["node"] or (slot == "vito" and mesh["extras"]["noirVito"] != row["marks"]):
             raise ValueError(f"Unmatched node or actor rig in {name}")
-        save(root, "assets/models/" + name, data)
-        entry = {k: row[k] for k in ("web", "node", "sourceTriangles", "mapWidths", "error", "photography")}
+        if row.get("imageDigests") != scans[file]["imageDigests"]:
+            raise ValueError(f"Retake changed source textures in {name}")
+        if row["sourceTriangles"] != row["photography"]["triangles"]:
+            raise ValueError(f"Retake lost source faces in {name}")
+        entry = {k: row[k] for k in (
+            "web", "node", "sourceTriangles", "mapWidths", "imageDigests", "error", "photography"
+        )}
         entry.update(original={"file": file, **row["original"]}, draco=row["proof"],
                      triangles=row["proof"]["triangles"],
                      pictures={n: report["pictures"][n] for n in pictures(slot, shots)})
         if slot == "vito":
             entry["marks"] = row["marks"]
+        check_delivery(name, data, entry)
+        save(root, "assets/models/" + name, data)
         entries[name] = entry
     verify_pictures(root, entries)
     save(root, "docs/retakes-manifest.json", (json.dumps(entries, indent=2) + "\n").encode())

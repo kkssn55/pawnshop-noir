@@ -217,6 +217,22 @@ node tools/optimize/compare-masters.mjs /path/to/originals assets/models > geome
 
 [면별 대조 결과](docs/Geometry430.csv)도 기록했습니다. 압축 전후의 삼각형 순서가 달라져도 같은 방향의 세 꼭짓점을 찾아 한 번씩만 짝지었습니다. 51종에서 15,793,870개가 대응합니다. 메시 최장 축 대비 최대 위치 오차는 3.330 ppm, UV는 4096픽셀 기준 축당 최대 0.03125픽셀, 노멀 각도는 최대 0.01474°입니다. 이 검사는 원본과 디코딩한 GLB의 차이를 측정합니다. 원본 스캔의 완성도나 화면에서의 조명까지 판정하지는 않습니다.
 
+[텍스처 검사표](docs/Surfaces430.csv)는 151장의 원본 이미지 해시와 각각의 GPU 전송 오차를 담았습니다. GLB에 들어 있는 원본 이미지 바이트는 그대로 두고, 게임에 포함된 인코더의 최상위 밉 레벨을 BC7과 ASTC로 각각 압축해 별도로 디코딩했습니다. PSNR은 RGB 기준이며 p99와 peak는 채널 값 0~255 사이의 절대 오차입니다. 이 검사는 화면의 프레임 속도나 기기별 색 변환을 측정하지 않습니다.
+
+```sh
+# Python 3, Pillow, NumPy, texture2ddecoder 1.0.6
+python3 tools/optimize/surface/audit.py > surfaces.csv
+python3 tools/optimize/surface/audit.py camera luca > closeups.csv
+```
+
+별도 HD 교체본 5종은 [슬롯 목록](tools/retake-slots.json)에 맞춘 ZIP이나 폴더로 검사할 수 있습니다. Node 변환기와 로컬 모델 검사 도구는 [같은 압축 및 검증 코드](tools/optimize/retake-geometry.mjs)를 씁니다. 게임용과 촬영용 모두 원본 삼각형과 컬러·노멀·금속/거칠기 이미지 세 장을 유지합니다. 스테이징은 게임 파일을 덮어쓰지 않습니다. 아래 마지막 명령은 기존 카메라를 메모리에서 재압축해 검사합니다.
+
+```sh
+python3 tools/retakes.py /path/to/new-scans.zip /path/to/new-staging --stage
+python3 tests/retakes.py
+node tools/optimize/test-preserve.mjs
+```
+
 ## 출처와 라이선스
 
 - 이전 판의 엔딩 영상과 포스터는 프로젝트 제공 자료로 보관합니다. 이번 게임 ZIP에서는 제외합니다.

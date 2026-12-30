@@ -13,8 +13,9 @@ import shots from '../retake-slots.json' with { type:'json' }
 const source = new URL('../../assets/models/',import.meta.url)
 const manifest = new URL('../../docs/retakes-manifest.json',import.meta.url)
 const retakes = existsSync(manifest) ? JSON.parse(await readFile(manifest)) : {}
-if (existsSync(manifest) && (Object.keys(retakes).length !== Object.keys(shots.web).length ||
-    !Object.keys(shots.web).every(slot=>retakes[slot+'.glb']?.web?.sha256))) {
+const retakeNames=Object.values(shots.models).map(([slot])=>slot)
+if (existsSync(manifest) && (Object.keys(retakes).length !== retakeNames.length ||
+    !retakeNames.every(slot=>retakes[slot+'.glb']?.web?.sha256))) {
   throw Error('Expected the five retake models together')
 }
 const budgets = JSON.parse(await readFile(new URL('../../src/dressing.json',import.meta.url)))

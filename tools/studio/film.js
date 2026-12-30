@@ -131,7 +131,6 @@ async function load(input){
   $('#prep').hidden=false
   mode(true)
   const packed={}
-  const limited=$('#limited').checked
   const media={}
   const worker=globalThis.EncodeTripo
   const ids=new Set()
@@ -148,23 +147,14 @@ async function load(input){
     ids.add(item.node)
     ctx.reports[file]={...item,shots}
     packed['assets/models/'+slot+'.glb']=data
-    // Only the shoot sees original maps. The raw camera pass never enters the web ZIP.
-    if(limited && (item.sourceTriangles>720000 || slot==='vito')){
-      status('CLOSE-UP')
-      const film=await workerRun(worker,x=>status('HD · '+x),{slot,raw:await read[file](),filming:true,label:file})
-      if(film.report.original.sha256!==item.original.sha256)throw Error('Source changed · '+file)
-      media[slot]=film.data
-      ctx.reports[file].photography=film.report.proof
-    }else{
-      // Re-read only the source actually requested by the shot, so that
-      // five uncompressed scans never have to be resident together.
-      media[slot]=async()=>{
-        const original=await read[file]()
-        if(await sha256(original)!==item.original.sha256)throw Error('Source changed · '+file)
-        return markNegative(original,item.marks)
-      }
-      ctx.reports[file].photography={triangles:item.sourceTriangles,originalBIN:true}
+    // The preview and the distributable share every source triangle and map.
+    // Keep raw scans off the heap until their respective shots.
+    media[slot]=async()=>{
+      const original=await read[file]()
+      if(await sha256(original)!==item.original.sha256)throw Error('Source changed · '+file)
+      return markNegative(original,item.marks)
     }
+    ctx.reports[file].photography={triangles:item.sourceTriangles,originalBIN:true}
     row.querySelector('strong').textContent=size(item.web.bytes)
     row.classList.add('done');row.classList.remove('active')
     ++i
@@ -209,7 +199,7 @@ async function load(input){
     await render(id,id==='ticket'?.12:.32)
   }
   ctx.ready=true
-  ctx.limited=limited
+  ctx.limited=false
   mode(false)
   const usable=window.VideoEncoder && (await VideoEncoder.isConfigSupported({codec:'avc1.640028',width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:2350000,latencyMode:'realtime',avc:{format:'avc'}})).supported
   if(!usable){

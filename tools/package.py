@@ -8,6 +8,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from voices import installed
+from retakes import check_delivery
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -64,8 +65,10 @@ def retake_batch():
         if entries[path.name]["node"].encode() not in js:
             raise ValueError("Wrong retake bundle for " + slot)
         web = entries[path.name]["web"]
-        if web["bytes"] != path.stat().st_size or web["sha256"] != hashlib.sha256(path.read_bytes()).hexdigest():
+        data = path.read_bytes()
+        if web["bytes"] != len(data) or web["sha256"] != hashlib.sha256(data).hexdigest():
             raise ValueError("Wrong retake model " + slot)
+        check_delivery(path.name, data, entries[path.name])
     return extra, revision
 
 
