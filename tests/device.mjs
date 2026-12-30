@@ -80,6 +80,13 @@ try {
   assert.ok(detail.transitions.length)
   const {frames:total,roomFrames,nearFrames,nearOnly}=detail.entrance
   assert.equal(total,detail.transitions.length)
+  const worst=detail.transitions.reduce((peak,f)=>f.delta>peak.delta?f:peak)
+  assert.equal(detail.entrance.longestMs,worst.delta)
+  assert.equal(detail.entrance.longestShot,worst.shot)
+  assert.equal(detail.entrance.longestAtMs,worst.time)
+  assert.ok(detail.entrance.longestCallbackMs>=0)
+  assert.equal(detail.entrance.low,Math.round(1e6/worst.delta)/1000)
+  assert.equal(detail.entrance.average,Math.round(total*1e6/detail.transitions.at(-1).time)/1000)
   assert.equal(total,roomFrames+nearOnly)
   assert.ok(nearFrames>0 && roomFrames>0)
   assert.ok(detail.transitions.every(s=>s.draws>0 || s.nearDraws>0))
@@ -107,7 +114,9 @@ try {
     const count=frames[match[1]].length
     assert.ok(count>=Number(match[2])*5.2-2 && count<=Number(match[2])*5.2+30)
   }
-  assert.equal(lines.length,4)
+  assert.equal(lines.length,5)
+  assert.ok(lines[2].includes(detail.entrance.average+' FPS'))
+  assert.ok(lines[3].includes(worst.delta+' ms'))
   await writeFile(out+'/results.json',JSON.stringify({engine,viewport,result,frames,errors,requests},null,2))
   await press(page.locator('#frame-check button').last())
   await page.waitForURL(url=>!url.searchParams.has('fps') && !url.searchParams.has('room'))

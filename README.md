@@ -200,7 +200,7 @@ python3 tests/archives.py
 로컬에서 `npm start`를 실행하면 일반 플레이와 기기 측정을 같은 서버에서 볼 수 있습니다.
 
 - [회전·UV 성능](http://localhost:3000/?fps=1)에서 측정 시작을 누르면 회전 중 제출한 프레임의 평균 FPS, 가장 긴 프레임의 환산 FPS, P95 소요 시간을 표시합니다.
-- [카메라와 도입부 전체](http://localhost:3000/?fps=1&tour=1&lot=camera)는 프롤로그를 생략하지 않습니다. 측정 중 세로로 돌리거나 앱을 바꾸면 중단합니다. 결과 JSON은 이 기기에만 저장됩니다.
+- [카메라와 도입부 전체](http://localhost:3000/?fps=1&tour=1&lot=camera)는 프롤로그를 생략하지 않습니다. 평균과 최저 FPS는 새 3D 화면을 제출한 간격으로 계산합니다. 배경과 물건이 같은 시점에 갱신되면 한 프레임으로 셉니다. 최대 간격과 해당 구도는 결과 JSON의 `entrance.longestMs`, `longestShot`, `longestAtMs`에서 확인할 수 있습니다. `longestCallbackMs`는 그림이 그대로인 동안에도 호출되는 브라우저 콜백 사이의 최장 시간입니다. 측정 중 세로로 돌리거나 앱을 바꾸면 중단합니다. 결과 JSON은 이 기기에만 저장됩니다.
 - 같은 기기에서 [배경 1배](http://localhost:3000/?fps=1&room=full)와 [게임 설정 0.5배](http://localhost:3000/?fps=1)를 비교할 수 있습니다. 측정 뒤 JSON을 저장하고 아래 링크로 배경 크기만 바꿔 재실행하세요. 두 번째 측정은 브라우저 캐시가 따뜻해질 수 있으므로 첫 로딩을 비교할 때는 새 브라우저 프로필을 쓰고 실행 순서도 바꿔 봅니다. `room=full`은 `fps=1`로 연 측정 화면에서만 동작합니다.
 - [진열장 검사](tests/vault.mjs)는 3D 모델을 하나씩 열어 화면에 보이는지 확인합니다. `MASTERS=1`을 지정하면 화면 버퍼 크기와 [원본 삼각형 수](docs/masters.json)도 대조합니다. `ALL_SHOTS=1`은 모델별 화면을 저장합니다.
 - [진열장 원본 대조](tests/master-views.mjs)는 `ORIGINAL`에 슬롯 이름으로 모은 원본 폴더를 지정하고 실행합니다. `python3 tools/check-views.py test-results/masters`로 [64개 구도의 실루엣과 색 차이](docs/Views430.csv)를 다시 잴 수 있습니다. 이 검사는 실제 조명과 재질을 양쪽에 똑같이 적용합니다.

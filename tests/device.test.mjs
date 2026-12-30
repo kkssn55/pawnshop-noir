@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fitBuffer } from '../src/device.js'
-import { entranceTimedOut } from '../src/ui/frame-check.js'
+import { entranceTimedOut, entryTiming } from '../src/ui/frame-check.js'
 
 test('a slow full tour keeps late samples and still terminates a stalled measurement',()=>{
   assert.equal(entranceTimedOut(true, 420010, 4106),false)
@@ -9,6 +9,20 @@ test('a slow full tour keeps late samples and still terminates a stalled measure
   assert.equal(entranceTimedOut(true, 199999, 45001),true)
   assert.equal(entranceTimedOut(true, 900001, 0),true)
   assert.equal(entranceTimedOut(false,420001,0),true)
+})
+
+test('idle callbacks never hide a long frame, and two surfaces count as one pose',()=>{
+  const report=entryTiming([
+    {time:100,delta:100,draws:1,nearDraws:0,shot:'street'},
+    {time:9743.6,delta:9643.6,draws:1,nearDraws:1,shot:'cash'},
+    {time:10000,delta:256.4,draws:0,nearDraws:1,shot:'handoff'}
+  ],6504.213)
+  assert.deepEqual(report,{
+    frames:3,elapsed:10000,roomFrames:2,nearFrames:2,nearOnly:1,
+    average:.3,low:.104,longestMs:9643.6,longestShot:'cash',longestAtMs:9743.6,
+    longestCallbackMs:6504.2,over100:2
+  })
+  assert.equal(entryTiming([],100),null)
 })
 
 test('light mode, rotations, drag and collection cover every backing pixel after a render target switch', () => {

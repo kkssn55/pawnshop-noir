@@ -16,6 +16,27 @@ export function entranceTimedOut(tour, elapsed, idle) {
   return tour ? idle > 45000 || elapsed > 900000 : elapsed > 420000
 }
 
+// An animation callback can run while the previous 3D pose is still on
+// screen. Report actual submissions, including a near-only handoff. Keep
+// the separate event-loop timing in the download for diagnosing stalls.
+export function entryTiming(scene, rafGap) {
+  if (!scene.length) return null
+  const elapsed=scene.at(-1).time
+  const worst=scene.reduce((peak,frame)=>frame.delta>peak.delta?frame:peak)
+  const frequency=value=>Math.round(value*1000)/1000
+  return {
+    frames:scene.length,elapsed,
+    roomFrames:scene.filter(f=>f.draws>0).length,
+    nearFrames:scene.filter(f=>f.nearDraws>0).length,
+    nearOnly:scene.filter(f=>!f.draws).length,
+    average:frequency(scene.length*1000/elapsed),
+    low:frequency(1000/worst.delta),
+    longestMs:worst.delta,longestShot:worst.shot,longestAtMs:worst.time,
+    longestCallbackMs:round(rafGap),
+    over100:scene.filter(f=>f.delta>100).length
+  }
+}
+
 export function fieldTest(game) {
   const {hud,display,inspection,counter} = game
   const pick = hud.pick
@@ -144,17 +165,8 @@ export function fieldTest(game) {
       result.entryMs=round(performance.now()-begin)
       // Count only distinct submitted poses. A GPU fence at the end of
       // each sweep measures outstanding work without stalling the render loop.
-      const scene=result.transitions
-      if(scene.length) {
-        const elapsed=scene.at(-1).time
-        const worst=Math.max(...scene.map(f=>f.delta))
-        result.entrance={frames:scene.length,elapsed,
-          roomFrames:scene.filter(f=>f.draws>0).length,
-          nearFrames:scene.filter(f=>f.nearDraws>0).length,
-          nearOnly:scene.filter(f=>!f.draws).length,
-          average:round(scene.length*1000/elapsed),
-          low:round(1000/worst),over100:scene.filter(f=>f.delta>100).length}
-      }
+      const entry=result.entrance=entryTiming(result.transitions,max)
+      if (!entry) throw Error(pick('도입부에서 그린 화면을 찾지 못했습니다.','No entrance frames observed.'))
       const sweep = async label => {
         note.textContent = label
         const settle = await step()
@@ -208,8 +220,10 @@ export function fieldTest(game) {
       click('uv')
       if (!game.uv) throw Error(pick('UV 전환에 실패했습니다.','UV switch failed.'))
       const uv = await sweep('UV')
-      finish([lamp,uv,pick('타이틀 ','Title ')+result.titleMs+' ms · '+
-        pick('진입 중 최대 간격 ','Longest entry gap ')+round(max)+' ms',
+      finish([lamp,uv,
+        pick('도입부 ','Entry ')+entry.average+' FPS   ·   '+pick('최저 ','min ')+entry.low,
+        pick('타이틀 ','Title ')+result.titleMs+' ms · '+
+        pick('3D 제출 최장 간격 ','Longest 3D gap ')+entry.longestMs+' ms',
         pick('전경 ','Front ')+field.foreground+'   ·   '+pick('배경 ','Room ')+field.background+'   ·   '+display.mode].join('\n'))
     } catch(error) {
       finish(error.message)
