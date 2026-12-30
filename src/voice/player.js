@@ -48,8 +48,12 @@ export class Dialogue {
     this.player.ontimeupdate = () => this.progress()
     this.player.onended = () => {
       if (this.matches() && this.player.ended) {
-        if (this.segment) this.segment.done=true
-        else this.next()
+        if (this.segment) {
+          this.finishPart()
+          // A decoder can reach EOF before a queued playing event
+          // is serviced. The camera still needs to finish this beat.
+          if(this.clock==null && !this.paused)this.startClock()
+        } else this.next()
       }
     }
     this.player.onerror = () => {
@@ -156,6 +160,7 @@ export class Dialogue {
     const part=this.segment={...this.parts[i],i,from:start}
     ++this.attempt
     cancelAnimationFrame(this.clock)
+    this.clock=null
     if(this.samples) {
       try { this.url=URL.createObjectURL(phraseWave(this.samples,start,part.to)) }
       catch { this.samples=null }
@@ -187,7 +192,18 @@ export class Dialogue {
     if (previous !== undefined && this.waitingAt > previous) this.playing()
   }
 
+  finishPart() {
+    this.segment.done=true
+    this.buffering=false
+    clearTimeout(this.timeout)
+  }
+
   watch() {
+    // At a phrase boundary Chromium can deliver waiting, playing and
+    // ended together. The player may already be paused by the time
+    // playing runs. The completed decoder cannot time out while we let
+    // the camera catch up. A new part starts a fresh watchdog.
+    if(this.segment?.done)return
     this.buffering = true
     this.waitingAt = undefined
     const request = this.attempt
@@ -198,7 +214,7 @@ export class Dialogue {
     // tick, so queued media events get a chance to cancel the fallback.
     let ticks = 6
     const check = () => {
-      if (request !== this.attempt || this.paused) return
+      if (request !== this.attempt || this.paused || this.segment?.done || !this.buffering) return
       if (--ticks === 0) this.unvoiced()
       else this.timeout = setTimeout(check, 1000)
     }
@@ -226,10 +242,10 @@ export class Dialogue {
     this.watch()
     try {
       this.player.play()?.catch(() => {
-        if (request === this.attempt) this.unvoiced()
+        if (request === this.attempt && !this.segment?.done) this.unvoiced()
       })
     } catch {
-      if (request === this.attempt) this.unvoiced()
+      if (request === this.attempt && !this.segment?.done) this.unvoiced()
     }
   }
 
@@ -279,11 +295,11 @@ export class Dialogue {
         const p=this.segment, audio=this.player
         // Current HTML media fragments stop inside the breath. A decoder
         // ignoring the optional end time is explicitly held there as well.
-        if(!p.tail && audio.currentTime>=p.to-.002) {
+        if(!p.done && !p.tail && audio.currentTime>=p.to-.002) {
+          this.finishPart()
           if(!audio.paused) audio.pause()
-          p.done=true
         }
-        if(audio.paused&&!this.buffering && audio.currentTime>p.to-.11)p.done=true
+        if(!p.done && audio.paused && !this.buffering && audio.currentTime>p.to-.11)this.finishPart()
         const position=p.done && !this.url?Math.max(p.to,audio.currentTime):p.to
         const limit=Math.min(position,this.print.duration)
         this.seconds=trackTime(this.seconds,p.done?limit:Math.min(limit,audio.currentTime),this.current.id==='pn0626')
@@ -369,6 +385,7 @@ export class Dialogue {
 
   pause(join = false) {
     cancelAnimationFrame(this.clock)
+    this.clock=null
     this.cut.freeze()
     ++this.attempt
     clearTimeout(this.timeout)

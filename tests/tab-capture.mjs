@@ -4,6 +4,16 @@ import {writeFile,mkdir} from 'node:fs/promises'
 export function observeTakes() {
   const {counter:c,voice}=pawnshop, v=c.venue,d=c.director
   window.filmTrace={initial:{w:v.canvas.width,h:v.canvas.height,far:v.canvas.dataset.background,actor:v.actorLog,lot:c.itemLog,boot:c.titleAt,guard:d.protect,studio:v.timing},audio:[],frames:[]}
+  filmTrace.initial.voiced=voice.audible
+  filmTrace.fallbacks=[]
+  const unvoiced=voice.unvoiced
+  voice.unvoiced=function(...args) {
+    const {player,segment}=this
+    filmTrace.fallbacks.push({at:performance.now(),id:this.current?.id,i:segment?.i,
+      t:player.currentTime,paused:player.paused,ended:player.ended,error:player.error?.code,
+      done:segment?.done,buffering:this.buffering,ready:player.readyState})
+    return unvoiced.apply(this,args)
+  }
   // Check the live run as well as fixed stepping. The latter can hide
   // a late resource if the decoder happens to have extra wall-clock time.
   filmTrace.uploads=[]
@@ -38,10 +48,10 @@ export function observeTakes() {
   }
   movie()
   const a=voice.player
-  for(const ev of ['playing','timeupdate','ended','pause','error','waiting','stalled'])a.addEventListener(ev,()=>{
+  for(const ev of ['playing','timeupdate','ended','pause','error','waiting','stalled','seeking','seeked'])a.addEventListener(ev,()=>{
     const p=voice.segment
     filmTrace.audio.push({ev,ms:performance.now(),id:a.dataset.take,t:a.currentTime,subtitle:voice.cut.line?.lastElementChild?.textContent,
-      phrase:p?.i,from:p?.from,to:p?.to,duration:a.duration,bounded:!!voice.url})
+      ready:a.readyState,ended:a.ended,paused:a.paused,buffering:voice.buffering,done:p?.done,phrase:p?.i,from:p?.from,to:p?.to,duration:a.duration,bounded:!!voice.url})
   })
  }
 

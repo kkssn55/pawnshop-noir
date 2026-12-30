@@ -300,6 +300,54 @@ if not wall and all("uploads" in p for p in moving):
             for n in range(len(moving[0]["lights"]))
         ],
     )
+# During single-frame inspection the pose and the JPEG share one clock.
+# World-space head orientation includes the jacket and the walking sway.
+# The mask and HUD are measured on the DOM, independently of the WebGL lens.
+if not wall and all(p.get("gaze") for p in frames):
+    def turn(u, v):
+        # q and -q describe the same three-dimensional orientation.
+        dot = abs(sum(x * y for x, y in zip(u, v)))
+        return round(2 * math.degrees(math.acos(min(1, dot))), 5)
+
+    tracks = []
+    for i, p in enumerate(frames):
+        prev = frames[max(0, i - 1)]
+        shared = prev["held"] and p["held"]
+        tracks.append(dict(
+            i=i, shot=rows[i]["section"], line=rows[i]["line"], ms=round(p["ms"], 2),
+            gaze_deg=turn(prev["gaze"], p["gaze"]),
+            outdoor_mix_target=p.get("ambience"), outside=p["outside"],
+            matte_y_px=p["matte"], scope=p["scope"], hud=p["hud"],
+            held=int(p["held"]), hero=p["hero"],
+            object_x_ndc=p["shot"][0] if p["held"] else "",
+            object_y_ndc=p["shot"][1] if p["held"] else "",
+            object_scale=p["nearScale"] if p["held"] else "",
+            scale_ratio=p["nearScale"]/prev["nearScale"] if shared else "",
+            **dict(zip(("rim", "key", "street", "portrait", "fill"), p["lights"])),
+        ))
+    with (base / "check-poses.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(tracks[0]))
+        writer.writeheader()
+        writer.writerows(tracks)
+
+    def peak(key):
+        return max((round(abs(float(b[key]) - float(a[key])), 5), b["i"])
+                   for a, b in itertools.pairwise(tracks))
+
+    hand = next(i for i, p in enumerate(frames) if p["phase"] == "inspect")
+    summary.update(
+        gaze_step=max((r["gaze_deg"], r["i"]) for r in tracks),
+        matte_step_px=peak("matte_y_px"),
+        partial_matte_frames=sum(0 < float(t["scope"]) < 1 for t in tracks),
+        partial_hud_frames=sum(0 < t["hud"] < 1 for t in tracks),
+        handoff=dict(i=hand, scale_ratio=tracks[hand]["scale_ratio"],
+                     gaze_deg=tracks[hand]["gaze_deg"],
+                     centre_px=round(math.hypot(
+                         (frames[hand]["shot"][0] - frames[hand-1]["shot"][0])*w/2,
+                         (frames[hand]["shot"][1] - frames[hand-1]["shot"][1])*h/2
+                     ), 4))
+    )
+
 if wall:
     if "uploads" in log:
         entry = list(itertools.takewhile(lambda p: p["phase"] != "inspect", frames))

@@ -81,6 +81,14 @@ try{
      }
      await new Promise(nativeRAF)
      const {session:s,hud}=pawnshop,d=c.director
+     // Read the final world-space pose including stride and nod. A rail
+     // can be smooth while a bone or an overlay still snaps at a boundary.
+     const head=c.venue.head
+     const scope=document.querySelector('#scope')
+     const topBar=getComputedStyle(scope,'::before')
+     const matte=topBar.transform==='none'?0:new DOMMatrixReadOnly(topBar.transform).m42
+     const gaze=head?.getWorldQuaternion(head.quaternion.clone()).toArray()
+     const shot=c.focus.position.clone().project(c.camera).toArray()
      return {ms:digital,phase:s.phase,act,move:!!d.move,cut:voice.cut.active,shot:d.name,voice:voice.current?.id||'',play:voice.seconds||0,beat:voice.cut.part?.i,
        view:d.state.view,guest:d.state.guest,door:d.state.door,lift:d.state.lift,fov:c.venue.camera.fov,drawn:c.venue.meter.frames,tri:c.venue.meter.triangles,
        turn:d.state.turn||0,hero:d.state.hero||0,zoom:c.zoom,nearScale:c.focus.scale.x,
@@ -91,7 +99,9 @@ try{
        outside:d.state.outside, actor:c.venue.subject?.id, lot:c.subject?.id,
        questions:hud.game.style.getPropertyValue('--questions')||undefined,
        lights:[c.venue.set.rim,c.venue.set.key,c.venue.exterior,c.venue.key,c.venue.fill].map(l=>l.intensity),
-       exposure:c.venue.renderer.toneMappingExposure,scope:getComputedStyle(document.querySelector('#scope')).opacity,
+       exposure:c.venue.renderer.toneMappingExposure,scope:getComputedStyle(scope).opacity,
+       gaze,matte,shot,ambience:pawnshop.sound.outside,
+       hud:Number(getComputedStyle(document.querySelector('.top')).opacity),
        line:voice.cut.part?hud.translate(voice.cut.part):''}
    }
    return {boot:baseline,room:c.venue.stageLog,lot:c.itemLog,actor:c.venue.actorLog,near:[c.renderer.domElement.width,c.renderer.domElement.height],far:c.venue.canvas.dataset.background.split('x').map(Number),mode:'frame-step'}
@@ -162,6 +172,10 @@ try{
  assert.ok(moving.some(f=>f.door>.99))
  assert.ok(moving.some(f=>f.hero>.95&&f.held))
  if(+RATE>=24) {
+   assert.ok(moving.some(f=>Number(f.scope)>.95) && moving.some(f=>Number(f.scope)<.05))
+   assert.ok(moving.filter(f=>Number(f.scope)>0 && Number(f.scope)<1).length>=12)
+   assert.ok(moving.every(f=>f.gaze?.length===4 && f.gaze.every(Number.isFinite)))
+   assert.ok(moving.every(f=>Number.isFinite(f.matte) && Number.isFinite(f.hud)))
    const fade=moving.filter(f=>f.questions!==undefined).map(f=>Number(f.questions))
    const partial=fade.filter(a=>a>0&&a<1)
    assert.ok(partial.length>=14,'Question panels must appear over multiple frames')

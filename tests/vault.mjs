@@ -1,7 +1,7 @@
 // Inspect every installed scan. Do not rely on filenames or loading flags:
 // the projected model must add visible non-transparent pixels to the stage.
 import assert from 'node:assert/strict'
-import { mkdir,writeFile } from 'node:fs/promises'
+import { mkdir,writeFile,readFile } from 'node:fs/promises'
 import { devices } from 'playwright'
 import { exhibits as standard } from '../src/game/exhibits.js'
 import { harness, diagnostics, skipCut } from './setup.mjs'
@@ -16,6 +16,7 @@ const { browser,engine,base,close } = await harness(mobile ? 'webkit' : undefine
 const capture = process.env.CAPTURE || 'test-results/vault-' + engine
 await mkdir(capture,{recursive:true})
 const report = []
+const masters=process.env.MASTERS && JSON.parse(await readFile(new URL('../docs/masters.json',import.meta.url),'utf-8'))
 const viewport = mobile ? {width:844,height:390} : {width:1280,height:720}
 const page = await browser.newPage({
   ...(mobile ? devices['iPhone 15'] : {}), viewport,locale:mobile ? 'ko-KR' : 'en-US'
@@ -23,9 +24,10 @@ const page = await browser.newPage({
 const {errors,warnings} = diagnostics(page)
 const action = name => page.locator('[data-action="'+name+'"]').first()[mobile ? 'tap' : 'click']()
 const shot = label => page.screenshot({ path:capture+'/'+label+'.jpg',quality:91,scale:'css' })
-page.setDefaultTimeout(22000)
+page.setDefaultTimeout(240000)
 try {
-  await page.goto(base+'?lots=watch,jewel_box,chalice')
+  await page.goto(base+'?trace=live&lots=watch,jewel_box,chalice')
+  await page.waitForFunction(()=>window.pawnshop?.counter.ready && !pawnshop.hud.busy)
   await page.waitForSelector('#orientation',{state:'hidden'})
   await action('vault')
   for (const [i,{slot}] of exhibits.entries()) {
@@ -35,7 +37,24 @@ try {
       const model = document.querySelector('.turntable')
       const a = model.getBoundingClientRect()
       const caption = document.querySelector('.vault-caption').getBoundingClientRect()
-      return { top:a.y,bottom:a.bottom,caption:caption.y,width:a.width,height:a.height,
+      const current=pawnshop.vault.current
+      const canvas=pawnshop.vault.canvas
+      let triangles=0
+      const maps=new Set()
+      current.traverse(n=>{
+        if(!n.isMesh)return
+        const g=n.geometry
+        triangles+=(g.index?.count??g.attributes.position.count)/3
+        for(const m of [n.material].flat()){
+          for(const name of ['map','normalMap','roughnessMap','metalnessMap']){
+            const img=m[name]?.image
+            if(img)maps.add(name+' '+img.width+'x'+img.height)
+          }
+        }
+      })
+      return {triangles,maps:[...maps],raster:[canvas.width,canvas.height],
+        expected:[canvas.clientWidth,canvas.clientHeight].map(size=>Math.floor(size*devicePixelRatio)),
+        top:a.y,bottom:a.bottom,caption:caption.y,width:a.width,height:a.height,
         selected:document.querySelector('[data-action=exhibit][aria-pressed=true]')?.textContent,
         number:document.querySelector('.vault-caption b').textContent }
     })
@@ -69,6 +88,10 @@ try {
       await page.waitForSelector('.turntable[data-view=full]')
     } else assert.ok(await page.locator('.vault-portrait').isHidden())
     report.push({slot,variation,...check})
+    if(masters) {
+      assert.deepEqual(check.raster,check.expected,slot+' is not native-resolution')
+      assert.equal(check.triangles,masters[slot+'.glb'].geometry.triangles,slot+' is not the full master')
+    }
     if (i%10===0) console.log(engine,slot,i+1)
     if (process.env.ROTATE_ONLY || (i === 3 && process.env.CAST_ONLY)) break
   }
@@ -103,9 +126,11 @@ try {
   await action('close')
   await action('start')
   await skipCut(page, mobile)
-  await page.waitForSelector('#game[data-phase=intro][aria-busy=false] #play #scene[data-actor=luca][data-models="watch"]')
+  await page.waitForSelector('#game[data-phase=intro][aria-busy=false] #play #scene[data-actor=luca][data-item=watch]')
+  await page.waitForFunction(()=>!pawnshop.counter.director.move)
   await action('approach')
   await skipCut(page, mobile)
+  await page.waitForFunction(()=>!pawnshop.counter.director.move)
   await action('present')
   await page.waitForSelector('#game[data-phase=inspect]')
   await shot('back')

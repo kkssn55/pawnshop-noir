@@ -327,3 +327,31 @@ test('a film seek can resume decoding without another WebKit playing event', t =
     assert.equal(dropped,before+1,reason)
   }
 })
+
+test('a delayed wait at the end of one breath cannot mute the rest of the narration', t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  const voice=Object.create(Dialogue.prototype,{paused:{value:false}})
+  let dropped=0
+  Object.assign(voice,{
+    current:{id:'pn0626'},attempt:4,unvoiced:()=>dropped++,
+    player:{src:'bound',currentSrc:'bound',ended:false,currentTime:6.112,duration:10.019},
+    segment:{i:2,from:6.112,to:10.019}
+  })
+  voice.watch()
+  // A late playing or waiting event can be queued at the same boundary.
+  // The decoder has finished. The lens still has to catch up to it.
+  voice.player.currentTime=voice.segment.to
+  voice.player.ended=true
+  voice.segment.done=true
+  for(let i=0;i<7;i++)t.mock.timers.tick(2300)
+  assert.equal(dropped,0)
+  voice.watch()
+  for(let i=0;i<7;i++)t.mock.timers.tick(2300)
+  assert.equal(dropped,0)
+  voice.segment={i:3,from:10.019,to:12.741}
+  voice.player.ended=false
+  voice.attempt++
+  voice.watch()
+  for(let i=0;i<6;i++)t.mock.timers.tick(1000)
+  assert.equal(dropped,1,'a different, genuinely stalled fragment can still fall back')
+})

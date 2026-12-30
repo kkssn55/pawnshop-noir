@@ -187,12 +187,17 @@ python3 tests/archives.py
 
 - [회전·UV 성능](http://localhost:3000/?fps=1)에서 측정 시작을 누르면 회전 중 제출한 프레임의 평균 FPS, 가장 긴 프레임의 환산 FPS, P95 소요 시간을 표시합니다.
 - [카메라와 도입부 전체](http://localhost:3000/?fps=1&tour=1&lot=camera)는 프롤로그를 생략하지 않습니다. 측정 중 세로로 돌리거나 앱을 바꾸면 중단합니다. 결과 JSON은 이 기기에만 저장됩니다.
+- [진열장 검사](tests/vault.mjs)는 3D 모델을 하나씩 열어 화면에 보이는지 확인합니다. `MASTERS=1`을 지정하면 화면 버퍼 크기와 [원본 삼각형 수](docs/masters.json)도 대조합니다. `ALL_SHOTS=1`은 모델별 화면을 저장합니다.
+- [회전 중 전송 검사](tests/priority.mjs)는 첫 손님의 카메라를 드래그하고 다음 손님이 준비될 때까지 WebGL 호출과 조작 시각을 기록합니다.
 - [완주 스크립트](tests/night.mjs)는 실제 조작으로 감정과 협상, 결말을 확인합니다. `GAME_ROOT`로 웹 ZIP을 푼 폴더를 지정할 수 있습니다. WebKit 테스트에는 Playwright의 Linux 의존성이 필요합니다.
 
 ```sh
 npx playwright install chromium webkit
 DESKTOP=1 node tests/device.mjs
 BROWSER=webkit DPR=2 node tests/device.mjs
+DESKTOP=1 LOT=camera node tests/device.mjs
+MASTERS=1 ALL_SHOTS=1 node tests/vault.mjs
+node tests/priority.mjs
 ROUTE=clean VARIANT=2 PLAY=1 node tests/night.mjs
 BROWSER=webkit IPHONE=1 ROUTE=hook PLAY=1 node tests/night.mjs
 ```

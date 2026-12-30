@@ -2,6 +2,8 @@ import {film,observeTakes} from './tab-capture.mjs'
 import {harness,diagnostics} from './setup.mjs'
 import {writeFile,mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { breaths } from '../src/direction/cadence.js'
+import { timeline } from '../src/direction/timeline.js'
 // Record the live Game tab and its own audio only. Never attach to an
 // existing browser. The original timestamps remain available for review.
 const {base,browser,close}=await harness('chromium')
@@ -108,5 +110,17 @@ try {
    assert.deepEqual(untilPlay,[],'Unexpected uploads before interactive control')
    assert.equal(new Set(moving.map(f=>f.actor)).size,1)
    assert.equal(new Set(moving.map(f=>f.lot)).size,1)
+   if(data.initial.voiced) {
+     assert.deepEqual(data.fallbacks,[],'An English take went silent before the next phrase')
+     const heard=data.audio.filter(e=>e.ev==='playing')
+     for(const id of new Set(moving.map(f=>f.take).filter(Boolean))) {
+       const parts=heard.filter(e=>e.id===id)
+       assert.ok(parts.length,'Missing voice '+id)
+       if(data.initial.guard) {
+         const expected=breaths(timeline({id,text:{ko:'',en:''}}))
+         assert.deepEqual([...new Set(parts.map(e=>e.phrase))],expected.map((_,i)=>i),id)
+       }
+     }
+   }
  } finally{await close()}
 }
