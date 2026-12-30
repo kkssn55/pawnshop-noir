@@ -2,12 +2,14 @@
 // mocked timers or programmatic button events, including the graphite lift.
 import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
+import { observeAllocations } from './allocations.mjs'
 import { harness,diagnostics } from './setup.mjs'
 import { film as captureTab, observeTakes } from './tab-capture.mjs'
 import { watchMedia } from './media-watch.mjs'
 import { shots, watchRetakes, checkRetakes } from './retake-playback.mjs'
 import { listen, evidence } from './listen.mjs'
 import plan from '../src/voice/key-scenes.json' with { type: 'json' }
+import { lens } from '../src/live/rail.js'
 import { pools } from '../src/game/catalog.js'
 import { printFor } from '../src/game/ledger.js'
 import { testimony } from '../src/game/testimony.js'
@@ -31,6 +33,7 @@ await mkdir(out,{recursive:true})
 const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale,
   deviceScaleFactor:Number(env.DPR||1),reducedMotion:env.MOTION || paced?'no-preference':'reduce'})
 await page.addInitScript(watchMedia)
+if (env.ALLOCATIONS) await page.addInitScript(observeAllocations)
 // Keep the visitor's loading clock separate from the shot. Observe the
 // player's actual handoff and the first pose headed down to the drawer.
 await page.addInitScript(()=>{
@@ -59,7 +62,10 @@ await page.addInitScript(()=>{
   },true)
 })
 if (env.HD_RETAKES) await page.addInitScript(watchRetakes,shots)
-if (env.DUB) await page.addInitScript(listen)
+// AUDIO_LOG records the player's own media clock without waiting for a
+// syllable or changing the route. DUB also exercises the voiced controls.
+const logAudio=env.DUB||env.AUDIO_LOG
+if (logAudio) await page.addInitScript(listen)
 page.setDefaultTimeout(240000)
 const {errors,warnings}=diagnostics(page)
 const tape=env.RECORD?await captureTab(page,out+'/raw'):null
@@ -491,10 +497,10 @@ async function film(id) {
     await flash('4-held')
     if(env.INSERTS) {
       const positions={
-        marked:{telephone:.12,cash:3.42,debt:5.16,safe:7.91,key:10.23,take:12.13,guest:14.8},
-        clean:{telephone:.12,cash:3.35,debt:6.24,key:8.16,take:10.46,dawn:14.45},
-        hook:{telephone:.12,guest:3.91,eyes:7.13,contract:12.12},
-        arrested:{telephone:.12,door:2.87,debt:5.12},
+        marked:{start:.12,cash:3.42,debt:5.16,safe:7.91,key:10.23,take:12.13,guest:14.8},
+        clean:{start:.12,cash:3.35,debt:6.24,key:8.16,take:10.46,dawn:14.45},
+        hook:{start:.12,guest:3.91,eyes:7.13,contract:12.12},
+        arrested:{start:.12,door:2.87,debt:5.12},
         silenced:{guest:3.14,eyes:6.27,debt:7.12}
       }
       const end=await scrub.evaluate(e=>Number(e.max))
@@ -600,6 +606,16 @@ async function play() {
   })
   if (env.DUB && env.LINGER==='1') await finishVoice('pn0690')
   await read('.last-call')
+  if(env.INSERTS) {
+    // A fast answer can begin the ending from the previous visitor's
+    // point of view. Record the phone here, once its actual move ends.
+    await finishCut()
+    await page.waitForFunction(aim=>{
+      const d=pawnshop.counter.director
+      return !d.move && !d.running && d.state.view.every((v,i)=>Math.abs(v-aim[i])<.001)
+    },lens.telephone,{timeout:85000})
+    await flash('4-midnight-telephone')
+  }
   await checkView('midnight')
   await hit('answer-phone')
   await phase('phone')
@@ -714,6 +730,11 @@ async function play() {
     assert.ok(await page.locator('#voice').evaluate(a=>a.paused && !a.hasAttribute('src')))
     console.log('Audible events',log.heard.length,log.actors)
   }
+  if (env.AUDIO_LOG) {
+    const {heard,errors:audioErrors}=await evidence(page)
+    assert.deepEqual(audioErrors,[])
+    if(env.PLAY)assert.ok(heard.length,'Expected a playing sample in the private voice build')
+  }
   const arrivals=await page.evaluate(()=>window.nextCustomer)
   for(const visit of arrivals) assert.ok(visit.resident<=visit.passage,'An arrival moved before its scan was resident')
   const result={media,engine,width,height,locale,route,end,variant,discovered,duration,reading:reading/1000,arrivals,
@@ -734,6 +755,7 @@ try {
   console.error('failure',...state,errors.slice(0,2))
   throw error
 } finally {
-  if (env.DUB) await writeFile(out+'/play.json',JSON.stringify(await evidence(page),null,2))
+  if (env.ALLOCATIONS) await writeFile(out+'/allocations.json',JSON.stringify(await page.evaluate(()=>window.allocationReport()),null,2))
+  if (logAudio) await writeFile(out+'/play.json',JSON.stringify(await evidence(page),null,2))
   await close()
 }

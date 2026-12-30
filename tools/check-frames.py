@@ -50,6 +50,17 @@ else:
     offset = times[0]
 
 
+# Early stepped captures stored projected coordinates under "shot",
+# shadowing the director cue. Keep these sessions inspectable without
+# inferring a named camera move from the coordinates.
+def cue(p):
+    return p["shot"] if isinstance(p.get("shot"), str) else ""
+
+
+def framing(p):
+    return p.get("framing", p.get("shot"))
+
+
 def stage(p):
     phase = p["phase"]
     take = p.get("take", p.get("voice"))
@@ -70,7 +81,7 @@ def stage(p):
     if phase == "inspect":
         return "play"
     if take:
-        return take + "-" + p.get("shot", "")
+        return take + "-" + (cue(p) or phase)
     return "dialogue"
 
 
@@ -122,10 +133,13 @@ for i, (f, t, p) in enumerate(zip(files, times, poses)):
         "phase": p["phase"],
         "index": p.get("index"),
         "questions": p.get("questions"),
+        "outgoing": p.get("outgoing"),
+        "card": p.get("prompt"),
+        "computed_opacity": p.get("panel"),
         "actor": p.get("actor"),
         "lot": p.get("lot"),
         "submission": p.get("n", p.get("drawn")),
-        "cue": p.get("shot"),
+        "cue": cue(p),
         "beat": p.get("beat"),
         "brightness": round(val, 3),
         "center": round(l, 3),
@@ -284,6 +298,19 @@ summary = {
     "errors": errors,
     "warnings": warnings,
 }
+if any("outgoing" in p for p in moving):
+    branches = {}
+    for phase in ("intro", "arrival"):
+        fading = [float(p["outgoing"]) for p in moving
+                  if p["phase"] == phase and "outgoing" in p]
+        if fading:
+            branches[phase] = {
+                "intermediate": sum(0 < a < 1 for a in fading),
+                "peak_step": round(max(abs(a-b) for a,b in
+                                       itertools.pairwise([1.0]+fading+[0.0])), 5),
+            }
+    summary["prompt_exit"] = branches
+
 if not wall and all("uploads" in p for p in moving):
     summary.update(
         pre_handoff_uploads=sum(len(p["uploads"]) for p in moving),
@@ -319,8 +346,8 @@ if not wall and all(p.get("gaze") for p in frames):
             outdoor_mix_target=p.get("ambience"), outside=p["outside"],
             matte_y_px=p["matte"], scope=p["scope"], hud=p["hud"],
             held=int(p["held"]), hero=p["hero"],
-            object_x_ndc=p["shot"][0] if p["held"] else "",
-            object_y_ndc=p["shot"][1] if p["held"] else "",
+            object_x_ndc=framing(p)[0] if p["held"] else "",
+            object_y_ndc=framing(p)[1] if p["held"] else "",
             object_scale=p["nearScale"] if p["held"] else "",
             scale_ratio=p["nearScale"]/prev["nearScale"] if shared else "",
             **dict(zip(("rim", "key", "street", "portrait", "fill"), p["lights"])),
@@ -343,8 +370,8 @@ if not wall and all(p.get("gaze") for p in frames):
         handoff=dict(i=hand, scale_ratio=tracks[hand]["scale_ratio"],
                      gaze_deg=tracks[hand]["gaze_deg"],
                      centre_px=round(math.hypot(
-                         (frames[hand]["shot"][0] - frames[hand-1]["shot"][0])*w/2,
-                         (frames[hand]["shot"][1] - frames[hand-1]["shot"][1])*h/2
+                         (framing(frames[hand])[0] - framing(frames[hand-1])[0])*w/2,
+                         (framing(frames[hand])[1] - framing(frames[hand-1])[1])*h/2
                      ), 4))
     )
 

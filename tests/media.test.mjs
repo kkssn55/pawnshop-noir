@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
+import { isMovie } from './recording-audit.mjs'
 import test from 'node:test'
 import { serve } from '../tools/serve.mjs'
 
@@ -88,5 +89,14 @@ test('the counter serves every insert and still locally without spooling them at
     assert.equal(poster.status,200,key)
     assert.equal(poster.headers.get('content-type'),'image/webp')
     assert.equal(Buffer.from(await poster.arrayBuffer()).toString('ascii',8,12),'WEBP')
+  }
+})
+
+test('capture audit separates the WebKit install manifest from movie requests', () => {
+  for(const file of ['manifest.webmanifest', 'assets/voice.js?name=ending.mp4', 'assets/movie.webmp']) {
+    assert.equal(isMovie(file), false, file)
+  }
+  for(const file of ['intro.webm', 'clip.MP4?v=2.1', 'assets/ending.mp4#t=2', 'folder/'.repeat(30)+'video.WeBM']) {
+    assert.equal(isMovie(file), true, file)
   }
 })

@@ -1,34 +1,43 @@
+import {listen,evidence} from './listen.mjs'
 import {film,observeTakes} from './tab-capture.mjs'
 import {harness,diagnostics} from './setup.mjs'
 import {writeFile,mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { breaths } from '../src/direction/cadence.js'
-import { timeline } from '../src/direction/timeline.js'
+import { checkWalk } from './recording-audit.mjs'
 // Record the live Game tab and its own audio only. Never attach to an
 // existing browser. The original timestamps remain available for review.
-const {base,browser,close}=await harness('chromium')
-const {VIEW='1280x720',TOUCH,DPR='1',LOT='camera',LOCALE='ko-KR'}=process.env
+// Linux WebKit has no tab audio capture or CDP multi-touch. Its WebM
+// includes the first load and is silent. Native media events are saved
+// separately. Never re-time the frames to match the audio files.
+const webkit=process.env.BROWSER==='webkit'
+const {base,browser,close}=await harness(webkit?'webkit':'chromium')
+const {VIEW=webkit?'844x390':'1280x720',TOUCH=webkit,DPR=webkit?'2':'1',LOT='camera',LOCALE='ko-KR'}=process.env
 const [width,height]=VIEW.split('x').map(Number)
 const out=process.env.CAPTURE || 'test-results/walkthrough'
 await mkdir(out,{recursive:true})
-const page=await browser.newPage({viewport:{width,height},screen:{width,height},locale:LOCALE,isMobile:!!TOUCH,hasTouch:!!TOUCH,deviceScaleFactor:+DPR})
+const page=await browser.newPage({viewport:{width,height},screen:{width,height},locale:LOCALE,isMobile:!!TOUCH,hasTouch:!!TOUCH,deviceScaleFactor:+DPR,
+  recordVideo:webkit?{dir:out,size:{width:width*DPR,height:height*DPR}}:undefined})
+const video=page.video()
+if(webkit)await page.addInitScript(listen)
 page.setDefaultTimeout(750000)
 const diag=diagnostics(page)
-const tape=await film(page,out+'/raw')
+const tape=webkit?null:await film(page,out+'/raw')
 const start=Date.now()
 const log=(...x)=>console.log(Math.round((Date.now()-start)*.01)/10,...x)
-const requests=[]
+const requests=[],marks=[]
 let rolling=false
-page.on('request',r=>requests.push([Math.round(Date.now()-start),r.url().slice(base.length,base.length+90)]))
+page.on('request',r=>requests.push([Math.round(Date.now()-start),r.url().startsWith(base)?r.url().slice(base.length):new URL(r.url()).pathname]))
 page.on('pageerror',err=>log('pageerror',err.message,err.stack?.slice(0,200)))
 page.on('console',m=>log(m.text().slice(0,220)))
 const press=async action=>{
  const b=page.locator('[data-action="'+action+'"]:visible').first()
  await (TOUCH?b.tap():b.click())
+ if(webkit)marks.push([action,await page.evaluate(()=>performance.now())])
  log(action)
 }
 const snap=async k=>{
  await page.screenshot({path:out+'/'+k+'.png',timeout:90000})
+ if(webkit)marks.push([k,await page.evaluate(()=>performance.now())])
  log(k)
 }
 const wait=t=>page.waitForTimeout(t)
@@ -83,7 +92,7 @@ try {
  log('boot')
  await wait(530)
  await snap('a-title')
- await tape.begin();rolling=true
+ await tape?.begin();rolling=true
  await wait(770)
  await press('start')
  await clear()
@@ -114,6 +123,10 @@ try {
    await page.mouse.up()
    await wait(600)
   }
+ } else if(webkit) {
+  await press('macro')
+  await page.waitForFunction(()=>pawnshop.counter.macro===1&&!pawnshop.counter.inMotion)
+  await snap('c-inspect')
  } else {
   const cd=await page.context().newCDPSession(page)
   const touch=(type,points)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
@@ -138,38 +151,32 @@ try {
  await press('uv')
  await wait(2150)
  await snap('d-uv')
+ if(webkit && LOT==='camera'){
+  const ink=page.locator('[data-clue=film].focused')
+  await ink.waitFor()
+  const box=await ink.boundingBox()
+  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
+  await page.waitForSelector('[data-action=note]',{state:'attached'})
+  await snap('e-note')
+ }
  await wait(850)
 }finally{
  try{
-   if(rolling)await tape.end()
+   if(rolling)await tape?.end()
    const data=await page.evaluate(()=>({...window.filmTrace,phase:pawnshop.session.phase}))
+   if(webkit)Object.assign(data,{media:await evidence(page),marks})
    Object.assign(data,{requests,errors:diag.errors,warnings:[...diag.warnings]})
    await writeFile(out+'/trace.json',JSON.stringify(data))
    log('events',data.frames?.length,data.audio?.filter(x=>x.ev==='playing').map(x=>x.id),'phase',data.phase,diag.errors.length,diag.warnings.size)
-   if(rolling)assert.equal(data.phase,'inspect')
-   assert(!requests.some(([ms,path])=>/\.(?:mp4|webm)/.test(path)))
-   assert(!diag.errors.length)
-   const first=data.frames.find(f=>f.take)
-   const moving=data.frames.filter(f=>f.phase!=='inspect')
-   assert.ok(first&&moving.some(f=>f.door>.98))
-   assert.ok(moving.some(f=>f.hero>.96))
-   assert.ok(moving.every(f=>f.live && f.prepared<=f.ms))
-   assert.equal(new Set(moving.map(f=>f.assets.join('/'))).size,1)
-   const untilPlay=data.uploads.filter(e=>e.phase!=='inspect')
-   assert.deepEqual(untilPlay,[],'Unexpected uploads before interactive control')
-   assert.equal(new Set(moving.map(f=>f.actor)).size,1)
-   assert.equal(new Set(moving.map(f=>f.lot)).size,1)
-   if(data.initial.voiced) {
-     assert.deepEqual(data.fallbacks,[],'An English take went silent before the next phrase')
-     const heard=data.audio.filter(e=>e.ev==='playing')
-     for(const id of new Set(moving.map(f=>f.take).filter(Boolean))) {
-       const parts=heard.filter(e=>e.id===id)
-       assert.ok(parts.length,'Missing voice '+id)
-       if(data.initial.guard) {
-         const expected=breaths(timeline({id,text:{ko:'',en:''}}))
-         assert.deepEqual([...new Set(parts.map(e=>e.phrase))],expected.map((_,i)=>i),id)
-       }
+   log('verified',checkWalk(data,{rolling,webkit}))
+
+ } finally{
+   try {
+     if(video){
+       await page.close()
+       await video.saveAs(out+'/live.webm')
+       await video.delete()
      }
-   }
- } finally{await close()}
+   } finally {await close()}
+ }
 }

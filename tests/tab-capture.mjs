@@ -41,7 +41,10 @@ export function observeTakes() {
      if(tag!==lastTag){console.info(tag,Math.round(performance.now()),Math.round(d.time*100),d.protect);lastTag=tag}
      const s=d.state
      filmTrace.frames.push({n:filmTrace.frames.length,ms:performance.now(),audioTime:window.mixClock?.currentTime,phase,cut:voice.cut.active,take:voice.current?.id||null,
-       shot:d.name,time:d.time,index:pawnshop.session.index,actor:c.venue.subject?.id,lot:c.subject?.id,loaded:c.venue.visit,motion:d.move?.time,questions:pawnshop.hud.game.style.getPropertyValue("--questions")||undefined,beat:voice.cut.part?.i,subtitle:voice.cut.line?.lastElementChild?.textContent,
+       shot:d.name,time:d.time,index:pawnshop.session.index,actor:c.venue.subject?.id,lot:c.subject?.id,loaded:c.venue.visit,motion:d.move?.time,
+       questions:pawnshop.hud.game.style.getPropertyValue("--questions")||undefined,
+       outgoing:pawnshop.hud.game.style.getPropertyValue("--outgoing")||undefined,
+       beat:voice.cut.part?.i,subtitle:voice.cut.line?.lastElementChild?.textContent,
        view:s.view,guest:s.guest,door:s.door,hero:s.hero||0,light:s.uv||0,zoom:c.zoom,turn:c.pivot.rotation.toArray().slice(0,3),
        lens:{outside:s.outside,stride:s.stride||0,dusk:s.dusk||0,nod:s.nod||0,lift:s.lift,turn:s.turn||0,pulse:s.pulse||0,weather:v.weather||0},
        handling:phase==='inspect'?{down:pawnshop.inspection.pointers.size,occupied:pawnshop.inspection.occupied,

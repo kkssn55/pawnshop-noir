@@ -88,7 +88,7 @@ try{
      const topBar=getComputedStyle(scope,'::before')
      const matte=topBar.transform==='none'?0:new DOMMatrixReadOnly(topBar.transform).m42
      const gaze=head?.getWorldQuaternion(head.quaternion.clone()).toArray()
-     const shot=c.focus.position.clone().project(c.camera).toArray()
+     const framing=c.focus.position.clone().project(c.camera).toArray()
      return {ms:digital,phase:s.phase,act,move:!!d.move,cut:voice.cut.active,shot:d.name,voice:voice.current?.id||'',play:voice.seconds||0,beat:voice.cut.part?.i,
        view:d.state.view,guest:d.state.guest,door:d.state.door,lift:d.state.lift,fov:c.venue.camera.fov,drawn:c.venue.meter.frames,tri:c.venue.meter.triangles,
        turn:d.state.turn||0,hero:d.state.hero||0,zoom:c.zoom,nearScale:c.focus.scale.x,
@@ -98,9 +98,13 @@ try{
        nearMaps:c.renderer.info.memory.textures,uploads:production.splice(0),
        outside:d.state.outside, actor:c.venue.subject?.id, lot:c.subject?.id,
        questions:hud.game.style.getPropertyValue('--questions')||undefined,
+       outgoing:hud.game.style.getPropertyValue('--outgoing')||undefined,
+       panel:Number(getComputedStyle(hud.dialogue).opacity),
+       prompt:hud.dialogue.querySelector('.approach')?'questions':hud.dialogue.querySelector('.present')?'offer':null,
+       inert:hud.dialogue.inert,
        lights:[c.venue.set.rim,c.venue.set.key,c.venue.exterior,c.venue.key,c.venue.fill].map(l=>l.intensity),
        exposure:c.venue.renderer.toneMappingExposure,scope:getComputedStyle(scope).opacity,
-       gaze,matte,shot,ambience:pawnshop.sound.outside,
+       gaze,matte,framing,ambience:pawnshop.sound.outside,
        hud:Number(getComputedStyle(document.querySelector('.top')).opacity),
        line:voice.cut.part?hud.translate(voice.cut.part):''}
    }
@@ -179,6 +183,20 @@ try{
    const fade=moving.filter(f=>f.questions!==undefined).map(f=>Number(f.questions))
    const partial=fade.filter(a=>a>0&&a<1)
    assert.ok(partial.length>=14,'Question panels must appear over multiple frames')
+   for(const [action,name] of [['approach','questions'],['present','offer']]) {
+     const first=frames.findIndex(p=>p.act===action)
+     let i=first, previous=1
+     for(;i<frames.length && frames[i].outgoing!==undefined;i++) {
+       const {prompt,outgoing,panel,inert}=frames[i]
+       assert.equal(prompt,name)
+       assert.equal(inert,true)
+       assert.ok(Math.abs(Number(outgoing)-panel)<.0001,action+' computed opacity at '+i)
+       assert.ok(panel<=previous && previous-panel<.19,action+' exit at '+i)
+       previous=panel
+     }
+     assert.ok(i-first>=7 && previous<.06,action+' exit should take multiple steps')
+     assert.ok(!frames[i].inert && frames[i].panel<.06,'swap under cover')
+   }
    for(let i=1;i<fade.length;i++){
      if(fade[i-1]>0&&fade[i]===0)continue
      assert.ok(fade[i]>=fade[i-1]&&fade[i]-fade[i-1]<.18,'opacity step '+i)
