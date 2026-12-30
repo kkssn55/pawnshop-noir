@@ -3,7 +3,7 @@ import { vec, mesh, painted, unlit, halo, seeded, TAU } from './craft.js'
 import { locateClue } from './models.js'
 import { projectInk } from './decal.js'
 
-function artwork(clue) {
+function artwork(clue, mounted) {
   return painted(512, 512, ctx => {
     const rng = seeded(76)
     const ink = clue.uv ? '#72ffda' : '#2a1006'
@@ -40,6 +40,25 @@ function artwork(clue) {
         break
       }
       case 'seconds':
+        if (mounted) {
+          // Bent tail and counterpoise with a blued pivot, coaxial with
+          // the GLB's hour and minute hands. Keep the original hit area.
+          const stem='M196 390 L252 271 L256 256 L333 148 L374 139 L407 71'
+          stroke(stem,21,'#381306')
+          stroke(stem,14,'#ae321e')
+          stroke('M259 255 L334 150 L375 140 L407 72',4,'#f6bc76')
+          stroke('M157 408 a31 31 0 1 0 62 0 a31 31 0 1 0 -62 0',19,'#502214')
+          stroke('M157 408 a31 31 0 1 0 62 0 a31 31 0 1 0 -62 0',11,'#c04326')
+          for(const [r,shade] of [[48,'#321706'],[42,'#d19a51'],[33,'#061827'],[24,'#265275']]){
+            ctx.fillStyle=shade
+            ctx.beginPath()
+            ctx.arc(256,256,r,0,TAU)
+            ctx.fill()
+          }
+          stroke('M232 243 L274 266',9,'#051620')
+          stroke('M239 255 L267 270',4,'#dbf3fa')
+          break
+        }
         stroke('M66 311L133 174L260 259L396 61 M267 217L339 491', 42, '#fff3bb')
         stroke('M66 311L133 174L260 259L396 61 M267 217L339 491', 27, '#902310')
         ctx.fillStyle='#ba3826'
@@ -191,7 +210,7 @@ function artwork(clue) {
 function project(model, clue, external) {
   const { point, normal, size = clue.size, surface } = external ? locateClue(model, clue) :
     { point: vec(...clue.p), normal: vec(...clue.n).normalize() }
-  const texture = artwork(clue)
+  const texture = artwork(clue, model.userData?.calibrated && model.name==='watch')
   const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 0, 1), normal)
   const projected = surface && projectInk(surface, point, rotation, size)
   // Remember the unrotated projection, not the live matrix of the hand.

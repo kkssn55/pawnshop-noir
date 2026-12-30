@@ -6,7 +6,7 @@ import { box, clamp, cylinder, group, halo, lathe, metal, oval, ring, surface, t
 // The shipped cases have a wider chain, base trim or glass floor than
 // the generic front elevation. Never apply these offsets to a new export.
 const scanSites = {
-  watch: { acid: [.41, .052], magnet: [.707, .641] },
+  watch: { original: [.4314, .3904], acid: [.41, .052], magnet: [.707, .641] },
   camera: { acid: [.812, .048] },
   perfume: { original: [.49, .068] },
   chalice: { acid: [.296, .972] }

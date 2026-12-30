@@ -1,3 +1,5 @@
+import { signWatch } from './escapement.js'
+import { minuit } from './minuit.js'
 import * as T from 'three'
 import { painted } from '../scene/craft.js'
 import { printScrip } from './letterpress.js'
@@ -98,15 +100,17 @@ function dials() {
 // blade as the player turns them. No transmissive screen copy, fake bottle
 // geometry or extra pass. Keep the original coloured glass and metal maps.
 function glaze(material,flask) {
-  material.customProgramCacheKey=()=>flask?'amber-glass-43':'grind-43'
+  const plate=flask&&(material.print=minuit())
+  material.customProgramCacheKey=()=>flask?'minuit-43':'grind-43'
   material.onBeforeCompile=s=>{
+    if(plate)s.uniforms.gilt={value:plate}
     const fields='varying vec3 part, incident;\n'
     s.vertexShader=fields+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       part=position;
       incident=(-mvPosition.xyz)*mat3(modelViewMatrix);
     `)
-    s.fragmentShader=fields+s.fragmentShader
+    s.fragmentShader=fields+(plate?'uniform sampler2D gilt;\n':'')+s.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         vec3 look=normalize(incident);
@@ -115,9 +119,20 @@ function glaze(material,flask) {
           vec2 oblique=vec2(part.x,part.y-.361)+look.xy*.166;
           float edge=smoothstep(.177,.276,abs(part.x)+.18*abs(part.y-.48));
           float liquor=varnish*(1.-smoothstep(.14,.36,diffuseColor.b));
-          float fall=clamp(.34+part.y*.91+oblique.x*.73,.21,.99);
+          float fall=clamp(.135+part.y*.967+oblique.x*.73,.094,.974);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.97,.655,.38)*fall,liquor);
           diffuseColor.rgb+=liquor*vec3(.132,.036,.003)*edge;
+          float front=step(0.,part.z);
+          vec2 face=vec2(mix(-part.x,part.x,front),part.y-mix(.334,.386,front));
+          vec3 printInk=texture2D(gilt,.5+face/.485).rgb;
+          float recto=smoothstep(.113,.145,part.z);
+          float verso=1.-smoothstep(-.15,-.118,part.z);
+          float enamel=printInk.g*recto;
+          float gold=printInk.r*recto+printInk.b*verso;
+          float frost=varnish-liquor;
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.175,.127,.089),frost);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.009,.008,.009),enamel);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.612,.217),gold);
         `:`
           float varnish=(1.-smoothstep(.531,.578,part.y))*smoothstep(.007,.054,part.y);
           float bevel=smoothstep(.021,.042,abs(part.x));
@@ -127,6 +142,14 @@ function glaze(material,flask) {
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor, `+(flask?'.112':'.248-.099*bevel')+`,varnish);
       `)
+      .replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        `+(flask?`
+          roughnessFactor=mix(roughnessFactor,.287,gold);
+          metalnessFactor=mix(metalnessFactor,.26,enamel);
+          metalnessFactor=mix(metalnessFactor,.731,gold);
+        `:'')
+      )
       .replace('#include <normal_fragment_maps>',`
         vec3 plane=normal;
         #include <normal_fragment_maps>
@@ -141,6 +164,8 @@ function glaze(material,flask) {
         float glow=1.-smoothstep(.006,.244,abs(oblique.y+.147));
         outgoingLight+=varnish*(vec3(.21,.398,.47)*glazing*(.143+.126*edge)*(1.-smoothstep(.071,.29,abs(oblique.y-.06)))
           +vec3(.65,.34,.13)*sheen*.28+vec3(.36,.081,.004)*glow*liquor*.462);
+        float shine=exp(-45.*abs(oblique.x+.54*part.y-.213));
+        outgoingLight+=gold*vec3(.723,.432,.14)*(.213+.63*shine);
       `:`
         float strop=part.y+look.y*.278+.11*look.x-.324;
         outgoingLight+=varnish*vec3(.256,.381,.45)*(.19+.61*bevel)*exp(-169.*strop*strop);
@@ -263,6 +288,7 @@ export function finishLot(model) {
     if (!o.isMesh) return
     const m=o.material
     if (!m?.isMeshStandardMaterial) return
+    if(slot==='watch') signWatch(m)
     if(slot==='perfume'||slot==='dagger') glaze(m,slot==='perfume')
     if (lens) {
       m.dials=scale

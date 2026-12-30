@@ -170,7 +170,7 @@ export function calibrate(scene, slot, live = false) {
 // Only the transverse coordinates matter. Cast inward along the given
 // normal to find the exact contact point, even on curved or recessed faces.
 const probes = {
-  seconds: [0.429, 0.414], powder: [0.653, 0.566],
+  seconds: [0.4314, 0.3904], powder: [0.653, 0.566],
   crack: [0.358, 0.52], serial: [0.431, 0.267],
   glass: [0.735, 0.29], wick: [0, 0.56, 0.51], lamp_oil: [0.737, 0, 0.49], rota: [0.74, 0.31],
   lens: [0.579, 0.399], bulb: [0.755, 0, 0.316], film: [0.55, 0.41], flash: [0.195, 0.381],
