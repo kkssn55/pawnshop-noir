@@ -210,9 +210,12 @@ BROWSER=webkit IPHONE=1 ROUTE=hook PLAY=1 node tests/night.mjs
 npm ci --prefix tools/optimize
 node --max-old-space-size=8192 tools/optimize/masters.mjs /path/to/originals /path/to/staging
 python3 tools/model-audit.py --original /path/to/originals --out comparison.csv
+node tools/optimize/compare-masters.mjs /path/to/originals assets/models > geometry.csv
 ```
 
 [GPU 텍스처 인코더](tools/optimize/surface/blocks.c)는 저장소에 포함된 WebAssembly를 사용합니다. 인코더를 변경할 때는 clang, wasm-ld로 `sh tools/optimize/surface/build.sh`를 실행하고 본편을 다시 빌드합니다. 기존 촬영 도구와 사진 자료의 사용법은 [v4.2.3 당시 README](https://github.com/kkssn55/pawnshop-noir/blob/a9e1585d635aa039b92ed81d467a4f7d93408317/README.md)에 남아 있습니다.
+
+[면별 대조 결과](docs/Geometry430.csv)도 기록했습니다. 압축 전후의 삼각형 순서가 달라져도 같은 방향의 세 꼭짓점을 찾아 한 번씩만 짝지었습니다. 51종에서 15,793,870개가 대응합니다. 메시 최장 축 대비 최대 위치 오차는 3.330 ppm, UV는 4096픽셀 기준 축당 최대 0.03125픽셀, 노멀 각도는 최대 0.01474°입니다. 이 검사는 원본과 디코딩한 GLB의 차이를 측정합니다. 원본 스캔의 완성도나 화면에서의 조명까지 판정하지는 않습니다.
 
 ## 출처와 라이선스
 
