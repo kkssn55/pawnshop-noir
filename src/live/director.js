@@ -230,6 +230,19 @@ export class Director {
     if(phase==='ending') return this.state
     return still('wide',phase==='intro'||phase==='receipt'?0:-1)
   }
+  // Choice sheets suspend the ordinary counter loop. If no spoken camera
+  // track owns the scene, frame its subject here rather than leaving the
+  // last held lot behind the call. A fast answer may redirect the dolly.
+  choice(phase,reduced) {
+    if (!this.counter.ready || this.running) return
+    const aim=this.rest(phase)
+    if (reduced) {
+      this.move=null
+      this.set(aim,aim.view===lens.telephone?'telephone':'guest',0,aim.view)
+    } else if (!this.move && this.state.lift===aim.lift &&
+        aim.view.every((value,i)=>value===this.state.view[i])) return
+    else this.connect(aim,.78)
+  }
   settle(phase,reduced) {
     if (reduced || this.running || this.move || !this.counter.ready) return
     const aim=this.rest(phase), from=this.state

@@ -191,6 +191,40 @@ test('ticket, handoff, zoom and all five ending tracks start from the exact prev
   }
 })
 
+test('a silent choice sheet can own the actual phone even with motion disabled',()=>{
+  const d=make(), painted=[]
+  d.counter.paint=pose=>painted.push(pose)
+  d.state=d.rest('receipt')
+  d.choice('crossroads',true)
+  assert.equal(d.move,null)
+  same(painted.at(-1),d.rest('crossroads'))
+  d.choice('midnight',true)
+  assert.equal(d.move,null)
+  assert.equal(d.name,'telephone')
+  same(painted.at(-1),d.rest('phone'))
+  assert.equal(d.state.lift,-1)
+  assert.equal(d.state.view,lens.telephone)
+  d.film('arrested')
+  same(d.sequence(0),d.state)
+})
+
+test('a disabled dialogue track blends into the midnight insert from the current camera',()=>{
+  const d=make()
+  d.state=d.rest('receipt')
+  d.choice('crossroads',false)
+  d.go(d.move.last+.05)
+  const start=d.state
+  d.choice('midnight',false)
+  same(d.move.path(0),start)
+  const drift=d.move
+  d.running=true
+  d.choice('crossroads',true)
+  assert.equal(d.move,drift)
+  d.running=false
+  while(d.move)d.go(d.move.last+.07)
+  same(d.state,d.rest('phone'))
+})
+
 test('a pending visitor cannot replace the visible actor before the desk covers the swap',async()=>{
   let go
   const d=make(), waiting=new Promise(r=>go=r)

@@ -453,7 +453,10 @@ class Game {
     this.draw()
     nightCall(this.hud,this.session)
     this.voice.scene(this.session)
-    if (!this.voice.cut.active) this.sound.play('phone')
+    if (!this.voice.cut.active) {
+      this.counter.director.choice('midnight',this.motion.matches)
+      this.sound.play('phone')
+    }
     this.finale.ring()
   }
 
@@ -688,6 +691,7 @@ class Game {
           hud.game.dataset.phase=s.phase
           fork(hud,s)
           v.scene(s)
+          if(!v.cut.active)this.counter.director.choice('crossroads',this.motion.matches)
           this.finale.ring(s.index===2?'duel':s.current.character)
           sound.play(['knock','horn','clank'][s.index])
           this.lastClock=now()

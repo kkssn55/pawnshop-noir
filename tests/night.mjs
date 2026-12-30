@@ -557,6 +557,16 @@ async function film(id) {
   await finishCut()
   await el('#cutscene').waitFor({state:'hidden'})
   await el('#ending [data-action=chart]').waitFor({state:'visible'})
+  // A visible locator can still have opacity 0. Wait for the last real
+  // epilogue pose to hand the display to the result, including the bars.
+  await page.waitForFunction(()=>{
+    const end=document.getElementById('ending')
+    const scope=document.getElementById('scope')
+    const card=end.querySelector('.ending-content')
+    return (!card || +getComputedStyle(card).opacity>=.999) && !end.closest('.recording,.linking,[hidden]') &&
+      +getComputedStyle(end).opacity>=.999 && +getComputedStyle(scope).opacity<=.001
+  },null,{timeout:60000})
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
   await flash('5-result-'+id)
 }
 async function play() {
@@ -652,6 +662,9 @@ async function play() {
   await hit('chart')
   await wait('.chapter-node')
   assert.equal(await page.locator('.chapter-node').count(),3)
+  // dialog[open] also starts the "arrive" animation at zero opacity.
+  await page.waitForFunction(()=>+getComputedStyle(document.getElementById('overlay')).opacity>=.999)
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
   await flash('6-chart')
   await checkView('chart')
   assert.equal(await page.locator('#overlay [data-action=rewind]').count(),4)
