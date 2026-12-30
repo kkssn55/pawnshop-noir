@@ -108,3 +108,24 @@ export const endings = {
   silenced:[[0,'telephone'],[3.14,'guest'],[6.27,'eyes'],[7.12,'debt'],[8,'debt']],
   hook:[[0,'telephone'],[3.91,'guest'],[7.13,'eyes'],[9.41,'guest'],[12.1,'contract'],[15,'contract']]
 }
+
+// Keep the same eye and glass. Shift the optical centre while the case
+// file slides in so the face or the whole rotary dial stays beside it.
+// Three's film offset is measured in mm on the near projection plane.
+export function filmShift(camera,fov,aspect,share) {
+  if (!share) return 0
+  return 2*share*aspect*Math.tan(fov*Math.PI/360)*camera.filmGauge*Math.min(aspect,1)
+}
+
+// The same dial remains in sight from the ring through the timed answer.
+// Match the wider of the two sheets at both stops. A very short viewport
+// can leave less than a quarter of the counter visible. Open the angle
+// gradually on those screens only. Neither the phone nor the guest moves.
+export function dialFit(w,h) {
+  const aspect=w/h
+  const open=h>510 || w>650 ? .35 : Math.max(.138, .964-Math.max(403/w,.65))
+  const safe=open-.024
+  const width=.405/Math.max(1.59,aspect)
+  const shift=w>=1000 && h>510 ? .24 : Math.max(.286,.5-open/2)
+  return {extra:shift-.24, widen:Math.max(0,width/safe-1)}
+}

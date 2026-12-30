@@ -5,7 +5,7 @@ import { lens, opening, rail, seat, mix, blend, between, destination, endings } 
 const still = (name,lift,turn=0) => ({
   view:lens[name],guest:seat,door:0,outside:0,dusk:0,lift,turn
 })
-const fields=['door','outside','dusk','lift','turn','pulse','nod','stride','uv','sign','collect','hero']
+const fields=['door','outside','dusk','lift','turn','pulse','nod','stride','uv','sign','collect','hero','shift','phone']
 export function cross(from,to,t) {
   const state={view:blend(from.view,to.view,t),guest:blend(from.guest,to.guest,t)}
   for (const key of fields) state[key]=mix(from[key]||0,to[key]||0,t)
@@ -64,6 +64,8 @@ function cueTrack(start,print,lot,first) {
     seatPose[5]+=.105*raised
     seatPose[4]+=(reply?-.056:.033)*raised
     return {...start,view:point.slice(0,7),guest:seatPose,lift:point[7],turn:point[8],
+      phone:(start.phone||0)*(1-between(t,0,Math.min(1.07,duration))),
+      shift:(start.shift||0)*(1-between(t,0,Math.min(1.07,duration))),
       hero:(start.hero||0)*(1-between(t,0,.52))+(reply?.33:0)*raised,
       nod:emphasis,uv:(start.uv||0)*(1-between(t,0,.6))}
   }
@@ -224,8 +226,8 @@ export class Director {
     return true
   }
   rest(phase) {
-    if(phase==='midnight'||phase==='phone') return still('telephone',-1)
-    if(phase==='crossroads'||phase==='aftermath') return still('guest',-1)
+    if(phase==='midnight'||phase==='phone') return {...still('telephone',-1),phone:1,shift:.24}
+    if(phase==='crossroads'||phase==='aftermath') return {...still('guest',-1),shift:.216}
     if(phase==='inspect'||phase==='arrival') return {...still('inspect',1),uv:this.counter.uv}
     if(phase==='ending') return this.state
     return still('wide',phase==='intro'||phase==='receipt'?0:-1)
@@ -239,14 +241,14 @@ export class Director {
     if (reduced) {
       this.move=null
       this.set(aim,aim.view===lens.telephone?'telephone':'guest',0,aim.view)
-    } else if (!this.move && this.state.lift===aim.lift &&
+    } else if (!this.move && this.state.lift===aim.lift && (this.state.shift||0)===(aim.shift||0) &&
         aim.view.every((value,i)=>value===this.state.view[i])) return
     else this.connect(aim,.78)
   }
   settle(phase,reduced) {
     if (reduced || this.running || this.move || !this.counter.ready) return
     const aim=this.rest(phase), from=this.state
-    if (Math.abs(aim.lift-from.lift)<.001 && aim.view.every((v,i)=>Math.abs(v-from.view[i])<.001)) return
+    if (Math.abs((aim.shift||0)-(from.shift||0))<.001 && Math.abs(aim.lift-from.lift)<.001 && aim.view.every((v,i)=>Math.abs(v-from.view[i])<.001)) return
     // A routine transaction often has no spoken take. Its receipt must
     // still ease back from the evidence tray without a jump in lens or UV.
     this.connect(aim,.78)

@@ -6,6 +6,8 @@ import { bundle } from '../tools/build.mjs'
 import { harness,diagnostics } from './setup.mjs'
 const sizes=[[1280,720],[1024,768],[1180,820],[820,672],[844,320],[852,310],[667,375],
   [932,430],[844,390],[652,394],[568,320],[960,540],[1366,625],[2560,1080]]
+const moreCalls=[[768,640],[490,370],[896,414],[780,360],[812,375],[667,312],[640,360],
+  [653,317],[570,511],[914,512],[932,513],[1194,847]]
 const modes=['luca','mara','duel','midnight','phone','bargain','deal','chart']
 const capture=process.env.CAPTURE||'test-results/branches'
 await mkdir(capture,{recursive:true})
@@ -59,9 +61,10 @@ try {
   await page.route('**/assets/game.min.js*',r=>r.fulfill({contentType:'text/javascript',body:outputFiles[0].text}))
   await page.goto(base)
   await page.waitForFunction(()=>typeof window.show==='function')
-  for(const [width,height] of sizes) {
+  for(const [width,height] of [...sizes,...moreCalls]) {
+    const pages=sizes.some(([w,h])=>w===width&&h===height)?modes:['midnight','phone']
     await page.setViewportSize({width,height})
-    for (const lang of ['en','ko']) for(const mode of modes) {
+    for (const lang of ['en','ko']) for(const mode of pages) {
       const stats=await page.evaluate(async ([mode,lang])=>{
         window.show(mode,lang)
         await document.fonts.ready
@@ -71,22 +74,25 @@ try {
         const bad=[]
         if (panel.scrollWidth>panel.clientWidth+3) bad.push('horizontal overflow')
         if(/undefined|NaN|\[object Object\]/.test(panel.textContent))bad.push('missing text')
-        const timed=['luca','mara','duel','phone'].includes(mode)
+        const timed=['luca','mara','duel','midnight','phone'].includes(mode)
         const scroll=panel.scrollHeight-panel.clientHeight
         if(timed && scroll>3) bad.push('timed scroll '+scroll)
         const controls=[...panel.querySelectorAll('button')].filter(b=>b.offsetWidth && !b.disabled)
         for(const b of controls) {
           const r=b.getBoundingClientRect()
           if(!timed)continue
+          if((mode==='midnight'||mode==='phone')&&r.height<39.8)bad.push('small '+b.dataset.action)
           const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
           if (!b.contains(hit)||r.x<0||r.y<0||r.bottom>innerHeight+1||r.right>innerWidth+1)bad.push(b.dataset.action)
         }
-        return {bad,controls:controls.length,scroll}
+        return {bad,controls:controls.length,scroll,left:panel.getBoundingClientRect().left/innerWidth,
+          hit:controls.length?Math.min(...controls.map(b=>b.getBoundingClientRect().height)):null}
       },[mode,lang])
       const key=[width,height,mode,lang].join('-')
       checks.push({key,...stats})
       if (stats.bad.length)failures.push(key+' '+stats.bad.join(','))
-      if ((stats.bad.length&&process.env.SHOTS!=='0')||process.env.ALL_SHOTS) {
+      if ((stats.bad.length&&process.env.SHOTS!=='0')||process.env.ALL_SHOTS||
+          (process.env.CALL_SHOTS && ['midnight','phone'].includes(mode))) {
         await page.screenshot({path:capture+'/'+key+'.jpg',quality:87})
       }
     }

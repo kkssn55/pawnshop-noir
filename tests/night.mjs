@@ -133,6 +133,50 @@ async function read(...selectors) {
   if (ms) await pause(ms)
   reading+=ms
 }
+// Project the original brass casting, not a screenshot crop. The dial
+// coordinates match the islands in hardware.js. Permit a retake to use
+// its own landmarks when the source changes.
+async function dialPanel(step) {
+  if(!env.DIAL_CHECK)return
+  await finishCut()
+  await page.waitForFunction(()=>{
+    const d=pawnshop.counter.director
+    return !d.move&&!d.running && getComputedStyle(document.getElementById('overlay')).opacity==='1'
+  },null,{timeout:85000})
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const shot=await page.evaluate(()=>{
+    const {camera,canvas,set}=pawnshop.counter.venue
+    let receiver
+    set.nodes.telephone.traverse(o=>{if(o.isMesh&&!receiver)receiver=o})
+    const node=receiver?.name
+    const overlay=document.getElementById('overlay')
+    const panel=overlay.getBoundingClientRect()
+    const bounds=canvas.getBoundingClientRect()
+    const stats={node,panelLeft:panel.left,shift:pawnshop.counter.director.state.shift||0,
+      scroll:overlay.scrollHeight-overlay.clientHeight,lens:camera.filmOffset,width:bounds.width,height:bounds.height}
+    if(node!=='tripo_node_be72e0fd-4dae-474b-900a-25878ecefa4f')return stats
+    const x=[],y=[]
+    for(const depth of [.28,.37])for(let n=0;n<=64;n++) {
+      const a=n*Math.PI/32
+      const u=.02737+.17*Math.cos(a),v=.19176+.17*Math.sin(a)
+      const p=camera.position.clone().set(.99933*u-.03666*depth,.01925*u+.85107*v+.5247*depth,
+        .0312*u-.52506*v+.8505*depth)
+      p.applyMatrix4(receiver.matrixWorld).project(camera)
+      x.push(bounds.x+(1+p.x)*bounds.width/2)
+      y.push(bounds.y+(1-p.y)*bounds.height/2)
+    }
+    return {...stats,min:Math.min(...x),max:Math.max(...x),top:Math.min(...y),bottom:Math.max(...y),
+      clearance:panel.left-Math.max(...x)}
+  })
+  console.log('dial',step,shot.shift,Math.round(shot.clearance),'px free')
+  await writeFile(out+'/'+step+'-dial.json',JSON.stringify(shot,null,2))
+  if(shot.clearance!==undefined && !env.DIAL_LEGACY) {
+    assert.ok(shot.min>=0 && shot.top>=0 && shot.bottom<=height)
+    assert.ok(shot.clearance>1,JSON.stringify(shot))
+    assert.ok(shot.scroll<=3)
+  }
+}
+
 async function checkView(step) {
   const copy=await text('#surface')
   assert.doesNotMatch(copy,/NaN|undefined|\[object Object\]|Swindler|사기꾼의 저울/,step)
@@ -625,6 +669,7 @@ async function play() {
       return !d.move && !d.running && d.state.view.every((v,i)=>Math.abs(v-aim[i])<.001)
     },lens.telephone,{timeout:85000})
     await flash('4-midnight-telephone')
+    await dialPanel('ring')
   }
   await checkView('midnight')
   await hit('answer-phone')
@@ -635,6 +680,7 @@ async function play() {
   })
   if (env.DUB && env.LINGER==='1') await finishVoice(await el('#voice').getAttribute('data-take'))
   await read('.call-line',...(route==='trap'?['.rescue']:['.slips']))
+  await dialPanel('answer')
   await flash('4-phone')
   if(!noPrint) {
     const same=codes.findIndex((c,i)=>c===wanted[i])

@@ -6,7 +6,7 @@ import { portal } from '../src/live/visibility.js'
 import { studioLight } from '../src/live/lighting.js'
 import { Director } from '../src/live/director.js'
 import { HUD } from '../src/ui/hud.js'
-import { seat, opening, lens, endings } from '../src/live/rail.js'
+import { seat, opening, lens, endings, filmShift, dialFit } from '../src/live/rail.js'
 import { passObjects, drawOnce, stageAttribute } from '../src/live/preload.js'
 import { postpone, reactionStep, expose, holdFirstFrame } from '../src/live/priority.js'
 import { actor,drops } from '../src/scene/acting.js'
@@ -23,7 +23,7 @@ const gap=(a,b)=>Math.max(...a.map((x,i)=>Math.abs(x-b[i])))
 const same=(a,b)=>{
   assert.ok(gap(a.view,b.view)<1e-6)
   assert.ok(gap(a.guest,b.guest)<1e-6)
-  for(const k of ['outside','door','lift','turn','dusk','collect','sign'])
+  for(const k of ['outside','door','lift','turn','dusk','collect','sign','shift','phone'])
     assert.ok(Math.abs((a[k]||0)-(b[k]||0))<1e-6,k)
 }
 const start=(d,id,phase='intro')=>{
@@ -247,7 +247,8 @@ test('a pending visitor cannot replace the visible actor before the desk covers 
   const first=arrival.path(0)
   assert.ok(gap(d.state.view,first.view)<1e-8)
   assert.equal(first.door,0)
-  same(arrival.path(3.45),d.rest('crossroads'))
+  // The new guest has no choice sheet yet. Leave the optical centre alone.
+  same(arrival.path(3.45),{view:lens.guest,guest:seat,lift:-1})
 })
 
 test('the frame check reuses a single target in its native room control',()=>{
@@ -794,4 +795,75 @@ test('broad actor bounds select exactly the individual packets at the portal, de
     })
   }
   assert.ok(hit&&missing)
+})
+
+test('the late-call side panel moves neither the lens origin nor the filmed phone',()=>{
+  const d=make(),camera=new T.PerspectiveCamera(31,1,.025,32)
+  d.entered=true
+  for(const phase of ['crossroads','aftermath','midnight','phone']) {
+    const pose=d.rest(phase)
+    const v=pose.view
+    const [x,y,z]=v
+    camera.position.set(x,y,z)
+    camera.lookAt(...v.slice(3,6))
+    camera.updateMatrixWorld()
+    for(const aspect of [1.12,4/3,16/9,844/390,852/310]) {
+      camera.aspect=aspect
+      camera.fov=2*Math.atan(Math.tan(v[6]*Math.PI/360)*Math.max(1,1.59/aspect))*180/Math.PI
+      const seen=amt=>{
+        camera.filmOffset=filmShift(camera,camera.fov,aspect,amt)
+        camera.updateProjectionMatrix()
+        return [point(v,3),point(v,3).add(new T.Vector3(.04,.14,.1))].map(p=>p.project(camera))
+      }
+      const a=seen(),b=seen(pose.shift)
+      assert.ok(.18<(1+b[0].x)/2 && (1+b[0].x)/2<.3,phase)
+      for(const [j,p]of a.entries()){
+        assert.ok(Math.abs(p.x-b[j].x-2*pose.shift)<1e-9)
+        assert.equal(p.y,b[j].y)
+        assert.equal(p.z,b[j].z)
+      }
+      assert.deepEqual(seen(),a)
+    }
+  }
+  d.state=d.rest('phone')
+  const start=d.state
+  d.film('hook')
+  same(d.sequence(0),start)
+  assert.equal(d.sequence(1).shift,0)
+  let prev=start
+  for(let i=1;i<60;i++) {
+    const p=d.sequence(i/60)
+    assert.ok(Math.abs(p.shift-prev.shift)<.009)
+    prev=p
+  }
+})
+
+test('the dial clears the report column across short, wide and narrow viewports',()=>{
+  const d=make()
+  const pose=d.rest('phone')
+  const view=pose.view
+  const c=new T.PerspectiveCamera(30,1,.03,30)
+  c.position.fromArray(view)
+  c.lookAt(point(view,3))
+  c.updateMatrixWorld()
+  const centre=point(view,3)
+  const right=point(view,3).addScaledVector(new T.Vector3().setFromMatrixColumn(c.matrixWorld,0),.145)
+  const left=centre.clone().multiplyScalar(2).sub(right)
+  assert.equal(pose.phone,1)
+  assert.equal(d.rest('midnight').phone,1)
+  // Most obstructed edge of either column. The marks span 29 cm at
+  // the target distance; the calibrated rotary casting is slightly smaller.
+  for(const [w,h,limit]of [[1280,720,.57],[1024,768,.437],[820,672,.388],
+      [844,390,.35],[652,394,.35],[667,312,.35],[568,320,.26],[490,370,.147]]) {
+    const {extra,widen}=dialFit(w,h)
+    c.aspect=w/h
+    c.fov=Math.atan(Math.tan(view[6]*Math.PI/360)*Math.max(1,1.59/c.aspect)*(1+widen))*360/Math.PI
+    c.filmOffset=filmShift(c,c.fov,c.aspect,pose.shift+extra)
+    c.updateProjectionMatrix()
+    for(const pt of [left,right]) {
+      const x=(1+pt.clone().project(c).x)/2
+      assert.ok(x>0 && x<limit,w+'×'+h+' '+x)
+    }
+    if(w>=650) assert.equal(widen,0)
+  }
 })

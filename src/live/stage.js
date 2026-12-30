@@ -19,6 +19,7 @@ import { rememberScan, mapBytes } from './residency.js'
 import { primeTextures } from './preload.js'
 import { studioLight } from './lighting.js'
 import { Visibility } from './visibility.js'
+import { dialFit, filmShift } from './rail.js'
 import { followFace } from './reaction.js'
 import dressing from '../dressing.json' with { type:'json' }
 
@@ -319,6 +320,7 @@ export class Stage {
     this.ratio=devicePixelRatio||1
     fitBuffer(this.renderer,w,h,this.ratio)
     this.aspect=w/h
+    this.dial=dialFit(w,h)
     this.composite.resize()
     this.invalidate()
   }
@@ -352,8 +354,10 @@ export class Stage {
     }
     if(act)this.follow?.()
     const v=state.view, c=this.camera
-    const widen=Math.max(1,1.59/this.aspect)
+    const dial=state.phone||0
+    const widen=Math.max(1,1.59/this.aspect)*(1+dial*this.dial.widen)
     const fov=2*Math.atan(Math.tan(v[6]*Math.PI/360)*widen)*180/Math.PI
+    c.filmOffset=filmShift(c,fov,this.aspect,(state.shift||0)+dial*this.dial.extra)
     const focus=set.aim(v.slice(0,3),v.slice(3,6),fov,this.aspect)
     set.hinge.rotation.y=state.door*1.496
     const outside=state.outside, dusk=state.dusk||0
@@ -395,7 +399,7 @@ export class Stage {
 
   draw(state,t,key) {
     if (key && this.lastKey===key) return
-    const framing=[...state.view,state.door||0,state.outside||0,state.dusk||0,state.pulse||0].join('/')
+    const framing=[...state.view,state.shift||0,state.phone||0,state.door||0,state.outside||0,state.dusk||0,state.pulse||0].join('/')
     const pose=[framing,...state.guest,state.nod||0,state.stride||0,state.reaction?.kind,
       state.reaction?.time,state.sign||0,state.collect||0].join('/')
     // Opening the caption sheet also samples the title at t=0. A second

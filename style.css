@@ -1994,10 +1994,14 @@ dialog.pairing { width: min(92%, 39em) }
 .last-call:has(.phone-actions) p.call-line { margin-bottom:.53em; line-height:1.49 }
 .phone-actions .countdown { margin:.41em 0 0 }
 .last-call .phone-actions button { margin-top:.44em; padding-block:.62em }
+/* The telephone remains next to both sheets, including during the timer. */
 @container game (min-aspect-ratio:11/10) {
+  #overlay.last-call { width:min(94cqw,max(358px,min(61cqw,34em))); margin-right:max(2.7cqw,env(safe-area-inset-right)) }
+  .last-call button:focus-visible { outline-offset:-3px }
+  .last-call .primary:focus-visible { outline-color:#48301a }
   #overlay.last-call:has(.phone-actions) { font-size:clamp(12px,2.1cqh,21px) }
-  .last-call:has(.phone-actions) .docket-line { padding-block:.45em; min-height:3.25em }
-  .last-call:has(.phone-actions) .slips { margin:.65em 0 }
+  .last-call:has(.phone-actions) .docket-line { padding-block:.45em; min-height:max(40px,3.25em) }
+  .last-call:has(.phone-actions) .slips { margin:.41em 0 }
 }
 @container game (max-aspect-ratio:11/10) and (max-height:620px) {
   .fork-card { max-height:78cqh; padding-block:.53em; background:linear-gradient(#05101200,#04080a 35%) }
@@ -2010,21 +2014,54 @@ dialog.pairing { width: min(92%, 39em) }
 }
 @container game (min-aspect-ratio:11/10) and (max-height:510px) {
   #overlay.last-call:has(.phone-actions) {
-    display:grid; width:min(94cqw,59em); padding:.93em 1.2em; align-items:center; margin:auto max(3cqw,env(safe-area-inset-right)) auto auto;
-    grid-template-columns:1.23fr 1fr; column-gap:1.47em; text-align:center;
+    display:grid; width:min(94cqw,max(392px,min(62cqw,47em))); padding:.9em 1em;
+    align-items:center; margin:auto max(3cqw,env(safe-area-inset-right)) auto auto;
+    grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); column-gap:1em; text-align:center;
   }
   .last-call:has(.phone-actions) h2 { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
   .last-call .phone-actions { grid-column:2; grid-row:2/5; align-self:center }
-  .last-call:has(.phone-actions) .call-head { grid-area:1/1 }
+  .last-call:has(.phone-actions) .call-head { grid-area:1/1; gap:.35em }
   .last-call:has(.phone-actions) .till { grid-area:1/2 }
   .last-call:has(.phone-actions) .slips { grid-area:3/1; margin:0 }
   .last-call:has(.phone-actions) .call-line { grid-area:2/1; margin:.57em 0; line-height:1.38 }
   .last-call:has(.phone-actions) .fine-print { grid-area:4/1; margin-top:.51em }
-  .last-call:has(.phone-actions) .docket-line { font-size:.98em; gap:.203em; padding:.41em .23em; min-height:3.25em }
+  .last-call:has(.phone-actions) .docket-line { font-size:.98em; gap:.203em; padding:.41em .23em; min-height:40px }
   .last-call:has(.phone-actions) .docket-line :is(span:first-child small,svg) { display:none }
+  .last-call:has(.phone-actions) .docket-line span:first-child { flex:.64 }
+  .last-call:has(.phone-actions) .docket-line span:nth-child(2) { flex:1.29 }
   .last-call:has(.phone-actions) .docket-line span:nth-child(2) small { display:block; margin:.19em auto 0 }
-  .last-call .phone-actions button { min-height:3.55em; padding:.59em .63em; line-height:1.42 }
+  .last-call .phone-actions button { min-height:3.55em; padding:.59em .47em; line-height:1.42 }
   .phone-actions .countdown { margin:.33em 0 .69em }
+}
+
+@container game (min-aspect-ratio:11/10) and (max-width:650px) and (max-height:510px) {
+  #overlay.last-call:has(.phone-actions) { width:min(94cqw,max(403px,65cqw)); padding:.68em; column-gap:.72em }
+  .last-call:has(.phone-actions) .docket-line { font-size:.938em }
+  .last-call:has(.phone-actions) .call-line { line-height:1.32 }
+}
+@container game (min-aspect-ratio:11/10) and (max-height:425px) {
+  #overlay.last-call:not(:has(.phone-actions)) {
+    display:grid; grid-template-columns:1fr auto; gap:.31em .8em;
+    width:min(94cqw,max(342px,min(61cqw,41em))); padding:.87em 1.11em; align-items:center;
+  }
+  .last-call:not(:has(.phone-actions)) > * { grid-column:1/-1 }
+  .last-call:not(:has(.phone-actions)) .call-head { grid-area:1/1; max-width:22em }
+  .last-call:not(:has(.phone-actions)) .till { grid-area:1/2 }
+  .last-call:not(:has(.phone-actions)) :is(h2,.call-line,.slips,.warning-line,.primary) { margin:0 }
+  .last-call:not(:has(.phone-actions)) .call-line { font-size:1em; line-height:1.4 }
+  .last-call:not(:has(.phone-actions)) .docket-line { padding:.4em .27em; font-size:.964em; min-height:2.46em }
+  .last-call:not(:has(.phone-actions)) .docket-line span:first-child small { display:none }
+  .last-call:not(:has(.phone-actions)) .docket-line span:first-child { flex:.63 }
+  .last-call:not(:has(.phone-actions)) .docket-line span:nth-child(2) { flex:2.19 }
+  .last-call:not(:has(.phone-actions)) .docket-line span:nth-child(2) small { font-size:1em }
+  .last-call:not(:has(.phone-actions)) .fine-print { line-height:1.33 }
+  .last-call:not(:has(.phone-actions)) .primary { min-height:40px }
+}
+@container game (min-aspect-ratio:11/10) and (max-height:350px) {
+  .last-call:not(:has(.phone-actions)) h2 { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+  #overlay.last-call:has(.phone-actions) { padding-block:.62em }
+  .last-call:has(.phone-actions) .call-line { margin:.27em 0; line-height:1.32 }
+  .last-call:has(.phone-actions) .fine-print { margin-top:.3em; line-height:1.34 }
 }
 
 /* English performance, independently localized dialogue. Keep the title
